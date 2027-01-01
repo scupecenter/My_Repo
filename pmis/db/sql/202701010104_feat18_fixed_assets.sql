@@ -7,6 +7,127 @@
 -- Mirror: db/sql/202701010104_feat18_fixed_assets.sql (byte-identical).
 SELECT set_config('app.region_ids','*',true);
 
+-- V14-02 authorization: every fa_/fin_ door requires the finance permission.
+-- Site/project-bound rows require it in that site/project region
+-- (wf_actor_regions: NULL = all regions, empty = none); global books,
+-- classes, runs and period close require it in all regions. An external
+-- (contractor/supplier) identity never holds it, even if a profile was
+-- granted by mistake. The only job path is the signed fa_depreciation job.
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+  SELECT pp.id, 'finance', g.action::"PermissionAction"
+    FROM public.permission_profiles pp
+    JOIN (VALUES ('approver','view'),('approver','edit'),('approver','approve'),
+                 ('team_lead','view'),('team_lead','edit'),('team_lead','approve'),('team_lead','administer'),
+                 ('project_manager','view'),('project_manager','edit'),('project_manager','approve'),('project_manager','administer'),
+                 ('management_readonly','view'),
+                 ('system_admin','view'),('system_admin','edit'),('system_admin','approve'),('system_admin','administer'))
+         AS g(code, action) ON g.code = pp.code
+ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.fa_actor_regions(p_action text) RETURNS int[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RETURN ARRAY[]::int[]; END IF;
+  IF EXISTS (SELECT 1 FROM public.external_identities e
+              WHERE e.user_id = public.app_actor() AND e.status = 'active') THEN
+    RETURN ARRAY[]::int[];
+  END IF;
+  RETURN public.wf_actor_regions('finance', p_action::"PermissionAction");
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fa_any_regions() RETURNS int[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v int[]; r int[] := ARRAY[]::int[]; a text;
+BEGIN
+  FOREACH a IN ARRAY ARRAY['view','edit','approve','administer'] LOOP
+    v := public.fa_actor_regions(a);
+    IF v IS NULL THEN RETURN NULL; END IF;
+    r := r || v;
+  END LOOP;
+  RETURN r;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fa_is_job() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_is_system_job()
+     AND nullif(public.app_ctx_get('job_name'), '') = 'fa_depreciation'
+$$;
+
+CREATE OR REPLACE FUNCTION public.fa_scope_region(p_site uuid, p_project uuid)
+RETURNS int LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(
+    (SELECT region_id FROM public.sites WHERE id = p_site),
+    (SELECT region_id FROM public.projects WHERE id = p_project))
+$$;
+
+CREATE OR REPLACE FUNCTION public.fa_row_visible(p_site uuid, p_project uuid)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+DECLARE v_region int := public.fa_scope_region(p_site, p_project);
+  v_regs int[] := public.fa_any_regions();
+BEGIN
+  IF public.fa_is_job() THEN RETURN true; END IF;
+  IF v_regs IS NULL THEN RETURN true; END IF;
+  RETURN v_region IS NOT NULL AND v_region = ANY (v_regs);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fa_global_visible() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.fa_is_job()
+      OR public.fa_any_regions() IS NULL
+      OR cardinality(public.fa_any_regions()) > 0
+$$;
+
+CREATE OR REPLACE FUNCTION public.fa_require(
+  p_action text, p_site uuid, p_project uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_region int; v_regs int[];
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a registered job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  v_region := public.fa_scope_region(p_site, p_project);
+  IF (p_site IS NOT NULL OR p_project IS NOT NULL) AND v_region IS NULL THEN
+    RAISE EXCEPTION 'site/project not found or not in your finance scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  v_regs := public.fa_actor_regions(p_action);
+  IF v_region IS NULL THEN
+    IF v_regs IS NOT NULL THEN
+      RAISE EXCEPTION 'finance % permission in all regions is required for a global row', p_action
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs)) THEN
+    RAISE EXCEPTION 'finance % permission in the site/project region is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fa_require_global(
+  p_action text, p_job boolean DEFAULT false) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF p_job AND public.fa_is_job() THEN RETURN; END IF;
+  IF public.app_actor() IS NULL
+     OR public.fa_actor_regions(p_action) IS NOT NULL THEN
+    RAISE EXCEPTION 'finance % permission in all regions is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fa_require_any_global() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.fa_is_job() THEN RETURN; END IF;
+  IF public.app_actor() IS NULL OR public.fa_any_regions() IS NOT NULL THEN
+    RAISE EXCEPTION 'finance permission in all regions is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+
 CREATE TABLE IF NOT EXISTS public.fa_books (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE, name_en text NOT NULL, name_ar text,
@@ -89,8 +210,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_books' AND policyname = 'fa_books_definer') THEN
     CREATE POLICY fa_books_definer ON public.fa_books TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_global_visible())
+      WITH CHECK (public.fa_global_visible());
   END IF;
 END $$;
 REVOKE ALL ON public.fa_books FROM PUBLIC;
@@ -102,8 +223,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'asset_classes' AND policyname = 'asset_classes_definer') THEN
     CREATE POLICY asset_classes_definer ON public.asset_classes TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_global_visible())
+      WITH CHECK (public.fa_global_visible());
   END IF;
 END $$;
 REVOKE ALL ON public.asset_classes FROM PUBLIC;
@@ -115,8 +236,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_periods' AND policyname = 'fa_periods_definer') THEN
     CREATE POLICY fa_periods_definer ON public.fa_periods TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_global_visible())
+      WITH CHECK (public.fa_global_visible());
   END IF;
 END $$;
 REVOKE ALL ON public.fa_periods FROM PUBLIC;
@@ -128,8 +249,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_capitalisations' AND policyname = 'fa_capitalisations_definer') THEN
     CREATE POLICY fa_capitalisations_definer ON public.fa_capitalisations TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_row_visible(site_id, project_id))
+      WITH CHECK (public.fa_row_visible(site_id, project_id));
   END IF;
 END $$;
 REVOKE ALL ON public.fa_capitalisations FROM PUBLIC;
@@ -141,8 +262,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_depreciation_runs' AND policyname = 'fa_depreciation_runs_definer') THEN
     CREATE POLICY fa_depreciation_runs_definer ON public.fa_depreciation_runs TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_global_visible())
+      WITH CHECK (public.fa_global_visible());
   END IF;
 END $$;
 REVOKE ALL ON public.fa_depreciation_runs FROM PUBLIC;
@@ -154,8 +275,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_depreciation_lines' AND policyname = 'fa_depreciation_lines_definer') THEN
     CREATE POLICY fa_depreciation_lines_definer ON public.fa_depreciation_lines TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_global_visible())
+      WITH CHECK (public.fa_global_visible());
   END IF;
 END $$;
 REVOKE ALL ON public.fa_depreciation_lines FROM PUBLIC;
@@ -167,8 +288,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fin_accruals' AND policyname = 'fin_accruals_definer') THEN
     CREATE POLICY fin_accruals_definer ON public.fin_accruals TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.fa_row_visible(site_id, project_id))
+      WITH CHECK (public.fa_row_visible(site_id, project_id));
   END IF;
 END $$;
 REVOKE ALL ON public.fin_accruals FROM PUBLIC;
@@ -206,6 +327,8 @@ CREATE OR REPLACE FUNCTION public.fa_monthly_depreciation(
     ELSE round(p_cost * (1 - coalesce(p_salvage_pct,0) / 100.0) / p_life_months, 2)
   END $$;
 
+-- Internal: called only by the gated doors below; EXECUTE is revoked from
+-- the app role at the end of this migration.
 CREATE OR REPLACE FUNCTION public.fa_require_open_period(p_code text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid; v_status text;
@@ -227,9 +350,7 @@ CREATE OR REPLACE FUNCTION public.fa_book_save(p jsonb, p_reason text) RETURNS j
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_cfg jsonb := public.setting_finance_fixed_assets(); v_id uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_global('edit');
   PERFORM public.calc_require_reason(p_reason);
   IF NOT (v_cfg -> 'depreciation_methods' @> to_jsonb(coalesce(nullif(p ->> 'method',''),'straight_line'))) THEN
     RAISE EXCEPTION 'depreciation method is not enabled in Settings' USING ERRCODE = 'validation_failed';
@@ -248,9 +369,7 @@ CREATE OR REPLACE FUNCTION public.asset_class_save(p jsonb, p_reason text) RETUR
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_global('edit');
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.asset_classes (code, name_en, name_ar, life_months, method,
       salvage_pct, gl_account, accumulated_gl_account, expense_gl_account)
@@ -272,10 +391,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: actor + reason; On-Air/PAC/manual trigger from Settings.
 DECLARE v_cfg jsonb := public.setting_finance_fixed_assets();
   v_book uuid; v_id uuid; v_cost numeric := (p ->> 'cost')::numeric;
+  v_ex_site uuid; v_ex_project uuid; v_ex_found boolean;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require('edit', nullif(p ->> 'site_id','')::uuid,
+    nullif(p ->> 'project_id','')::uuid);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true) THEN
     RAISE EXCEPTION 'fixed assets are disabled in Settings (finance.fixed_assets)'
@@ -296,6 +415,12 @@ BEGIN
   END IF;
   SELECT id INTO v_book FROM public.fa_books
    WHERE code = coalesce(nullif(p ->> 'book_code',''), v_cfg ->> 'default_book', 'main');
+  SELECT site_id, project_id, true INTO v_ex_site, v_ex_project, v_ex_found
+    FROM public.fa_capitalisations
+   WHERE asset_id = (p ->> 'asset_id')::uuid AND book_id IS NOT DISTINCT FROM v_book;
+  IF coalesce(v_ex_found, false) THEN
+    PERFORM public.fa_require('edit', v_ex_site, v_ex_project);
+  END IF;
   INSERT INTO public.fa_capitalisations (asset_id, book_id, asset_class_id, capitalised_on,
       cost, currency, source_lines, project_id, intervention_id, site_id, trigger_kind,
       status, created_by)
@@ -321,9 +446,7 @@ DECLARE v_cfg jsonb := public.setting_finance_fixed_assets();
   v_mode text := coalesce(v_cfg ->> 'mode', 'erp_feed');
   v_book uuid; v_period uuid; v_run uuid; v_total numeric;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_global('edit', true);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT (v_cfg -> 'modes' @> to_jsonb(v_mode)) THEN
     RAISE EXCEPTION 'fixed asset mode % is not enabled in Settings', v_mode
@@ -374,9 +497,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.fa_run_json(p_run uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_any_global();
   RETURN (SELECT to_jsonb(r) || jsonb_build_object('lines', coalesce((
       SELECT jsonb_agg(to_jsonb(l) ORDER BY l.asset_id)
       FROM public.fa_depreciation_lines l WHERE l.run_id = r.id), '[]'::jsonb),
@@ -395,9 +516,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE v_cfg jsonb := public.setting_finance_fixed_assets();
   v_status text; v_mode text; v_period text; v_creator uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_global('approve', true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT status, mode, period_code, created_by INTO v_status, v_mode, v_period, v_creator
     FROM public.fa_depreciation_runs WHERE id = p_run FOR UPDATE;
@@ -428,11 +547,16 @@ END $$;
 CREATE OR REPLACE FUNCTION public.fa_dispose(p_cap uuid, p_proceeds numeric, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_site uuid; v_project uuid; v_found boolean;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
+  SELECT site_id, project_id, true INTO v_site, v_project, v_found
+    FROM public.fa_capitalisations WHERE id = p_cap;
+  IF NOT coalesce(v_found, false) THEN
+    RAISE EXCEPTION 'capitalisation not found or not in your finance scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.fa_require('edit', v_site, v_project);
   UPDATE public.fa_capitalisations SET status = 'disposed', disposed_on = current_date,
     disposal_proceeds = p_proceeds,
     gain_loss = p_proceeds - (cost - accumulated_depreciation), updated_at = now()
@@ -449,9 +573,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE v_cfg jsonb := public.setting_finance_fixed_assets();
   v_period uuid; v_id uuid; v_amount numeric := (p ->> 'amount')::numeric;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require('edit', nullif(p ->> 'site_id','')::uuid,
+    nullif(p ->> 'project_id','')::uuid);
   PERFORM public.calc_require_reason(p_reason);
   v_period := public.fa_require_open_period(p ->> 'period_code');
   IF v_amount IS NULL THEN
@@ -473,15 +596,17 @@ CREATE OR REPLACE FUNCTION public.fin_accrual_transition(
   p_id uuid, p_action text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_cfg jsonb := public.setting_finance_fixed_assets();
-  v_status text; v_period text; v_next text;
+  v_status text; v_period text; v_next text; v_site uuid; v_project uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT status, period_code INTO v_status, v_period
+  SELECT status, period_code, site_id, project_id
+    INTO v_status, v_period, v_site, v_project
     FROM public.fin_accruals WHERE id = p_id FOR UPDATE;
-  IF v_status IS NULL THEN RAISE EXCEPTION 'accrual not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_status IS NULL THEN
+    RAISE EXCEPTION 'accrual not found or not in your finance scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.fa_require('approve', v_site, v_project);
   IF p_action = 'approve' THEN
     IF v_status <> 'proposed' THEN
       RAISE EXCEPTION 'only a proposed accrual can be approved' USING ERRCODE = 'validation_failed';
@@ -506,9 +631,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.fa_period_close(p_code text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.fa_require_global('administer');
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.fa_periods (code, status, closed_by, closed_at)
   VALUES (p_code, 'closed', public.app_actor(), now())
@@ -519,45 +642,104 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.fixed_assets_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: finance view; site/project rows and KPIs cover only the
+  -- caller's regions, global runs only an all-regions finance holder (or
+  -- the signed fa_depreciation job).
+DECLARE v_regs int[]; v_cfg jsonb := public.setting_finance_fixed_assets();
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  IF public.fa_is_job() THEN
+    v_regs := NULL;
+  ELSE
+    IF public.app_actor() IS NULL THEN
+      RAISE EXCEPTION 'an authenticated actor or a registered job is required'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    v_regs := public.fa_actor_regions('view');
+    IF v_regs IS NOT NULL AND cardinality(v_regs) = 0 THEN
+      RAISE EXCEPTION 'finance view permission is required'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
   END IF;
-  RETURN jsonb_build_object('settings', public.setting_finance_fixed_assets(),
-    'mode', coalesce(public.setting_finance_fixed_assets() ->> 'mode', 'erp_feed'),
+  RETURN jsonb_build_object('settings', v_cfg,
+    'mode', coalesce(v_cfg ->> 'mode', 'erp_feed'),
     'books', coalesce((SELECT jsonb_agg(to_jsonb(b) ORDER BY b.code)
       FROM public.fa_books b), '[]'::jsonb),
     'classes', coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.code)
       FROM public.asset_classes c), '[]'::jsonb),
     'capitalisations', coalesce((SELECT jsonb_agg(to_jsonb(c)
         || jsonb_build_object('net_book_value', c.cost - c.accumulated_depreciation)
-        ORDER BY c.capitalised_on) FROM public.fa_capitalisations c), '[]'::jsonb),
-    'runs', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.period_code DESC)
-      FROM public.fa_depreciation_runs r), '[]'::jsonb),
+        ORDER BY c.capitalised_on) FROM public.fa_capitalisations c
+      WHERE v_regs IS NULL
+         OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
+             AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs))),
+      '[]'::jsonb),
+    'runs', CASE WHEN v_regs IS NULL THEN coalesce((
+        SELECT jsonb_agg(to_jsonb(r) ORDER BY r.period_code DESC)
+          FROM public.fa_depreciation_runs r), '[]'::jsonb)
+      ELSE '[]'::jsonb END,
     'accruals', coalesce((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.period_code DESC)
-      FROM public.fin_accruals a), '[]'::jsonb),
+      FROM public.fin_accruals a
+      WHERE v_regs IS NULL
+         OR (public.fa_scope_region(a.site_id, a.project_id) IS NOT NULL
+             AND public.fa_scope_region(a.site_id, a.project_id) = ANY (v_regs))),
+      '[]'::jsonb),
     'periods', coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.code DESC)
       FROM public.fa_periods p), '[]'::jsonb),
     'kpi', jsonb_build_object(
-      'wip_total', (SELECT coalesce(sum(cost),0) FROM public.fa_capitalisations
-        WHERE status = 'wip'),
-      'wip_ageing_over_alert', (SELECT count(*) FROM public.fa_capitalisations
-        WHERE status = 'wip' AND capitalised_on < current_date
-          - coalesce((public.setting_finance_fixed_assets()
-              ->> 'wip_ageing_alert_days')::int, 180)),
+      'wip_total', (SELECT coalesce(sum(cost),0) FROM public.fa_capitalisations c
+        WHERE c.status = 'wip'
+          AND (v_regs IS NULL
+               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
+                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs)))),
+      'wip_ageing_over_alert', (SELECT count(*) FROM public.fa_capitalisations c
+        WHERE c.status = 'wip' AND c.capitalised_on < current_date
+          - coalesce((v_cfg ->> 'wip_ageing_alert_days')::int, 180)
+          AND (v_regs IS NULL
+               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
+                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs)))),
       'net_book_value', (SELECT coalesce(sum(cost - accumulated_depreciation),0)
-        FROM public.fa_capitalisations WHERE status = 'capitalised')));
+        FROM public.fa_capitalisations c WHERE c.status = 'capitalised'
+          AND (v_regs IS NULL
+               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
+                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs))))));
+END $$;
+
+DO $$ BEGIN
+  IF to_regclass('public.job_registry') IS NOT NULL THEN
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+      ('fa_depreciation','Fixed asset depreciation run and ERP feed','تشغيل إهلاك الأصول الثابتة وتغذية نظام ERP','daily',false)
+    ON CONFLICT (code) DO NOTHING;
+  END IF;
 END $$;
 
 DO $$ DECLARE f text; r text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['setting_finance_fixed_assets()','fa_monthly_depreciation(numeric,int,numeric,text,numeric)','fa_require_open_period(text)','fa_book_save(jsonb,text)','asset_class_save(jsonb,text)','fa_capitalise(jsonb,text)','fa_depreciation_run(text,text)','fa_run_json(uuid)','fa_run_post(uuid,text)','fa_dispose(uuid,numeric,text)','fin_accrual_propose(jsonb,text)','fin_accrual_transition(uuid,text,text)','fa_period_close(text,text)','fixed_assets_json()'] LOOP
+  FOREACH f IN ARRAY ARRAY['fa_monthly_depreciation(numeric,int,numeric,text,numeric)','fa_book_save(jsonb,text)','asset_class_save(jsonb,text)','fa_capitalise(jsonb,text)','fa_depreciation_run(text,text)','fa_run_json(uuid)','fa_run_post(uuid,text)','fa_dispose(uuid,numeric,text)','fin_accrual_propose(jsonb,text)','fin_accrual_transition(uuid,text,text)','fa_period_close(text,text)','fixed_assets_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+  -- Internal only: the Settings reader, the period opener and the
+  -- authorization helpers are called by the definer doors above, never
+  -- directly by the app role.
+  FOREACH f IN ARRAY ARRAY['setting_finance_fixed_assets()','fa_require_open_period(text)',
+      'fa_actor_regions(text)','fa_any_regions()','fa_is_job()',
+      'fa_scope_region(uuid,uuid)','fa_row_visible(uuid,uuid)','fa_global_visible()',
+      'fa_require(text,uuid,uuid)','fa_require_global(text,boolean)',
+      'fa_require_any_global()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM sham_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
   END LOOP;
 END $$;
 

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, startApp, superDb } from './helpers';
-import { plainAdmin, type Actor } from './wf-helpers';
+import { beginAs, grantProfile, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 import { accrualAmount, DEFAULT_MODE, disposalGainLoss, monthlyDepreciation, netBookValue }
   from '../src/finance-hub/fixed-assets';
 
@@ -39,8 +39,8 @@ describe('FEAT-18 under sham_app', () => {
     await db.query('BEGIN');
     try {
       const asset = (await db.query(
-        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by)
-         VALUES ('FEAT18-1', 'FEAT18-1', 'FEAT-18 BTS', 'good', 'in_service', $1)
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by, updated_by)
+         VALUES ('FEAT18-1', 'FEAT18-1', 'FEAT-18 BTS', 'good', 'in_service', $1, $1)
          RETURNING id`, [admin.user.id])).rows[0].id;
       await beginAs(db, admin.user.id);
       await db.query('SET LOCAL ROLE sham_app');
@@ -93,6 +93,96 @@ describe('FEAT-18 under sham_app', () => {
         [JSON.stringify({ period_code: '2027-01', basis: 'late accrual', amount: 10 }),
          'FEAT-18 late accrual'])).rejects.toThrow(/closed and refuses/);
       await db.query('ROLLBACK TO SAVEPOINT feat18_late');
+      await db.query('RESET ROLE');
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
+
+describe('V14-02 FEAT-18 authorization under sham_app', () => {
+  it('ordinary and contractor refused, cross-region/global refused, scoped and signed job allowed', async () => {
+    const ordinary = await makeUser(db, { status: 'active' });
+    const ordinaryApi = await loggedIn(app, ordinary);
+    expect((await ordinaryApi.call('get', '/finance/assets')).status).toBe(403);
+    expect((await ordinaryApi.call('post', '/finance/periods/close',
+      { reason: 'v14 ordinary close', period_code: '2027-02' })).status).toBe(403);
+    const scoped = await actor(app, db, { regions: [1], modules: ['finance'],
+      grants: [['finance', 'view'], ['finance', 'edit'], ['finance', 'approve']] });
+    expect((await scoped.api.call('get', '/finance/assets')).status).toBe(200);
+    const contractor = await makeUser(db, { status: 'active' });
+    await grantProfile(db, contractor.id,
+      [['finance', 'view'], ['finance', 'edit'], ['finance', 'approve'], ['finance', 'administer']]);
+    const site1 = await makeSite(db, 1);
+    const site2 = await makeSite(db, 2);
+    await db.query('BEGIN');
+    try {
+      const asset = (await db.query(
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by, updated_by)
+         VALUES ('V14-FA-1', 'V14-FA-1', 'V14 BTS', 'good', 'in_service', $1, $1)
+         RETURNING id`, [admin.user.id])).rows[0].id;
+      const party = (await db.query(
+        `INSERT INTO external_parties (name, type, is_active)
+         VALUES ('V14 Contractor Co', 'cw_contractor', true) RETURNING id`)).rows[0].id;
+      await db.query(
+        `INSERT INTO external_identities (user_id, party_id, kind, role_code, status)
+         VALUES ($1, $2, 'contractor', 'CONTRACTOR_TEAM_LEADER', 'active')`,
+        [contractor.id, party]);
+      const refused = async (sql: string, args: unknown[] = []) => {
+        await db.query('SAVEPOINT v14_refused');
+        await expect(db.query(sql, args))
+          .rejects.toThrow(/permission|not in your finance scope|permission denied/);
+        await db.query('ROLLBACK TO SAVEPOINT v14_refused');
+      };
+      const cap = (site: string) => JSON.stringify({ asset_id: asset, cost: 12000,
+        trigger_kind: 'manual', site_id: site });
+      const acc = (site: string) => JSON.stringify({ period_code: '2027-02',
+        basis: 'accepted work', amount: 100, site_id: site });
+      for (const user of [ordinary.id, contractor.id]) {
+        await db.query('RESET ROLE');
+        await beginAs(db, user);
+        await db.query('SET LOCAL ROLE sham_app');
+        await refused('SELECT public.fixed_assets_json() AS j');
+        await refused('SELECT public.asset_class_save($1::jsonb, $2) AS j',
+          [JSON.stringify({ code: 'V14-CLASS', name_en: 'Radio', life_months: 120 }),
+           'V14 refused class']);
+        await refused('SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+          [cap(site2.id), 'V14 refused capitalise']);
+        await refused('SELECT public.fa_depreciation_run($1, $2) AS j',
+          ['2027-02', 'V14 refused run']);
+        await refused('SELECT public.fa_period_close($1, $2) AS j',
+          ['2027-02', 'V14 refused close']);
+        await refused('SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+          [acc(site2.id), 'V14 refused accrual']);
+        await refused('SELECT public.fa_require_open_period($1) AS j', ['2027-03']);
+      }
+      await db.query('RESET ROLE');
+      await beginAs(db, scoped.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      await refused('SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [cap(site2.id), 'V14 cross-region capitalise']);
+      await refused('SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+        [acc(site2.id), 'V14 cross-region accrual']);
+      await refused('SELECT public.fa_depreciation_run($1, $2) AS j',
+        ['2027-02', 'V14 scoped run']);
+      await refused('SELECT public.fa_period_close($1, $2) AS j',
+        ['2027-02', 'V14 scoped close']);
+      const own = (await db.query('SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [cap(site1.id), 'V14 scoped capitalise'])).rows[0].j;
+      expect(Number(own.cost)).toBe(12000);
+      const visible = (await db.query('SELECT public.fixed_assets_json() AS j')).rows[0].j;
+      expect(visible.capitalisations.map((c: { id: string }) => c.id)).toContain(own.id);
+      expect(visible.runs).toEqual([]);
+      await db.query('RESET ROLE');
+      await beginAs(db, null, { via: 'job', jobName: 'fa_depreciation' });
+      await db.query('SET LOCAL ROLE sham_app');
+      expect((await db.query('SELECT public.fixed_assets_json() AS j')).rows[0].j.mode)
+        .toBe('erp_feed');
+      await refused('SELECT public.fa_period_close($1, $2) AS j',
+        ['2027-04', 'V14 job close']);
+      await db.query('RESET ROLE');
+      await beginAs(db, null, { via: 'job', jobName: 'mail_send' });
+      await db.query('SET LOCAL ROLE sham_app');
+      await refused('SELECT public.fa_depreciation_run($1, $2) AS j',
+        ['2027-05', 'V14 wrong job run']);
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });

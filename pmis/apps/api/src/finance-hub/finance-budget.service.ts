@@ -148,8 +148,11 @@ export class FinanceBudgetService {
     };
   }
 
-  // FEAT-18 fixed assets (erp_feed default, or system book of record)
+  // FEAT-18 fixed assets (erp_feed default, or system book of record).
+  // V14-02: finance permission here and in the controller; the database
+  // doors enforce the same permission with site/project scope.
   async fixedAssets() {
+    await this.access.requireRegions('finance', 'view');
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fixed_assets_json() AS j`);
     const j = r[0]!.j as { mode?: string;
@@ -167,6 +170,7 @@ export class FinanceBudgetService {
     return { ...j, mode: j.mode ?? DEFAULT_MODE, capitalisations };
   }
   async faBookSave(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
       name_ar: z.string().max(200).optional(),
@@ -178,6 +182,7 @@ export class FinanceBudgetService {
     return r[0]!.j;
   }
   async assetClassSave(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
       name_ar: z.string().max(200).optional(),
@@ -193,6 +198,7 @@ export class FinanceBudgetService {
     return r[0]!.j;
   }
   async faCapitalise(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       asset_id: z.string().uuid(), book_code: z.string().max(60).optional(),
       asset_class_id: z.string().uuid().optional(),
@@ -210,6 +216,7 @@ export class FinanceBudgetService {
     return r[0]!.j;
   }
   async faDepreciationRun(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
@@ -217,24 +224,25 @@ export class FinanceBudgetService {
     return r[0]!.j;
   }
   async faRunPost(id: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'approve');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fa_run_post(${id}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async faDispose(id: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       proceeds: z.number().min(0) }).strict(), raw);
-    const before = await this.fixedAssets() as unknown as {
-      capitalisations: { id: string; cost: number; accumulated_depreciation: number }[] };
-    const cap = before.capitalisations.find((c) => c.id === id);
-    const gainLoss = cap ? disposalGainLoss(Number(cap.cost),
-      Number(cap.accumulated_depreciation), b.proceeds) : null;
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+    const r = await this.db.tx.$queryRaw<{ j: { cost: number;
+      accumulated_depreciation: number } }[]>(
       Prisma.sql`SELECT public.fa_dispose(${id}::uuid, ${b.proceeds}::numeric, ${b.reason}::text) AS j`);
+    const gainLoss = disposalGainLoss(Number(r[0]!.j.cost),
+      Number(r[0]!.j.accumulated_depreciation), b.proceeds);
     return { ...(r[0]!.j as Record<string, unknown>), disposal_gain_loss_check: gainLoss };
   }
   async accrualPropose(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       period_code: z.string().regex(/^\d{4}-\d{2}$/),
       procurement_id: z.string().uuid().optional(), project_id: z.string().uuid().optional(),
@@ -251,12 +259,14 @@ export class FinanceBudgetService {
     return r[0]!.j;
   }
   async accrualTransition(id: string, action: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'approve');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fin_accrual_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async faPeriodClose(raw: unknown) {
+    await this.access.requireRegions('finance', 'administer');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
