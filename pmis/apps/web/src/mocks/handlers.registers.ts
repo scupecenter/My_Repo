@@ -657,7 +657,7 @@ export const registerHandlers = [
     const row = b.rows.find((x) => x.id === params.rowId);
     if (!row) return problem(404, 'not_found', 'Row not found');
     if (row.action !== 'error') return problem(409, 'invalid_transition', 'Only a refused row is corrected.');
-    const body = await request.json().catch(() => ({})) as { patch?: { data?: Record<string, unknown> }; reason?: string };
+    const body = await request.json().catch((err) => { console.warn('handlers.registers.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; }) as { patch?: { data?: Record<string, unknown> }; reason?: string };
     if ((body.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     const given = Object.keys(body.patch?.data ?? {});
     row.errors = row.errors.filter((e) => !e.field || !given.includes(e.field));
