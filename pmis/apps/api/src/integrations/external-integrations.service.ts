@@ -1039,7 +1039,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // Test gate (package 15): enabling requires a fresh (<24h) successful connection
       // test bound to this exact configuration fingerprint. Test runs while OFF.
       const status = await this.integrationDoor(
-        Prisma.sql`SELECT m365_connection_status_json(${kind}::text) AS r`).catch(() => null);
+        Prisma.sql`SELECT m365_connection_status_json(${kind}::text) AS r`).catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
       const last = status && typeof status.last_test === 'object' && status.last_test !== null
         ? status.last_test as Json : null;
       const detail = last && typeof last.detail === 'object' && last.detail !== null

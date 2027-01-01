@@ -508,7 +508,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     if (monitorUrl) {
       for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
         await new Promise((r) => setTimeout(r, 1000));
-        const mon = await this.graph(ctx, 'GET', monitorUrl).catch(() => null);
+        const mon = await this.graph(ctx, 'GET', monitorUrl).catch((err) => { console.warn('m365-files.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
         if (!mon) break;
         status = typeof mon.data.status === 'string' ? mon.data.status : status;
         if (status === 'completed' && typeof mon.data.resourceId === 'string') {
