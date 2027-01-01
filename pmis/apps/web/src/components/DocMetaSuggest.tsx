@@ -26,7 +26,7 @@ export function DocMetaSuggest({ fileId }: { fileId: string }) {
     setState('busy');
     try { setRes(await api.get<Suggestion>(`/files/${fileId}/ocr-suggestion`)); setState('idle'); } catch { setState('error'); }
   };
-  const copy = (v: string) => { void navigator.clipboard?.writeText(v).catch(() => undefined); setCopied(v); };
+  const copy = (v: string) => { void navigator.clipboard?.writeText(v).catch((err) => { console.warn('DocMetaSuggest.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); setCopied(v); };
   const colNames = (cols: Col[] | undefined) => (cols ?? []).map((c) => (i18n.language.startsWith('ar') && c.label_ar ? c.label_ar : c.label_en)).join(', ');
   const chip = (c: Candidate, kind: string) => (
     <button key={`${kind}-${c.value}`} type="button" className="btn px-1 py-0.5 text-xs" data-testid={`docmeta-${kind}-${c.value}`}
