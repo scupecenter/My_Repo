@@ -41,7 +41,12 @@ sham_record() {
 # migration whose shipped file is an exact, reviewed correction of the applied file: comment-only header
 # corrections, the three comment edits recorded for CORE-18, and the 9649 EXECUTE grant that lets a fresh
 # install pass the dictionary sync. The match is exact on name, stored checksum and shipped checksum, in
-# either direction for the Wave 0 corrections: any other difference still stops the install.
+# either direction for the Wave 0 corrections: any other difference still stops the install. One further
+# exact triple is documented here: 202701011411_feat10_site_leases was corrected before it ever merged or
+# shipped from main (project_isolation policies gained their TO clause and the property.leases settings
+# screen became the canonical /admin/settings/property/leases; mirror byte-identical), so no applied
+# database holds the old checksum from a release; the pair only lets the applied-migration guard accept
+# that reviewed pre-merge correction.
 sham_known_comment_fix() {
   case "$1:$2:$3" in
     0116_f2_ball_in_court:62ecfa4e62c141fc2e5092ec53c6e21949574957b37f9f390632191424d34e75:eb71b86fa361d8ec6a3fde14f4c2beb31012421beb0a3075c72abacbdb9e40f7) return 0 ;;
@@ -64,6 +69,7 @@ sham_known_comment_fix() {
     99950_project_board_steering:0a4b128e4c04ee406c6a4e0f5bac9fa0556b09f516e4c9244efbc7db7ee98986:b95c85351b9cce420eb795ad1ff65f4e3e6701c54b022d33a0cd841dc8f0d8b1) return 0 ;;
     202612312100_run02_ci_gates:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283) return 0 ;;
     202612312100_run02_ci_gates:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187) return 0 ;;
+    202701011411_feat10_site_leases:f4fc81bdd637b72a446d91b6e8987f2a0ccc1d82618a9a434745f767a8a72166:43f89ad042b20135b9f346c8091c4e5995e50eb45f5c943654fa6bd4d340bca9) return 0 ;;
     *) return 1 ;;
   esac
 }
