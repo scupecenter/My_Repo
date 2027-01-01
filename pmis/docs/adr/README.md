@@ -14,8 +14,8 @@ it — `pmis/tools/quality/check-architecture-docs.mjs` fails CI otherwise
 | ADR | Decision |
 |---|---|
 | [0001](0001-stack-and-monorepo.md) | Stack and monorepo layout |
-| [0002](0002-authentication.md) | Authentication |
-| [0003](0003-authorization.md) | Authorization: assignments, the permission grid, region RLS and DB defence in depth |
+| [0002](../security/0002-authentication.md) | Authentication |
+| [0003](../security/0003-authorization.md) | Authorization: assignments, the permission grid, region RLS and DB defence in depth |
 | [0004](0004-workflow-engine.md) | Workflow engine: a state machine driven by the matrix |
 | [0005](0005-template-versioning-and-import.md) | Template versioning and import |
 | [0006](0006-audit-and-system-logs.md) | The Audit Log and the System Log |
