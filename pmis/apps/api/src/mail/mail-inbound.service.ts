@@ -207,7 +207,7 @@ export class MailInboundService {
       }, { maxWait: 10_000, timeout: 30_000 });
     } catch (e) {
       const msg = (e instanceof Error ? e.message.split('\n')[0] : undefined) ?? 'failed';
-      await this.mark(undefined, undefined, mid, 'failed', null, msg.slice(0, 500)).catch(() => undefined);
+      await this.mark(undefined, undefined, mid, 'failed', null, msg.slice(0, 500)).catch((err: unknown) => { this.log.warn('[p1] mail-inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       if (e instanceof ProblemException) throw e;
       this.log.warn(`mail-inbound ${localPart}: ${msg}`);
       throw new ProblemException(422, 'mail_inbound_failed', { detail: msg.slice(0, 300) });
