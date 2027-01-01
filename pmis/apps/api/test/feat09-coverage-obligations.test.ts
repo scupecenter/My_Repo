@@ -88,6 +88,8 @@ describe('FEAT-09 under sham_app', () => {
         `SELECT public.regulator_return_transition($1, 'approve', $2) AS j`,
         [ret.id, 'FEAT-09 self approve'])).rejects.toThrow(/second person/);
       await db.query('ROLLBACK TO SAVEPOINT feat09_self');
+      // settings_registry is door-only for sham_app (9639); read the row as owner.
+      await db.query('RESET ROLE');
       const row = (await db.query(
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'regulatory.coverage'`)).rows[0];
       expect(row.default_value.enabled).toBe(false);
