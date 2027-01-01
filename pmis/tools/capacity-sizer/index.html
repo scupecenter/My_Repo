@@ -461,8 +461,8 @@ function buildHdr(){
   return k==='notes'?'<div class="wide"><label for="h-'+k+'">'+esc(L(f[1]))+'</label><textarea id="h-'+k+'" data-h="'+k+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
    '<div><label for="h-'+k+'">'+esc(L(f[1]))+'</label><input id="h-'+k+'" data-h="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
 }
-function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
-function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));}catch(e){}}
+function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch (e) { console.warn('index.html: operation failed', e instanceof Error ? e.name : 'error'); }}
+function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));}catch (e) { console.warn('index.html: operation failed', e instanceof Error ? e.name : 'error'); }}
 function setMsg(t,ok){var m=$('msg');m.textContent=t||'';m.className=t?(ok?'okm':'err'):'';}
 function cmpHtml(){
  var cols=[{name:tx('cur'),r:R}].concat(scen.map(function(x){return {name:x.name,r:computeSizing(Object.assign({},DEFAULTS,x.inputs))};}));
