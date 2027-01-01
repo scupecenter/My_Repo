@@ -1,6 +1,8 @@
 -- A gate the site moved past is open, and MW alignment (D8) is N/A on a site without microwave, on any site (migration 0134, owner decisions 2026-11-22,
+
 -- contract 0.15.43). Both rules are admin overrides made by Sham PMIS (kinds gate_moved_past_open and no_microwave_na, acted_by NULL), decided only by
 -- definer code: gmp_* and nmw_* are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag task_instances.no_microwave_na is
+
 -- written only under the definer AND its definer-only marker row (guard nmw_guard_task; a GUC alone never passes); the gate column is the one of 0127 (guard
 -- hgd_guard_gate); the markers (nmw_task, nmw_restore, hist_load) are rows of hgd_marks written only through hgd_mark; the overrides are taken back only through
 -- the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
