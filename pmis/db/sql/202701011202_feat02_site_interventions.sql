@@ -1,10 +1,14 @@
--- 202701010101_feat02_site_interventions (FEAT-02): a site passes through delivery several times
+-- 202701011202_feat02_site_interventions (FEAT-02): a site passes through delivery several times
 -- over its life. site_interventions is the independent intervention model
 -- (owner decision 2026-12-31): one row per rollout with its own scenario,
 -- discipline, project, programme, workflow version, dates and baseline.
 -- Settings sites.interventions: one open intervention per discipline by
 -- default, configurable (max_open_per_discipline / allow_multiple...).
--- Mirror: db/sql/202701010101_feat02_site_interventions.sql (byte-identical).
+-- Mirror: db/sql/202701011202_feat02_site_interventions.sql (byte-identical).
+-- Renamed from 202701010101_feat02_site_interventions: content changed after a push under the old name
+-- (ARC-05 checksum guard). Re-application after the old name converges:
+-- policies are dropped and recreated, stale grants revoked, functions
+-- replaced, and seed inserts keep their original source stamp.
 SELECT set_config('app.region_ids','*',true);
 
 CREATE TABLE IF NOT EXISTS public.site_interventions (
@@ -81,6 +85,7 @@ END $$;
 
 ALTER TABLE public.site_interventions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_interventions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS site_interventions_definer ON public.site_interventions;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
@@ -101,6 +106,7 @@ DO $$ BEGIN
   END IF;
 END $$;
 REVOKE ALL ON public.site_interventions FROM PUBLIC;
+DROP POLICY IF EXISTS site_interventions_app_select ON public.site_interventions;
 -- V14-02: the API service resolves an intervention's site/project before a
 -- transition through this scoped read only (identity columns, sites
 -- view/edit in the site region, never a portal account); every other
@@ -294,6 +300,12 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY['setting_sites_interventions()','site_intervention_require(uuid,text,uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM sham_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM pmis_app', f);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
