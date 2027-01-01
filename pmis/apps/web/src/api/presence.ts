@@ -21,7 +21,7 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
   useEffect(() => {
     if (!active || !id) return;
     // 0.15.1381: a cell edit (register grid) names the field; a whole-record edit leaves it out
-    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id, ...(field ? { field } : {}) } }).catch(() => undefined);
+    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id, ...(field ? { field } : {}) } }).catch((err: unknown) => { console.warn('[p1] presence.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     ping();
     const timer = window.setInterval(ping, poll);
     return () => {
