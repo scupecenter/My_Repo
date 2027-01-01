@@ -58036,6 +58036,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-health/ci-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * RUN-02 required contexts and first-install gates
+         * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
+         */
+        get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/gitlab/webhook": {
         parameters: {
             query?: never;
@@ -58050,26 +58070,6 @@ export interface paths {
          * @description Connectors69 row 51. Public, no session. GitLab (cloud or self-hosted, configured in Settings > Integrations > Connections from the gitlab template, OFF by default) sends the sealed shared secret in X-Gitlab-Token; an unconfigured or disabled connection answers 200 ignored, a bad token answers 401. A verified delivery is recorded once per X-Gitlab-Event-UUID. Nothing is written back to GitLab.
          */
         post: operations["gitlabWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/connections/{key}/gis-layers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fetch the GIS server layer list now (WMS/WFS/ArcGIS, reason, audited)
-         * @description Connectors69 row 60. System Admin. Fetches the real layer/service list from the configured GIS server (WMS or WFS GetCapabilities, or the ArcGIS REST directory) through pinned HTTPS with the optional sealed token, records the outcome as the connection test, and returns the provider layers. reason 3 to 1000 characters.
-         */
-        post: operations["fetchGisLayers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -189615,6 +189615,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getCiGates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CI gate registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     gitlabWebhook: {
         parameters: {
             query?: never;
@@ -189646,39 +189670,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    fetchGisLayers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The provider layer list and the connection. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
 }

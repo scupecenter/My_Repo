@@ -1087,6 +1087,9 @@
     "GET /settings/system": {
       "fate": "ui"
     },
+    "GET /settings/system-health/ci-gates": {
+      "fate": "ui"
+    },
     "GET /settings/system-health/processes": {
       "fate": "api-only",
       "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
@@ -1529,10 +1532,6 @@
     },
     "POST /settings/integrations/connections/{}/disable": {
       "fate": "ui"
-    },
-    "POST /settings/integrations/connections/{}/gis-layers": {
-      "fate": "api-only",
-      "reason": "operational: GIS layer fetch (connectors69 row 60) returns the provider layer list to API consumers; the IntegrationFramework screen tests the same connection through the wired test action, which carries the layers back."
     },
     "POST /settings/integrations/connections/{}/oauth/refresh": {
       "fate": "ui"

@@ -83,3 +83,16 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- data_reset classification (ARC-03 catalogue rows; data_reset_plan reads
+-- cat_reset_table): the delivery log is an append-only operational log,
+-- classified here and in docs/ops/data-reset.md. Log only, so no
+-- data_reset_core delete-order entry is needed.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('gitlab_webhook_events', 'log', NULL, NULL, 0, NULL,
+      'Connectors69 row 51 table: append-only GitLab delivery log, kept by a reset');
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.gitlab_webhook_events TO sham_reset_owner'; END IF; END $$;

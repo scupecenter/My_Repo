@@ -113,12 +113,9 @@ export class IntegrationFrameworkController {
     return this.svc.test(key, body);
   }
 
-  /** Connectors69: fetch the GIS server's real layer list (WMS/WFS/ArcGIS). */
-  @Post(':key/gis-layers')
-  @HttpCode(200)
-  gisLayers(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.gisLayers(key, body);
-  }
+  // Connectors69 row 60: no separate GIS-layers door. The wired test door
+  // above fetches the GIS server's real layer list (WMS/WFS/ArcGIS) and
+  // carries it back in the test result (engines guard 10: reuse the door).
 
   @Post(':key/preview')
   @HttpCode(200)
