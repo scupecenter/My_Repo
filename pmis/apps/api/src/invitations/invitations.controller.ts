@@ -5,6 +5,8 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
+  Headers,
   Query,
   Req,
   Res,
@@ -22,6 +24,28 @@ export class InvitationsController {
   @Get()
   list(@Query() query: Record<string, unknown>) {
     return this.invitations.list(query);
+  }
+
+  /** Card 17: allowed invitation domains + activation state (Settings screen data, audited door). */
+  @Get("domains")
+  domains() {
+    return this.invitations.domainsState();
+  }
+
+  @Put("domains")
+  @HttpCode(200)
+  setDomains(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.invitations.setDomains(auth, ifMatch, body);
+  }
+
+  @Post("domains/test")
+  @HttpCode(200)
+  testDomain(@Body() body: unknown) {
+    return this.invitations.testDomain(body);
   }
 
   @Post()

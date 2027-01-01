@@ -1,0 +1,1 @@
+- AI document reader: PDF reading (`doc_pdf`, migrations 9733 + 9984 late binding) restacked on current main; the switch stays off by default and needs `doc_reading` on.

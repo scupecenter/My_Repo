@@ -1,0 +1,123 @@
+# arc20-order: 22
+  /pmo-integration/connectors:
+    get:
+      tags: [dashboard]
+      operationId: listPmoConnectors
+      summary: The external connector registry
+      description: |
+        0.15.9614. PMO-15. The registry of the external connectors the PMO depends on (ERP, Dashboard screens, Connect, mobile, OData/BI feed),
+        each with its state, health and error state. The effective state is derived from the connector's live database probe on every read:
+        a capability absent from this database is pending with `unmerged_dependency` whatever state was stored, a present capability is
+        active (ERP is not_configured until an integration link exists), and an admin-set state is respected once the probe is present.
+        The web-only dashboard connector has a manual probe: its stored state is set by a settings admin. `updated_at` is never null.
+        Needs the global session guard only.
+      x-db-path: pmo_connectors_json
+      responses:
+        '200':
+          description: The connectors, in registry order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PmoConnector'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 23
+  /pmo-integration/connectors/{key}:
+    patch:
+      tags: [dashboard]
+      operationId: updatePmoConnector
+      summary: Change one connector state (audited)
+      description: |
+        0.15.9614. PMO-15. Needs admin.settings edit for all regions (role permission plus all-regions membership scope) and a reason of
+        3 to 500 characters after trimming (403 `action_forbidden` otherwise, 404 for an unknown connector, 422 for an invalid body).
+        The reason minLength/maxLength in the input schema mirror those trimmed bounds. The state, health and
+        error code are validated against their allowed sets; an active and healthy connector carries no error, and an error code needs an
+        error message. The stored state takes effect once the connector's probe is present in this database. Audit `pmo_connector_update`.
+      x-db-path: pmo_connector_update_state
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoConnectorUpdateInput'}
+      responses:
+        '200':
+          description: The updated connector.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoConnector'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 24
+  /pmo-integration/wiring:
+    get:
+      tags: [dashboard]
+      operationId: getPmoWiring
+      summary: The wiring status of every PMO module and link
+      description: |
+        0.15.9614. PMO-15. Every module of PMO-01..PMO-13 with its live probes, every cross-module link of the intake-to-type chain, the
+        connectors, and the gap count. A module is verified only when all of its probes exist in this database; a link only when both ends are
+        verified and its flow query runs (flow_proven, with the flowing rows as flow_rows; a flow that cannot run leaves the link
+        pending, never verified on existence alone). The gap count is unverified modules + unverified links + connectors that carry
+        an error, are paused or down, or whose health is not ok. Needs the global session guard only.
+      responses:
+        '200':
+          description: The wiring status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWiringStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 25
+  /pmo-integration/wiring/verify:
+    post:
+      tags: [dashboard]
+      operationId: verifyPmoWiring
+      summary: Run the wiring verification and journal it (audited)
+      description: |
+        0.15.9614. PMO-15. Recomputes the wiring status and writes one journal row per module and link into `pmo_wiring_checks` (24 rows per
+        run). Rate-limited to 10 runs per minute per user. Needs the global session guard only.
+      responses:
+        '200':
+          description: The wiring status that was journaled.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWiringStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 26
+  /pmo-integration/wiring/checks:
+    get:
+      tags: [dashboard]
+      operationId: listPmoWiringChecks
+      summary: The wiring verification journal, newest first
+      description: |
+        0.15.9614. PMO-15. The journal rows a verify run wrote (one per module and link), newest first, at most 100 rows, so a
+        verification can be read back. Needs the global session guard only.
+      responses:
+        '200':
+          description: The journal rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWiringCheckList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 27
+  /pmo-integration/error-states:
+    get:
+      tags: [dashboard]
+      operationId: getPmoErrorStates
+      summary: The unified error states for the PMO dashboard
+      description: |
+        0.15.9614. PMO-15. One entry per module, link and connector that is not verified, with a code and a message; a connector that
+        is paused or down, or whose health is not ok, is flagged even with no error code recorded (connector_down when down, otherwise
+        data_unavailable), and the unconfirmed dashboard (ERP screens) connector carries missing_erp_contract. Dashboard rule: show
+        data-unavailable, never zero, for anything this endpoint flags. Needs the global session guard only.
+      responses:
+        '200':
+          description: The error states.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoErrorStates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}

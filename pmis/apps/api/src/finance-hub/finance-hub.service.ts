@@ -23,7 +23,7 @@ export interface FinanceHubSummary {
 }
 
 /** One row of the outstanding-advances money tile (contract 0.15.1004, migration 0816): the money in the field of one custodian on one site. */
-export interface FinanceHubOutstandingRow {
+interface FinanceHubOutstandingRow {
   custodian_user_id: string | null;
   custodian_name: string | null;
   site_id: string | null;

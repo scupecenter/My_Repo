@@ -1,0 +1,2 @@
+## 2026-12-13 (PMO-01): A denser, clearer presentation of the PMO and portfolio dashboard
+**Presentation improvement.** Level tabs with an underline, smaller and lighter KPI cards in one strip, decision exceptions, regions and trend in split tables with clear rows, a project filter bar, and comfortable density by default with a compact option that changes spacing only. The data, permissions, filters, colors and Arabic identity stay unchanged.

@@ -3,8 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 4089 (G-18): the settings-guard triplet of the M-series doors. 2100 (messaging.features) and 2110 (channels.features)
- * carry the settings_guarded_keys INSERT/UPDATE/DELETE triggers; 4089 restores the same triplet for 2120 (meetings.features),
+ * Migration 4089 (G-18): the settings guard of the M-series doors (messaging.features, channels.features,
+ * meetings.features). Since 9999996 the per-key triplets are unified into the one central
+ * settings_guarded_keys trigger reading the guarded declaration from settings_registry;
  * whose door (admin_set_meetings_features: admin, reason, If-Match version, audit) was already complete. A direct write as the
  * application role is refused; the door writes, audited. Every case runs in a transaction that is rolled back.
  */
@@ -26,15 +27,31 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 };
 
 describe('settings guard of the M-series doors (4089)', () => {
-  it('each M-series guarded key has the exact settings_guarded_keys triplet', async () => {
-    const trg = await db.query(`SELECT tgname FROM pg_trigger WHERE tgrelid = 'settings'::regclass AND tgname LIKE 'b_settings_%features%' ORDER BY tgname`);
-    const names = trg.rows.map((r) => r.tgname as string);
-    for (const key of ['messaging_features', 'channels_features', 'meetings_features']) {
-      expect(names).toEqual(expect.arrayContaining([`b_settings_${key}`, `b_settings_${key}_update`, `b_settings_${key}_delete`]));
-    }
+  it('each M-series guarded key is declared guarded under the one central trigger (9999996)', async () => {
+    const reg = await db.query(
+      `SELECT key, guarded FROM settings_registry WHERE key IN ('messaging.features','channels.features','meetings.features') ORDER BY key`);
+    expect(reg.rows).toEqual([
+      { key: 'channels.features', guarded: true },
+      { key: 'meetings.features', guarded: true },
+      { key: 'messaging.features', guarded: true },
+    ]);
+    const trg = await db.query(
+      `SELECT tgname FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid
+        WHERE tg.tgrelid = 'settings'::regclass AND p.proname = 'settings_guarded_keys' AND NOT tg.tgisinternal
+        ORDER BY tgname`);
+    // The one central guard, plus the merged 9999998 ui.product_name triplet
+    // executing the same function; no per-key features triplet remains.
+    expect(trg.rows.map((r) => r.tgname as string)).toEqual([
+      'b_settings_central_guard',
+      'b_settings_ui_product_name',
+      'b_settings_ui_product_name_delete',
+      'b_settings_ui_product_name_update',
+    ]);
   });
 
   it('meetings.features changes only through its door: a direct write is refused, the door writes with reason, version and audit', async () => {
+    // The suites share one database and the meetings suites switch the key on: start from the seeded default.
+    await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'meetings.features'`);
     await db.query('BEGIN');
     await beginAs(db, userId);
     await refuse(`SELECT admin_set_meetings_features('{"enabled": true}'::jsonb, 'switch it on for a trial', NULL)`);
