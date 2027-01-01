@@ -229,22 +229,52 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
   // trigger relation" without it): check each against every table its
   // triggers sit on, with transition tables; a trigger function with no
   // trigger attached cannot be checked and is skipped, never silently passed
-  // as checked.
+  // as checked. A shared trigger function branches on TG_TABLE_NAME and
+  // legitimately names fields of its other tables, so an error counts only
+  // when it occurs against every table the function is attached to.
+  // Relations the body itself creates as TEMP tables, transition tables and
+  // optional relations guarded by to_regclass are checker false positives:
+  // the relation is absent only in the checker's static view.
   const rows = psql(url, `
-    SELECT DISTINCT p.proname || '|' || c.message
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
-    JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
-    LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
-    CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
-      oldtable => t.tgoldtable, newtable => t.tgnewtable,
-      constant_tracing => false) c
-    WHERE c.level = 'error'
-      -- wf:* messages are the application's own runtime refusals raised while
-      -- the checker traces a call, not static defects in the checked body.
-      AND c.message NOT LIKE 'wf:%'
-      AND p.prorettype <> 'event_trigger'::regtype
-      AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)`).split('\n').filter(Boolean);
+    SELECT proname || '|' || message FROM (
+      SELECT p.proname, c.message, p.prosrc,
+        count(DISTINCT t.tgrelid) OVER (PARTITION BY p.oid, c.message) AS hit_tables,
+        (SELECT count(DISTINCT t2.tgrelid) FROM pg_trigger t2
+          WHERE t2.tgfoid = p.oid AND NOT t2.tgisinternal) AS total_tables
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+      JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
+      LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
+      CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
+        oldtable => t.tgoldtable, newtable => t.tgnewtable,
+        constant_tracing => false) c
+      WHERE c.level = 'error'
+        -- wf:* messages are the application's own runtime refusals raised
+        -- while the checker traces a call, not static defects in the body.
+        AND c.message NOT LIKE 'wf:%'
+        AND p.prorettype <> 'event_trigger'::regtype
+        AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)
+    ) s
+    WHERE (total_tables = 0 OR hit_tables = total_tables)
+      AND NOT (
+        message ~ '^relation "[a-z0-9_.]+" does not exist$'
+        AND (
+          substring(message from '^relation "([a-z0-9_.]+)"') LIKE '\\_%'
+          OR substring(message from '^relation "([a-z0-9_.]+)"') LIKE 'pg_temp.%'
+          OR substring(message from '^relation "([a-z0-9_.]+)"')
+               IN ('old_rows', 'new_rows', 'old_t', 'new_t')
+          OR prosrc ~* ('create[[:space:]]+(temp|temporary)[[:space:]]+table[[:space:]]+'
+               || '(if[[:space:]]+not[[:space:]]+exists[[:space:]]+)?(pg_temp\\.)?'
+               || split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2)
+               || '([[:space:](]|$)')
+          OR prosrc LIKE '%to_regclass(''public.'
+               || split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2)
+               || ''')%'
+          OR prosrc LIKE '%to_regclass('''
+               || substring(message from '^relation "([a-z0-9_.]+)"') || ''')%'
+        )
+      )
+    GROUP BY proname, message`).split('\n').filter(Boolean);
   return rows.filter((r) => !baseline.has(r.split('|')[0]))
     .map((r) => `plpgsql_check ${r}`);
 }
