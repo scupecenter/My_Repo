@@ -118,7 +118,7 @@ async function requestException(entityId: string, amount: number, currency = 'LY
 }
 
 async function approveException(id: string, who: Actor) {
-  return who.api.call('post', `/finance-hub/payment-guard/exceptions/${id}/approve`,
+  return who.api.call('post', `/finance-hub/payment-guard/exceptions/${id}/approval`,
     { reason: 'Independent approval after checking the documents.' });
 }
 
@@ -421,7 +421,7 @@ describe('payment guard exceptions (SEC-VIDEO14-P4)', () => {
   it('a revoked exception no longer pays', async () => {
     const created = await createInvoice(100);
     const excId = await dualApprovedException(created.body.entity_id, 100);
-    const revoked = await approver1.api.call('post', `/finance-hub/payment-guard/exceptions/${excId}/revoke`,
+    const revoked = await approver1.api.call('post', `/finance-hub/payment-guard/exceptions/${excId}/revocation`,
       { reason: 'Revoked after review of the supporting documents.' });
     expect(revoked.status).toBe(200);
     expect(revoked.body.status).toBe('revoked');

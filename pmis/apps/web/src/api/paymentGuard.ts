@@ -105,7 +105,7 @@ export const useRequestPaymentGuardException = () => {
 export const useApprovePaymentGuardException = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/finance-hub/payment-guard/exceptions/${id}/approve`, { body: { reason } }),
+    mutationFn: ({ id, reason }) => api.post(`/finance-hub/payment-guard/exceptions/${id}/approval`, { body: { reason } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['payment-guard'] }); },
   });
 };
@@ -113,7 +113,7 @@ export const useApprovePaymentGuardException = () => {
 export const useRevokePaymentGuardException = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/finance-hub/payment-guard/exceptions/${id}/revoke`, { body: { reason } }),
+    mutationFn: ({ id, reason }) => api.post(`/finance-hub/payment-guard/exceptions/${id}/revocation`, { body: { reason } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['payment-guard'] }); },
   });
 };

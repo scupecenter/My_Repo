@@ -63,12 +63,12 @@ export class FinanceHubController {
     return this.guard.requestException(body);
   }
 
-  @Post('payment-guard/exceptions/:id/approve') @HttpCode(200)
+  @Post('payment-guard/exceptions/:id/approval') @HttpCode(200)
   approvePaymentGuardException(@Param('id') id: string, @Body() body: unknown) {
     return this.guard.approveException(id, body);
   }
 
-  @Post('payment-guard/exceptions/:id/revoke') @HttpCode(200)
+  @Post('payment-guard/exceptions/:id/revocation') @HttpCode(200)
   revokePaymentGuardException(@Param('id') id: string, @Body() body: unknown) {
     return this.guard.revokeException(id, body);
   }
