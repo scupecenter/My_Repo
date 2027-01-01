@@ -389,7 +389,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
               await applyContext(t, ctx);
               await t.$queryRaw`SELECT pm_schedule_auto_failed(${s.id}::text, ${msg}::text)`;
             })
-            .catch(() => undefined);
+            .catch((err: unknown) => { console.warn('[p1] jobs.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
         }
       }
       return created;
