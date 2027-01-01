@@ -1151,21 +1151,10 @@ export class AskService extends DoorService {
       // Wiring (11986): no duplicate path. When the owning proposal/decision door is merged
       // (message_task_proposals / decision register), a confirmed convert hands the proposal to
       // it; until then the draft is returned plainly with wiring status, never silently dropped.
-      let wiring: Json = { status: 'proposal_only', door: null };
-      if (b.confirm_write) {
-        const rows = await this.db.tx.$queryRaw<{ task_door: boolean; decision_door: boolean }[]>(Prisma.sql`
-          SELECT to_regprocedure('public.message_task_proposal_create(jsonb)') IS NOT NULL AS task_door,
-                 to_regprocedure('public.decision_register_create(jsonb)') IS NOT NULL AS decision_door`);
-        const door = target === 'decision' ? rows[0]?.decision_door : rows[0]?.task_door;
-        if (door) {
-          const fn = target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create';
-          const created = await this.db.tx.$queryRaw<{ id: string }[]>(
-            Prisma.sql`SELECT public.${Prisma.raw(fn)}(${JSON.stringify(proposal)}::jsonb) AS id`);
-          wiring = { status: 'handed_to_owner_door', door: fn, id: created[0]?.id ?? null };
-        } else {
-          wiring = { status: 'owner_door_not_merged', door: target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create' };
-        }
-      }
+      // AI never executes (can_execute=false, HITL): a confirmed convert
+      // still returns the proposal for a human to create through the
+      // owning screen; no absent owner door is called.
+      const wiring: Json = { status: 'proposal_only', door: null, confirm_write: b.confirm_write === true };
       out = { action: b.action, proposal: proposal as unknown as Json, wiring };
     } else if (b.action === 'save_share') {
       const op = b.op ?? 'save';

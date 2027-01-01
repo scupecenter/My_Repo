@@ -80,10 +80,9 @@ export class ReportSettingsInsightsService {
 
   private async subscriptionCount(scheduleIds: string[]): Promise<number> {
     if (!scheduleIds.length) return 0;
-    const exists = await this.door.queryRows<{ c: string | null }[]>(Prisma.sql`SELECT to_regclass('public.report_subscriptions') AS c`);
-    if (!exists[0]?.c) return 0;
-    const r = await this.door.queryRows<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.report_subscriptions WHERE schedule_id = ANY (${scheduleIds}::uuid[]) AND paused = false`);
-    return r[0]?.n ?? 0;
+    const r = await this.door.queryRows<{ j: { count: number } }[]>(
+      Prisma.sql`SELECT report_subscription_count_json(${scheduleIds}::uuid[]) AS j`);
+    return r[0]?.j?.count ?? 0;
   }
 
   /** GET /settings/reports/where-used?key= : the live uses of one report setting, with deep links. */

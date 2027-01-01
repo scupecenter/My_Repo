@@ -109,7 +109,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.finish(id, 'ok', n, null);
       return n;
     } catch (e) {
-      const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      const meta = (e as { meta?: { message?: string; driverAdapterError?: { message?: string } } } | null)?.meta;
+      const msg = (e instanceof Error
+        ? e.message.split('\n').find((l) => l.trim()) ?? meta?.driverAdapterError?.message ?? meta?.message
+        : undefined) ?? 'failed';
       await this.finish(id, 'failed', null, msg);
       await this.alertFailure(name, msg);
       return null;
@@ -120,7 +123,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   private async alertFailure(name: string, msg: string): Promise<void> {
     if (name === 'security_alerts') return; // the alert job itself: its failure is in job_runs and the System Log; raising from it could loop
     try {
-      await this.db.client.$executeRaw(Prisma.sql`SELECT job_failed_alert(${name}::text, ${msg}::text)`);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(name));
+        await tx.$executeRaw(Prisma.sql`SELECT job_failed_alert(${name}::text, ${msg}::text)`);
+      });
     } catch (e) {
       this.log.warn(`job failure alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
