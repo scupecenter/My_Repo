@@ -308,7 +308,7 @@ export const registerHandlers = [
     const g = guard(); if (g) return g;
     const src = R().records.find((x) => x.id === params.id && x.register_key === params.key);
     if (!src) return problem(404, 'not_found', 'Record not found');
-    const b = ((await request.json().catch(() => ({}))) ?? {}) as { copies?: number; copy_files?: boolean; copy_links?: boolean; target_site_id?: string | null };
+    const b = ((await request.json().catch((err: unknown) => { console.warn('[p1] handlers.registers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) ?? {}) as { copies?: number; copy_files?: boolean; copy_links?: boolean; target_site_id?: string | null };
     const n = b.copies ?? 1;
     if (!Number.isInteger(n) || n < 1 || n > 10) return invalid([{ path: '/copies', code: 'too_many' }]);
     const items: unknown[] = [];
