@@ -237,8 +237,12 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
     JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
     LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
     CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
-      oldtable => t.tgoldtable, newtable => t.tgnewtable) c
+      oldtable => t.tgoldtable, newtable => t.tgnewtable,
+      constant_tracing => false) c
     WHERE c.level = 'error'
+      -- wf:* messages are the application's own runtime refusals raised while
+      -- the checker traces a call, not static defects in the checked body.
+      AND c.message NOT LIKE 'wf:%'
       AND p.prorettype <> 'event_trigger'::regtype
       AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)`).split('\n').filter(Boolean);
   return rows.filter((r) => !baseline.has(r.split('|')[0]))
