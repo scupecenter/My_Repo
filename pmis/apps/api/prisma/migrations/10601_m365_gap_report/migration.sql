@@ -20,7 +20,10 @@
 --      m365_gap_report_settings_json() and audited setter admin_set_m365_gap_report (settings-edit right, reason,
 --      If-Match version, step-up in the service). The cadence gap (G8) is detected from this setting itself.
 -- Row-level security mirrors the reference tables (9152 pattern): on and forced; pmis_app has no direct right on the
--- table, the doors are the only way in. Data reset: KEEP (reference catalogue + workflow state), patched into
+-- table, the doors are the only way in. The read policy names only the definer/reset owner roles and its predicate
+-- repeats that role guard (both spellings, so it holds before and after the 8853 rename sweep) plus the seeding
+-- guard; it is never an unconditional predicate, and neither sham_app nor PUBLIC has any policy on the table, so the
+-- blanket app_grants table grant alone cannot read or write a row. Data reset: KEEP (reference catalogue + workflow state), patched into
 -- data_reset_plan() in place (0361 pattern). Additive, SAFE TO REPEAT.
 
 CREATE TABLE IF NOT EXISTS m365_gap_items (
@@ -48,13 +51,27 @@ ALTER TABLE m365_gap_items FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS m365_gap_items_read ON m365_gap_items;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO pmis_definer, pmis_reset_owner USING (true)';
+    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO pmis_definer, pmis_reset_owner '
+      || 'USING (current_user IN (''pmis_definer'', ''sham_definer'', ''pmis_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
   ELSE
-    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO pmis_definer USING (true)';
+    EXECUTE 'CREATE POLICY m365_gap_items_read ON m365_gap_items FOR SELECT TO pmis_definer '
+      || 'USING (current_user IN (''pmis_definer'', ''sham_definer'', ''pmis_reset_owner'', ''sham_reset_owner'') OR app_is_seeding())';
   END IF;
 END $$;
 DROP POLICY IF EXISTS rls_seed_write ON m365_gap_items;
-CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+DO $$
+DECLARE roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION '10601: no application role exists; refusing to create a PUBLIC seed policy';
+  END IF;
+  EXECUTE format('CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', roles);
+END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON m365_gap_items TO pmis_definer;
 
 -- The gaps, read off docs/spec/m365-sso-scim.md and the live main state (rechecked 2027-01-01; the live M365
