@@ -955,15 +955,14 @@ export class IntegrationFrameworkService extends TickingJobService {
    * acknowledgement only for a valid signature on the enabled connection.
    */
   async viberWebhook(rawBody: Buffer | undefined, signature: string | undefined, body: Json): Promise<Json> {
-    let c: Json;
+    let c: Json | null;
     try {
       c = await this.connectionFor('viber', true);
     } catch (e) {
-      if (e instanceof ProblemException && e.getStatus() === 404) {
-        throw new ProblemException(401, 'unauthenticated', { detail: 'The Viber signature is not valid.' });
-      }
-      this.itsmLog.warn(`viber webhook connection read failed: ${e instanceof Error ? e.message : 'error'}`);
-      throw new ProblemException(500, 'internal_error', { detail: 'The Viber connection could not be read.' });
+      // Only an unconfigured connection (not_found) stays null and answers
+      // 401 below; every other failure (e.g. a DB read error) propagates.
+      if (!(e instanceof ProblemException) || e.code !== 'not_found') throw e;
+      c = null;
     }
     const secret = c && c.enabled === true ? this.decrypt('viber', c.secret_enc) : null;
     if (!secret || !rawBody || !verifyViberSignature(secret, signature, rawBody)) {

@@ -148,14 +148,16 @@ describe('connector templates', () => {
 });
 
 describe('viber webhook connection read failure is explicit, never swallowed', () => {
-  it('logs and answers 500 on a read failure, 401 only when unconfigured', () => {
+  it('rethrows a DB/read failure and answers 401 only on not_found', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'integrations', 'framework',
       'integration-framework.service.ts'), 'utf8');
     const at = src.indexOf('async viberWebhook');
     const body = src.slice(at, src.indexOf('async webexMeetingCreate', at));
-    expect(body).toContain('viber webhook connection read failed');
-    expect(body).toContain("new ProblemException(500, 'internal_error'");
-    expect(body).toContain('e.getStatus() === 404');
+    // not_found (unconfigured) is the only error kept as null -> 401 below;
+    // any other error, e.g. a DB failure, is rethrown and propagates.
+    expect(body).toContain("e.code !== 'not_found') throw e;");
+    expect(body).toContain('c = null;');
+    expect(body).toContain("new ProblemException(401, 'unauthenticated'");
     expect(body).not.toMatch(/connectionFor\('viber', true\)\.catch/);
   });
 });
