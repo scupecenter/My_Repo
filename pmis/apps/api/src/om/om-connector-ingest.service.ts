@@ -694,7 +694,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         await this.ingest(snmpTrapToAlarm({
           enterprise: "1.3.6.1.2.1.1", genericTrap: 2, specificTrap: 0,
           agentAddress: host, varbinds: [],
-        }, Number(s.region_id), new Date().toISOString())).catch(() => undefined);
+        }, Number(s.region_id), new Date().toISOString())).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in om-connector-ingest.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
       }
     }
   }

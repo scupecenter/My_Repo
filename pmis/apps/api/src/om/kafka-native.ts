@@ -614,7 +614,7 @@ export class KafkaNativeClient {
     } finally {
       if (memberId) {
         await coordinator.request(API.leaveGroup, 2,
-          new Writer().str(groupId).str(memberId).build(), 5000).catch(() => undefined);
+          new Writer().str(groupId).str(memberId).build(), 5000).catch((err: unknown) => { console.warn('[p1] swallowed error in kafka-native.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       }
       coordinator.close();
     }

@@ -190,7 +190,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
     unifiedScheduler.unregister('jira_sync_tick');
     if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
-    if (this.omSlaInflight) await this.omSlaInflight.catch(() => undefined);
+    if (this.omSlaInflight) await this.omSlaInflight.catch((err: unknown) => { this.log.warn(`[p1] swallowed error in jobs.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
     if (this.timer) clearTimeout(this.timer);
     if (this.inflight) await this.inflight.catch(() => undefined);
   }
