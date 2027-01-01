@@ -197,7 +197,6 @@ const configSchema = z.object({
   // Channel chat / Slack (99959): workspace identity and OAuth client data; the
   // webhook/bot/signing/client secrets live in the sealed secret envelope.
   bot_user_id: z.string().trim().min(1).max(60).optional(),
-  oauth_client_id: z.string().trim().min(1).max(200).optional(),
   oauth_redirect_uri: httpsUrl.optional(),
   oauth_scopes: z.string().trim().regex(/^[a-z0-9_:,.-]{1,500}$/i).optional(),
   // Slack threads/actions (full settings): bot replies in-thread to app mentions
@@ -1601,7 +1600,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         return pushNativeErpPayload(erpNativeConfig(s.config, provider), (s.config.base_url as string) ?? 'https://api.xero.com', authHeaders, payload, { secret: s.secret, authType: erpAuthFromConfig(s.config).type });
       }
     }
-    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+    const url = `${(s.config.base_url as string).replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
     try {
       const res = await this.pinnedFetch(url, {
         method: 'POST',
