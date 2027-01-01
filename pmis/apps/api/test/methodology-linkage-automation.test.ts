@@ -3,6 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
+import { JobsService } from '../src/jobs/jobs.service';
 
 /**
  * Methodology linkage/automation (202612302015): for each of waterfall,
@@ -242,6 +243,26 @@ describe('methodology linkage automation (202612302015)', () => {
     expect(csv.status).toBe(200);
     expect(csv.text).toContain('delivery_methodology');
   });
+
+  it('hourly notification_policy job scan survives an old in-flight agile item (202701011210)', async () => {
+    // Regression: methodology_linkage_scan reads hybrid/SLA thresholds
+    // through methodology_effective_config, whose person door raised
+    // 'not allowed' for the actor-less signed job, rolling back the
+    // whole notification_policy transaction on main (2027-01-01).
+    await db.query(
+      `INSERT INTO agile_work_items
+         (project_id, title, status, board_column, assignee_id, started_at)
+       VALUES ($1, 'Old in-flight linkage item', 'in_progress', 'in_progress',
+               $2, now() - interval '30 days')`,
+      [projects.hybrid, adminId]);
+    const before = await db.query('SELECT clock_timestamp() AS at');
+    await app.get(JobsService).runPolicyTick();
+    const failed = await db.query(
+      `SELECT name, error FROM job_runs
+        WHERE started_at >= $1 AND outcome = 'failed' ORDER BY started_at`,
+      [before.rows[0].at]);
+    expect(failed.rows).toEqual([]);
+  }, 120_000);
 
   it('FORCE RLS on every linkage table', async () => {
     const rls = await db.query(
