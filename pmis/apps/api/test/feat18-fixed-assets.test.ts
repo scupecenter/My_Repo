@@ -27,6 +27,9 @@ describe('FEAT-18 rules', () => {
     expect(sql).toContain('"mode": "erp_feed"');
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).not.toContain('USING (true)');
+    // Mixed site/project scope is AND, never coalesce either/or.
+    expect(sql).not.toContain('fa_scope_region');
+    expect(sql).toContain('fa_scope_in_regions');
   });
 });
 
@@ -119,6 +122,20 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
         `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by, updated_by)
          VALUES ('V14-FA-1', 'V14-FA-1', 'V14 BTS', 'good', 'in_service', $1, $1)
          RETURNING id`, [admin.user.id])).rows[0].id;
+      const assetMixed = (await db.query(
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by, updated_by)
+         VALUES ('V14-FA-2', 'V14-FA-2', 'V14 BTS mixed', 'good', 'in_service', $1, $1)
+         RETURNING id`, [admin.user.id])).rows[0].id;
+      const assetSame = (await db.query(
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, created_by, updated_by)
+         VALUES ('V14-FA-3', 'V14-FA-3', 'V14 BTS same', 'good', 'in_service', $1, $1)
+         RETURNING id`, [admin.user.id])).rows[0].id;
+      const proj1 = (await db.query(
+        `INSERT INTO projects (code, name_en, region_id)
+         VALUES ('V14-FA-P1', 'V14 project region 1', 1) RETURNING id`)).rows[0].id;
+      const proj2 = (await db.query(
+        `INSERT INTO projects (code, name_en, region_id)
+         VALUES ('V14-FA-P2', 'V14 project region 2', 2) RETURNING id`)).rows[0].id;
       const party = (await db.query(
         `INSERT INTO external_parties (name, type, is_active)
          VALUES ('V14 Contractor Co', 'cw_contractor', true) RETURNING id`)).rows[0].id;
@@ -136,6 +153,12 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
         trigger_kind: 'manual', site_id: site });
       const acc = (site: string) => JSON.stringify({ period_code: '2027-02',
         basis: 'accepted work', amount: 100, site_id: site });
+      const capMixed = (site: string, project: string) => JSON.stringify({
+        asset_id: asset, cost: 12000, trigger_kind: 'manual',
+        site_id: site, project_id: project });
+      const accMixed = (site: string, project: string) => JSON.stringify({
+        period_code: '2027-02', basis: 'accepted work', amount: 100,
+        site_id: site, project_id: project });
       for (const user of [ordinary.id, contractor.id]) {
         await db.query('RESET ROLE');
         await beginAs(db, user);
@@ -161,6 +184,26 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
         [cap(site2.id), 'V14 cross-region capitalise']);
       await refused('SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
         [acc(site2.id), 'V14 cross-region accrual']);
+      // Mixed scope: own site + other region's project, and the mirror
+      // image, are both refused for capitalise and accrual (AND scope).
+      await refused('SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [capMixed(site1.id, proj2), 'V14 mixed capitalise site1 project2']);
+      await refused('SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [capMixed(site2.id, proj1), 'V14 mixed capitalise site2 project1']);
+      await refused('SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+        [accMixed(site1.id, proj2), 'V14 mixed accrual site1 project2']);
+      await refused('SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+        [accMixed(site2.id, proj1), 'V14 mixed accrual site2 project1']);
+      const sameAccrual = (await db.query(
+        'SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+        [accMixed(site1.id, proj1), 'V14 same-region accrual'])).rows[0].j;
+      expect(Number(sameAccrual.amount)).toBe(100);
+      const sameCap = (await db.query(
+        'SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [JSON.stringify({ asset_id: assetSame, cost: 12000,
+          trigger_kind: 'manual', site_id: site1.id, project_id: proj1 }),
+         'V14 same-region capitalise'])).rows[0].j;
+      expect(Number(sameCap.cost)).toBe(12000);
       await refused('SELECT public.fa_depreciation_run($1, $2) AS j',
         ['2027-02', 'V14 scoped run']);
       await refused('SELECT public.fa_period_close($1, $2) AS j',
@@ -171,6 +214,41 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
       const visible = (await db.query('SELECT public.fixed_assets_json() AS j')).rows[0].j;
       expect(visible.capitalisations.map((c: { id: string }) => c.id)).toContain(own.id);
       expect(visible.runs).toEqual([]);
+      // A mixed row written by an all-regions holder is invisible to the
+      // region-1 holder (rows and KPI) and cannot be disposed/approved
+      // by them; the all-regions holder still sees it.
+      await db.query('RESET ROLE');
+      await beginAs(db, admin.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const mixedCap = (await db.query(
+        'SELECT public.fa_capitalise($1::jsonb, $2) AS j',
+        [JSON.stringify({ asset_id: assetMixed, cost: 7000, status: 'wip',
+          trigger_kind: 'manual', site_id: site1.id, project_id: proj2 }),
+         'V14 global mixed capitalise'])).rows[0].j;
+      const mixedAccrual = (await db.query(
+        'SELECT public.fin_accrual_propose($1::jsonb, $2) AS j',
+        [accMixed(site1.id, proj2), 'V14 global mixed accrual'])).rows[0].j;
+      const adminVisible = (await db.query(
+        'SELECT public.fixed_assets_json() AS j')).rows[0].j;
+      expect(adminVisible.capitalisations.map((c: { id: string }) => c.id))
+        .toContain(mixedCap.id);
+      expect(adminVisible.accruals.map((a: { id: string }) => a.id))
+        .toContain(mixedAccrual.id);
+      await db.query('RESET ROLE');
+      await beginAs(db, scoped.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const scopedVisible = (await db.query(
+        'SELECT public.fixed_assets_json() AS j')).rows[0].j;
+      expect(scopedVisible.capitalisations.map((c: { id: string }) => c.id))
+        .not.toContain(mixedCap.id);
+      expect(scopedVisible.accruals.map((a: { id: string }) => a.id))
+        .not.toContain(mixedAccrual.id);
+      expect(Number(adminVisible.kpi.wip_total)
+        - Number(scopedVisible.kpi.wip_total)).toBeGreaterThanOrEqual(7000);
+      await refused('SELECT public.fa_dispose($1, $2, $3) AS j',
+        [mixedCap.id, 100, 'V14 mixed dispose']);
+      await refused('SELECT public.fin_accrual_transition($1, $2, $3) AS j',
+        [mixedAccrual.id, 'approve', 'V14 mixed accrual approve']);
       await db.query('RESET ROLE');
       await beginAs(db, null, { via: 'job', jobName: 'fa_depreciation' });
       await db.query('SET LOCAL ROLE sham_app');

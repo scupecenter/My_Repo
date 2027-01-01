@@ -8,7 +8,8 @@
 SELECT set_config('app.region_ids','*',true);
 
 -- V14-02 authorization: every fa_/fin_ door requires the finance permission.
--- Site/project-bound rows require it in that site/project region
+-- Site/project-bound rows require it in BOTH the site region and the
+-- project region when both are named, never either/or
 -- (wf_actor_regions: NULL = all regions, empty = none); global books,
 -- classes, runs and period close require it in all regions. An external
 -- (contractor/supplier) identity never holds it, even if a profile was
@@ -53,23 +54,39 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
      AND nullif(public.app_ctx_get('job_name'), '') = 'fa_depreciation'
 $$;
 
-CREATE OR REPLACE FUNCTION public.fa_scope_region(p_site uuid, p_project uuid)
+CREATE OR REPLACE FUNCTION public.fa_site_region(p_site uuid)
 RETURNS int LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(
-    (SELECT region_id FROM public.sites WHERE id = p_site),
-    (SELECT region_id FROM public.projects WHERE id = p_project))
+  SELECT region_id FROM public.sites WHERE id = p_site
+$$;
+
+CREATE OR REPLACE FUNCTION public.fa_project_region(p_project uuid)
+RETURNS int LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+  SELECT region_id FROM public.projects WHERE id = p_project
+$$;
+
+-- AND scope: every named scope must lie in p_regs (NULL = all regions).
+-- A row naming neither site nor project is global, so only an
+-- all-regions holder passes; a named scope with a NULL region is in no
+-- region, so a scoped holder never passes on it.
+CREATE OR REPLACE FUNCTION public.fa_scope_in_regions(
+  p_site uuid, p_project uuid, p_regs int[]) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(p_regs IS NULL
+      OR ((p_site IS NOT NULL OR p_project IS NOT NULL)
+          AND (p_site IS NULL
+               OR public.fa_site_region(p_site) = ANY (p_regs))
+          AND (p_project IS NULL
+               OR public.fa_project_region(p_project) = ANY (p_regs))), false)
 $$;
 
 CREATE OR REPLACE FUNCTION public.fa_row_visible(p_site uuid, p_project uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-DECLARE v_region int := public.fa_scope_region(p_site, p_project);
-  v_regs int[] := public.fa_any_regions();
 BEGIN
   IF public.fa_is_job() THEN RETURN true; END IF;
-  IF v_regs IS NULL THEN RETURN true; END IF;
-  RETURN v_region IS NOT NULL AND v_region = ANY (v_regs);
+  RETURN public.fa_scope_in_regions(p_site, p_project, public.fa_any_regions());
 END $$;
 
 CREATE OR REPLACE FUNCTION public.fa_global_visible() RETURNS boolean
@@ -82,25 +99,30 @@ $$;
 CREATE OR REPLACE FUNCTION public.fa_require(
   p_action text, p_site uuid, p_project uuid) RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE v_region int; v_regs int[];
+DECLARE v_regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN
     RAISE EXCEPTION 'an authenticated actor or a registered job is required'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
-  v_region := public.fa_scope_region(p_site, p_project);
-  IF (p_site IS NOT NULL OR p_project IS NOT NULL) AND v_region IS NULL THEN
+  IF p_site IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.sites WHERE id = p_site) THEN
+    RAISE EXCEPTION 'site/project not found or not in your finance scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_project IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_project) THEN
     RAISE EXCEPTION 'site/project not found or not in your finance scope'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   v_regs := public.fa_actor_regions(p_action);
-  IF v_region IS NULL THEN
+  IF p_site IS NULL AND p_project IS NULL THEN
     IF v_regs IS NOT NULL THEN
       RAISE EXCEPTION 'finance % permission in all regions is required for a global row', p_action
         USING ERRCODE = 'insufficient_privilege';
     END IF;
-  ELSIF v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs)) THEN
-    RAISE EXCEPTION 'finance % permission in the site/project region is required', p_action
+  ELSIF NOT public.fa_scope_in_regions(p_site, p_project, v_regs) THEN
+    RAISE EXCEPTION 'finance % permission in both the site and project regions is required', p_action
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 END $$;
@@ -669,9 +691,7 @@ BEGIN
     'capitalisations', coalesce((SELECT jsonb_agg(to_jsonb(c)
         || jsonb_build_object('net_book_value', c.cost - c.accumulated_depreciation)
         ORDER BY c.capitalised_on) FROM public.fa_capitalisations c
-      WHERE v_regs IS NULL
-         OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
-             AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs))),
+      WHERE public.fa_scope_in_regions(c.site_id, c.project_id, v_regs)),
       '[]'::jsonb),
     'runs', CASE WHEN v_regs IS NULL THEN coalesce((
         SELECT jsonb_agg(to_jsonb(r) ORDER BY r.period_code DESC)
@@ -679,29 +699,21 @@ BEGIN
       ELSE '[]'::jsonb END,
     'accruals', coalesce((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.period_code DESC)
       FROM public.fin_accruals a
-      WHERE v_regs IS NULL
-         OR (public.fa_scope_region(a.site_id, a.project_id) IS NOT NULL
-             AND public.fa_scope_region(a.site_id, a.project_id) = ANY (v_regs))),
+      WHERE public.fa_scope_in_regions(a.site_id, a.project_id, v_regs)),
       '[]'::jsonb),
     'periods', coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.code DESC)
       FROM public.fa_periods p), '[]'::jsonb),
     'kpi', jsonb_build_object(
       'wip_total', (SELECT coalesce(sum(cost),0) FROM public.fa_capitalisations c
         WHERE c.status = 'wip'
-          AND (v_regs IS NULL
-               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
-                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs)))),
+          AND public.fa_scope_in_regions(c.site_id, c.project_id, v_regs)),
       'wip_ageing_over_alert', (SELECT count(*) FROM public.fa_capitalisations c
         WHERE c.status = 'wip' AND c.capitalised_on < current_date
           - coalesce((v_cfg ->> 'wip_ageing_alert_days')::int, 180)
-          AND (v_regs IS NULL
-               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
-                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs)))),
+          AND public.fa_scope_in_regions(c.site_id, c.project_id, v_regs)),
       'net_book_value', (SELECT coalesce(sum(cost - accumulated_depreciation),0)
         FROM public.fa_capitalisations c WHERE c.status = 'capitalised'
-          AND (v_regs IS NULL
-               OR (public.fa_scope_region(c.site_id, c.project_id) IS NOT NULL
-                   AND public.fa_scope_region(c.site_id, c.project_id) = ANY (v_regs))))));
+          AND public.fa_scope_in_regions(c.site_id, c.project_id, v_regs))));
 END $$;
 
 DO $$ BEGIN
@@ -727,7 +739,9 @@ BEGIN
   -- directly by the app role.
   FOREACH f IN ARRAY ARRAY['setting_finance_fixed_assets()','fa_require_open_period(text)',
       'fa_actor_regions(text)','fa_any_regions()','fa_is_job()',
-      'fa_scope_region(uuid,uuid)','fa_row_visible(uuid,uuid)','fa_global_visible()',
+      'fa_site_region(uuid)','fa_project_region(uuid)',
+      'fa_scope_in_regions(uuid,uuid,int[])','fa_row_visible(uuid,uuid)',
+      'fa_global_visible()',
       'fa_require(text,uuid,uuid)','fa_require_global(text,boolean)',
       'fa_require_any_global()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
