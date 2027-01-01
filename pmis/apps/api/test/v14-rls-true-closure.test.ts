@@ -161,3 +161,77 @@ describe('V14-01 admin routes under sham_app-backed sessions', () => {
     expect(write.status).toBe(403);
   });
 });
+
+describe('outbound_deliveries signed-read closure (migration 202701011750)', () => {
+  const mig = readFileSync(join(root,
+    'apps/api/prisma/migrations/202701011750_outbound_deliveries_rls/migration.sql'), 'utf8');
+  const migMirror = readFileSync(join(root,
+    'db/sql/202701011750_outbound_deliveries_rls.sql'), 'utf8');
+
+  it('migration and mirror are byte-identical, forced, and carry no true predicate', () => {
+    expect(migMirror).toBe(mig);
+    expect(mig).toContain('ENABLE ROW LEVEL SECURITY');
+    expect(mig).toContain('FORCE ROW LEVEL SECURITY');
+    expect(mig).toContain('outbound_deliveries_signed_read');
+    expect(mig).toContain('app_ctx_user() IS NOT NULL');
+    expect(mig).toContain('app_is_system_job()');
+    expect(mig).not.toContain('USING (true)');
+    expect(mig).not.toContain('WITH CHECK (true)');
+  });
+
+  it('no actor reads no delivery; signed job and actor read it; direct write is refused', async () => {
+    const fixture = (await db.query(
+      `INSERT INTO outbound_deliveries (event, notification_id, payload, status, channel, recipient_id)
+       VALUES ('v14_rls_probe', gen_random_uuid(), '{}'::jsonb, 'dead', 'whatsapp', gen_random_uuid())
+       RETURNING id`,
+    )).rows[0].id as string;
+    try {
+      const state = (await db.query(
+        `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relname = 'outbound_deliveries'`,
+      )).rows[0];
+      expect(state).toEqual({ rls: true, forced: true });
+      const grants = (await db.query(
+        `SELECT privilege_type FROM information_schema.role_table_grants
+          WHERE table_schema = 'public' AND table_name = 'outbound_deliveries'
+            AND grantee = 'sham_app' ORDER BY 1`,
+      )).rows.map((r: { privilege_type: string }) => r.privilege_type);
+      expect(grants).toEqual(['SELECT']);
+
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null);
+        await db.query('SET LOCAL ROLE sham_app');
+        const anon = Number((await db.query(
+          'SELECT count(*)::int AS n FROM public.outbound_deliveries WHERE id = $1', [fixture],
+        )).rows[0].n);
+        expect(anon).toBe(0);
+
+        // The signed job context the self-healing dead-letter count runs
+        // under still reads the row.
+        await beginAs(db, null, { via: 'job', jobName: 'connector_self_healing' });
+        const job = Number((await db.query(
+          'SELECT count(*)::int AS n FROM public.outbound_deliveries WHERE id = $1', [fixture],
+        )).rows[0].n);
+        expect(job).toBe(1);
+
+        await beginAs(db, admin.user.id);
+        const actor = Number((await db.query(
+          'SELECT count(*)::int AS n FROM public.outbound_deliveries WHERE id = $1', [fixture],
+        )).rows[0].n);
+        expect(actor).toBe(1);
+
+        // No direct write grant and no write policy: refused, SQLSTATE 42501.
+        await expect(db.query(
+          `INSERT INTO public.outbound_deliveries (event, notification_id, payload, channel, recipient_id)
+           VALUES ('v14_rls_probe', gen_random_uuid(), '{}'::jsonb, 'whatsapp', gen_random_uuid())`,
+        )).rejects.toMatchObject({ code: '42501' });
+        // The refused insert aborts the transaction; the ROLLBACK below
+        // also drops the SET LOCAL ROLE.
+      } finally { await db.query('ROLLBACK'); }
+    } finally {
+      await db.query('DELETE FROM outbound_deliveries WHERE id = $1', [fixture]);
+    }
+  });
+});
