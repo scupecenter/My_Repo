@@ -39,7 +39,7 @@ export const agileHandlers = [
   http.put(`${B}/settings/agile`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Record<string, unknown>;
     const n = (k: string, lo: number, hi: number) => typeof b[k] === 'number' && Number.isInteger(b[k]) && (b[k] as number) >= lo && (b[k] as number) <= hi;
     if (typeof b.enabled !== 'boolean') return fields('/enabled');
     if (typeof b.allow_scope_change_after_start !== 'boolean') return fields('/allow_scope_change_after_start');
@@ -65,7 +65,7 @@ export const agileHandlers = [
   }),
   http.post(`${B}/agile/sprints`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { name?: string; goal?: string; region_id?: number; starts_on?: string; ends_on?: string; capacity_points?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { name?: string; goal?: string; region_id?: number; starts_on?: string; ends_on?: string; capacity_points?: number; reason?: string };
     if (!agileCfg.enabled) return problem(422, 'validation_failed', 'Sprints are switched off in Settings.');
     if (!b.name?.trim() || b.name.length > 120) return fields('/name');
     if (!b.region_id || !b.starts_on || !b.ends_on) return fields('/starts_on');
@@ -85,7 +85,7 @@ export const agileHandlers = [
   http.patch(`${B}/agile/sprints/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const s = find(params.id as string); if (!s) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as Partial<Sprint> & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Partial<Sprint> & { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields('/reason');
     Object.assign(s, { ...(b.name ? { name: b.name } : {}), ...(b.goal !== undefined ? { goal: b.goal } : {}), ...(b.starts_on ? { starts_on: b.starts_on } : {}), ...(b.ends_on ? { ends_on: b.ends_on } : {}), ...(b.capacity_points !== undefined ? { capacity_points: b.capacity_points } : {}), version: s.version + 1 });
     return HttpResponse.json(sprintJson(s));
@@ -93,7 +93,7 @@ export const agileHandlers = [
   http.post(`${B}/agile/sprints/:id/transition`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const s = find(params.id as string); if (!s) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { to?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { to?: string; reason?: string };
     if ((b.reason ?? '').trim().length < 3 || !['active', 'completed', 'cancelled'].includes(b.to ?? '')) return fields('/to');
     const ok = (s.status === 'planned' && ['active', 'cancelled'].includes(b.to!)) || (s.status === 'active' && ['completed', 'cancelled'].includes(b.to!));
     if (!ok) return problem(409, 'invalid_transition', 'That sprint move is not allowed.');
@@ -115,7 +115,7 @@ export const agileHandlers = [
   http.post(`${B}/agile/sprints/:id/items`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const s = find(params.id as string); if (!s) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { task_id?: string; points?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { task_id?: string; points?: number; reason?: string };
     if ((b.reason ?? '').trim().length < 3 || !b.task_id || !(b.points && b.points >= 1 && b.points <= 100)) return fields('/points');
     if (!['planned', 'active'].includes(s.status)) return problem(409, 'invalid_transition', 'Items join a planned or active sprint only.');
     if (s.status === 'active' && !agileCfg.allow_scope_change_after_start) return problem(409, 'invalid_transition', 'Scope changes after the start are switched off in Settings.');
@@ -130,7 +130,7 @@ export const agileHandlers = [
   http.patch(`${B}/agile/sprint-items/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const i = items.find((x) => x.id === params.id && !x.removed); if (!i) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { status?: Status; points?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { status?: Status; points?: number; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields('/reason');
     if (b.status === undefined && b.points === undefined) return fields('/status');
     if (b.status !== undefined && !['todo', 'in_progress', 'in_review', 'blocked', 'done'].includes(b.status)) return fields('/status');
@@ -144,7 +144,7 @@ export const agileHandlers = [
   http.delete(`${B}/agile/sprint-items/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const i = items.find((x) => x.id === params.id && !x.removed); if (!i) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.agile.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields('/reason');
     const s = find(i.sprint_id);
     if (s?.status === 'active' && !agileCfg.allow_scope_change_after_start) return problem(409, 'invalid_transition', 'Scope changes after the start are switched off in Settings.');
