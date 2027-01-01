@@ -3,6 +3,8 @@
  * Fourteen dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
  * The effective set comes from the server (GET /me user.appearance: own choices, else the organization defaults); the last seen set is cached
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
+ * `record_open` (202701011605, K-1) is not a look: it carries no token and paints no attribute; it rides the same profile because it is the same
+ * personal choice with the same organization default (Settings > Identity), for where a register record opens.
  */
 import { currentMotion } from './motion';
 
@@ -17,7 +19,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '0', settings_default_page: 'start', settings_show_goals: 'on', settings_show_changed_by_others: 'on', settings_show_changed_dots: 'on', settings_show_defaults: 'on', settings_search_shortcut: 'on',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '0', settings_default_page: 'start', settings_show_goals: 'on', settings_show_changed_by_others: 'on', settings_show_changed_dots: 'on', settings_show_defaults: 'on', settings_search_shortcut: 'on', record_open: 'drawer',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -57,6 +59,7 @@ export function paint(prefs: Appearance): void {
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
     if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
+    if (k === 'record_open') continue; // not a look: read by lib/openRecordPref, paints no attribute
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {

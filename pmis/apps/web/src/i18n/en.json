@@ -1237,7 +1237,8 @@
       "more_menu": "More menu",
       "settings_mode": "Settings mode",
       "show_confirmations": "Confirmation dialogs",
-      "confirm_countdown": "Confirmation countdown"
+      "confirm_countdown": "Confirmation countdown",
+      "record_open": "Record opening"
     },
     "opt": {
       "density": {
@@ -1316,6 +1317,11 @@
         "15": "15 seconds",
         "30": "30 seconds",
         "standard": "5 seconds"
+      },
+      "record_open": {
+        "drawer": "Side drawer",
+        "page": "Full page",
+        "standard": "Side drawer"
       }
     }
   },
@@ -13505,7 +13511,9 @@
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",
     "drawer": "Side drawer (default)",
     "page": "Full page",
-    "back": "Back to {{name}}"
+    "back": "Back to {{name}}",
+    "open_page": "Open as full page",
+    "open_drawer": "Open in side panel"
   },
   "oplimits": {
     "title": "Operational limits",
