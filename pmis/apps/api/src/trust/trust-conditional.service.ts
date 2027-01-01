@@ -229,7 +229,12 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
    */
   private async publicSetting(key: string): Promise<unknown> {
     return this.db.jobDoorJ<unknown>('ext_verify',
-      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = ${key}) AS j`).catch(() => undefined);
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = ${key}) AS j`).catch((e: unknown) => {
+        // Visible failure, no secret material: key name and first error line
+        // only (this file carries no Logger/console by the trust test).
+        process.stderr.write(`public setting read failed for ${key}: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}\n`);
+        return undefined;
+      });
   }
 
   async status() {
