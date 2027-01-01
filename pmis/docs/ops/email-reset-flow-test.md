@@ -27,7 +27,7 @@ Exit codes: 0 pass, 1 a step failed, 2 bad environment or unreachable, 3 rate-li
 
 1. The account signs in with its current password.
 2. `POST /api/v1/auth/local/password-reset/request` answers 202.
-3. The reset mail arrives in the mailbox over real SMTP; it is found by its `X-Sham-Kind: identity.password_reset` header (not the subject, so a rewording cannot blind the test) and the token link is read out of the mail itself.
+3. The reset mail arrives in the mailbox over real SMTP; it is found by its `X-Workspace-Kind: identity.password_reset` header (not the subject, so a rewording cannot blind the test) and the token link is read out of the mail itself.
 4. `POST /api/v1/auth/local/password-reset/confirm` with that token answers 204.
 5. Old-password invalidation: the previous password is now 401 at sign-in, the new one signs in.
 6. Replay: the same token a second time answers 422 `invalid_code`.

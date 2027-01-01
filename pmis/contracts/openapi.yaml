@@ -23357,7 +23357,7 @@ paths:
       tags: [settings]
       operationId: getSystemFooter
       summary: Standard system footer settings
-      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit only. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
+      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit only. The system identifier and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
       x-db-path: system_footer_state
       responses:
         '200':
@@ -23372,7 +23372,7 @@ paths:
       tags: [settings]
       operationId: setSystemFooter
       summary: Change the standard system footer (reason, step-up, If-Match, audited)
-      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Identifier and year fields are refused; Sham and the current year cannot be changed.'
+      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Identifier and year fields are refused; the system identifier and the current year cannot be changed.'
       x-db-path: admin_set_system_footer
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -23399,7 +23399,7 @@ paths:
       tags: [settings]
       operationId: getPublicSystemFooter
       summary: Public standard system footer (no session)
-      description: '0.15.12230. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
+      description: '0.15.12230. Rate limited per address. Fixed system identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
       x-db-path: system_footer_public
       security: []
       responses:

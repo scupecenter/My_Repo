@@ -36,7 +36,7 @@
  * Decisions (recorded for the pull request):
  *   - Standalone zero-dependency script (node:tls + global fetch), same family as tools/check-rls.mjs: it runs from
  *     any machine that can reach the stack and the mailbox, not inside the API process.
- *   - The mail is found by the X-Sham-Kind header (identity.password_reset), not by the subject line, so a subject
+ *   - The mail is found by the X-Workspace-Kind header (identity.password_reset), not by the subject line, so a subject
  *     rewording or a brand rename cannot silently blind the test.
  *   - A baseline UID is taken before the request, so an old reset mail already in the box is never mistaken for the
  *     new one.
@@ -203,7 +203,7 @@ class Imap {
 
   /** UIDs of every reset mail in the box, ascending. */
   async resetUids() {
-    const r = await this.cmd(`UID SEARCH HEADER X-Sham-Kind "${RESET_KIND}"`, 'SEARCH');
+    const r = await this.cmd(`UID SEARCH HEADER X-Workspace-Kind "${RESET_KIND}"`, 'SEARCH');
     const m = /^\* SEARCH((?: \d+)*)/m.exec(r);
     return (m?.[1] ?? '').trim().split(' ').filter(Boolean).map(Number).sort((a, b) => a - b);
   }
@@ -311,7 +311,7 @@ async function main() {
   let token;
   try {
     token = await awaitResetToken(base);
-    step(true, 'the reset mail arrived over real SMTP (IMAP read, X-Sham-Kind matched, link extracted)');
+    step(true, 'the reset mail arrived over real SMTP (IMAP read, X-Workspace-Kind matched, link extracted)');
   } catch (e) {
     step(false, 'the reset mail arrived over real SMTP', e.message);
     process.exit(1);
