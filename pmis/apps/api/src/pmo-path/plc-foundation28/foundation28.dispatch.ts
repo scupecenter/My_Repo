@@ -6,7 +6,9 @@ import {
   assertPlcStageAction, assertPlcStageDefinition, assertPlcStageFlexibility,
   assertPlcStageTransition, assertPlcTemplateComplete, assertPlcTemplatePreview,
   assertPlcTemplateTransition, assessPlcTransitionReadiness,
-  buildPlcTemplateVersion, conditionalPassFollowUps, planPlcVersionMigration,
+  assessPlcFieldRequirement, buildPlcGapList, buildPlcTemplateVersion,
+  conditionalPassFollowUps, planPlcVersionMigration, plcEvidenceSatisfies,
+  plcFieldVisibleOnSurface,
   plcTemplateSelectableForNewProject,
   type PlcGateOption, type PlcStageState, type PlcTemplateState,
 } from '../plc-foundation-rules';
@@ -135,7 +137,14 @@ export const PLC28_OPS: Plc28Op[] = [
     F('fields', 'Fields (comma separated)', 'الحقول'),
     F('toleranceLimits', 'Tolerance limits key=value (comma separated)', 'حدود السماح'),
     F('indicators', 'Indicators (comma separated)', 'المؤشرات'),
-    F('responsibilities', 'Responsibilities (comma separated)', 'المسؤوليات')] },
+    F('responsibilities', 'Responsibilities (comma separated)', 'المسؤوليات'),
+    F('fieldRequirement', 'Field requirement (optional)', 'إلزام الحقل', 'select', ['always', 'optional', 'conditional']),
+    F('fieldConditionMet', 'Field condition met', 'تحقق الشرط', 'select', BOOL),
+    F('fieldValuePresent', 'Field value present', 'القيمة حاضرة', 'select', BOOL),
+    F('fieldReasonShown', 'Requirement reason shown', 'سبب الإلزام ظاهر', 'select', BOOL),
+    F('fieldSensitivity', 'Field sensitivity (optional)', 'حساسية الحقل', 'select', ['public', 'internal', 'confidential', 'restricted']),
+    F('fieldSurface', 'Field surface', 'سطح العرض', 'select', ['ui', 'search', 'export', 'notification', 'ai', 'external']),
+    F('fieldActorPermitted', 'Actor permitted for sensitive field', 'مصرح للفاعل', 'select', BOOL)] },
   { op: 'stage-transition', item: 'PLC-018', write: true, fields: [
     F('from', 'From state', 'من حالة', 'select', ['not_started', 'ready', 'in_progress', 'awaiting_gate', 'returned', 'completed', 'waived', 'cancelled_by_decision']),
     F('to', 'To state', 'إلى حالة', 'select', ['not_started', 'ready', 'in_progress', 'awaiting_gate', 'returned', 'completed', 'waived', 'cancelled_by_decision']),
@@ -173,9 +182,16 @@ export const PLC28_OPS: Plc28Op[] = [
     F('risks', 'Risks (comma separated)', 'المخاطر'),
     F('feasibilityReview', 'Feasibility review reference', 'مراجعة الجدوى'),
     F('materialChangeAfter', 'Material change after freeze', 'تعديل جوهري بعد التجميد', 'select', BOOL),
-    F('newEvidenceImpact', 'New impacting evidence', 'دليل جديد مؤثر', 'select', BOOL)] },
+    F('newEvidenceImpact', 'New impacting evidence', 'دليل جديد مؤثر', 'select', BOOL),
+    F('evidenceKind', 'Evidence kind (optional)', 'نوع الدليل', 'select', ['document', 'photo', 'measurement', 'minutes', 'signature', 'record_link', 'attestation']),
+    F('evidenceOwnerId', 'Evidence owner id', 'مالك الدليل'),
+    F('evidenceDatedAt', 'Evidence date (ISO)', 'تاريخ الدليل'),
+    F('evidenceVerified', 'Evidence verified', 'الدليل متحقق', 'select', BOOL),
+    F('evidenceExpiresAt', 'Evidence expiry (ISO, optional)', 'انتهاء الدليل'),
+    F('evidenceSuperseded', 'Evidence superseded', 'الدليل مستبدل', 'select', BOOL)] },
   { op: 'transition-readiness', item: 'PLC-024', write: true, fields: [
     F('missingEvidence', 'Missing evidence (comma separated)', 'أدلة ناقصة'),
+    F('gaps', 'Gaps kind|label|/link|ownerId (one per line, optional)', 'الفجوات', 'textarea'),
     F('forecastBreach', 'Forecast tolerance breach', 'تجاوز سماح متوقع', 'select', BOOL),
     F('silenceAsApproval', 'Silence/timeout claimed as approval', 'الصمت كموافقة', 'select', BOOL)] },
   { op: 'temporary-exception', item: 'PLC-025', write: true, fields: [
@@ -407,7 +423,23 @@ export function plc28Decide(kind: string, body: Body, settings: Record<string, u
         fields: csv(str(body, 'fields')), toleranceLimits: limits(str(body, 'toleranceLimits')),
         indicators: csv(str(body, 'indicators')), responsibilities: csv(str(body, 'responsibilities')),
       });
-      return { decision: 'stage-defined', ...s };
+      const fieldRequirement = opt(body, 'fieldRequirement')
+        ? assessPlcFieldRequirement({
+            requirement: opt(body, 'fieldRequirement') as 'always' | 'optional' | 'conditional',
+            conditionMet: bool(body, 'fieldConditionMet'),
+            valuePresent: bool(body, 'fieldValuePresent'),
+            reasonShown: bool(body, 'fieldReasonShown'),
+            serverValidated: true, uiValidated: true,
+            consistent: { dates: true, budgets: true, stages: true, dependencies: true } })
+        : null;
+      const fieldVisibility = opt(body, 'fieldSensitivity')
+        ? plcFieldVisibleOnSurface({
+            sensitivity: opt(body, 'fieldSensitivity') as 'public' | 'internal' | 'confidential' | 'restricted',
+            surface: (opt(body, 'fieldSurface') || 'ui') as 'ui' | 'search' | 'export' | 'notification' | 'ai' | 'external',
+            actorPermitted: bool(body, 'fieldActorPermitted') })
+        : null;
+      return { decision: 'stage-defined', ...s,
+        field_requirement: fieldRequirement, field_visibility: fieldVisibility };
     }
     case 'stage-transition': {
       const from = str(body, 'from') as PlcStageState; const to = str(body, 'to') as PlcStageState;
@@ -474,8 +506,20 @@ export function plc28Decide(kind: string, body: Body, settings: Record<string, u
         indicators: csv(str(body, 'indicators')), deviations: csv(opt(body, 'deviations')),
         risks: csv(opt(body, 'risks')), feasibilityReview: str(body, 'feasibilityReview') };
       const reReview = bool(body, 'materialChangeAfter') || bool(body, 'newEvidenceImpact');
+      const evidenceSatisfies = opt(body, 'evidenceKind')
+        ? plcEvidenceSatisfies({
+            kind: opt(body, 'evidenceKind') as never,
+            ownerId: str(body, 'evidenceOwnerId'),
+            datedAt: str(body, 'evidenceDatedAt'),
+            version: Math.max(1, Number(evidence[0]?.version) || 1),
+            verified: bool(body, 'evidenceVerified'),
+            expiresAt: opt(body, 'evidenceExpiresAt') || null,
+            superseded: bool(body, 'evidenceSuperseded') },
+          new Date().toISOString())
+        : null;
       return { decision: reReview ? 'decision-pack-re-review-required' : 'decision-pack-frozen', ...pack,
-        fingerprint: plcFingerprint(pack), reReviewRequired: reReview };
+        fingerprint: plcFingerprint(pack), reReviewRequired: reReview,
+        evidence_satisfies: evidenceSatisfies };
     }
     case 'transition-readiness': {
       const r = assessPlcTransitionReadiness({
@@ -483,7 +527,13 @@ export function plc28Decide(kind: string, body: Body, settings: Record<string, u
         forecastToleranceBreach: bool(body, 'forecastBreach'),
         silenceOrTimeoutClaimedAsApproval: bool(body, 'silenceAsApproval'),
       });
+      const gapList = opt(body, 'gaps')
+        ? buildPlcGapList(rows(opt(body, 'gaps')).map((g) => ({
+            kind: (g[0] || 'evidence') as never, label: g[1] ?? '',
+            directLink: g[2] ?? '', closureOwnerId: g[3] ?? '' })))
+        : [];
       return { decision: r.allowed ? 'transition-allowed' : 'transition-stopped-escalated', ...r,
+        gap_list: gapList,
         silenceIsApproval: false, timeoutIsApproval: false };
     }
     case 'temporary-exception': {

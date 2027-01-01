@@ -289,6 +289,12 @@ export const plcProjectCopyPreviewSchema = z.object({
     kind: z.enum(["task", "milestone"]),
     milestone_kind: z.enum(["operational_go_live", "technical_acceptance", "other"]).optional(),
   }).strict().optional(),
+  // Optional activation facts judged against this same copy preview;
+  // approval is not activation and nothing here activates the project.
+  activation: z.object({
+    owner_assigned: z.boolean(), wbs_linked: z.boolean(),
+    gate_decision_recorded: z.boolean(),
+  }).strict().optional(),
 }).strict();
 
 /** Approval of the PLC project copy (migration 12416): the preview body plus the approval reason. The Site Hub definition is never in the body: the server reads the live ui.features site_hub names, pins them into the copy and stores the pin; the approver is the signed-in actor, never a body field. */

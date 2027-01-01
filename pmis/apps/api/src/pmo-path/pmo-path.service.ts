@@ -32,7 +32,7 @@ import {
   settlementSettleSchema,
   tickEnableSchema,
 } from "./pmo-path.schema";
-import { assertPlcDecisionAllowed, validatePlcAssignment } from "./plc-core";
+import { assertPlcDecisionAllowed, plcActivationReadiness, plcVisibleInSwitcher, validatePlcAssignment } from "./plc-core";
 import {
   plcProjectCopyPreview,
   plcTemplateCatalogue,
@@ -565,7 +565,14 @@ export class PmoPathService extends PmoJsonDoorService {
               milestoneKind: b.assignment.milestone_kind },
             wbsPackageProjectId: b.assignment.wbs_package_project_id })
         : null;
-      return { ...preview, assignment };
+      return { ...preview, assignment,
+        activation_readiness: plcActivationReadiness({
+          copy: preview.copy as never,
+          ownerAssigned: b.activation?.owner_assigned ?? false,
+          wbsLinked: b.activation?.wbs_linked ?? !!assignment,
+          gateDecisionRecorded: b.activation?.gate_decision_recorded ?? false }),
+        visible_in_switcher: plcVisibleInSwitcher(
+          (preview.copy as { state: never }).state) };
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       throw problems.validation([

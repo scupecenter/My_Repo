@@ -16,10 +16,13 @@ import {
   applyDefinition, applyParameters, askDraftContextFilters, askVisibility, assertCited,
   citationsForRun, csvCell, customDefinitionSchema, dataChangeDecisionAllowed, dataChangeNeedsMakerChecker,
   dataChangeProblem, diffDefinitions, drillRows, exportAppendix, mobileMini, narrativeFromRun, nextCronRun,
-  officialReportRows, plcOfflineProblems, plcReportVersionProblems, plcWebhookPayload,
-  qcRun, queryPlan, resultDiff,
+  PLC_SURFACES, correctionRoute, officialReportRows, permissionMatrix,
+  plcOfflineProblems, plcReportVersionProblems, plcSurfaceVisible, plcWebhookPayload,
+  qcRun, quarantineQueue, queryPlan, resultDiff,
   type CustomDefinition, type CustomSettings, type ReportPermission,
 } from './report-custom.rules';
+import { dueObligationAlerts } from './contract-field-ai.rules';
+import { coverageResult, photoQcSignals } from './report-ai-evidence.rules';
 const settingsBody = z.object({
   custom_enabled: z.boolean(), ask_visible: z.boolean(), ask_contextual: z.boolean(),
   ask_position: z.enum(['auto', 'header', 'navigation']).default('auto'),
@@ -62,6 +65,28 @@ const previewBody = z.object({ definition: customDefinitionSchema,
   }).strict().optional(),
   webhook: z.object({ event: z.enum(PLC_EVENTS), project_id: z.string().uuid(),
     plc_version_id: z.string().uuid() }).strict().optional(),
+  // Evidence preview inputs on this same preview door: evaluated, never stored.
+  obligations: z.array(z.object({
+    key: z.string().min(1).max(120),
+    kind: z.enum(['expiry', 'renewal', 'guarantee', 'payment']),
+    due: z.string().datetime(), extraction_approved_by: z.string().max(200).optional(),
+    citation_page: z.number().int().min(0),
+  }).strict()).max(500).optional(),
+  obligation_within_days: z.number().int().min(0).max(3650).optional(),
+  photo_visit: z.object({
+    photo: z.object({ id: z.string().min(1).max(120), content_hash: z.string().min(1).max(200),
+      lat: z.number().nullable(), lng: z.number().nullable(),
+      taken_at: z.string().datetime().nullable(), quality_score: z.number().nullable() }).strict(),
+    visit: z.object({ lat: z.number(), lng: z.number(),
+      starts_at: z.string().datetime(), ends_at: z.string().datetime(),
+      known_hashes: z.array(z.string().max(200)).max(500) }).strict(),
+  }).strict().optional(),
+  coverage: z.object({
+    cells: z.array(z.object({ id: z.string().min(1).max(120), covered: z.boolean() }).strict()).max(5000),
+    source: z.string().max(500), as_of: z.string().datetime(),
+    assumptions: z.array(z.string().max(500)).max(50),
+    uncertainty_pct: z.number().nullable().optional(),
+  }).strict().optional(),
 }).strict();
 const askDraftBody = z.object({
   question: z.string().trim().min(2).max(2000),
@@ -139,7 +164,8 @@ export class ReportCustomService {
   async askPresence(auth: AuthContext, surface = 'report_center', formFactor?: string) {
     const cfg = await this.settings(); const grants = await this.grants(auth);
     const regions = await this.access.regions('reports', 'view');
-    return { ...askVisibility({ cfg, grants, regions, surface, formFactor }), surface, permissions: grants };
+    return { ...askVisibility({ cfg, grants, regions, surface, formFactor }), surface,
+      permissions: grants, permission_matrix: permissionMatrix() };
   }
   async preview(auth: AuthContext, raw: unknown) {
     await this.require(auth, 'read');
@@ -266,6 +292,18 @@ export class ReportCustomService {
       plc_webhook_payload: b.webhook
         ? plcWebhookPayload(b.webhook.event, { project_id: b.webhook.project_id,
             plc_version_id: b.webhook.plc_version_id }) : null,
+      permission_matrix: permissionMatrix(),
+      plc_surfaces: PLC_SURFACES.map((def) => ({ ...def,
+        visible: plcSurfaceVisible(def, { enabled: cfg.custom_enabled },
+          await this.grants(auth)) })),
+      quarantine_queue: quarantineQueue(b.quarantine ?? [], new Date().toISOString()),
+      obligation_alerts: b.obligations
+        ? dueObligationAlerts(b.obligations, new Date().toISOString(),
+            b.obligation_within_days ?? 30) : null,
+      photo_qc_signals: b.photo_visit
+        ? photoQcSignals(b.photo_visit.photo, b.photo_visit.visit) : null,
+      coverage_result: b.coverage
+        ? coverageResult(b.coverage, new Date().toISOString()) : null,
       export_appendix: cfg.export_appendix ? exportAppendix(run, citations, executedPlan) : null,
       kind_label: def.kind, approval_kind: null };
   }
@@ -397,6 +435,7 @@ export class ReportCustomService {
       sensitive: cfg.sensitive_fields.includes(b.field),
       qc: { ok: true, checks: ['before_value_read_under_caller_grants','no_delete','reason_present'] } })}::jsonb) AS r`);
     return { ...proposed, approval_kind: 'data_change',
+      correction_route: correctionRoute(b.reason),
       diff: [{ register_key: b.register_key, record_id: b.record_id, field: b.field, before, after: b.after }],
       impact: { affected_records: 1, sensitive: cfg.sensitive_fields.includes(b.field),
         maker_checker_required: cfg.require_maker_checker

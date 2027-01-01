@@ -4,7 +4,7 @@ import {
 } from './automation';
 import type { AutomationDefinition, OpsPlan, RunLog, RunMode } from './automation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
-import { validateAutomationDef, validateRunLog } from '../automation-ops/ai-automation-ops.rules';
+import { AUTOMATION_SURFACE, OPERATIONS_SURFACE, progressReport, surfaceVisible, validateAutomationDef, validateRunLog } from '../automation-ops/ai-automation-ops.rules';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -73,7 +73,11 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         payload: { definition: def }, project: optStr(body, 'project') ?? null, status: 'active' });
       def.id = record.id;
       const saved = await store.saveRecord({ item: 'AI-05.01', kind: 'automation', id: record.id, title: def.name, payload: { definition: def }, status: 'active' });
-      return { definition: def, record: saved, surface: 'SURF-01 list/search/create/edit/simulate/versions/runs/DLQ' };
+      return { definition: def, record: saved, surface: 'SURF-01 list/search/create/edit/simulate/versions/runs/DLQ',
+        automation_surface: { ...AUTOMATION_SURFACE,
+          visible: surfaceVisible(AUTOMATION_SURFACE, settings.enabled !== false, ctx.grants) },
+        operations_surface: { ...OPERATIONS_SURFACE,
+          visible: surfaceVisible(OPERATIONS_SURFACE, settings.enabled !== false, ctx.grants) } };
     }
     case 'promote-mode': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -145,12 +149,18 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
     case 'ops-progress': {
       const rec = await store.getRecord(str(body, 'recordId'));
       const plan = rec.payload.plan as OpsPlan;
-      const progress = opsProgress(plan, new Date().toISOString());
+      const nowIso = new Date().toISOString();
+      const progress = opsProgress(plan, nowIso);
+      // AI-05.09 progress-vs-plan report over the same stored plan tasks.
+      const report = progressReport(plan.tasks.map((t, i) => ({
+        key: t.id, title: t.title, owner: t.ownerId, due: t.dueAt,
+        depends_on: i === 0 ? [] : [plan.tasks[i - 1]!.id],
+        state: t.state, evidence_ids: [] })), nowIso);
       const record = await store.saveRecord({ item: 'AI-05.09', kind: 'ops-progress', title: plan.goal,
-        payload: { progress, citations: plan.tasks.map((t) => ({ task: t.id, state: t.state, dueAt: t.dueAt })) },
+        payload: { progress, report, citations: plan.tasks.map((t) => ({ task: t.id, state: t.state, dueAt: t.dueAt })) },
         status: progress.needsReplan ? 'pending' : 'done', links: [{ type: 'ops-plan', id: rec.id }] });
       if (progress.needsReplan) await store.notify(rec.id, ctx.scope.user_id, 'Plan needs replan', plan.goal, '/ai/design48/automation');
-      return { progress, record };
+      return { progress, progress_report: report, record };
     }
     case 'ops-stop': {
       const rec = await store.getRecord(str(body, 'recordId'));
