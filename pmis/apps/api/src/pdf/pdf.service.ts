@@ -129,7 +129,7 @@ export class PdfService {
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       });
-      const buf = await readFile(out).catch(() => null);
+      const buf = await readFile(out).catch((err: unknown) => { this.logger.warn(`[p1] swallowed error in pdf.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
       if (!buf || buf.subarray(1, 4).toString() !== 'PNG') throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       return buf;
     } finally {
