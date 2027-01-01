@@ -496,7 +496,20 @@ function checkWeakComponents() {
 }
 
 // ---------- GitHub tag checks ----------
+// One live read per distinct carrier PR per process: several components
+// share one carrier (42 tags, fewer distinct PRs), and re-reading the same
+// PR for every component only burns API quota (the anonymous 60/hour limit
+// failed this gate with HTTP 403 on main, 2027-01-01). The cached value is
+// the same live answer the first read returned; drift rules are unchanged.
+const prStateCache = new Map();
 async function prState(n) {
+  const cached = prStateCache.get(Number(n));
+  if (cached) return cached;
+  const state = await prStateLive(n);
+  prStateCache.set(Number(n), state);
+  return state;
+}
+async function prStateLive(n) {
   // The PR number comes from the committed manifest file; only a positive
   // integer may reach the outbound GitHub request (CodeQL
   // js/file-access-to-http), never arbitrary file data.
