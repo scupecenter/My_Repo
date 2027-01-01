@@ -16266,7 +16266,7 @@ export interface paths {
         };
         /**
          * Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
-         * @description Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+         * @description Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance.payment_guard.payment_milestones, default on since SEC-VIDEO14-P4).
          */
         get: operations["getFinancePaymentMilestones"];
         put?: never;
@@ -58056,6 +58056,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/payment-guard/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment guard settings (SEC-VIDEO14-P4)
+         * @description The dedicated finance.payment_guard registry key; server-recalculated payable, block on mismatch default on, dual-approval exception rules. Requires admin.settings view.
+         */
+        get: operations["getPaymentGuardSettings"];
+        /**
+         * Save payment guard settings with If-Match and a reason (audited)
+         * @description Requires admin.settings edit and If-Match with the version last read; validated frontend, backend and by the registry schema; saved through admin_save_setting with a recorded reason.
+         */
+        put: operations["putPaymentGuardSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/payment-guard/settings/restore-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore the secure payment guard defaults with If-Match and a reason (audited)
+         * @description Writes the registry default through admin_restore_setting_default after the diff preview; If-Match carries the version last read.
+         */
+        post: operations["restorePaymentGuardDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/payment-guard/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dual-approval payment exceptions visible to the caller */
+        get: operations["listPaymentGuardExceptions"];
+        put?: never;
+        /** Request a payment exception with a recorded reason */
+        post: operations["requestPaymentGuardException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/payment-guard/exceptions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a payment exception (distinct qualified approver, never the requester) */
+        post: operations["approvePaymentGuardException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/payment-guard/settings/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diff preview before restoring payment guard defaults
+         * @description Current finance.payment_guard value against the registry default. Requires admin.settings view.
+         */
+        get: operations["previewPaymentGuardRestore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/payment-guard/exceptions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a payment exception (requester or qualified approver, recorded reason) */
+        post: operations["revokePaymentGuardException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -70941,29 +71057,45 @@ export interface components {
             aging_days: number[];
             /** @description 0.15.1065 (GR-7): the tolerance of the 3-way match, in percent. */
             match_tolerance_pct?: number;
-            /** @description SEC-VIDEO14-P4: default true. The payable amount is recalculated server-side from contract + purchase order + receipt/acceptance; saving an invoice as Paid over the recalculated payable is refused (422 `payment_blocked`) unless a dual-approved exception covers it. */
+            /** @description SEC-VIDEO14-P4: default true. The payable amount is recalculated server-side from contract + purchase order + receipt/acceptance; saving an invoice as Paid over the recalculated payable is refused (422 `payment_blocked`) unless a dual-approved exception covers it. Managed in the dedicated payment guard Settings (finance.payment_guard). */
             block_payment?: boolean;
         };
-        /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
         /** @description SEC-VIDEO14-P4 payment guard settings (finance.payment_guard registry key). Block on mismatch and milestone validation are on by default; exception approvers are distinct and never the requester. */
         PaymentGuardSettings: {
-            /** Format: default */
+            /** @default true */
             block_payment: boolean;
+            /** @default true */
             require_order_or_contract: boolean;
+            /** @default true */
             require_receipt: boolean;
+            /** @default 0 */
             tolerance_amount: number;
+            /** @default 0 */
             tolerance_pct: number;
+            /** @default 1 */
             rounding_minor_units: number;
+            /** @default true */
             require_currency_match: boolean;
+            /** @default LYD */
             default_currency: string;
+            /** @default true */
             payment_milestones: boolean;
+            /** @default true */
             exception_enabled: boolean;
+            /** @default 2 */
             exception_required_approvals: number;
+            /** @default 10 */
             exception_reason_min_length: number;
+            /** @default 7 */
             exception_expiry_days: number;
-            /** @enum {string} */
+            /**
+             * @default admin.settings
+             * @enum {string}
+             */
             exception_approver_module: "admin.settings" | "settings";
+            /** @default true */
             deduct_advance: boolean;
+            /** @default 0 */
             retention_pct: number;
         };
         PaymentGuardSettingsDto: {
@@ -71005,6 +71137,7 @@ export interface components {
                 created_at: string;
             }[];
         };
+        /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
         FinancePaymentMilestones: {
             /** @description finance.payment_guard.payment_milestones (default true since SEC-VIDEO14-P4; tranches validated and amount-checked). */
             enabled: boolean;
@@ -189677,6 +189810,227 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPaymentGuardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings, secure defaults and edit right. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGuardSettingsDto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putPaymentGuardSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    settings: components["schemas"]["PaymentGuardSettings"];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGuardSettingsDto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    restorePaymentGuardDefaults: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The restored settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGuardSettingsDto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPaymentGuardExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exceptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGuardExceptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    requestPaymentGuardException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    invoice_entity_id: string;
+                    amount: number;
+                    currency: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The pending exception. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approvePaymentGuardException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The approval state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewPaymentGuardRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current and default values and whether they differ. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGuardRestorePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    revokePaymentGuardException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The revoked state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

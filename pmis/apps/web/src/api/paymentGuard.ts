@@ -21,14 +21,14 @@ export interface PaymentGuardSettings {
   retention_pct: number;
 }
 
-export interface PaymentGuardSettingsDto {
+interface PaymentGuardSettingsDto {
   settings: PaymentGuardSettings;
   defaults: PaymentGuardSettings;
   can_edit: boolean;
   version: number;
 }
 
-export interface PaymentGuardException {
+interface PaymentGuardException {
   id: string;
   invoice_entity_id: string;
   max_amount: number;
@@ -46,7 +46,7 @@ export interface PaymentGuardException {
   created_at: string;
 }
 
-export interface PaymentGuardRestorePreview {
+interface PaymentGuardRestorePreview {
   key: string;
   current: PaymentGuardSettings | null;
   default: PaymentGuardSettings | null;
