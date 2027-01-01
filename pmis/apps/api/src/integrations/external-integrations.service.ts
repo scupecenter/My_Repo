@@ -144,7 +144,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async onModuleDestroy(): Promise<void> {
     if (this.syncTimer) clearInterval(this.syncTimer);
     this.syncTimer = undefined;
-    if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+    if (this.syncBusy) await this.syncBusy.catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
   }
 
   private encKey(): Buffer {
