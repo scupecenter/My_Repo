@@ -46,7 +46,7 @@ function PinRow({ pin }: { pin: HomeViewPin }) {
   useEffect(() => {
     if (!watch || n === undefined || reported.current === `${watch.min_rows}|${n}`) return;
     reported.current = `${watch.min_rows}|${n}`;
-    void reportViewWatch(pin.view_id, n).catch(() => undefined);
+    void reportViewWatch(pin.view_id, n).catch((err: unknown) => { console.warn('[p1] dashboardPins.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }, [watch, n, pin.view_id]);
   const minN = Number(min);
   const minOk = Number.isInteger(minN) && minN >= 1 && minN <= 100000;

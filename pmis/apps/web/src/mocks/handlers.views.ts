@@ -326,7 +326,7 @@ export const viewsHandlers = [
   http.post(`${B}/saved-views/:id/watch`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = String(params.id);
-    const b = (await request.json().catch(() => ({}))) as { min_rows?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.views.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { min_rows?: unknown };
     const min = b.min_rows;
     if (typeof min !== 'number' || !Number.isInteger(min) || min < 1 || min > 100000) return invalid('/min_rows');
     const v = S().views.find((x) => x.id === id);
@@ -344,7 +344,7 @@ export const viewsHandlers = [
   http.post(`${B}/saved-views/:id/watch-report`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = String(params.id);
-    const b = (await request.json().catch(() => ({}))) as { count?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.views.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { count?: unknown };
     if (typeof b.count !== 'number' || !Number.isInteger(b.count) || b.count < 0) return invalid('/count');
     const w = S().watches.get(id);
     const day = new Date().toISOString().slice(0, 10);
