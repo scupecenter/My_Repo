@@ -29,6 +29,9 @@ export function useDailyPlanOps() {
       mutationFn: ({ date, region, version, site_code }) => api.post(`${base(date, region)}/sites`, { version, body: { site_code } }), ...opts }),
     remove: useMutation<DailyPlanDay, ApiError, { date: string; region: number; site: string; version: number }>({
       mutationFn: ({ date, region, site, version }) => api.del(`${base(date, region)}/sites/${site}`, { version }), ...opts }),
+    /** LNK-16 (0.15.4681): the register record the row works on; record_id null clears the link. */
+    setLink: useMutation<DailyPlanDay, ApiError, { date: string; region: number; site: string; version: number; register_key: string | null; record_id: string | null }>({
+      mutationFn: ({ date, region, site, version, register_key, record_id }) => api.put(`${base(date, region)}/sites/${site}/link`, { version, body: { register_key, record_id } }), ...opts }),
     lock: useMutation<DailyPlanDay, ApiError, { date: string; region: number; version: number }>({
       mutationFn: ({ date, region, version }) => api.post(`${base(date, region)}/lock`, { version }), ...opts }),
     unlock: useMutation<DailyPlanDay, ApiError, { date: string; region: number; version: number; reason: string }>({

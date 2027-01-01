@@ -10,7 +10,7 @@ import { guard, problem, stepUp } from './handlers';
 const B = API_BASE;
 type Auto = Record<string, string | null>;
 interface SiteSeed { id: string; code: string; name: string; region: number; auto: Auto; planned: string[]; actual: string[] }
-interface Stored { overrides: Record<string, string>; reason: string | null; remark: string | null; removed: boolean; origin: 'auto' | 'added' }
+interface Stored { overrides: Record<string, string>; reason: string | null; remark: string | null; removed: boolean; origin: 'auto' | 'added'; link?: { register_key: string; record_id: string } | null }
 interface Plan { version: number; locked: boolean; lock_kind: 'manual' | 'auto' | null; rows: Map<string, Stored>; unlocked: boolean }
 
 const REGIONS: Record<number, { code: string; en: string; ar: string }> = { 1: { code: 'TRIPOLI', en: 'Tripoli', ar: 'طرابلس' }, 5: { code: 'BENGHAZI', en: 'Benghazi', ar: 'بنغازي' } };
@@ -70,6 +70,7 @@ function row(date: string, s: SiteSeed, st: Stored | undefined): DailyPlanRow {
   return {
     row_id: st ? `00000000-0000-4000-9000-${String(s.id).replace(/\D/g, '').padStart(12, '0').slice(-12)}` : null, region_id: s.region, site_id: s.id, site_code: s.code, site_name: s.name, origin: st?.origin ?? 'auto', values, auto,
     overridden: OVERRIDE_KEYS.filter((k) => k in ov), reason: st?.reason ?? null, remark: st?.remark ?? null,
+    link: st?.link ? { register_key: st.link.register_key, id: st.link.record_id, label: `${st.link.register_key} · ${s.code}`, href: `/registers/${st.link.register_key}/records/${st.link.record_id}` } : null,
     planned_items: s.planned.map((l) => ({ kind: 'task' as const, code: l.split(' ')[0]!, label: l })), actual_items: s.actual.map((l) => ({ kind: 'task' as const, code: l.split(' ')[0]!, label: l })),
     planned_count: pc, actual_count: ac, below_target: below, reason_missing: below && !(st?.reason ?? '').trim(), frozen: false,
   };
@@ -185,6 +186,19 @@ export const dailyPlanHandlers = [
     if ('remark' in b) next.remark = b.remark?.trim() || null;
     if (row(date, s, next).reason_missing) return fields({ path: '/reason', code: 'required' });
     p!.rows.set(s.id, next);
+    p!.version++;
+    return HttpResponse.json(day(date, [region]));
+  }),
+  http.put(`${B}/daily-plans/:date/regions/:region/sites/:site/link`, async ({ request, params }) => {
+    const date = String(params.date), region = Number(params.region);
+    const { r, p } = pre(request, date, region); if (r) return r;
+    const s = [...seeds(), extraSite].find((x) => x.id === params.site && x.region === region);
+    if (!s) return problem(404, 'not_found', 'The site is not in this plan');
+    const b = (await request.json()) as { register_key?: string | null; record_id?: string | null };
+    if (b.record_id !== null && b.record_id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.record_id)) return fields({ path: '/record_id', code: 'invalid' });
+    if (b.record_id != null && !(b.register_key ?? '').trim()) return fields({ path: '/register_key', code: 'required' });
+    const cur: Stored = p!.rows.get(s.id) ?? { overrides: {}, reason: null, remark: null, removed: false, origin: 'auto' };
+    p!.rows.set(s.id, { ...cur, link: b.record_id ? { register_key: b.register_key!, record_id: b.record_id } : null });
     p!.version++;
     return HttpResponse.json(day(date, [region]));
   }),
