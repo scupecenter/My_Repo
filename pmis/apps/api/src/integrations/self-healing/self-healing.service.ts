@@ -91,13 +91,24 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     return k;
   }
 
-  private async settings(): Promise<{ suppression: ReturnType<typeof suppressionSettings>; healing: ReturnType<typeof selfHealingSettings> }> {
-    const rows = await this.doorSvc.clientRows<{ key: string; value: unknown }>(
-      Prisma.sql`SELECT key, value FROM settings WHERE key IN ('outbound.suppression', 'integrations.self_healing')`);
-    const by = new Map(rows.map((r) => [r.key, r.value]));
+  /**
+   * The two settings keys, read under the caller's existing signed job
+   * context in its own transaction. Both callers are session-less: the
+   * feedback webhook is @Public (its secret and recording already run as
+   * ext_verify) and the loop is the registered connector_self_healing job.
+   * Since the V14 RLS true-closure sweep (202701010201) settings rows are
+   * invisible to a no-actor read, so the old plain-client read answered
+   * absent -- feedback_enabled read false and every webhook was refused 404
+   * even when an admin had enabled it, and the loop read itself disabled.
+   * No RLS policy is loosened for the no-actor path.
+   */
+  private async settings(job: string): Promise<{ suppression: ReturnType<typeof suppressionSettings>; healing: ReturnType<typeof selfHealingSettings> }> {
+    const by = await this.doorSvc.jobDoorJ<Record<string, unknown> | null>(job,
+      Prisma.sql`SELECT jsonb_object_agg(key, value) AS j FROM settings
+        WHERE key IN ('outbound.suppression', 'integrations.self_healing')`);
     return {
-      suppression: suppressionSettings(by.get('outbound.suppression')),
-      healing: selfHealingSettings(by.get('integrations.self_healing')),
+      suppression: suppressionSettings(by?.['outbound.suppression']),
+      healing: selfHealingSettings(by?.['integrations.self_healing']),
     };
   }
 
@@ -215,7 +226,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     timestamp: string | undefined, provider: string,
   ): Promise<Json> {
     if (!isSuppressionChannel(channel)) throw problems.notFound();
-    const { suppression } = await this.settings();
+    const { suppression } = await this.settings('ext_verify');
     if (!suppression.enabled || !suppression.feedback_enabled) throw problems.notFound();
     const now = Date.now();
     this.feedbackWindow = this.feedbackWindow.filter((t) => now - t < 60_000);
@@ -296,7 +307,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private async pass(force: boolean): Promise<Json> {
-    const { healing } = await this.settings().catch(() => ({
+    const { healing } = await this.settings('connector_self_healing').catch(() => ({
       suppression: suppressionSettings(undefined), healing: selfHealingSettings(undefined),
     }));
     if (!healing.enabled) return { skipped: 'disabled' };
