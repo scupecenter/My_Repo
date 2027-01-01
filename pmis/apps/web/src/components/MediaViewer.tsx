@@ -72,7 +72,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
                   sites={site?.latitude != null && site.longitude != null ? [{ id: site.id, code: site.code ?? '', lat: site.latitude, lon: site.longitude }] : []} />)}
               <div className="flex flex-wrap gap-2">
                 {!video && !pano && !full && it.mime_type.startsWith('image/') && <Button data-testid="viewer-full" onClick={() => setFull(true)}><Rows3 size={14} aria-hidden /> {t('media.full_size')}</Button>}
-                <Tip text={t('media.download')}><Button data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch(() => undefined)}><Download size={14} aria-hidden /> {t('media.download')}</Button></Tip>
+                <Tip text={t('media.download')}><Button data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch((err) => { console.warn('MediaViewer.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; })}><Download size={14} aria-hidden /> {t('media.download')}</Button></Tip>
                 {to && <Link to={to} className="btn" data-testid="viewer-open" onClick={onClose}><ExternalLink size={14} aria-hidden /> {t('media.open_record')}</Link>}
               </div>
             </div>
