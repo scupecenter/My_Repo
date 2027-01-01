@@ -48,7 +48,7 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; join?: { source: string }; canvas?: { code: string; width?: 'narrow' | 'normal' | 'wide' }[]; colours?: { colour: 'red' | 'amber' | 'green' }[] };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { region_id?: number; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; join?: { source: string }; canvas?: { code: string; width?: 'narrow' | 'normal' | 'wide' }[]; colours?: { colour: 'red' | 'amber' | 'green' }[] };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
     const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1], r_state: 'open', qty: 4, done: 2, calc_1: 50 }));
     const groups = new Map<string, number>();
@@ -119,7 +119,7 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports/public-share`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${PS.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; days?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: boolean; days?: number; reason?: string };
     if (typeof b.enabled !== 'boolean' || !b.reason || b.reason.trim().length < 3 || !b.days || b.days < 1 || b.days > 14) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     Object.assign(PS, { enabled: b.enabled, days: b.days, version: PS.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(psBody(), { headers: { ETag: `"${PS.version}"` } });
@@ -205,7 +205,7 @@ export const reportsHandlers = [
   }),
   http.put(`${B}/reports/designs`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as ReportDesignInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportDesignInput;
     if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
     if (!b.name?.trim()) return problem(422, 'validation_failed', 'A name is required.');
     const item: ReportDesign = { id: b.id ?? `00000000-0000-4000-8000-${String(DESIGNS.length + 301).padStart(12, '0')}`, report_key: b.report_key, name: b.name.trim(), options: b.options ?? {}, shared: b.shared ?? false, mine: true, owner_name: 'Me', updated_at: new Date().toISOString() };
