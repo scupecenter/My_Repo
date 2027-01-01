@@ -190,7 +190,7 @@ export class PasskeyService {
 
   /** Trust item 22 policy (security.passkey_policy): discoverable on, UV mandatory, fresh step-up window. */
   async policy(): Promise<{ discoverable_enabled: boolean; stepup_signing_seconds: number; notify_on_revoke: boolean; notify_on_clone: boolean }> {
-    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'security.passkey_policy'`).catch(() => []);
+    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'security.passkey_policy'`).catch((err) => { console.warn('passkeys.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
     const v = rows[0]?.v ?? {};
     const secs = typeof v.stepup_signing_seconds === 'number' ? Math.min(900, Math.max(30, Math.floor(v.stepup_signing_seconds))) : 120;
     return {
@@ -202,7 +202,7 @@ export class PasskeyService {
   }
 
   private async notify(userId: string, event: string, title: string, body: string): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify(${event}, 'user', ${userId}::uuid, ARRAY[${userId}::uuid], ${title}, ${body}, '/settings/passkeys') AS n`).catch(() => []);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify(${event}, 'user', ${userId}::uuid, ARRAY[${userId}::uuid], ${title}, ${body}, '/settings/passkeys') AS n`).catch((err) => { console.warn('passkeys.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
   }
 
   private async needTwoFactor(userId: string): Promise<void> {
@@ -277,7 +277,7 @@ export class PasskeyService {
     if (!rp || !ch) return 'bad';
     const handle = userHandleOf(response);
     if (handle && handle !== userId) return 'bad';
-    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${userId}::uuid, ${String(response.id ?? '')}::text) AS r`).catch(() => []);
+    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${userId}::uuid, ${String(response.id ?? '')}::text) AS r`).catch((err) => { console.warn('passkeys.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
     if (st[0]?.r === 'revoked') {
       if ((await this.policy()).notify_on_revoke) await this.notify(userId, 'passkey_revoked', 'Revoked passkey refused', 'A revoked passkey was presented and refused.');
       return 'revoked';
@@ -321,7 +321,7 @@ export class PasskeyService {
     await this.needEnabled();
     const handle = userHandleOf(b.response);
     if (handle && handle !== auth.user.id) throw problems.forbidden('action_forbidden', 'That passkey belongs to another account.');
-    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${auth.user.id}::uuid, ${String(b.response.id ?? '')}::text) AS r`).catch(() => []);
+    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${auth.user.id}::uuid, ${String(b.response.id ?? '')}::text) AS r`).catch((err) => { console.warn('passkeys.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
     if (st[0]?.r === 'revoked') {
       if ((await this.policy()).notify_on_revoke) await this.notify(auth.user.id, 'passkey_revoked', 'Revoked passkey refused', 'A revoked passkey was presented for signing step-up and refused.');
       throw problems.forbidden('action_forbidden', 'That passkey is revoked.');
