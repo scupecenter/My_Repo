@@ -19,14 +19,28 @@
 # 9403 sweeps ownership/privileges between them). Replaying both paths on
 # ONE cluster therefore starts the upgrade replay from the post-8853 role
 # state the fresh replay just created, a state no real previous-release
-# customer ever had when those migrations first ran. The seed catalogue
-# then diverges deterministically (fresh issued 2 more TPL-MASTER versions
-# than upgrade: template_versions 401 vs 399, audit_log 731 vs 729, with an
-# identical 1240-migration list in identical order on both paths). Each
-# path must start from a virgin cluster, exactly like two customers: the
-# fresh path on PGHOST/PGPORT, the upgrade path on
-# UPGRADE_PGHOST/UPGRADE_PGPORT. The comparison itself is unchanged and
-# exact; no count is normalised and no difference is allowlisted.
+# customer ever had when those migrations first ran. Each path must start
+# from a virgin cluster, exactly like two customers: the fresh path on
+# PGHOST/PGPORT, the upgrade path on UPGRADE_PGHOST/UPGRADE_PGPORT.
+#
+# Deterministic replay (ARC-05, #4658): isolation alone did not close the
+# catalogue gap. With isolated clusters and an identical 1240-migration
+# list in identical order on both paths, one exact-head run still diverged
+# by exactly 2 TPL-MASTER versions (fresh template_versions 401 /
+# audit_log 731 vs upgrade 399 / 729, Master reason 150 vs 148), the next
+# exact-head run converged 401/401 with no code change, and a local replay
+# of this script converged 401/401 (catalogue md5 469203a5... on both).
+# Identical input with an intermittent count means a seed hash input was
+# ordered by a tie the planner, parallel workers, JIT or autoanalyze
+# timing could break either way mid-replay. Migration
+# 202701011230_arc05_tpl_hash_deterministic removes the ties from the tpl
+# hash chain itself; this script additionally pins the replay sessions of
+# BOTH paths to identical deterministic planner settings (no parallel
+# gather, no JIT) so no historical tie can flip between the two replays,
+# and the CI workflow starts both throwaway clusters with autovacuum=off
+# so autoanalyze timing cannot change a plan mid-replay either. The
+# comparison itself is unchanged and exact; no count is normalised and no
+# difference is allowlisted.
 #
 # Required: PGHOST/PGPORT/PGUSER/PGPASSWORD for a throwaway PostgreSQL 16
 # with pgvector available, and PREVIOUS_MIGRATIONS_DIR (the previous
@@ -36,6 +50,9 @@
 # divergence above and is only for manual runs), MIGRATIONS_DIR,
 # GRANTS_SQL, FRESH_DB, UPGRADE_DB.
 set -euo pipefail
+# Deterministic replay sessions (see header): identical planner settings on
+# both paths, inherited by every psql/pg_dump below and by lib-migrate.sh.
+export PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c max_parallel_workers_per_gather=0 -c jit=off"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 MIGRATIONS_DIR=${MIGRATIONS_DIR:-$ROOT/pmis/apps/api/prisma/migrations}

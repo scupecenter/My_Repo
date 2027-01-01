@@ -26,6 +26,15 @@ export function checkCiGates(read) {
   if (!mounted.includes('migrate-both-upgrade-postgres') || !mounted.includes('UPGRADE_PGPORT:')) {
     problems.push('ARC-05 fresh and upgrade must replay on isolated clusters (migrate-both-upgrade-postgres + UPGRADE_PGPORT)');
   }
+  // ARC-05 deterministic replay (#4658): isolation alone still diverged
+  // intermittently by 2 TPL-MASTER versions on an identical migration
+  // list, so both throwaway clusters must run autovacuum=off and the
+  // script must pin both replay sessions to the same planner settings.
+  const autovacuumOff = mounted.split('-c autovacuum=off').length - 1;
+  const script = read('pmis/tools/checks/migrate-both-ways.sh');
+  if (autovacuumOff < 2 || !script.includes('max_parallel_workers_per_gather=0') || !script.includes('jit=off')) {
+    problems.push('ARC-05 replay must be deterministic (autovacuum=off on both clusters, max_parallel_workers_per_gather=0 and jit=off in migrate-both-ways.sh)');
+  }
   return problems;
 }
 

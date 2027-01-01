@@ -148,10 +148,15 @@ jobs:
           node pmis/tools/checks/check-applied-migrations.mjs "${ref:-HEAD^}" HEAD
       # ARC-05 cluster isolation: roles are cluster-global and the history
       # renames/recreates them mid-replay (8853/9403), so fresh and upgrade
-      # each replay on their own virgin cluster, like two customers. One
-      # shared cluster starts the upgrade replay from the fresh replay's
-      # post-8853 role state and the seed catalogue diverges by exactly the
-      # 2 extra TPL-MASTER versions fresh issued (401 vs 399).
+      # each replay on their own virgin cluster, like two customers.
+      # Deterministic replay (#4658): isolation alone still diverged
+      # intermittently by exactly 2 TPL-MASTER versions (401 vs 399) on an
+      # identical migration list, then converged with no code change, so
+      # both throwaway clusters also run with autovacuum=off (autoanalyze
+      # timing must not change a plan mid-replay); the script pins the
+      # replay sessions to max_parallel_workers_per_gather=0 and jit=off,
+      # and migration 202701011230 removes the ordering ties from the tpl
+      # hash chain itself. The comparison stays exact.
       - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
         run: |
           docker run -d --name migrate-both-postgres \
@@ -159,13 +164,15 @@ jobs:
             -e POSTGRES_PASSWORD="$PGPASSWORD" \
             -e POSTGRES_DB=postgres \
             -p 5432:5432 \
-            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30 \
+            -c autovacuum=off
           docker run -d --name migrate-both-upgrade-postgres \
             -e POSTGRES_USER=postgres \
             -e POSTGRES_PASSWORD="$PGPASSWORD" \
             -e POSTGRES_DB=postgres \
             -p 5433:5432 \
-            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30 \
+            -c autovacuum=off
           for c in migrate-both-postgres migrate-both-upgrade-postgres; do
             for i in $(seq 1 60); do
               docker exec "$c" pg_isready -U postgres && break
