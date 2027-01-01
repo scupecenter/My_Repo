@@ -808,6 +808,7 @@ function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const focus = params.get('focus');
   const me = useMe(true);

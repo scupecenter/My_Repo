@@ -1049,7 +1049,7 @@ export class ConnectMobileService {
   // ---- Activation test + release build from the sealed inventory (9985) ----
 
   /** Replaced in tests; the defaults speak to the real providers and the build service. */
-  fetchImpl: typeof fetch = egressFetch as typeof fetch;
+  fetchImpl: typeof fetch = egressFetch as unknown as typeof fetch;
   /** Replaced in tests; the default verifies the runner's GitHub Actions OIDC token. */
   oidcVerifyImpl: (token: string) => Promise<BuildOidcClaims | null> = (token) => this.verifyBuildOidc(token);
 
