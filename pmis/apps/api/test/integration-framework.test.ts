@@ -786,6 +786,11 @@ describe('integration framework doors (9991, database)', () => {
     expect(smoke.status).toBe(200);
     expect(smoke.body.passed).toBe(true);
     expect(smoke.body.test.status).toBe('ok');
+    // Connectors69 (#4648): the one smoke-test door also records the gate
+    // verdict (the retired duplicate smoke door's function), so the stored
+    // smoke_status is passed on this exact configuration.
+    expect(smoke.body.recorded.ok).toBe(true);
+    expect(smoke.body.connection.smoke_status).toBe('passed');
     const enabled = await api.call('post', `/settings/integrations/connections/${akey}/activation`, { reason });
     expect(enabled.status).toBe(200);
     expect(enabled.body).toMatchObject({ key: akey, enabled: true, effective: 'immediate' });

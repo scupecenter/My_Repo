@@ -3980,8 +3980,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
-         * @description Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
+         * Run the Smoke Test Gate (recorded verdict, real test, scopes, expiry, webhook) without enabling
+         * @description Unified activation framework (points 11-12). System Admin. The one Smoke Test Gate door: template completeness plus Test Connection with the provider protocol, recorded with the config hash it proved (activation requires a pass), plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
          */
         post: operations["smokeTestIntegrationConnection"];
         delete?: never;
@@ -4084,26 +4084,6 @@ export interface paths {
          * @description 0.15.99999. System Admin. Creates the connection with template defaults merged under the entered config.
          */
         post: operations["applyConnectorTemplate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/connections/{key}/smoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run the Smoke Test Gate (reason, audited)
-         * @description 0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
-         */
-        post: operations["runConnectorSmokeGate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -97112,40 +97092,6 @@ export interface operations {
         };
     };
     applyConnectorTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    runConnectorSmokeGate: {
         parameters: {
             query?: never;
             header?: never;

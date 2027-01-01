@@ -68,13 +68,12 @@ export class IntegrationFrameworkController {
     return this.svc.health(key);
   }
 
-  @Post(':key/smoke')
-  @HttpCode(200)
-  smoke(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.smoke(key, body);
-  }
+  // Connectors69 (#4648): no separate smoke door. The smoke-test door below
+  // is the one Smoke Test Gate run: it records the gate verdict (config
+  // hash, smoke_status) and adds scopes + expiry + webhook checks
+  // (engines guard 10: reuse the door; routes stay at baseline).
 
-  /** Smoke Test Gate run: real test + scopes + expiry + webhook checks. */
+  /** Smoke Test Gate run: recorded gate + real test + scopes + expiry + webhook checks. */
   @Post(':key/smoke-test')
   @HttpCode(200)
   smokeTest(@Param('key') key: string, @Body() body: unknown) {

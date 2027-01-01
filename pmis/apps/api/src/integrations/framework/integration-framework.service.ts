@@ -900,7 +900,7 @@ export class IntegrationFrameworkService extends TickingJobService {
         summary: ok ? 'smoke gate passed' : `failed: ${[...gate.failed_checks, ...gate.missing_checks].join(', ')}` })}::jsonb,
       ${hash}::text, ${b.reason}::text) AS j`);
     return { ok, checks, missing_checks: gate.missing_checks,
-      failed_checks: gate.failed_checks, expiry, connection: recorded };
+      failed_checks: gate.failed_checks, expiry, test, connection: recorded };
   }
 
   /** A healthy connector proves itself: refresh pmo_connectors.last_seen_at
@@ -1015,10 +1015,12 @@ export class IntegrationFrameworkService extends TickingJobService {
   }
 
   /**
-   * Smoke Test Gate run (point 12): a real Test Connection plus automatic
-   * scope/permission, expiry and webhook-subscription checks. A due webhook
-   * subscription is registered/renewed automatically when auto-renew is on.
-   * Returns the gate verdict; nothing is enabled here.
+   * Smoke Test Gate run (point 12): the one gate door. It records the gate
+   * verdict through smoke() (template completeness + real Test Connection +
+   * expiry, stored with the config hash it proved) and adds automatic
+   * scope/permission, expiry-alert and webhook-subscription checks. A due
+   * webhook subscription is registered/renewed automatically when
+   * auto-renew is on. Returns the gate verdict; nothing is enabled here.
    */
   async smokeTest(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
@@ -1027,8 +1029,10 @@ export class IntegrationFrameworkService extends TickingJobService {
     const cfg = (before.config as Json | null) ?? {};
     const oauthPending = before.auth_type === 'oauth2' && before.oauth_connected !== true;
     let test: Json | null = null;
+    let recorded: Json | null = null;
     if (!oauthPending) {
-      test = await this.test(key, { reason: b.reason });
+      recorded = await this.smoke(key, { reason: b.reason });
+      test = recorded.test as Json;
     }
     let webhook: Json | null = null;
     const template = templateById(cfg.template) ?? templateForProvider(before.provider);
@@ -1044,7 +1048,7 @@ export class IntegrationFrameworkService extends TickingJobService {
       key, passed: activation.smoke.passed, smoke: activation.smoke,
       scopes: activation.scopes, expiry_alerts: activation.expiry_alerts,
       webhook: webhook ?? activation.webhook, health: activation.health,
-      test, connection,
+      test, recorded, connection,
     };
   }
 

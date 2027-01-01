@@ -1545,9 +1545,6 @@
     "POST /settings/integrations/connections/{}/rotate-secret": {
       "fate": "ui"
     },
-    "POST /settings/integrations/connections/{}/smoke": {
-      "fate": "ui"
-    },
     "POST /settings/integrations/connections/{}/smoke-test": {
       "fate": "ui"
     },
