@@ -48,7 +48,7 @@ async function pinnedAddresses(host: string): Promise<string[]> {
     }
     return [host];
   }
-  const all = await lookup(host, { all: true, verbatim: true }).catch(() => []);
+  const all = await lookup(host, { all: true, verbatim: true }).catch((err: unknown) => { console.warn('[p1] ftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
   const addresses: string[] = [];
   for (const a of all) {
     if ((a.family !== 4 && a.family !== 6) || isBlockedAddress(a.address)) {
@@ -218,7 +218,7 @@ class FtpSession {
       this.expect(user, [230], 'login');
     }
     this.expect(await this.command('TYPE I'), [200], 'TYPE I');
-    const feat = await this.command('FEAT').catch(() => null);
+    const feat = await this.command('FEAT').catch((err: unknown) => { console.warn('[p1] ftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     if (feat && feat.code === 211) {
       this.features = new Set(feat.text.toUpperCase().split(/\s+/));
     }
@@ -328,7 +328,7 @@ class FtpSession {
     const size = await this.command(`SIZE ${path}`);
     if (size.code === 550) return null;
     this.expect(size, [213], 'SIZE');
-    const mdtm = await this.command(`MDTM ${path}`).catch(() => null);
+    const mdtm = await this.command(`MDTM ${path}`).catch((err: unknown) => { console.warn('[p1] ftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return {
       size: Number(size.text.trim()) || 0,
       mtime: mdtm && mdtm.code === 213 ? mdtm.text.trim() : null,
@@ -345,7 +345,7 @@ class FtpSession {
   }
 
   async close(): Promise<void> {
-    await this.command('QUIT').catch(() => undefined);
+    await this.command('QUIT').catch((err: unknown) => { console.warn('[p1] ftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     this.socket.end();
   }
 
@@ -510,7 +510,7 @@ export class FtpClient implements StorageClient {
       await s.ensureParents(path);
       await s.upload(`STOR ${path}`, body);
     });
-    const head = await this.head(key).catch(() => null);
+    const head = await this.head(key).catch((err: unknown) => { console.warn('[p1] ftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return { etag: head?.etag ?? null };
   }
 

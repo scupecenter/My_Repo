@@ -51,7 +51,7 @@ async function pinnedAddresses(host: string): Promise<string[]> {
     }
     return [host];
   }
-  const all = await lookup(host, { all: true, verbatim: true }).catch(() => []);
+  const all = await lookup(host, { all: true, verbatim: true }).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
   const addresses: string[] = [];
   for (const a of all) {
     if ((a.family !== 4 && a.family !== 6) || isBlockedAddress(a.address)) {
@@ -683,7 +683,7 @@ class SshConnection {
             if (r.boolean()) {
               await this.sendPacket(Buffer.concat([
                 Buffer.from([100]), sshUint32(this.recipientChannel),
-              ])).catch(() => undefined);
+              ])).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
             }
           } else if (type === 95 || type === 96 || type === 97) {
             if (type === 97) throw new Error('channel closed');
@@ -739,7 +739,7 @@ class SshConnection {
       void this.sendPacket(Buffer.concat([
         Buffer.from([93]), sshUint32(this.recipientChannel),
         sshUint32(8 * 1024 * 1024),
-      ])).catch(() => undefined);
+      ])).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 
@@ -916,10 +916,10 @@ class SshConnection {
   async close(): Promise<void> {
     await this.sendPacket(Buffer.concat([
       Buffer.from([96]), sshUint32(this.recipientChannel),
-    ])).catch(() => undefined);
+    ])).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.sendPacket(Buffer.concat([
       Buffer.from([97]), sshUint32(this.recipientChannel),
-    ])).catch(() => undefined);
+    ])).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     this.stream.end();
   }
 
@@ -1068,7 +1068,7 @@ class SftpSession {
         }
       }
     } finally {
-      await this.expectOk(4, sshString(handle)).catch(() => undefined);
+      await this.expectOk(4, sshString(handle)).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     return out;
   }
@@ -1110,7 +1110,7 @@ class SftpSession {
         chunks.push(data);
       }
     } finally {
-      await this.expectOk(4, sshString(handle)).catch(() => undefined);
+      await this.expectOk(4, sshString(handle)).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     return Buffer.concat(chunks, offset);
   }
@@ -1137,7 +1137,7 @@ class SftpSession {
         offset += chunk.length;
       }
     } finally {
-      await this.expectOk(4, sshString(handle)).catch(() => undefined);
+      await this.expectOk(4, sshString(handle)).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 
@@ -1273,7 +1273,7 @@ export class SftpClient implements StorageClient {
       }
       await s.writeFile(path, body);
     });
-    const head = await this.head(key).catch(() => null);
+    const head = await this.head(key).catch((err: unknown) => { console.warn('[p1] sftp-client.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return { etag: head?.etag ?? null };
   }
 
