@@ -1271,7 +1271,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // configuration. The stored test record is merged back server-side; client-sent
       // last_test_* values are never honoured. Saving a disabled draft stays free so the
       // admin can save, test, then enable.
-      const stored = await this.setting('erp').catch(() => null);
+      const stored = await this.setting('erp').catch((err: unknown) => { this.log.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, max_items_per_run: _cap, ...submitted } = b.config;
       const testRecord: Json = {};
       if (stored) {

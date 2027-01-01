@@ -120,7 +120,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private async recordDelivery(key: string, entity: string, ok: boolean, count: number): Promise<void> {
     await this.door.jobDoorJ<unknown>("erp_sync",
       Prisma.sql`SELECT erp_delivery_record(${key}::text, ${entity}::text, ${ok ? "sent" : "failed"}::text, ${JSON.stringify({ entity, count })}::jsonb) AS j`,
-    ).catch(() => null);
+    ).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   }
 
   /** The credential presented to the ERP: the sealed secret, or for OAuth2 a
@@ -178,7 +178,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private async enqueueOutbox(entity: string, op: string, count: number): Promise<boolean> {
     const r = await this.door.jobDoorJ<{ enqueued?: boolean }>("erp_sync",
       Prisma.sql`SELECT erp_outbox_enqueue(${entity}::text, ${op}::text, ${JSON.stringify({ entity, count, register: erpOutboxRegister(entity) })}::jsonb) AS j`,
-    ).catch(() => null);
+    ).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return r?.enqueued === true;
   }
 
@@ -190,7 +190,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     const r = await this.door.jobDoorJ<{ created: number; conflicts: number; skipped: number }>("erp_sync",
       Prisma.sql`SELECT erp_local_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${JSON.stringify(c.local)}::jsonb) AS j`,
-    ).catch(() => null);
+    ).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return r ?? { created: 0, conflicts: 0, skipped: records.length };
   }
 
@@ -198,7 +198,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async framework() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
-    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_framework_json() AS j`).catch(() => null);
+    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_framework_json() AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return {
       ...ERP_FRAMEWORK, provider: cfg.provider,
       protocol: ERP_NATIVE_PROTOCOLS[cfg.provider].protocol,
@@ -251,7 +251,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   /** GET /integrations/erp/report: the Report Center source (erp_sync_overview). */
   async report() {
     await this.access.requireAdmin("admin.settings", "view");
-    const data = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_report_json() AS j`).catch(() => null);
+    const data = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_report_json() AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return { source: ERP_REPORT_SOURCE, data };
   }
 
@@ -261,7 +261,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const cfg = await this.ext.erpConnection();
     const live = await this.door.doorJ<{ items?: number; entities?: { entity: string; count: number }[];
       dead_letters?: number; outbox_pending?: number }>(
-      Prisma.sql`SELECT erp_mobile_summary_json() AS j`).catch(() => null);
+      Prisma.sql`SELECT erp_mobile_summary_json() AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return erpMobileSummary({
       enabled: cfg.enabled, provider: cfg.provider, items: live?.items ?? 0,
       entities: live?.entities ?? [], deadLetters: live?.dead_letters ?? 0,
@@ -273,7 +273,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async relations() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
-    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_relations_json(NULL::int) AS j`).catch(() => null);
+    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_relations_json(NULL::int) AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return { descriptors: erpRelationDescriptors(cfg.entityConfigs), live };
   }
 
@@ -386,7 +386,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const entityTests = cfg ? await Promise.all(cfg.entityConfigs.filter((c) => c.enabled).map(async (c) => {
       const records = await this.fetchEntity(cfg, c);
       const existing = records ? await this.door.doorJ<{ records?: ErpEntityRecord[] }>(
-        Prisma.sql`SELECT erp_entity_records_json(${c.entity}::text, NULL::int) AS j`).catch(() => null) : null;
+        Prisma.sql`SELECT erp_entity_records_json(${c.entity}::text, NULL::int) AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; }) : null;
       return { entity: c.entity, format: c.format, ok: records !== null && !erpEntityCompanyMismatch(records ?? [], cfg.companyCode),
         company_mismatch: records ? erpEntityCompanyMismatch(records, cfg.companyCode) : false,
         records: records?.length ?? 0, sample: records?.[0] ?? null,
@@ -397,7 +397,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     // Record the result against the current configuration fingerprint: a later edit or
     // secret change invalidates it at the save/activation/run doors (erpTestGate).
     if (cfg) {
-      await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_test_record(${cfg.testGate.fingerprint}::text, ${testOk}::boolean) AS j`).catch(() => null);
+      await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_test_record(${cfg.testGate.fingerprint}::text, ${testOk}::boolean) AS j`).catch((err: unknown) => { this.log.warn('[p1] erp-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     }
     return {
       ok: testOk,
