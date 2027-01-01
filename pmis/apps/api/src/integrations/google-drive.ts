@@ -59,7 +59,7 @@ export function parseGoogleDriveSecret(secret: string | null): GoogleDriveSecret
   } catch (e) {
     // A '{'-led sealed value is an envelope; malformed JSON is surfaced,
     // never read as "no secret sealed".
-    throw new Error(`google drive sealed secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`);
+    throw new Error(`google drive sealed secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`, { cause: e });
   }
   if (typeof j !== 'object' || j === null || Array.isArray(j)) return { clientSecret: '', refreshToken: '' };
   return {

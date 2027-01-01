@@ -15,8 +15,7 @@ import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 import { GoogleDriveClient, googleDriveConfig, parseGoogleDriveSecret } from '../integrations/google-drive';
-import { makeVault } from '../integrations/framework/secret-vault';
-import { integrationEncKeys } from '../config/enc-keys';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -676,11 +675,10 @@ export class StorageService {
           Prisma.sql`SELECT google_drive_setting() AS r`);
         const r = rows[0]?.r ?? {};
         const enc = typeof r.secret_enc === 'string' && r.secret_enc ? r.secret_enc : null;
-        const legacy = integrationEncKeys(config.totpEncKey, config.integrationEncKey)?.[0] ?? null;
         return {
           enabled: r.enabled === true,
           config: (r.config as Record<string, unknown>) ?? {},
-          secret: enc ? makeVault(config.fileEnc, legacy).decrypt('google_drive', enc) : null,
+          secret: enc ? vaultForConfig(config).decrypt('google_drive', enc) : null,
         };
       } catch (e) {
         const message = e instanceof Error ? e.message : 'unknown';

@@ -166,7 +166,7 @@ export function parseErpSecret(secret: string): Record<string, string> {
     } catch (e) {
       // A '{'-led sealed value is an envelope; malformed JSON is a broken
       // envelope, never a plain secret to present to the provider.
-      throw new Error(`sealed ERP secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`);
+      throw new Error(`sealed ERP secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`, { cause: e });
     }
   }
   return { secret: s };
