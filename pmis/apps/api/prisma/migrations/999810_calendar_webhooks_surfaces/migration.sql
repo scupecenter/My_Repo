@@ -40,10 +40,10 @@ ALTER TABLE public.calendar_webhook_channels FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   DROP POLICY IF EXISTS rls_definer ON public.calendar_webhook_channels;
   CREATE POLICY rls_definer ON public.calendar_webhook_channels
-    TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+    TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true);
   REVOKE ALL ON public.calendar_webhook_channels FROM PUBLIC;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_webhook_channels TO pmis_definer;
-  GRANT SELECT, UPDATE ON public.calendar_webhook_channels TO pmis_reset_owner;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_webhook_channels TO sham_definer;
+  GRANT SELECT, UPDATE ON public.calendar_webhook_channels TO sham_reset_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN
     EXECUTE format('REVOKE ALL ON public.calendar_webhook_channels FROM %s',
       (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')));
@@ -317,9 +317,9 @@ BEGIN
       'calendar_webhook_channel_hash(text)',
       'calendar_webhook_channel_renew(text,timestamptz)',
       'calendar_webhook_channels_delete(text,uuid)', 'calendar_webhook_channel_delete(text)', 'calendar_report()'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION calendar_webhook_channel_save(jsonb),
@@ -350,4 +350,4 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT, UPDATE ON public.calendar_webhook_channels TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.calendar_webhook_channels TO sham_reset_owner;

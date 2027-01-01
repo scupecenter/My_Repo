@@ -549,6 +549,7 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 REVOKE ALL ON calendar_connections FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens only through calendar_* definer functions; links/log are sync_links/sync_events (system 'calendar'), revoked above with the external integrations
 REVOKE ALL ON calendar_oauth_states FROM sham_app, pmis_app;  -- 9993: calendar OAuth states (hashes) only through calendar_oauth_state_start / calendar_oauth_state_take
+REVOKE ALL ON calendar_webhook_channels FROM sham_app, pmis_app;  -- 999810: calendar webhook channels (token hashes) only through calendar_webhook_* definer functions
 
 -- 99999987: settings_changed single owner, scoped layer. Fresh-install order
 -- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
