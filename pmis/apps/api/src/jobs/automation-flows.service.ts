@@ -386,6 +386,22 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_all_rules_json() AS j`))[0]!.j;
   }
 
+  /** LINK-14: unification report — one owner per job, shadow state, one list. */
+  async unification() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_unification_report_json() AS j`))[0]!.j;
+  }
+
+  /** LINK-14: shadow/on/kill switch (admin, reason, audited in SQL). */
+  async unificationSwitch(raw: unknown) {
+    await this.requireAdmin();
+    const b = parse(z.object({
+      mode: z.enum(['shadow', 'on', 'kill']), reason,
+    }).strict(), raw);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT automation_unification_switch(${b.mode}::text, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
   /** AUTO-21: the unified run log (fires, core runs, skips, outbox) with skipped_conditions. */
   async runLog(limit = 100) {
     await this.requireAdmin();

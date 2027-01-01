@@ -2114,7 +2114,17 @@
     "fired": "Fired for this record",
     "watching_empty": "No enabled rule watches this register.",
     "fired_empty": "No rule has fired for this record yet.",
-    "record_error": "The automations of this record could not be loaded."
+    "record_error": "The automations of this record could not be loaded.",
+    "unification_title": "Automation unification",
+    "unification_mode": "Mode: {{mode}}",
+    "unification_system_flows": "{{n}} locked system flows",
+    "unification_shadow": "Shadow matched {{matched}}/{{total}}",
+    "unification_triggers": "{{n}} register triggers",
+    "unification_jobs": "{{n}} registered jobs",
+    "unification_killed": "Kill switch on",
+    "unification_reason": "Reason",
+    "unification_switch_on": "Switch unified engine on",
+    "unification_kill": "Kill switch"
   },
   "automationReliability": {
     "title": "Automation reliability",

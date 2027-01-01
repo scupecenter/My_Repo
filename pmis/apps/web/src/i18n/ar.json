@@ -2114,7 +2114,17 @@
     "fired": "قواعد أُطلقت لهذا السجل",
     "watching_empty": "لا توجد قاعدة مفعلة تراقب هذا السجل.",
     "fired_empty": "لم تُطلق أي قاعدة لهذا السجل بعد.",
-    "record_error": "تعذر تحميل أتمتة هذا السجل."
+    "record_error": "تعذر تحميل أتمتة هذا السجل.",
+    "unification_title": "توحيد الأتمتة",
+    "unification_mode": "الوضع: {{mode}}",
+    "unification_system_flows": "{{n}} تدفق نظام مقفل",
+    "unification_shadow": "طابق الظل {{matched}}/{{total}}",
+    "unification_triggers": "{{n}} محفز سجلات",
+    "unification_jobs": "{{n}} مهمة مسجلة",
+    "unification_killed": "مفتاح الإيقاف يعمل",
+    "unification_reason": "السبب",
+    "unification_switch_on": "تشغيل المحرك الموحد",
+    "unification_kill": "مفتاح الإيقاف"
   },
   "automationReliability": {
     "title": "موثوقية الأتمتة",
