@@ -19855,6 +19855,8 @@ export interface components {
             allow_upload: boolean;
             pdf_available: boolean;
             max_attachment_kb: number;
+            /** @description The report codes allowed to go to contacts; null = every report (0.15.8408). */
+            reports?: string[] | null;
             contacts: {
                 /** Format: uuid */
                 id: string;
@@ -19888,6 +19890,8 @@ export interface components {
             allow_upload: boolean;
             allow_executables: boolean;
             max_attachment_kb: number;
+            /** @description The report codes a System Admin allows to go to contacts; null = every report (0.15.8408). */
+            reports?: string[] | null;
             file_types: {
                 [key: string]: string;
             };
@@ -20050,6 +20054,8 @@ export interface components {
                 header_en: string;
                 header_ar: string;
             };
+            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
+            register?: string | null;
             key: string;
             /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
             register?: string | null;
@@ -70045,6 +70051,11 @@ export interface operations {
                     allow_upload?: boolean;
                     allow_executables?: boolean;
                     max_attachment_kb?: number;
+<<<<<<< HEAD
+                    /** @description The report codes that may go to contacts (0.15.8408). null or not sent = every report. */
+                    reports?: string[] | null;
+=======
+>>>>>>> edc4625343effe0215b2f49f7831a3d077499b08
                 };
             };
         };

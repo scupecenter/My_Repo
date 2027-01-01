@@ -13,12 +13,12 @@ type Format = 'text' | 'pdf' | 'upload';
  * The mail carries a link and no data: each recipient sees the report under their own access. The send is saved in the delivery log with a snapshot.
  * Saved company contacts (0.15.8404, 0.15.8405) get a notice as text, the report as a PDF, or an uploaded file, as far as Settings allows; the exact mail is shown before it goes.
  */
-export function ReportSendDialog({ reportKey, params, open, onClose, onSent }: { reportKey: string; params: Omit<ReportSendInput, 'recipients' | 'note'>; open: boolean; onClose: () => void; onSent: () => void }) {
+export function ReportSendDialog({ reportKey, params, open, onClose, onSent, presetParty }: { presetParty?: string; reportKey: string; params: Omit<ReportSendInput, 'recipients' | 'note'>; open: boolean; onClose: () => void; onSent: () => void }) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [note, setNote] = useState('');
   const [contacts, setContacts] = useState<PickedContact[]>([]);
-  const [party, setParty] = useState('');
+  const [party, setParty] = useState(presetParty ?? '');
   const [format, setFormat] = useState<Format | ''>('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ReportContactPreview | null>(null);
@@ -33,7 +33,7 @@ export function ReportSendDialog({ reportKey, params, open, onClose, onSent }: {
   const chosen: Format | '' = format && formats.includes(format) ? format : formats.length === 1 ? formats[0]! : '';
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
   const dropPreview = () => { setPreview(null); setPdfUrl(''); previewContacts.reset(); };
-  const close = () => { setPicked([]); setContacts([]); setNote(''); setParty(''); setFormat(''); setFile(null); dropPreview(); setFormatMissing(false); send.reset(); sendContacts.reset(); onClose(); };
+  const close = () => { setPicked([]); setContacts([]); setNote(''); setParty(presetParty ?? ''); setFormat(''); setFile(null); dropPreview(); setFormatMissing(false); send.reset(); sendContacts.reset(); onClose(); };
   const body = note.trim() ? { note: note.trim() } : {};
   const failed = send.isError || sendContacts.isError || previewContacts.isError;
   const contactInput = () => ({ ...params, contact_ids: contacts.map((c) => c.id), format: (chosen || 'text') as Format, ...body });
@@ -61,7 +61,7 @@ export function ReportSendDialog({ reportKey, params, open, onClose, onSent }: {
       onSubmit={submit}>
       <p className="text-sm text-mute">{t('reportCenter.send_note')}</p>
       <RecipientPicker picked={picked} onChange={setPicked} testid="rc-send" />
-      <CompanyContactsPicker picked={contacts} onChange={(c) => { setContacts(c); dropPreview(); }} onParty={(id) => { setParty(id); setFormat(''); setFile(null); dropPreview(); }} testid="rc-send" />
+      <CompanyContactsPicker picked={contacts} onChange={(c) => { setContacts(c); dropPreview(); }} onParty={(id) => { setParty(id); setFormat(''); setFile(null); dropPreview(); }} testid="rc-send" {...(presetParty ? { presetParty } : {})} />
       {!!contacts.length && formats.length > 0 && (
         <fieldset className="space-y-1" data-testid="rc-send-format">
           <legend className="text-sm font-semibold">{t('reportCenter.contacts_format')}</legend>

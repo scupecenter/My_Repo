@@ -53,7 +53,7 @@ export type ReportSendContactsInput = S['ReportSendContactsInput'];
 export type ReportSendContactsResult = S['ReportSendContactsResult'];
 export type ReportContactOptions = S['ReportContactOptions'];
 export type ReportContactPreview = S['ReportContactPreview'];
-export type ReportContactsOptionsInput = { enabled: boolean; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number };
+export type ReportContactsOptionsInput = { enabled: boolean; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number; reports?: string[] | null };
 export const useReportContactsSetting = () => useQuery({ queryKey: ['reports-company-contacts'], queryFn: () => api.get<ReportsCompanyContacts>('/settings/reports/company-contacts') });
 export function useSetReportContacts() {
   const qc = useQueryClient();
