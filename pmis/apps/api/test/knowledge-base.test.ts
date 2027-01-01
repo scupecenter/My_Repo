@@ -138,7 +138,7 @@ describe('Knowledge Base (N-135)', () => {
       { action: 'approve', reason: 'approve without owner' }, { 'If-Match': `"${cur.version}"` });
     expect(noOwner.status).toBe(422);
     const approved = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
-      { owner_id: reader.user.id, review_at: '2027-01-01T00:00:00Z', expires_at: '2027-06-01T00:00:00Z', conflicts_with: [], action: 'approve', reason: 'governed source' },
+      { owner_id: reader.user.id, review_at: new Date(Date.now() + 180 * 24 * 60 * 60_000).toISOString(), expires_at: new Date(Date.now() + 365 * 24 * 60 * 60_000).toISOString(), conflicts_with: [], action: 'approve', reason: 'governed source' },
       { 'If-Match': `"${cur.version}"` });
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     expect(approved.body.governance).toMatchObject({ owner_id: reader.user.id, approved_version: approved.body.version });

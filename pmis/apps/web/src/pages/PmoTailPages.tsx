@@ -90,14 +90,15 @@ export function ActivationCentrePage() {
       </div></div>)}</div>
     <label className="block text-sm">{t('pmoTail.reason')}
       <input className="input mt-1 w-full" data-testid="pack-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-    {code && preview.data && <div className="overflow-auto" data-testid="pack-preview"><table className="w-full text-sm">
-      <thead><tr><th className="text-start">{t('pmoTail.setting_key')}</th><th className="text-start">{t('pmoTail.current')}</th><th className="text-start">{t('pmoTail.target')}</th><th className="text-start">{t('pmoTail.check')}</th></tr></thead>
-      <tbody>{previewItems.map((it) => <tr key={s(it.key)} className="border-t border-line">
-        <td className="mono py-1">{s(it.key)}</td>
-        <td className="mono py-1 text-xs">{JSON.stringify(it.current ?? null)}</td>
-        <td className="mono py-1 text-xs">{JSON.stringify(it.target ?? null)}</td>
-        <td className="py-1">{(it.check as Row | undefined)?.ok ? t('pmoTail.check_ok') : t('pmoTail.check_blocked')}</td></tr>)}</tbody>
-    </table>
+    {code && preview.data && <div className="overflow-auto" data-testid="pack-preview">
+      <div className="grid grid-cols-4 gap-2 text-sm font-semibold" aria-label={t('pmoTail.preview')}>
+        <span>{t('pmoTail.setting_key')}</span><span>{t('pmoTail.current')}</span>
+        <span>{t('pmoTail.target')}</span><span>{t('pmoTail.check')}</span></div>
+      <ul className="text-sm">{previewItems.map((it) => <li key={s(it.key)} className="grid grid-cols-4 gap-2 border-t border-line">
+        <span className="mono py-1">{s(it.key)}</span>
+        <span className="mono py-1 text-xs">{JSON.stringify(it.current ?? null)}</span>
+        <span className="mono py-1 text-xs">{JSON.stringify(it.target ?? null)}</span>
+        <span className="py-1">{(it.check as Row | undefined)?.ok ? t('pmoTail.check_ok') : t('pmoTail.check_blocked')}</span></li>)}</ul>
     {manualItems.length > 0 && <><h3 className="mt-3 font-semibold">{t('pmoTail.manual_keys')}</h3>
       <ul className="space-y-1 text-sm" data-testid="manual-keys">{manualItems.map((m) => <li key={s(m.setting_key)}>
         <span className="mono">{s(m.setting_key)}</span> — {i18n.language === 'ar' ? s(m.reason_ar) : s(m.reason_en)}</li>)}</ul></>}

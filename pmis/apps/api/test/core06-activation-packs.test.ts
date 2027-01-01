@@ -21,8 +21,20 @@ async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
   await db.query('RESET ROLE');
 }
 async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await db.query('SAVEPOINT as_app');
   await db.query('SET LOCAL ROLE sham_app');
-  try { return await run(); } finally { await db.query('RESET ROLE'); }
+  try {
+    const out = await run();
+    await db.query('RELEASE SAVEPOINT as_app');
+    await db.query('RESET ROLE');
+    return out;
+  } catch (e) {
+    // Roll back first: resetting the role inside the aborted transaction
+    // would mask the real refusal with 'current transaction is aborted'.
+    await db.query('ROLLBACK TO SAVEPOINT as_app');
+    await db.query('RESET ROLE');
+    throw e;
+  }
 }
 
 describe('CORE-06 activation packs', () => {
