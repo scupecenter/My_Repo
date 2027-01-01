@@ -412,9 +412,19 @@ export class IntegrationFrameworkService extends TickingJobService {
     return this.door(Prisma.sql`SELECT intfw_events_json(${key}::text) AS j`);
   }
 
+  /** CON-04: the one tile for a connection, however it was saved: explicit
+   * template_key, activation template id, connection key, or provider. */
+  private tileFor(cfg: Json, key: string, provider?: unknown) {
+    const byTemplateKey = typeof cfg.template_key === 'string' ? connectorTemplate(cfg.template_key) : null;
+    const byTemplate = typeof cfg.template === 'string' ? connectorTemplate(cfg.template) : null;
+    return byTemplateKey ?? byTemplate ?? connectorTemplate(key)
+      ?? CONNECTOR_TEMPLATES.find((t) => t.provider === provider) ?? null;
+  }
+
   /** CON-04: settings-page tiles store nothing here; no-engine tiles are hidden. */
-  private assertTileActivatable(key: string, templateKey?: string): void {
-    const t = connectorTemplate(templateKey ?? key) ?? connectorTemplate(key);
+  private assertTileActivatable(key: string, templateKey?: string, cfg?: Json, provider?: unknown): void {
+    const t = (templateKey ? connectorTemplate(templateKey) : null)
+      ?? this.tileFor(cfg ?? {}, key, provider);
     if (!t) return;
     if (t.engine === null) {
       throw problems.validation([{ path: '/enabled', code: 'no_engine',
@@ -428,7 +438,7 @@ export class IntegrationFrameworkService extends TickingJobService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
-    if (b.enabled) this.assertTileActivatable(b.key, b.config.template_key);
+    if (b.enabled) this.assertTileActivatable(b.key, b.config.template_key, b.config as Json, b.provider);
     // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
@@ -458,7 +468,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (b.enabled && (config as Json).smoke_gate === 'enforce') {
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
-        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
+        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch((e: unknown) => { this.log.error(`intfw smoke-gate connection list failed for ${b.key}: ${e instanceof Error ? e.message : 'error'}`); return undefined; }))
         : undefined;
       const canonical = (v: unknown): string => (Array.isArray(v)
         ? `[${v.map(canonical).join(',')}]`
@@ -631,7 +641,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const out = await this.stopOrClear(key, b.reason, false);
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop deactivate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { ...out, loop };
   }
 
@@ -855,8 +865,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (ext && this.extConfigured(ext)) await this.adoptExt(key, b.reason);
     const c = await this.connectionFor(key);
     const cfg = (c.config as Json | null) ?? {};
-    const template = connectorTemplate(typeof cfg.template_key === 'string' ? cfg.template_key : key)
-      ?? connectorTemplate(key);
+    const template = this.tileFor(cfg, key, c.provider);
     const checks: SmokeCheck[] = [];
     if (template) {
       const secretNames = typeof c.secret_enc === 'string' && c.secret_enc ? template.secret_fields : [];
@@ -951,12 +960,12 @@ export class IntegrationFrameworkService extends TickingJobService {
     // CON-04: no embedded shortcut. Embedded/settings-page connectors ask
     // their own engine store for a real health answer; an empty form or a
     // switched-off engine records not_configured, never ok.
-    const tile = connectorTemplate(typeof cfg.template_key === 'string' ? cfg.template_key : key)
-      ?? connectorTemplate(key);
+    const tile = this.tileFor(cfg, key, c.provider);
     if (cfg.hosting_mode === 'embedded' || tile?.test_kind === 'engine_health'
       || tile?.test_kind === 'settings_page' || (authType === 'none' && !cfg.base_url)) {
-      const health = await this.door(Prisma.sql`SELECT connector_engine_health_json(${key}::text) AS j`)
-        .catch(() => ({ healthy: false, detail: 'Engine health door is unavailable.' } as Json));
+      const engineKey = tile?.key ?? key;
+      const health = await this.door(Prisma.sql`SELECT connector_engine_health_json(${engineKey}::text) AS j`)
+        .catch((e: unknown) => { this.log.error(`connector engine health door failed for ${engineKey}: ${e instanceof Error ? e.message : 'error'}`); return { healthy: false, detail: 'Engine health door is unavailable.' } as Json; });
       const ok = health.healthy === true;
       const detail = String(health.detail ?? (ok ? 'Engine is configured and healthy.' : 'Engine is not configured.'));
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text,
@@ -1070,7 +1079,8 @@ export class IntegrationFrameworkService extends TickingJobService {
   async enable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
-    this.assertTileActivatable(key);
+    const before = await this.listedConnection(key);
+    this.assertTileActivatable(key, undefined, (before.config as Json | null) ?? {}, before.provider);
     const templateGate = await this.smoke(key, { reason: b.reason });
     if (templateGate.ok !== true) {
       throw problems.validation([{
@@ -1102,7 +1112,7 @@ export class IntegrationFrameworkService extends TickingJobService {
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
     // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop activate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 

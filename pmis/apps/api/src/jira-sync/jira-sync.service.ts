@@ -107,7 +107,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** One fetch of the configured project. Returns the issues, or null when Jira did not answer as expected. Never throws. */
   async fetchIssues(): Promise<JiraIssue[] | null> {
-    const j = await this.ext.jiraOwnerConnection().catch(() => null);
+    const j = await this.ext.jiraOwnerConnection().catch((e: unknown) => { this.log.error(`jira owner connection read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
     if (!j?.baseUrl || !j.token || !j.projectKey) return null;
     const cfg = await this.jiraConfig().catch(() => null);
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);

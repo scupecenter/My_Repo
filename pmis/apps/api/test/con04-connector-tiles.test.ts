@@ -102,8 +102,15 @@ async function asApp<T>(run: () => Promise<T>): Promise<T> {
 }
 async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
   await execDb.query('SAVEPOINT exec_refused');
-  await expect(asApp(run)).rejects.toThrow(re);
-  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try {
+    await expect(run()).rejects.toThrow(re);
+  } finally {
+    // Roll back first: resetting the role inside the aborted transaction
+    // would mask the real refusal with 'current transaction is aborted'.
+    await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+    await execDb.query('RESET ROLE');
+  }
 }
 describe('CON-04 execution proof as sham_app', () => {
   it('engine health door executes as sham_app; anon refused; unknown key not healthy', async () => {

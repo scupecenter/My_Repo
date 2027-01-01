@@ -62,7 +62,7 @@ export class MailboxService extends TickingJobService {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mailbox_sync'));
           await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${String((row.account as Record<string, unknown>).id)}::uuid, ${'error'}::text, ${detail}::text, ${null}::jsonb, ${null}::text, ${detail}::text) AS j`);
-        }).catch(() => undefined);
+        }).catch((e: unknown) => { this.log.error(`mailbox_sync error record write failed: ${e instanceof Error ? e.message : 'error'}`); });
       }
     }
     return out;

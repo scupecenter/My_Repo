@@ -769,12 +769,12 @@ describe('integration framework doors (9991, database)', () => {
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
-      auth_type: 'none', config: { template: 'connect' }, reason,
+      auth_type: 'none', config: { template: 'connect', max_file_mb: 25, retention_days: 365 }, reason,
     });
     expect(gated.status).toBe(422);
     const saved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: false,
-      auth_type: 'none', config: { template: 'connect' }, reason,
+      auth_type: 'none', config: { template: 'connect', max_file_mb: 25, retention_days: 365 }, reason,
     });
     expect(saved.status).toBe(200);
     expect(saved.body.enabled).toBe(false);
