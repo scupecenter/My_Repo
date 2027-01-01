@@ -194,28 +194,41 @@ function applyOp(op: CalcOp, a: number | null, b: number | null): number | null 
 }
 
 /** Evaluate the visual-builder fields over the rows already read; totals and group sums follow. */
+const CALC_CODE = /^calc_[a-z][a-z0-9_]{0,59}$/;
+
+/** Write one calculated value as an own data property; the code is allow-listed first. */
+function setCalculated(target: Record<string, unknown>, code: string, value: number | null): void {
+  if (!CALC_CODE.test(code)) throw new Error(`Invalid calculated field code ${code}.`);
+  Object.defineProperty(target, code, { value, enumerable: true, writable: true, configurable: true });
+}
+
 export function applyCalculatedFields<T extends RunLike>(run: T, fields: CalculatedField[]): T {
   if (!fields.length) return run;
+  for (const f of fields) {
+    if (!CALC_CODE.test(f.code)) throw new Error(`Invalid calculated field code ${f.code}.`);
+  }
   const rows = run.rows.map((r) => {
     const out = { ...r };
     for (const f of fields) {
       const v = applyOp(f.op, operandValue(f.left, out), operandValue(f.right, out));
-      out[f.code] = v === null ? null : Number(v.toFixed(f.decimals));
+      setCalculated(out, f.code, v === null ? null : Number(v.toFixed(f.decimals)));
     }
     return out;
   });
   const columns = [...run.columns, ...fields.map((f): Col => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar, kind: 'number' }))];
   const totals = { count: run.totals.count, sums: { ...run.totals.sums } };
-  for (const f of fields) totals.sums[f.code] = rows.reduce((s, r) => s + (typeof r[f.code] === 'number' ? (r[f.code] as number) : 0), 0);
+  for (const f of fields) {
+    setCalculated(totals.sums, f.code, rows.reduce((s, r) => s + (typeof r[f.code] === 'number' ? (r[f.code] as number) : 0), 0));
+  }
   // Group sums need the grouping key of each row; the run's groups carry it as `key`
   // and rows carry it under the group_by column, which the caller passes via params.
   const by = (run.params as { group_by?: string } | undefined)?.group_by;
   const groups = run.groups.map((g) => {
     const sums = { ...g.sums };
     for (const f of fields) {
-      sums[f.code] = by
+      setCalculated(sums, f.code, by
         ? rows.filter((r) => String(r[by] ?? '') === g.key).reduce((s, r) => s + (typeof r[f.code] === 'number' ? (r[f.code] as number) : 0), 0)
-        : 0;
+        : 0);
     }
     return { ...g, sums };
   });
@@ -264,7 +277,7 @@ export function layoutDescriptor(layout: ReportLayout | undefined, columns: Col[
   };
   let h = 0x811c9dc5;
   const text = JSON.stringify(body);
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  for (const ch of text.split('')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
   return {
     hash: h.toString(16).padStart(8, '0'), view: body.view, columns: body.columns,
     orientation: body.orientation, paper: body.paper, show_totals: body.show_totals,
@@ -477,9 +490,10 @@ export function cacheKey(input: {
     version: input.definitionVersion ?? null, params: input.params,
   });
   let h1 = 0x811c9dc5; let h2 = 0x01000193;
-  for (let i = 0; i < text.length; i++) {
-    h1 ^= text.charCodeAt(i); h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 = Math.imul(h2 ^ text.charCodeAt(i), 0x85ebca6b) >>> 0;
+  for (const ch of text.split('')) {
+    const code = ch.charCodeAt(0);
+    h1 ^= code; h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b) >>> 0;
   }
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }

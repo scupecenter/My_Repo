@@ -18,6 +18,7 @@ const CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
 const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
+const PDF_OFF_DETAIL = 'The PDF engine is switched off on this server (PDF_ENGINE=off). A System Admin can turn it on in the server environment and restart the API.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
@@ -29,6 +30,9 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
  * only an explicit PDF_CHROMIUM_NO_SANDBOX=1 turns it off (for a host that runs the API as root, where Chromium
  * refuses to start sandboxed), and that choice is logged as a warning on the first render.
  */
+
+/** The operator switch the installer records (PDF_ENGINE=off in the server environment): off means no render at all, even with a binary present. */
+export const pdfEngineEnabled = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_ENGINE !== 'off';
 
 /** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
 export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
@@ -44,6 +48,7 @@ export class PdfService {
 
   /** The browser binary, or null when none is installed. */
   binary(): string | null {
+    if (!pdfEngineEnabled()) return null;
     const own = process.env.PDF_CHROMIUM_PATH?.trim();
     if (own) return existsSync(own) ? own : null;
     return CANDIDATES.find((p) => existsSync(p)) ?? null;
@@ -53,10 +58,17 @@ export class PdfService {
     return this.binary() !== null;
   }
 
+  /** The state Settings and the health door show: off by the operator, missing (not installed), or ok with the binary in use. */
+  status(): { state: 'off' | 'missing' | 'ok'; binary: string | null } {
+    if (!pdfEngineEnabled()) return { state: 'off', binary: null };
+    const bin = this.binary();
+    return bin ? { state: 'ok', binary: bin } : { state: 'missing', binary: null };
+  }
+
   /** `html` is a complete document body fragment or page; it is wrapped with the page rules, the content policy and the footer. */
   async renderHtml(html: string, opts: PdfOptions = {}): Promise<Buffer> {
     const bin = this.binary();
-    if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+    if (!bin) throw new ProblemException(503, 'internal_error', { detail: pdfEngineEnabled() ? PDF_UNAVAILABLE_DETAIL : PDF_OFF_DETAIL });
     await this.slot();
     const dir = await mkdtemp(join(tmpdir(), 'pmis-pdf-'));
     try {
@@ -85,7 +97,7 @@ export class PdfService {
   /** A PNG picture of the same page, made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
   async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
     const bin = this.binary();
-    if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+    if (!bin) throw new ProblemException(503, 'internal_error', { detail: pdfEngineEnabled() ? PDF_UNAVAILABLE_DETAIL : PDF_OFF_DETAIL });
     await this.slot();
     const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
     try {

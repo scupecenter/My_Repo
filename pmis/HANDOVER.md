@@ -289,7 +289,7 @@ The pending list (fixed):
 | 12 | The final Company brand | open |
 
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list.
-There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the mobile app.
+There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 Planned for the end of the build, after the open work above is merged: multi-project support (later phase); a final security review against ASVS level 3; the final test round (full test suites and the dynamic security scan); repository cleanup and standardization; a refresh of the repository documents; a load test on the real server; a penetration test; then the move of the finished code to the new private repository as a single commit.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.

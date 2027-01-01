@@ -21,6 +21,7 @@ describe('Report Center', () => {
     fireEvent.click(screen.getByTestId('rc-mode-table'));
     expect(screen.getByTestId('rc-table')).toBeInTheDocument();
     expect(screen.getByTestId('rc-download')).toHaveAttribute('aria-label', 'Download');
+    expect(screen.getByTestId('rc-pdf')).toHaveAttribute('aria-label', 'PDF');
     expect(screen.getByTestId('rc-print')).toBeInTheDocument();
   });
 

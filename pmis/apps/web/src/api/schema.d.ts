@@ -2152,6 +2152,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/ready/{key}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The ready report as an A4 PDF (0.15.9602)
+         * @description 0.15.9602. Runs the report exactly like `POST /reports/ready/{key}/run` (the caller's grants, regions and row rules) and renders it with the server PDF engine (Chromium, Arabic fonts verified by the installer). A file out of the system, so the admin export lock applies. 503 when the engine is not installed or is switched off (`PDF_ENGINE=off`); unknown or disabled key is 404.
+         */
+        post: operations["reportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/entity-kinds/{kind}": {
         parameters: {
             query?: never;
@@ -64406,7 +64426,7 @@ export interface components {
                  * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
                  * @enum {string}
                  */
-                pdf: "ok" | "missing" | "unknown" | "disabled";
+                pdf: "ok" | "missing" | "off" | "unknown" | "disabled";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -75909,6 +75929,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The PDF file. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -128446,8 +128497,8 @@ export interface operations {
                 /** @description A view code (0.11.0). */
                 view?: string;
                 exclude_overrides?: boolean;
-                /** @description 0.11.0 (Q127). Another value is 422. */
-                format?: "xlsx" | "csv";
+                /** @description 0.11.0 (Q127); pdf since 0.15.9602 (the same rows rendered by the server PDF engine, 503 when it is not installed or switched off). Another value is 422. */
+                format?: "xlsx" | "csv" | "pdf";
             };
             header?: never;
             path?: never;
@@ -128464,6 +128515,7 @@ export interface operations {
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "text/csv": string;
+                    "application/pdf": string;
                 };
             };
             401: components["responses"]["Unauthorized"];

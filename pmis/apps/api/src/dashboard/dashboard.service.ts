@@ -12,6 +12,7 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../common/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
+import { escapeHtml, PdfService } from '../pdf/pdf.service';
 import { DashboardCacheService } from './dashboard-cache.service';
 import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';
 import { z } from 'zod';
@@ -88,6 +89,7 @@ export class DashboardService {
     private readonly access: AccessService,
     private readonly filterCatalog: FilterCatalogService,
     private readonly cache: DashboardCacheService,
+    private readonly pdf: PdfService,
   ) {}
 
   /**
@@ -412,15 +414,15 @@ export class DashboardService {
   }
 
   /**
-   * GET /dashboard/export: the current view as an Excel workbook (Q127, the default) or as CSV (`format=csv`, UTF-8 with a byte-order mark so Excel
-   * opens Arabic text). Needs the `export` grant on the dashboard; every export is audited.
+   * GET /dashboard/export: the current view as an Excel workbook (Q127, the default), as CSV (`format=csv`, UTF-8 with a byte-order mark so Excel
+   * opens Arabic text) or as a PDF (`format=pdf`, the same rows rendered by the server PDF engine). Needs the `export` grant on the dashboard; every export is audited.
    */
   async export(auth: AuthContext, q: Query): Promise<{ filename: string; body: Buffer; contentType: string }> {
     await this.access.requireRegions('dashboard', 'view');
     await this.access.requireDashboardTab(oneParam(q, 'view'));
     await authorizeExcelSurface(this.access, auth, 'dashboard-export');
     const format = oneParam(q, 'format') ?? 'xlsx';
-    if (format !== 'xlsx' && format !== 'csv') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is xlsx or csv.' }]);
+    if (format !== 'xlsx' && format !== 'csv' && format !== 'pdf') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is xlsx, csv or pdf.' }]);
     const query: Query = { ...q };
     delete query.format;
     // Q187: the CW and TE sheets are the same calculation with the view CW or TE. They are computed at the same time as the view on screen, each
@@ -432,6 +434,11 @@ export class DashboardService {
     const basis = d.basis as Json;
     const rows = exportRows(d);
     const name = `PMIS_Dashboard_${String(basis.ref_date)}`;
+    if (format === 'pdf') {
+      const body = await this.pdf.renderHtml(dashboardPdfHtml(rows, String(basis.ref_date)), { orientation: 'landscape', title: 'Dashboard' });
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('export', 'dashboard', ${String(basis.ref_date)}::text, NULL, ${JSON.stringify({ filters: query, format, rows: rows.length - 1 })}::jsonb, NULL)`);
+      return { filename: `${name}.pdf`, body, contentType: 'application/pdf' };
+    }
     if (format === 'csv') {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('export', 'dashboard', ${String(basis.ref_date)}::text, NULL, ${JSON.stringify({ filters: query, format, rows: rows.length - 1 })}::jsonb, NULL)`);
       const csv = rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
@@ -447,6 +454,14 @@ export class DashboardService {
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Cell = string | number | null;
+
+/** The dashboard export rows as one printable table for the PDF engine; every cell is escaped. */
+export function dashboardPdfHtml(rows: Cell[][], refDate: string): string {
+  const [head, ...rest] = rows;
+  const th = (head ?? []).map((c) => `<th>${escapeHtml(c)}</th>`).join('');
+  const trs = rest.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
+  return `<div style="font-weight:bold">Telecom Site Delivery Workspace</div><h1>Dashboard / لوحة المتابعة</h1><p>${escapeHtml(refDate)}</p><table border="1" cellspacing="0" cellpadding="4"><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table>`;
+}
 
 /** The rows `section,item,metric,value` of the view (the same rows in both formats). */
 export function exportRows(d: Json): Cell[][] {

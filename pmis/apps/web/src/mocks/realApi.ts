@@ -2091,6 +2091,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.10810: Report Center ready reports, run and saved designs.
   ['get', '/reports/ready'],
   ['post', '/reports/ready/:key/run'],
+  ['post', '/reports/ready/:key/pdf'],
   // Contract 0.15.11710: advanced settings, comparison, custom packs, performance.
   ['get', '/reports/advanced/settings'],
   ['get', '/reports/quality'],
