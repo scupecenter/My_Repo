@@ -155,7 +155,7 @@ function DeviationPanel({ rule }: { rule: AlertRule }) {
   const [reportKey, setReportKey] = useState('exception');
   const [notifType, setNotifType] = useState('alert_rule');
   const [reason, setReason] = useState('');
-  useEffect(() => { let live = true; getDeviationScope(rule.id).then((sc) => { if (!live) return; setScope(sc); setProjectId(sc.project_id ?? ''); setReportKey(sc.exception_report_key); setNotifType(sc.notification_type); }).catch(() => undefined); return () => { live = false; }; }, [rule.id]);
+  useEffect(() => { let live = true; getDeviationScope(rule.id).then((sc) => { if (!live) return; setScope(sc); setProjectId(sc.project_id ?? ''); setReportKey(sc.exception_report_key); setNotifType(sc.notification_type); }).catch((err: unknown) => { console.warn('[deviation-scope] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); return () => { live = false; }; }, [rule.id]);
   const ready = reason.trim().length >= 3;
   return (
     <div className="space-y-2 rounded border border-line p-3" data-testid={`ar-deviation-${rule.code}`}>

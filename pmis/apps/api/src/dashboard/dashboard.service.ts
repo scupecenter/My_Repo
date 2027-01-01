@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
@@ -427,7 +427,7 @@ export class DashboardService {
     // in a transaction of its own with the request's own user and regions that is always rolled back (sideRead), so the workbook costs one calculation, not three.
     const viewCodes = format === 'xlsx' ? await this.publishedViews(['CW', 'TE']) : [];
     const sides = viewCodes.map((code) => this.sideRead(() => this.get(auth, { ...query, view: code })).then((data) => ({ name: code, data })));
-    for (const p of sides) p.catch(() => undefined); // awaited below; a failure of the view on screen first must not leave them unhandled
+    for (const [i, p] of sides.entries()) p.catch((err: unknown) => new Logger('Dashboard').warn(`export side view ${viewCodes[i]} failed: ${err instanceof Error ? err.name : 'unknown'}`)); // awaited below; a failure of the view on screen first must not leave them unhandled
     const d = await this.get(auth, query);
     const basis = d.basis as Json;
     const rows = exportRows(d);

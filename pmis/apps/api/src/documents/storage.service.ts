@@ -322,7 +322,7 @@ export class ProtectedStorage implements ObjectStorage {
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await this.raw.remove(key).catch(() => undefined);
+      if (!replace) await this.raw.remove(key).catch((err: unknown) => this.log.warn(`orphan object remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
   }

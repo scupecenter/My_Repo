@@ -1,7 +1,7 @@
 import { GeoService } from '../documents/geo.service';
 import { readMediaGeo } from '../documents/geo';
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -563,7 +563,7 @@ export class SnagsService {
       if (!photo) throw problems.notFound();
       return photo as Record<string, unknown>;
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => new Logger('Snags').warn(`orphan snag photo remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
   }

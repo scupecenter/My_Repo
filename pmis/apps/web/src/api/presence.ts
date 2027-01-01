@@ -20,12 +20,12 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
   const active = editing && !!id;
   useEffect(() => {
     if (!active || !id) return;
-    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id } }).catch(() => undefined);
+    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id } }).catch((err: unknown) => { console.warn('[presence-editing] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     ping();
     const timer = window.setInterval(ping, poll);
     return () => {
       window.clearInterval(timer);
-      void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch(() => undefined);
+      void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch((err: unknown) => { console.warn('[presence-editing-stop] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       void qc.invalidateQueries({ queryKey: KEY(kind, id) });
     };
   }, [active, kind, id]); // eslint-disable-line react-hooks/exhaustive-deps -- presence heartbeat keyed by active/kind/id; the sender identity must not restart it

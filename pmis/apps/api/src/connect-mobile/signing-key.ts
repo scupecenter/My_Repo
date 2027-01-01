@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { execFile } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, X509Certificate } from 'node:crypto';
@@ -132,7 +133,7 @@ export async function generateAndroidKeystore(opts: AndroidKeystoreOptions): Pro
     return { buffer, fingerprint, serialNumber, alias };
   } finally {
     // Wipe the private key material whatever happened above.
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(dir, { recursive: true, force: true }).catch((err: unknown) => new Logger('SigningKey').error(`signing temp dir wipe failed: ${err instanceof Error ? err.name : 'unknown'}`));
   }
 }
 
@@ -173,7 +174,7 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
     if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
     throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(dir, { recursive: true, force: true }).catch((err: unknown) => new Logger('SigningKey').error(`signing temp dir wipe failed: ${err instanceof Error ? err.name : 'unknown'}`));
   }
   const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
   if (!pem) throw new Error('The keystore holds no signing certificate.');

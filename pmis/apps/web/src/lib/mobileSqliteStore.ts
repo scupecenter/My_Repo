@@ -91,7 +91,7 @@ function decodeRecord(raw: string): EncryptedFieldRecord {
 let queue: Promise<unknown> = Promise.resolve();
 function serial<T>(work: () => Promise<T>): Promise<T> {
   const run = queue.then(work, work);
-  queue = run.catch(() => undefined);
+  queue = run.catch((err: unknown) => { console.warn('[sqlite-store] queued work failed:', err instanceof Error ? err.name : 'unknown'); });
   return run;
 }
 
@@ -150,7 +150,7 @@ export async function wipeSqliteFieldStores(): Promise<void> {
   const names = registeredDbs();
   await serial(async () => {
     for (const database of names) {
-      await Sqlite.deleteStore({ database, table: TABLE, encrypted: true, mode: 'secret' }).catch(() => undefined);
+      await Sqlite.deleteStore({ database, table: TABLE, encrypted: true, mode: 'secret' }).catch((err: unknown) => { console.warn('[sqlite-wipe] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   });
   sessionDbs.clear();

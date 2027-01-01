@@ -166,7 +166,9 @@ async function cloneDatabase(adminUrl: string, dbName: string, appPassword: stri
       await admin.end();
     }
   });
-  cloneQueue = step.catch(() => undefined);
+  // Keep the clone queue alive after a failed step; `await step` below still
+  // rethrows to the caller, so the failure is logged here, never hidden.
+  cloneQueue = step.catch((err: unknown) => { console.warn('[test-clone-queue] clone step failed:', err instanceof Error ? err.name : 'unknown'); });
   await step;
 
   const superUrl = urlFor(adminUrl, dbName);

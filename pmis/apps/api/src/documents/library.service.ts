@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -258,7 +258,7 @@ export class LibraryService {
       const meta = { storage_key: key, original_name: cleanOriginalName(file.originalname) || 'form', mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex') };
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_blank_form_attach(${rawId}::uuid, ${version}::int, ${JSON.stringify(meta)}::jsonb, ${why}::text)`));
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => new Logger('Library').warn(`orphan form remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
     return this.get(auth, rawId);

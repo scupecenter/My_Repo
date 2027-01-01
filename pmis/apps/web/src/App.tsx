@@ -268,7 +268,7 @@ function Gate() {
   // SKILLS-FIX-20261218-18: entering the signed-in area is when the full language catalogue is
   // needed; load it now (the core painted /login already). Fire-and-forget: screens re-render
   // with the full strings the moment the chunk lands.
-  useEffect(() => { void ensureLocale(currentLocale()).catch(() => undefined); }, []);
+  useEffect(() => { void ensureLocale(currentLocale()).catch((err: unknown) => { console.warn('[locale-load] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }, []);
   const s = useSession();
   if (s.isLoading) return <ScreenSkeleton testid="gate-loading" />;
   const session = s.data;

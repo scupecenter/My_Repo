@@ -1,6 +1,6 @@
 import { fileLimit } from '../file-limits/file-limits';
 import { canReadCompanies, canWriteCompanies, companyId } from './company-access';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -104,7 +104,7 @@ export class CompanyRecordsService {
     try {
       return (await this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`)) as Json;
     } catch (e) {
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch((err: unknown) => new Logger('CompanyRecords').warn(`orphan company document remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
   }

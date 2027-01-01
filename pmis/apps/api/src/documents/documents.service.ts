@@ -1,6 +1,6 @@
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { GeoService } from './geo.service';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -476,7 +476,7 @@ export class DocumentsService {
         Prisma.sql`SELECT f.storage_key, media_gallery_state() AS cfg FROM document_files f WHERE f.id = ${fileId}::uuid`);
       const th = r[0]?.cfg?.thumbnails;
       if (!r[0] || !th) return;
-      for (const k of thumbKeysOf(r[0].storage_key, th)) await this.storage.store.remove(k).catch(() => undefined);
+      for (const k of thumbKeysOf(r[0].storage_key, th)) await this.storage.store.remove(k).catch((err: unknown) => new Logger('Documents').warn(`thumbnail remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
     } catch {
       /* derived data: it is made again on request */
     }
@@ -782,7 +782,7 @@ export class DocumentsService {
         return (r[0] as { r: { file_id: string } }).r.file_id;
       });
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => new Logger('Documents').warn(`orphan document remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)

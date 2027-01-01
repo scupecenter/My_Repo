@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { PDFParse } from "pdf-parse";
 import { pdfPageRenders } from "../documents/ocr-extract";
 import { EXTRACT_TIMEOUT_MS, withTimeout } from "../documents/text-extract";
@@ -19,6 +20,8 @@ const PDF_IMAGES_MAX_BASE64 = 24_000_000;
 /** The scanned page images are re-encoded to JPEG at this width and quality to keep the call small. */
 const IMAGE_WIDTH = 1600;
 const IMAGE_QUALITY = 70;
+
+const log = new Logger("AiPdf");
 
 export class PdfReadError extends Error {
   constructor(public readonly code: "not_pdf" | "too_many_pages" | "unreadable" | "images_too_large", message: string) {
@@ -59,7 +62,7 @@ export async function readPdfPages(bytes: Buffer): Promise<PdfPages> {
     if (e instanceof PdfReadError) throw e;
     throw new PdfReadError("unreadable", "The PDF could not be read (it may be damaged or password protected).");
   } finally {
-    await parser.destroy().catch(() => undefined);
+    await parser.destroy().catch((err: unknown) => log.warn(`pdf parser destroy failed: ${err instanceof Error ? err.name : "unknown"}`));
   }
 }
 

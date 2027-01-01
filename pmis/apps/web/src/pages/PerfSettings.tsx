@@ -62,7 +62,7 @@ export function PerfSettings() {
     } catch { setErr(t('perf.save_failed')); }
   }
   async function downloadExport() {
-    const payload = await exportPerfSettings().catch(() => null);
+    const payload = await exportPerfSettings().catch((err: unknown) => { console.warn('[perf-export] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     if (!payload) { setErr(t('perf.save_failed')); return; }
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -70,7 +70,7 @@ export function PerfSettings() {
     URL.revokeObjectURL(url);
   }
   async function previewPlan() {
-    const r = await perfPlan('image-plan', { src: '/media/photo.{format}?w={w}', width: 640, height: 480 }).catch(() => null);
+    const r = await perfPlan('image-plan', { src: '/media/photo.{format}?w={w}', width: 640, height: 480 }).catch((err: unknown) => { console.warn('[perf-plan] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     setMsg(r ? JSON.stringify(r) : t('perf.save_failed'));
   }
 

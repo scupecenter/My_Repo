@@ -17,8 +17,8 @@ const readViewPreference = async (screen: string): Promise<{ layout: string; ver
 };
 
 const writeViewPreference = async (screen: string, layout: string): Promise<void> => {
-  if (!layout) { await discardDraft(keyOf(screen)).catch(() => undefined); return; }
-  const cur = await getDraft(keyOf(screen)).catch(() => null);
+  if (!layout) { await discardDraft(keyOf(screen)).catch((err: unknown) => { console.warn('[view-pref-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); return; }
+  const cur = await getDraft(keyOf(screen)).catch((err: unknown) => { console.warn('[view-pref-load] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   await saveDraft(keyOf(screen), { layout }, cur ? cur.version : null);
 };
 
@@ -37,12 +37,12 @@ export function useRememberedView(screen: string, hasExplicit: boolean, valid: (
       if (!live || !p || !valid(p.layout)) return;
       apply(p.layout);
       // drafts expire (30 days, from the last save): a preference that is still in use is saved again once a week, so it does not run out
-      if (Date.now() - Date.parse(p.saved_at) > TOUCH_AFTER_MS) void saveDraft(keyOf(screen), { layout: p.layout }, p.version).catch(() => undefined);
-    }).catch(() => undefined);
+      if (Date.now() - Date.parse(p.saved_at) > TOUCH_AFTER_MS) void saveDraft(keyOf(screen), { layout: p.layout }, p.version).catch((err: unknown) => { console.warn('[view-pref-touch] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    }).catch((err: unknown) => { console.warn('[view-pref] load failed:', err instanceof Error ? err.name : 'unknown'); });
     // StrictMode runs effect, cleanup, effect: the cleanup cancels the read, so it must also release the guard or the second pass would return early
     return () => { live = false; done.current = null; };
     // the preference is read once per screen
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the preference is read once per screen; apply identity must not retrigger the read
   }, [screen]);
-  return (layout: string) => { void writeViewPreference(screen, layout).catch(() => undefined); };
+  return (layout: string) => { void writeViewPreference(screen, layout).catch((err: unknown) => { console.warn('[view-pref-save] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); };
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -84,7 +84,7 @@ export class VoiceService extends DoorService {
       const meta = { storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex'), duration_ms: b.duration_ms };
       return await this.run<Json>(Prisma.sql`SELECT voice_add(${b.target_type}::text, ${b.target_id}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => new Logger('Voice').warn(`orphan voice file remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       throw e;
     }
   }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -91,7 +91,7 @@ export class ReportLayoutService {
       await this.door.execute`RELEASE SAVEPOINT report_layout_print`;
       return r[0]?.j?.layout?.print_columns ?? null;
     } catch {
-      await this.door.execute`ROLLBACK TO SAVEPOINT report_layout_print`.catch(() => undefined);
+      await this.door.execute`ROLLBACK TO SAVEPOINT report_layout_print`.catch((err: unknown) => new Logger('ReportLayout').warn(`report_layout_print rollback failed: ${err instanceof Error ? err.name : 'unknown'}`));
       return null;
     }
   }
