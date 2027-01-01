@@ -926,7 +926,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     }
   }
 
-  /** POST /settings/integrations/connections/viber/send (System Admin): one real Viber bot message. */
+  /** POST /settings/integrations/connections/viber/messages (System Admin): one real Viber bot message. */
   async viberSend(raw: unknown): Promise<Json> {
     const b = parse(z.object({
       receiver: z.string().trim().min(1).max(200),

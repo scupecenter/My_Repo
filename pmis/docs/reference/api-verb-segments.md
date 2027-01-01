@@ -1,5 +1,6 @@
 # API verb segments — inventory and classification
 
+Re-measured 2027-01-01 on carrier #4646 (connectors69 Viber/Webex/Jitsi): the new Viber door uses the noun segment `messages` (`POST /settings/integrations/connections/viber/messages`, creating/sending one bot message, beside `webex/meetings` and `jitsi/meetings`), so the classified `send` segment stays at its baseline count of 3, no verb count grows and the gate baseline is unchanged.
 Re-measured 2026-12-31 on carrier #4542 unioned with main c309e88e: the grown segments (`accept` 3 -> 4, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `preview` 12 -> 13, `promote` new at 1 on `POST /launch-scenarios/:code/promote`, `run` 27 -> 28, `undo` 2 -> 3) keep the classification of their existing rows below — the same workflow-transition, job and file-transfer actions on the carrier resources, no CRUD resource to rename them to.
 Re-measured 2026-12-28 on carrier #4542 unioned with main 2cbcc43baa7a: the grown segments `accept` 2 -> 3, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `generate` 4 -> 5, `preview` 11 -> 12, `run` 27 -> 28, `undo` 2 -> 3 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 

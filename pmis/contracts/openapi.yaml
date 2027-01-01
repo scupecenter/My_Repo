@@ -76728,7 +76728,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
-  /settings/integrations/connections/viber/send:
+  /settings/integrations/connections/viber/messages:
     post:
       tags: [settings]
       operationId: sendViberMessage

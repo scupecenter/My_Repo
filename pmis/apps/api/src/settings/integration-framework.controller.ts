@@ -150,7 +150,7 @@ export class IntegrationFrameworkController {
   }
 
   /** Viber (connectors69): send one real bot message with the sealed auth token. */
-  @Post('viber/send')
+  @Post('viber/messages')
   @HttpCode(200)
   viberSend(@Body() body: unknown) {
     return this.svc.viberSend(body);

@@ -58056,7 +58056,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/connections/viber/send": {
+    "/settings/integrations/connections/viber/messages": {
         parameters: {
             query?: never;
             header?: never;
