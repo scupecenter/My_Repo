@@ -34,9 +34,9 @@ BEGIN
   RETURN FOUND;
 END $$;
 DO $$ BEGIN
-  EXECUTE 'ALTER FUNCTION public.integration_link_health_store(uuid, jsonb) OWNER TO pmis_definer';
+  EXECUTE 'ALTER FUNCTION public.integration_link_health_store(uuid, jsonb) OWNER TO sham_definer';
   EXECUTE 'REVOKE ALL ON FUNCTION public.integration_link_health_store(uuid, jsonb) FROM PUBLIC';
-  EXECUTE 'GRANT EXECUTE ON FUNCTION public.integration_link_health_store(uuid, jsonb) TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.integration_link_health_store(uuid, jsonb) TO sham_definer';
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.integration_link_health_store(uuid, jsonb) TO sham_app';
   END IF;
