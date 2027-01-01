@@ -24,7 +24,7 @@ export function CustomLinkInput({ id, link, value, onChange, disabled }: { id: s
   const find = async () => {
     const x = text.trim();
     if (!x || !link) return;
-    const hit = await findCustomLink(link, x).catch(() => null);
+    const hit = await findCustomLink(link, x).catch((err) => { console.warn('CustomLinkField.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
     if (hit) { onChange(hit.id); setText(''); setBad(false); } else setBad(true);
   };
   return (
