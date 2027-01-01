@@ -13652,6 +13652,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/exif/settings:
+    get:
+      tags: [media]
+      operationId: getMediaExifSettings
+      summary: The shared EXIF reader switch (0.15.2950)
+      description: Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `use_device_fix` is off by default.
+      x-db-path: media_exif_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExifSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaExifSettings
+      summary: Set the shared EXIF reader switch (reason, step-up, If-Match, audited) (0.15.2950)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_exif_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_media_exif
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaExifSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExifSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /media/geo/status:
     get:
       tags: [media]
@@ -38076,6 +38120,23 @@ components:
         lines: { type: array, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
         radius_m: { type: integer }
         outside_radius: { type: string, enum: [warn, block] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    MediaExifSettingsInput:
+      type: object
+      required: [use_device_fix, reason]
+      additionalProperties: false
+      properties:
+        use_device_fix: { type: boolean, description: 'A photo from the in-app camera has no EXIF: when true its device clock stands in for the missing capture date.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MediaExifSettings:
+      type: object
+      description: '0.15.2950. Setting `media.exif_reader` (migration 2950).'
+      required: [use_device_fix, version, can_edit]
+      properties:
+        use_device_fix: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }

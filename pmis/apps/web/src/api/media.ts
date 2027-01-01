@@ -38,6 +38,17 @@ export const useSetMediaGeoSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-geo-settings'] }); void qc.invalidateQueries({ queryKey: ['media-items'] }); void qc.invalidateQueries({ queryKey: ['media-geo-status'] }); },
   });
 };
+export type MediaExifSettings = S['MediaExifSettings'];
+export type MediaExifSettingsInput = S['MediaExifSettingsInput'];
+/** ENG-21: the shared EXIF reader switch (Settings > Documents > Media). */
+export const useMediaExifSettings = () => useQuery({ queryKey: ['media-exif-settings'], queryFn: () => api.get<MediaExifSettings>('/media/exif/settings') });
+export const useSetMediaExifSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<MediaExifSettings, ApiError, { version: number } & MediaExifSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/media/exif/settings', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-exif-settings'] }); },
+  });
+};
 export type MediaStampSettings = S['MediaStampSettings'];
 export type MediaStampSettingsInput = S['MediaStampSettingsInput'];
 /** N-132: the photo stamp setting (Settings > Documents > Media). */
