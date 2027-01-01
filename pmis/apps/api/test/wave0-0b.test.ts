@@ -163,6 +163,30 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
     });
   });
 
+  it('B1: methodology scan door accepts only the signed notification_policy job or settings/edit', async () => {
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'notification_policy' });
+      const r = await c.query('SELECT methodology_linkage_scan() AS r');
+      expect(r.rows[0].r).toBeTypeOf('object');
+      expect(r.rows[0].r).toHaveProperty('wip');
+    });
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'some_other_job' });
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      await beginAs(c, plain.id);
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      // no signed context at all: the old guard let this through
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+  });
+
   it('DOM-34: perf settings and settings coverage answer without 5xx; plain user refused', async () => {
     for (const path of ['/perf/settings', '/settings/coverage', '/vendor-sla/rules',
       '/pmo-wbs/templates', '/pmo-register-templates/content', '/pmo/stage-gates/presets',
