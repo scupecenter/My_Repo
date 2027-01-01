@@ -202,7 +202,7 @@ export const siteCreationHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== vidCfg().version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; enabled?: boolean; url?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.siteCreation.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; enabled?: boolean; url?: string };
     const errs: { path: string; code: string; message: string }[] = [];
     const url = (b.url ?? '').trim();
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required', message: 'required' });

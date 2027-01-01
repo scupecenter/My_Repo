@@ -1012,7 +1012,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (kind === 'google_meet') {
       // Stop the Calendar watch channel first (best effort; the row delete
       // below is the lifecycle gate and removes the stored channel).
-      await this.googleMeetWatchStop(b.reason).catch(() => undefined);
+      await this.googleMeetWatchStop(b.reason).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
     }
     const saved = await this.door(Prisma.sql`SELECT connector_connection_delete(${kind}::text, ${b.reason}::text) AS r`);
     if (kind === 'zoom') this.zoomTokenCache = null;
@@ -1117,7 +1117,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const items = Array.isArray(listed.items) ? listed.items as Json[] : [];
     const states: Record<string, { enabled: boolean }> = {};
     for (const i of items) states[String(i.kind)] = { enabled: i.enabled === true };
-    const report = await this.connectorReport().catch(() => null);
+    const report = await this.connectorReport().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
     return {
       tab: CONNECTOR_CATALOG_TAB,
       packages: ['teams', 'zoom', 'google_meet', ...EXTRA_KINDS]
@@ -3708,7 +3708,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const res = await this.pinnedFetch(
         url + (cursor ? `&pageToken=${encodeURIComponent(cursor)}` : ''),
         { headers: { Authorization: `Bearer ${token}` } });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
       if (!res.ok) throw new ProblemException(502, 'service_unavailable',
         { detail: `Google Calendar answered ${res.status}.` });
       return {
@@ -3789,7 +3789,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: req.body,
     });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
     if (!res.ok || typeof body.resourceId !== 'string') {
       await this.recordConnectorRetry('google_meet', 'watch_retry',
         { calendar_id: String(s.config.calendar_id ?? 'primary') }, 'watch',
@@ -3816,22 +3816,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const existing = await this.door(Prisma.sql`SELECT google_meet_watch_json() AS r`)
       .catch(() => ({}) as Json);
     if (!existing.channel_id || !existing.resource_id) return { ok: true, stopped: false };
-    const s = await this.setting('google_meet', true).catch(() => null);
+    const s = await this.setting('google_meet', true).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
     if (s?.secret) {
       const env = this.secretEnvelope(s.secret);
       const req = googleMeetWatchStopRequest(String(existing.resource_id), String(existing.channel_id));
       if (req) {
-        const token = await this.googleMeetToken(s.config, env).catch(() => '');
+        const token = await this.googleMeetToken(s.config, env).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return ''; });
         if (token) {
           await this.pinnedFetch(req.url, {
             method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: req.body,
-          }).catch(() => undefined);
+          }).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
         }
       }
     }
     await this.door(Prisma.sql`SELECT google_meet_watch_delete(${reasonText}::text) AS r`)
-      .catch(() => undefined);
+      .catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
     return { ok: true, stopped: true };
   }
 
@@ -3900,7 +3900,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       : [...EXTRA_KINDS, 'extra_messaging'];
     let fallback: Awaited<ReturnType<ExternalIntegrationsService['extraMessagingSetting']>> | null = null;
     for (const kind of candidates) {
-      const s = await this.setting(kind, true).catch(() => null);
+      const s = await this.setting(kind, true).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
       if (!s) continue;
       const env = s.secret ? this.secretEnvelope(s.secret) : {};
       const provider = kind === 'extra_messaging'
@@ -3939,7 +3939,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ok = res.ok;
         detail = ok ? 'provider accepted the stored credential' : `provider answered ${res.status}`;
         if (ok && spec?.provider === 'viber') {
-          const body = await res.json().catch(() => ({})) as Json;
+          const body = await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; }) as Json;
           ok = body.status === 0;
           detail = ok ? 'provider accepted the stored credential' : `provider status ${String(body.status ?? 'unknown')}`;
           // Register the native Viber webhook when a callback is configured.
@@ -3948,7 +3948,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             const hook = extraMessagingWebhookRequest(s.config, env, callback);
             if (hook) {
               const hr = await this.extraMessagingCall(hook);
-              const hb = await hr.json().catch(() => ({})) as Json;
+              const hb = await hr.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; }) as Json;
               ok = hr.ok && hb.status === 0;
               detail = ok ? 'credential accepted; webhook registered'
                 : `webhook registration answered ${hr.status}/${String(hb.status ?? 'unknown')}`;
@@ -3963,7 +3963,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
       { name: 'provider_probe', ok, detail },
     ];
-    const smoke = await this.recordSmoke(kind, checks, b.reason).catch(() => null);
+    const smoke = await this.recordSmoke(kind, checks, b.reason).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
     const proof = ok
       ? await this.storeActivationProof(kind, s.config, s.secret ?? '', b.reason)
       : (await this.clearActivationProof(kind, s.config, s.secret ?? '', b.reason), null);
@@ -4006,7 +4006,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         { detail: `${spec.labelEn} answered ${res.status} (${retry.action}`
           + `${retry.action === 'retry' ? ` in ${retry.delaySeconds}s` : ''}).` });
     }
-    const body = await res.json().catch(() => ({})) as Json;
+    const body = await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; }) as Json;
     if (spec.provider === 'viber' && body.status !== 0) {
       throw new ProblemException(502, 'service_unavailable',
         { detail: `Viber status ${String(body.status ?? 'unknown')}.` });
@@ -4046,7 +4046,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw new ProblemException(502, 'service_unavailable',
           { detail: `${spec.labelEn} answered ${res.status}.` });
       }
-      const body = await res.json().catch(() => ({}));
+      const body = await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; });
       pageNo += 1;
       return extraMessagingPage(spec.provider, body, res.headers?.link ?? res.headers?.Link ?? null);
     }, (i) => String(i.id ?? i._id ?? JSON.stringify(i)));
