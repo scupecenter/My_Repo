@@ -64,6 +64,9 @@ sham_known_comment_fix() {
     99950_project_board_steering:0a4b128e4c04ee406c6a4e0f5bac9fa0556b09f516e4c9244efbc7db7ee98986:b95c85351b9cce420eb795ad1ff65f4e3e6701c54b022d33a0cd841dc8f0d8b1) return 0 ;;
     202612312100_run02_ci_gates:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283) return 0 ;;
     202612312100_run02_ci_gates:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187) return 0 ;;
+    # FEAT-18 (#4645): alias pmis_* roles removed from project_isolation policies in the unmerged
+    # carrier migration (merge-gate correction, sham_* + pmis_app kept); exact pair only.
+    202701011412_feat18_fixed_assets:aa0c5881c1bde346c5d0b84d8b7f65ea96b9daa383fb613f0bdd8ee1d232aa1e:9e6032742509b9915c8007c514fe606870ae98d00b1008f2e49490c16198a59f) return 0 ;;
     *) return 1 ;;
   esac
 }
