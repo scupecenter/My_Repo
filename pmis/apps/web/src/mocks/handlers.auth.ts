@@ -348,7 +348,7 @@ export const authHandlers = [
     const u = db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Another admin must issue your recovery code');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.auth.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
     const key = accountKeyOf(u);
     const code = String(100000 + (Date.now() % 900000));
@@ -364,7 +364,7 @@ export const authHandlers = [
     const u = db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Another admin must unlock your account');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.auth.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
     const c = cred(accountKeyOf(u), true)!;
     const was = !!c.locked_until && c.locked_until > Date.now();
@@ -441,7 +441,7 @@ export const passwordResetHandlers = [
     while (resetHits.length && now - resetHits[0] > 3_600_000) resetHits.shift();
     if (resetHits.length >= RESET_RATE_PER_HOUR) return problem(429, 'rate_limited', 'Too many attempts', {});
     resetHits.push(now);
-    const b = (await request.json().catch(() => ({}))) as { identifier?: string; channel?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.auth.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { identifier?: string; channel?: string };
     if (typeof b.identifier !== 'string' || !b.identifier.trim()) return problem(400, 'validation_failed', 'Identifier is required');
     const key = findAccount(b.identifier), c = key ? cred(key) : null;
     const u = key ? db().admin.users.find((x) => accountKeyOf(x) === key) : null;
@@ -460,7 +460,7 @@ export const passwordResetHandlers = [
     return HttpResponse.json({ accepted: true }, { status: 202 });
   }),
   http.post(`${B}/auth/local/password-reset/confirm`, async ({ request }) => {
-    const b = (await request.json().catch(() => ({}))) as { token?: string; identifier?: string; code?: string; new_password?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.auth.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { token?: string; identifier?: string; code?: string; new_password?: string };
     let link = typeof b.token === 'string' ? resetLinks.get(b.token) : undefined;
     if (!link && typeof b.identifier === 'string' && typeof b.code === 'string') {
       const key = findAccount(b.identifier);

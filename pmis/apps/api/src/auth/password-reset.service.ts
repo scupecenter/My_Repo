@@ -98,7 +98,7 @@ export class PasswordResetService {
       await this.enforceMinTiming(started);
       return;
     }
-    const job: Promise<void> = this.deliver(identifier, channel, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    const job: Promise<void> = this.deliver(identifier, channel, ctx, masked, ip, requestId).catch((err) => { console.warn('password-reset.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }).finally(() => this.pending.delete(job));
     this.pending.add(job);
     await this.enforceMinTiming(started);
   }
@@ -224,7 +224,7 @@ export class PasswordResetService {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, ctx);
           return this.db.runIn(tx, () => this.db.tx.$executeRaw(Prisma.sql`SELECT auth_recovery_code_note_failure(${identifier}::text, ${ipValue}::inet)`));
-        }).catch(() => undefined);
+        }).catch((err) => { console.warn('password-reset.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       }
       await fail();
       await this.syslog.write('warn', 'password_reset_failed', { reason: 'bad_link', channel: byCode ? 'code' : 'email', ip }, undefined, requestId);
