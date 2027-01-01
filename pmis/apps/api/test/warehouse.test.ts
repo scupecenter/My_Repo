@@ -1198,6 +1198,27 @@ describe("the As-Built item list", () => {
   });
 });
 
+describe("As-Built items and Warehouse items at the same time (8025)", () => {
+  it("saves of both at once never deadlock: the field rows are taken before the template rows on every path", async () => {
+    const extra = await Promise.all([superDb(), superDb(), superDb(), superDb()]);
+    try {
+      const jobs: Promise<unknown>[] = [];
+      for (let i = 0; i < 4; i++) {
+        const ic = `LK${U}${i}`;
+        jobs.push(
+          admin.api
+            .call("post", "/as-built/items", { code: `LKX_${U}_${i}`, section: "cw", name_en: `Lock probe ${i}`, unit: "pcs", master_column: "AI", warehouse_item_code: null, reason: "Lock order probe" })
+            .then((r) => expect(r.status, JSON.stringify(r.body)).toBe(201)),
+          extra[i]!.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1)`, [ic]),
+        );
+      }
+      await Promise.all(jobs);
+    } finally {
+      await Promise.all(extra.map((c) => c.end()));
+    }
+  });
+});
+
 /** An As-Built team of region 1 (region cells, so the global cells of the other suites do not matter). */
 async function team2(): Promise<Team> {
   return team(app, db, "as_built", "as_built", R);
