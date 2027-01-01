@@ -331,6 +331,18 @@ jobs:
       # flip global settings, so parallel files race (ai-ask-memory,
       # asb-pac-link, fr9-import-undo on 6015b565). Shards still run in
       # parallel on separate runners.
+      # LINK-15: the automation is run, not read. Required: this step is
+      # inside api-tests, which the required API aggregator needs.
+      - name: LINK-15 automation end-to-end suite (fresh database)
+        if: matrix.shard == 1
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          TEST_TEMPLATE_PREBUILT: '1'
+        run: |
+          node ../../tools/checks/check-array-concat-literal.mjs ../..
+          npx vitest run --no-file-parallelism test/link15-automation-e2e.test.ts
       - name: Test (shard ${{ matrix.shard }}, dashboard-perf and data-reset excluded)
         if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/api

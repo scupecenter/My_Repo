@@ -118,3 +118,9 @@ jobs:
           done
           diff -u /tmp/fresh-catalogue.md5 /tmp/upgrade-catalogue.md5
           echo "migrate-both-ways: fresh and upgrade schemas identical"
+      # LINK-15: same automation smoke on the fresh AND upgraded DB.
+      - name: LINK-15 automation smoke (fresh and upgraded)
+        run: |
+          for db in fresh upgrade; do
+            psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 -f pmis/tools/checks/link15-automation-smoke.sql
+          done
