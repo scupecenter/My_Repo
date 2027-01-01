@@ -12,10 +12,11 @@ import { AskService } from '../ask/ask.service';
 import { RegistersService } from '../registers/registers.service';
 import { ReportsService } from './reports.service';
 import {
-  CUSTOM_DEFAULTS, REPORT_PERMISSION_ACTIONS, applyAskDraftPatch, applyDefinition, applyParameters,
-  askDraftContextFilters, askVisibility, assertCited,
+  CUSTOM_DEFAULTS, PLC_EVENTS, REPORT_PERMISSION_ACTIONS, REPORT_QC_DEFAULTS, applyAskDraftPatch,
+  applyDefinition, applyParameters, askDraftContextFilters, askVisibility, assertCited,
   citationsForRun, csvCell, customDefinitionSchema, dataChangeDecisionAllowed, dataChangeNeedsMakerChecker,
   dataChangeProblem, diffDefinitions, drillRows, exportAppendix, mobileMini, narrativeFromRun, nextCronRun,
+  officialReportRows, plcOfflineProblems, plcReportVersionProblems, plcWebhookPayload,
   qcRun, queryPlan, resultDiff,
   type CustomDefinition, type CustomSettings, type ReportPermission,
 } from './report-custom.rules';
@@ -43,7 +44,25 @@ const saveBody = z.object({ id: z.string().uuid().optional(), name: z.string().t
 const previewBody = z.object({ definition: customDefinitionSchema,
   version: z.number().int().min(1).optional(), lang: z.enum(['ar','en']).default('ar'),
   parameters: z.record(z.string().max(60),
-    z.union([z.string().max(200), z.number(), z.boolean()])).optional() }).strict();
+    z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
+  // PLC/QC preview inputs: evaluated against this run, never stored. The
+  // quarantine list is the caller's declared QC state for these rows; the
+  // offline entry and webhook ids are checked exactly as the field/webhook
+  // doors would check them.
+  quarantine: z.array(z.object({ record_id: z.string().min(1).max(120),
+    reason: z.string().max(500), owner: z.string().max(120),
+    state: z.enum(['quarantined', 'released', 'corrected', 'rejected']),
+    quarantined_at: z.string().datetime(), sla_hours: z.number().min(0).max(8760),
+    decided_by: z.string().max(120).optional(), decision_note: z.string().max(500).optional(),
+  }).strict()).max(500).optional(),
+  offline_entry: z.object({ kind: z.string().min(1).max(60), encrypted: z.boolean(),
+    user_id: z.string().max(120), device_id: z.string().max(120),
+    expires_at: z.string().datetime(), fingerprint: z.string().max(200),
+    location: z.unknown().optional(), location_permission: z.boolean().optional(),
+  }).strict().optional(),
+  webhook: z.object({ event: z.enum(PLC_EVENTS), project_id: z.string().uuid(),
+    plc_version_id: z.string().uuid() }).strict().optional(),
+}).strict();
 const askDraftBody = z.object({
   question: z.string().trim().min(2).max(2000),
   lang: z.enum(['ar','en']).default('ar'),
@@ -233,8 +252,20 @@ export class ReportCustomService {
     const cited = assertCited(narrative, citations);
     if (!cited.ok) throw new ProblemException(422, 'validation_failed', {
       detail: `Narrative blocked: uncited number(s) ${cited.uncited.join(', ')}.` });
+    const plcRows = run.rows.filter((r) => typeof r.plc_version_id === 'string')
+      .map((r) => ({ plc_version_id: String(r.plc_version_id) }));
+    const official = officialReportRows(
+      run.rows.filter((r) => typeof r.record_id === 'string')
+        .map((r) => ({ record_id: String(r.record_id) })), b.quarantine ?? []);
     return { definition: def, plan: executedPlan, run, chart: run.chart, narrative, citations,
-      qc: qcRun(run, cfg), mobile: mobileMini(run, cfg),
+      qc: qcRun(run, cfg), qc_defaults: REPORT_QC_DEFAULTS, mobile: mobileMini(run, cfg),
+      plc_version_problems: plcReportVersionProblems(plcRows),
+      official_row_ids: official.included.map((r) => r.record_id),
+      quarantined_row_ids: official.excluded_ids,
+      plc_offline_problems: b.offline_entry ? plcOfflineProblems(b.offline_entry, new Date()) : null,
+      plc_webhook_payload: b.webhook
+        ? plcWebhookPayload(b.webhook.event, { project_id: b.webhook.project_id,
+            plc_version_id: b.webhook.plc_version_id }) : null,
       export_appendix: cfg.export_appendix ? exportAppendix(run, citations, executedPlan) : null,
       kind_label: def.kind, approval_kind: null };
   }

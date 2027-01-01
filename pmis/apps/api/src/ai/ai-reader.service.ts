@@ -5,9 +5,12 @@ import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { parse } from "../common/zod";
 import {
-  buildCitation, buildQueryPlan, driftReport, incidentResponse, normalizePlatform, planOrchestration,
-  platformGate, platformStatus, semanticRefusal, validatePlatform,
+  buildCitation, buildQueryPlan, cacheFresh, consumptionRefusal, driftReport, fileScanGate,
+  incidentResponse, normalizePlatform, planOrchestration, platformGate, platformStatus,
+  queryPlanMatches, registerTools, semanticRefusal, supplyChainRefusal, validatePlatform,
+  wrapUntrusted,
   type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
+  type AiToolContract,
 } from "./ai-platform";
 import { aiCostSnapshot, aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext } from "./ai-platform-context";
 
@@ -186,6 +189,27 @@ export class AiReaderService {
       current: z.object({ pass_rate: z.number().min(0).max(1), citation_rate: z.number().min(0).max(1),
         latency_p95_ms: z.number().min(0), cost_per_request: z.number().min(0) }).strict().optional(),
       incident: z.enum(["restricted_leak", "wrong_number_published", "unauthorized_change", "prompt_injection", "cost_runaway", "provider_outage"]).optional(),
+      // SEC preview inputs: the same gates a real call/file/cache entry meets,
+      // evaluated here without calling a model or touching data.
+      untrusted_source: z.string().trim().min(1).max(60).optional(),
+      executed_plan: z.object({ metric: z.string().min(1).max(80),
+        filters: z.record(z.string(), z.unknown()), grain: z.string().max(40),
+        limit: z.number().int().min(1).max(100000) }).strict().optional(),
+      tools: z.array(z.object({ name: z.string().min(1).max(80), capability: z.string().min(1).max(60),
+        effect: z.enum(["read", "draft", "write", "external"]), reversible: z.boolean(),
+        approval: z.enum(["none", "user", "maker_checker"]), max_records: z.number().int().min(0),
+        max_classification: z.enum(["public", "internal", "sensitive", "restricted"]),
+        input_fields: z.array(z.string().max(60)).max(50), output_fields: z.array(z.string().max(60)).max(50),
+      }).strict()).max(50).optional(),
+      file: z.object({ filename: z.string().min(1).max(200), mime: z.string().min(1).max(120),
+        bytes: z.number().int().min(0), head: z.string().max(4000).optional() }).strict().optional(),
+      cache_entry: z.object({ cached_at: z.string().datetime(), settings_version: z.number().int().min(0),
+        permission_changed_at: z.string().datetime().optional() }).strict().optional(),
+      consumption: z.object({ tokens: z.number().int().min(0).optional(),
+        cost: z.number().min(0).optional(), steps: z.number().int().min(0).optional() }).strict().optional(),
+      provider: z.string().trim().min(1).max(60).optional(),
+      inventory: z.array(z.object({ provider: z.string().min(1).max(60), model: z.string().min(1).max(120),
+        version: z.string().min(1).max(60) }).strict()).max(100).optional(),
     }).strict(), raw);
     const p = await this.platformSettings();
     // Default: the real caller context; an admin may name another scope to preview it.
@@ -202,6 +226,18 @@ export class AiReaderService {
       semantic_refusal: b.metric ? semanticRefusal(p, b.metric) : null,
       drift: b.baseline && b.current ? driftReport(p, b.baseline, b.current) : null,
       incident: b.incident ? incidentResponse(p, b.incident as AiIncidentKind) : null,
+      untrusted_wrapped: b.untrusted_source && b.text !== undefined ? wrapUntrusted(b.untrusted_source, b.text) : null,
+      query_plan_matches: b.executed_plan && b.metric
+        ? queryPlanMatches(buildQueryPlan(p, { intent: b.capability ?? "ask", metric: b.metric,
+            entities: [], filters: b.executed_plan.filters, limit: b.executed_plan.limit,
+            estimated_rows: 0, grain: b.executed_plan.grain }), b.executed_plan)
+        : null,
+      tool_registry: b.tools ? (() => { try { return { ok: true, tools: registerTools(b.tools as AiToolContract[]) }; }
+        catch (e) { return { ok: false, error: e instanceof Error ? e.message : "tool registry refused" }; } })() : null,
+      file_scan: b.file ? fileScanGate(p, b.file) : null,
+      cache_fresh: b.cache_entry ? cacheFresh(p, b.cache_entry) : null,
+      consumption_refusal: b.consumption ? consumptionRefusal(p, b.consumption) : null,
+      supply_chain_refusal: b.provider ? supplyChainRefusal(p, b.provider, b.inventory ?? []) : null,
       status: platformStatus(p),
     };
   }
