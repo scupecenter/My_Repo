@@ -327,10 +327,13 @@ export class IntegrationFrameworkService extends TickingJobService {
    */
   async paymentsCheckout(raw: unknown): Promise<Json> {
     // SEC-VIDEO14-P4: admin.settings is checked BEFORE any provider call, and
-    // the amount is derived server-side from the canonical invoice record
-    // (server_payable_amount when the payment guard stamped it, else the
-    // registered invoice amount). A client amount_minor is a claimed value
-    // only and is refused when it differs from the derived amount.
+    // the amount is derived server-side from the payment guard stamp on the
+    // canonical invoice record (server_payable_amount, capped at the claimed
+    // invoice amount). There is no fallback to a client or registered amount:
+    // an unstamped invoice, a guard status other than ok/exception, a missing
+    // stamp currency, or a Paid/Cancelled/Disputed invoice is refused. A
+    // client amount_minor is a claimed value only and is refused when it
+    // differs from the derived amount.
     await this.door(Prisma.sql`SELECT public.calc_require_admin('admin.settings'::text, true) AS j`);
     const b = parse(z.object({
       provider: z.enum(['stripe', 'paypal']),
@@ -346,25 +349,28 @@ export class IntegrationFrameworkService extends TickingJobService {
     const inv = await this.door(Prisma.sql`
       SELECT jsonb_build_object(
         'amount', CASE WHEN r.data ->> 'server_payable_amount' ~ '^[0-9]+([.][0-9]+)?$'
-                       THEN (r.data ->> 'server_payable_amount')::numeric
-                       WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
-                       THEN (r.data ->> 'amount')::numeric END,
-        'currency', coalesce(nullif(r.data ->> 'server_payable_currency', ''),
-                             nullif(r.data ->> 'currency', ''), 'LYD'),
+                        AND r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                        AND r.data ->> 'payment_guard_status' IN ('ok', 'exception')
+                        AND nullif(r.data ->> 'server_payable_currency', '') IS NOT NULL
+                       THEN least((r.data ->> 'server_payable_amount')::numeric,
+                                  (r.data ->> 'amount')::numeric) END,
+        'currency', nullif(r.data ->> 'server_payable_currency', ''),
         'state', r.data ->> 'invoice_state') AS j
         FROM public.register_records r
-       WHERE r.register_key = 'invoices' AND r.entity_id = ${b.invoice_entity_id}::uuid AND r.is_current`);
-    const canonical = (inv ?? {}) as { amount?: number | string | null; currency?: string; state?: string };
+       WHERE r.register_key = 'invoices' AND r.entity_id = ${b.invoice_entity_id}::uuid
+         AND r.is_current AND r.state <> 'voided'`);
+    const canonical = (inv ?? {}) as { amount?: number | string | null; currency?: string | null; state?: string | null };
     const derivedMinor = canonical.amount == null ? null : Math.round(Number(canonical.amount) * 100);
-    if (derivedMinor === null || !(derivedMinor > 0) || canonical.state === 'Cancelled') {
+    if (derivedMinor === null || !(derivedMinor > 0) || !canonical.currency
+        || !canonical.state || ['Paid', 'Cancelled', 'Disputed'].includes(canonical.state)) {
       throw problems.validation([{ path: '/invoice_entity_id', code: 'invoice_not_payable',
-        message: 'The invoice does not exist or has no server-derived payable amount.' }]);
+        message: 'The invoice does not exist, is already Paid/Cancelled/Disputed, or has no payment guard stamp.' }]);
     }
     if (b.amount_minor !== undefined && b.amount_minor !== derivedMinor) {
       throw problems.validation([{ path: '/amount_minor', code: 'amount_mismatch',
         message: `The claimed amount differs from the server-derived payable amount (${derivedMinor} minor units).` }]);
     }
-    const currency = String(canonical.currency ?? 'LYD').toUpperCase();
+    const currency = String(canonical.currency).toUpperCase();
     if (b.currency !== undefined && b.currency.toUpperCase() !== currency) {
       throw problems.validation([{ path: '/currency', code: 'currency_mismatch',
         message: 'The claimed currency differs from the invoice currency.' }]);

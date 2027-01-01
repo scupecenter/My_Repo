@@ -76734,7 +76734,7 @@ paths:
       operationId: createPaymentsCheckout
       summary: Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
       description: |
-        Row 54. SEC-VIDEO14-P4: `admin.settings` is checked before any provider call, and the amount is derived server-side from the canonical invoice (`invoice_entity_id`); a client `amount_minor` is a claimed value only and is refused on mismatch. The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+        Row 54. SEC-VIDEO14-P4: `admin.settings` is checked before any provider call, and the amount is derived server-side from the payment guard stamp (`server_payable_amount`, capped at the claimed invoice amount) on the canonical invoice (`invoice_entity_id`) with no fallback to a client or registered amount: an unstamped invoice, a guard status other than ok/exception, or a Paid/Cancelled/Disputed invoice is refused; a client `amount_minor` is a claimed value only and is refused on mismatch. The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
       requestBody:
         required: true
         content:
@@ -76745,7 +76745,7 @@ paths:
               additionalProperties: false
               properties:
                 provider: {type: string, enum: [stripe, paypal]}
-                invoice_entity_id: {type: string, format: uuid, description: 'SEC-VIDEO14-P4: the canonical invoice; the amount is derived server-side from its payable amount, never trusted from the client.'}
+                invoice_entity_id: {type: string, format: uuid, description: 'SEC-VIDEO14-P4: the canonical invoice; the amount is derived server-side from its payment guard stamp only, never trusted from the client; unstamped or Paid invoices are refused.'}
                 amount_minor: {type: integer, minimum: 1, maximum: 100000000, description: 'Optional claimed amount only; refused when it differs from the server-derived amount.'}
                 currency: {type: string, pattern: '^[A-Za-z]{3}$'}
                 reference: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$'}

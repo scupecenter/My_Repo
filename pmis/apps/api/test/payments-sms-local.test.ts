@@ -216,6 +216,27 @@ describe("sms local gateway (row 7)", () => {
   });
 });
 
+describe("payments checkout amount derivation (SEC-VIDEO14-P4)", () => {
+  it("no client-amount fallback, Paid refused, admin.settings before the provider", () => {
+    const root = join(__dirname, "..", "..", "..");
+    const svc = readFileSync(join(root,
+      "apps/api/src/integrations/framework/integration-framework.service.ts"), "utf8");
+    const checkout = svc.slice(svc.indexOf("async paymentsCheckout"), svc.indexOf("async paymentsWebhook"));
+    // The stamp is the only amount source, capped at the claimed amount.
+    expect(checkout).toContain("least((r.data ->> 'server_payable_amount')::numeric");
+    expect(checkout).toContain("payment_guard_status' IN ('ok', 'exception')");
+    expect(checkout).not.toMatch(/WHEN r\.data ->> 'amount'.*THEN \(r\.data ->> 'amount'\)::numeric END/);
+    expect(checkout).not.toContain("coalesce(nullif(r.data ->> 'server_payable_currency'");
+    // Already Paid (or Cancelled/Disputed) invoices are never re-paid.
+    expect(checkout).toContain("['Paid', 'Cancelled', 'Disputed']");
+    // admin.settings is checked before any provider call.
+    expect(checkout.indexOf("calc_require_admin('admin.settings'"))
+      .toBeLessThan(checkout.indexOf("createStripePaymentIntent"));
+    expect(checkout.indexOf("calc_require_admin('admin.settings'"))
+      .toBeLessThan(checkout.indexOf("createPayPalOrder"));
+  });
+});
+
 describe("payments definer policies are actor/job-guarded, never unconditional", () => {
   it("migration and mirror are byte-identical with the CORE-14 guard in USING and WITH CHECK", () => {
     const root = join(__dirname, "..", "..", "..");
