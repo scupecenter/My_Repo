@@ -9,9 +9,9 @@ import { forecastPct, gapPct, isEstimate, populationCoveredPct }
   from '../src/dashboard/coverage-obligations';
 
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db/sql/202701011203_feat09_coverage_obligations.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db/sql/202701011410_feat09_coverage_obligations.sql'), 'utf8');
 const mirror = readFileSync(join(root,
-  'apps/api/prisma/migrations/202701011203_feat09_coverage_obligations/migration.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011410_feat09_coverage_obligations/migration.sql'), 'utf8');
 
 describe('FEAT-09 rules', () => {
   it('hand calculation: two areas, population-weighted coverage', () => {

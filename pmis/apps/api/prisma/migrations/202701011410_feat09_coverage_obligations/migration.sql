@@ -1,9 +1,9 @@
--- 202701011203_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
+-- 202701011410_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
 -- Optional from Settings (owner decision 2026-12-31): regulatory.coverage
 -- enabled=false by default; while off, writes and returns are refused and
 -- progress reports the disabled state. Radius circles are an estimate and
--- are labelled so. Mirror: db/sql/202701011203_feat09_coverage_obligations.sql (byte-identical).
--- Renamed from 202701010102_feat09_coverage_obligations: content changed after a push under the old name
+-- are labelled so. Mirror: db/sql/202701011410_feat09_coverage_obligations.sql (byte-identical).
+-- Renamed from 202701011203_feat09_coverage_obligations (content changed after a push under that name; earlier name 202701010102_feat09_coverage_obligations): content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
 -- replaced, and seed inserts keep their original source stamp.
