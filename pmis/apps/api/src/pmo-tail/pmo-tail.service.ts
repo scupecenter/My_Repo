@@ -44,26 +44,14 @@ export class PmoTailService {
   }
   async demandQueue(auth: AuthContext) {
     await this.admin(auth);
-    const items = await this.rows(Prisma.sql`
-      SELECT q.demand_id, q.status, q.attempts, q.queued_at, p.project_id
-        FROM pmo_demand_project_queue q
-        LEFT JOIN pmo_demand_projects p ON p.demand_id = q.demand_id
-       ORDER BY q.queued_at DESC LIMIT 200`);
-    return { items };
+    return this.one(Prisma.sql`SELECT pmo_demand_project_queue_json() AS j`);
   }
 
   // PMO-21 payment milestones
-  async milestones() {
-    const items = await this.rows(Prisma.sql`
-      SELECT n.id AS node_id, n.name_en, n.name_ar, n.payment_status, n.payment_amount,
-             n.payment_currency, n.site_id, s.project_id,
-             payment_milestone_validate(n.id) AS validation,
-             l.ledger_ref
-        FROM pmo_wbs_nodes n JOIN sites s ON s.id = n.site_id
-        LEFT JOIN pmo_milestone_ledger_links l ON l.node_id = n.id
-       WHERE n.payment_milestone AND n.removed_at IS NULL
-       ORDER BY n.payment_status, n.created_at LIMIT 500`);
-    return { items };
+  async milestones(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'dashboard');
+    await this.access.requireDashboardTab('pmo');
+    return this.one(Prisma.sql`SELECT pmo_payment_milestones_json() AS j`);
   }
   async milestoneTransition(rawId: string, action: string, raw: unknown) {
     const id = parse(uuidSchema, rawId);
@@ -105,9 +93,7 @@ export class PmoTailService {
   // SET-08 / SET-21 activation packs + health
   async activationPacks(auth: AuthContext) {
     await this.admin(auth);
-    const items = await this.rows(Prisma.sql`SELECT code, name_en, name_ar, description_en, description_ar FROM activation_packs WHERE is_active ORDER BY code`);
-    const runs = await this.rows(Prisma.sql`SELECT id, pack_code, action, reason, created_at, undone_at FROM activation_pack_runs ORDER BY created_at DESC LIMIT 50`);
-    return { items, runs };
+    return this.one(Prisma.sql`SELECT activation_packs_json() AS j`);
   }
   async activationPreview(auth: AuthContext, code: string) {
     await this.admin(auth);
@@ -139,34 +125,23 @@ export class PmoTailService {
   }
 
   // PMO-22 WBS templates / copy-from-project seam
-  async wbsTemplates() {
-    const r = await this.db.queryRows<{ j: Json[] }[]>(Prisma.sql`SELECT wbs_templates_json() AS j`);
-    return { items: r[0]?.j ?? [] };
+  async wbsTemplates(auth: AuthContext) {
+    await this.admin(auth);
+    return this.one(Prisma.sql`SELECT wbs_templates_checked_json() AS j`);
   }
   async wbsApplyTemplate(auth: AuthContext, site: string, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const siteId = parse(uuidSchema, site);
     const b = parse(z.object({ template_code: z.string().trim().min(1).max(40), reason }).strict(), raw);
-    const nodes = await this.rows(Prisma.sql`
-      SELECT node_code, kind, name_en, name_ar, dictionary, acceptance, duration_days, raci_role
-        FROM wbs_template_nodes WHERE template_code = ${b.template_code}::text ORDER BY sort_order`);
-    let created = 0;
-    for (const n of nodes) {
-      await this.db.execute(Prisma.sql`
-        INSERT INTO pmo_wbs_nodes (site_id, node_kind, name_en, name_ar, dictionary_description,
-          acceptance_criteria, created_by)
-        VALUES (${siteId}::uuid, ${String(n.kind)}::text, ${String(n.name_en)}::text, ${String(n.name_ar)}::text,
-          ${String(n.dictionary ?? '')}::text, ${String(n.acceptance ?? '')}::text, ${auth.user.id}::uuid)`);
-      created += 1;
-    }
-    return { template_code: b.template_code, site_id: siteId, created };
+    void auth;
+    return this.one(Prisma.sql`SELECT wbs_template_apply_json(${siteId}::uuid, ${b.template_code}::text, ${b.reason}::text) AS j`);
   }
 
   // PMO-26 content library
-  async contentLibrary(q: Record<string, unknown>) {
+  async contentLibrary(auth: AuthContext, q: Record<string, unknown>) {
+    await this.admin(auth);
     const kind = typeof q.kind === 'string' && q.kind ? q.kind : null;
-    const r = await this.db.queryRows<{ j: Json[] }[]>(Prisma.sql`SELECT pmo_content_library_json(${kind}::text) AS j`);
-    return { items: r[0]?.j ?? [] };
+    return this.one(Prisma.sql`SELECT pmo_content_library_checked_json(${kind}::text) AS j`);
   }
   async contentSave(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
@@ -178,30 +153,18 @@ export class PmoTailService {
       variables: z.array(z.string().max(40)).max(20).default([]),
       is_archived: z.boolean().default(false), reason,
     }).strict(), raw);
-    if (b.id) {
-      const items = await this.rows(Prisma.sql`
-        UPDATE pmo_content_library SET kind=${b.kind}::text, title_en=${b.title_en}::text, title_ar=${b.title_ar}::text,
-          body_en=${b.body_en}::text, body_ar=${b.body_ar}::text, variables=${b.variables}::text[],
-          is_archived=${b.is_archived}::boolean, updated_at=now(), row_version=row_version+1
-         WHERE id=${b.id}::uuid RETURNING *`);
-      return items[0] ?? {};
-    }
-    const items = await this.rows(Prisma.sql`
-      INSERT INTO pmo_content_library (kind,title_en,title_ar,body_en,body_ar,variables,created_by)
-      VALUES (${b.kind}::text,${b.title_en}::text,${b.title_ar}::text,${b.body_en}::text,${b.body_ar}::text,
-        ${b.variables}::text[],${auth.user.id}::uuid) RETURNING *`);
-    return items[0] ?? {};
+    void auth;
+    return this.one(Prisma.sql`SELECT pmo_content_library_save_json(${JSON.stringify(b)}::jsonb) AS j`);
   }
 
   // PMO-17 vendor SLA + gate presets
-  async vendorSla() {
-    const rules = await this.rows(Prisma.sql`SELECT * FROM vendor_sla_rules ORDER BY created_at DESC LIMIT 200`);
-    const scorecards = await this.rows(Prisma.sql`SELECT * FROM vendor_scorecards ORDER BY generated_at DESC LIMIT 200`);
-    return { rules, scorecards };
+  async vendorSla(auth: AuthContext) {
+    await this.admin(auth);
+    return this.one(Prisma.sql`SELECT vendor_sla_json() AS j`);
   }
-  async gatePresets() {
-    const items = await this.rows(Prisma.sql`SELECT code, name_en, name_ar, gates FROM pmo_gate_presets ORDER BY code`);
-    return { items };
+  async gatePresets(auth: AuthContext) {
+    await this.admin(auth);
+    return this.one(Prisma.sql`SELECT pmo_gate_presets_json() AS j`);
   }
 
   // PMO-18 EVM + register fold (settings-backed doors)
@@ -242,20 +205,14 @@ export class PmoTailService {
   async specialistSurfaces() {
     const s = await this.one(Prisma.sql`
       SELECT coalesce((SELECT value FROM settings WHERE key='system.specialist_surfaces'), '{"enabled":false}'::jsonb) AS j`);
-    const tick = await this.rows(Prisma.sql`SELECT specialist_tick_allowed('plc-surfaces') AS ok`)
-      .catch(() => [{ ok: false }]);
+    const tick = await this.rows(Prisma.sql`SELECT specialist_tick_allowed('plc-surfaces') AS ok`);
     return { enabled: (s as Json).enabled === true, tick_allowed: tick[0]?.ok === true,
       surfaces: ['plc-surfaces', 'plc-foundation', 'plc32', 'pmo14', 'wbs21', 'perf57', 'plcask11', 'plc-external9', 'report22'] };
   }
 
   // PMO-20 My Day benefit/risk boxes
   async myDayPmo(auth: AuthContext) {
-    const benefits = await this.one(Prisma.sql`SELECT pmo_benefit_reviews_due(current_date) AS j`).catch(() => ({}));
-    const risks = await this.rows(Prisma.sql`
-      SELECT id, title_en, title_ar, due_date, status FROM pmo_risk_responses
-       WHERE owner_id = ${auth.user.id}::uuid AND due_date < current_date
-         AND coalesce(status,'open') NOT IN ('done','closed')
-       ORDER BY due_date LIMIT 50`).catch(() => [] as Json[]);
-    return { benefit_reviews: benefits, risk_escalations: risks };
+    void auth;
+    return this.one(Prisma.sql`SELECT pmo_my_day_json() AS j`);
   }
 }

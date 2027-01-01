@@ -30,6 +30,9 @@ export class ArchitectureOpsController {
     return this.svc.partitionMaintain(auth);
   }
 
+  @Get('settings/system-health/ci-gates')
+  ciGates(): Promise<Record<string, unknown>> { return this.svc.ciGates(); }
+
   @Get('settings/siem-export')
   siemState(): Promise<Record<string, unknown>> { return this.svc.siemState(); }
 

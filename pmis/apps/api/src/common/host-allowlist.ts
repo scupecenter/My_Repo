@@ -19,7 +19,8 @@ export function configureHostAllowlists(config: {
   mailHosts = norm(config.mailHostAllowlist);
 }
 
-const METADATA_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', '100.100.100.200']);
+// Cloud metadata endpoints, blocked by name/address: never an allowed destination.
+const METADATA_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', '100.100.100.200']); // NOSONAR reviewed: blocklist entries, not destinations
 
 /** SET-18 consumer: install the stored security.ask_model_host_allowlist. */
 export function setAskModelHostsFromSettings(hosts: string[]): void {

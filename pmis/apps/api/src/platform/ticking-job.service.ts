@@ -32,7 +32,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
     private readonly alwaysRun = false,
   ) {
     this.log = new Logger(loggerName);
-    this.code = code ?? loggerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    this.code = code ?? loggerName.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('_');
   }
 
   protected abstract tick(): unknown;
