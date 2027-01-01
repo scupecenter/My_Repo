@@ -279,10 +279,28 @@ describe("payments definer policies carry an explicit row scope, never unconditi
   });
 });
 
+
+describe("sms provider catalogue (ARC-03 Q21: rows, not a patched definition)", () => {
+  it("migration carries the catalogue + full door and no stored-definition patch; exception line gone", () => {
+    const root = join(__dirname, "..", "..", "..");
+    const mig = readFileSync(join(root,
+      "apps/api/prisma/migrations/202701011413_connectors69_payments_sms_local/migration.sql"), "utf8");
+    expect(mig).not.toContain("pg_get_functiondef");
+    expect(mig).toContain("CREATE TABLE IF NOT EXISTS public.cat_outbound_channel_provider");
+    expect(mig).toContain("cat_outbound_channel_provider_upsert('sms', 'local_http', 3, '202701011413')");
+    expect(mig).toContain("FROM public.cat_outbound_channel_provider c WHERE c.channel = p_key");
+    // 9626 WhatsApp template keys and the 9627 auth-none rule survive the full redefinition.
+    expect(mig).toContain("approved_template_name");
+    expect(mig).toContain("coalesce(cur.definition ->> 'auth', '') <> 'none'");
+    const exc = readFileSync(join(root, "tools/checks/catalogue-patch-exceptions.txt"), "utf8");
+    expect(exc).not.toContain("202701011413_connectors69_payments_sms_local");
+  });
+});
+
 // ---- execution proof as sham_app (real door, rolled back) ----
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll } from "vitest";
-import { beginAs, superDb } from "./helpers";
+import { beginAs, makeAdmin, superDb } from "./helpers";
 let execDb: PgClient;
 beforeAll(async () => { execDb = await superDb(); });
 afterAll(async () => { await execDb.end(); });
@@ -365,6 +383,38 @@ describe("payments webhook door execution proof as sham_app", () => {
       expect(await call(`evt_appr_${stamp}`, "approved", 1250, "USD"))
         .toMatchObject({ applied: false, status: "succeeded" });
       expect(await txStatus()).toBe("succeeded");
+    } finally { await execDb.query("ROLLBACK"); }
+  });
+});
+
+describe("provider catalogue execution proof as sham_app", () => {
+  it("writer denied to sham_app; door rejects an unseeded provider and accepts sms local_http", async () => {
+    const admin = await makeAdmin(execDb);
+    await execDb.query("BEGIN");
+    try {
+      await beginAs(execDb, admin.id, { stepupUntil: new Date(Date.now() + 3600_000) });
+      const rows = await asApp(async () => execDb.query(
+        `SELECT channel, provider FROM public.cat_outbound_channel_provider ORDER BY channel, ord`));
+      expect(rows.rows).toHaveLength(7);
+      expect(rows.rows).toContainEqual({ channel: "sms", provider: "local_http" });
+      await execDb.query("SAVEPOINT writer");
+      await expect(asApp(async () => execDb.query(
+        `SELECT public.cat_outbound_channel_provider_upsert('sms', 'bogus', 9, 'test')`)))
+        .rejects.toThrow(/permission denied/i);
+      await execDb.query("ROLLBACK TO SAVEPOINT writer");
+      const save = (key: string, provider: string) => asApp(async () => execDb.query(
+        `SELECT public.admin_save_outbound_channel($1, false, $2, 'PMIS', NULL, false,
+           '{}'::jsonb, 3, ARRAY[5], 'provider catalogue proof', NULL) AS j`, [key, provider]));
+      await execDb.query("SAVEPOINT unseeded");
+      await expect(save("sms", "bogus_provider")).rejects.toThrow();
+      await execDb.query("ROLLBACK TO SAVEPOINT unseeded");
+      await execDb.query("SAVEPOINT wrong_channel");
+      await expect(save("whatsapp", "twilio")).rejects.toThrow();
+      await execDb.query("ROLLBACK TO SAVEPOINT wrong_channel");
+      await save("sms", "local_http");
+      const cur = await execDb.query(
+        `SELECT provider FROM public.outbound_channels WHERE channel = 'sms'`);
+      expect(cur.rows[0].provider).toBe("local_http");
     } finally { await execDb.query("ROLLBACK"); }
   });
 });

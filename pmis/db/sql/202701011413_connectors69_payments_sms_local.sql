@@ -8,23 +8,146 @@
 -- apps/api/prisma/migrations/202701011413_connectors69_payments_sms_local/migration.sql
 -- (kept byte-identical).
 
--- Row 7: widen the SMS provider check and the save door (9650 pattern).
+-- Row 7: widen the SMS provider check; the save door reads the provider catalogue below.
 ALTER TABLE public.outbound_channels DROP CONSTRAINT IF EXISTS outbound_channels_provider_check;
 ALTER TABLE public.outbound_channels ADD CONSTRAINT outbound_channels_provider_check
   CHECK (provider IN ('default', 'custom', 'twilio', 'vonage', 'local_http'));
 
-DO $$
-DECLARE def text; n text; cnt int;
-BEGIN
-  def := pg_get_functiondef('public.admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)'::regprocedure);
-  IF position('local_http' IN def) = 0 THEN
-    n := E'  IF p_key = ''sms'' AND coalesce(p_provider, ''default'') NOT IN (''default'', ''twilio'', ''vonage'') THEN errs := errs || public.reg_err_item(''/provider'', ''invalid'', ''default, twilio or vonage.''); END IF;';
-    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
-    IF cnt <> 1 THEN RAISE EXCEPTION 'connectors69 admin_save_outbound_channel: provider line % times, expected 1', cnt; END IF;
-    def := replace(def, n,
-      E'  IF p_key = ''sms'' AND coalesce(p_provider, ''default'') NOT IN (''default'', ''twilio'', ''vonage'', ''local_http'') THEN errs := errs || public.reg_err_item(''/provider'', ''invalid'', ''default, twilio, vonage or local_http.''); END IF;');
-    EXECUTE def;
+-- Row 7 (ARC-03, Q21): the per-channel provider list is catalogue rows, not
+-- patched function text. cat_outbound_channel_provider holds every provider
+-- a built-in channel may save (99999991 pattern: RLS enabled+forced,
+-- signed-in read, definer-owner write through the migration-only writer,
+-- no application write grant); admin_save_outbound_channel is redefined
+-- once, in full, below and reads this catalogue, so a future provider is
+-- one writer row plus the constraint widening, never a stored-definition
+-- patch. Custom channels keep provider 'custom' (their definition is the
+-- provider). The hardcoded constraint above stays the outer bound.
+CREATE TABLE IF NOT EXISTS public.cat_outbound_channel_provider (
+  channel text NOT NULL,
+  provider text NOT NULL,
+  ord integer NOT NULL DEFAULT 0,
+  added_in text,
+  PRIMARY KEY (channel, provider));
+ALTER TABLE public.cat_outbound_channel_provider ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cat_outbound_channel_provider FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  DROP POLICY IF EXISTS cat_read ON public.cat_outbound_channel_provider;
+  CREATE POLICY cat_read ON public.cat_outbound_channel_provider FOR SELECT
+    TO sham_app, sham_migrator, sham_reset_owner, sham_identity_owner
+    USING (public.app_actor() IS NOT NULL);
+  DROP POLICY IF EXISTS cat_owner ON public.cat_outbound_channel_provider;
+  CREATE POLICY cat_owner ON public.cat_outbound_channel_provider FOR ALL TO sham_definer
+    USING (current_user = 'sham_definer') WITH CHECK (current_user = 'sham_definer');
+  DROP POLICY IF EXISTS cat_reset ON public.cat_outbound_channel_provider;
+  CREATE POLICY cat_reset ON public.cat_outbound_channel_provider FOR SELECT TO sham_reset_owner
+    USING (current_user = 'sham_reset_owner');
+  DROP POLICY IF EXISTS cat_reset_update ON public.cat_outbound_channel_provider;
+  CREATE POLICY cat_reset_update ON public.cat_outbound_channel_provider FOR UPDATE TO sham_reset_owner
+    USING (current_user = 'sham_reset_owner') WITH CHECK (current_user = 'sham_reset_owner');
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'ALTER TABLE public.cat_outbound_channel_provider OWNER TO sham_definer';
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.cat_outbound_channel_provider TO sham_reset_owner';
+  END IF;
+  EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.cat_outbound_channel_provider FROM PUBLIC, sham_app';
+END $$;
+
+CREATE OR REPLACE FUNCTION public.cat_outbound_channel_provider_upsert(
+  p_channel text, p_provider text, p_ord integer, p_added_in text)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: migration-only catalogue writer; EXECUTE is revoked from PUBLIC and the app roles below
+  INSERT INTO public.cat_outbound_channel_provider (channel, provider, ord, added_in)
+  VALUES (p_channel, p_provider, COALESCE(p_ord, 0), p_added_in)
+  ON CONFLICT (channel, provider) DO UPDATE SET ord = EXCLUDED.ord,
+    added_in = COALESCE(EXCLUDED.added_in, public.cat_outbound_channel_provider.added_in);
+END $$;
+DO $$ BEGIN
+  EXECUTE 'REVOKE ALL ON FUNCTION public.cat_outbound_channel_provider_upsert(text,text,integer,text) FROM PUBLIC, sham_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'ALTER FUNCTION public.cat_outbound_channel_provider_upsert(text,text,integer,text) OWNER TO sham_definer';
+  END IF;
+END $$;
+
+-- Seed: the provider list each built-in channel already had (4038 default,
+-- 9650 sms twilio/vonage) plus sms local_http from this migration.
+SELECT public.cat_outbound_channel_provider_upsert('whatsapp', 'default', 0, '4038');
+SELECT public.cat_outbound_channel_provider_upsert('telegram', 'default', 0, '4038');
+SELECT public.cat_outbound_channel_provider_upsert('mock', 'default', 0, '4038');
+SELECT public.cat_outbound_channel_provider_upsert('sms', 'default', 0, '4038');
+SELECT public.cat_outbound_channel_provider_upsert('sms', 'twilio', 1, '9650');
+SELECT public.cat_outbound_channel_provider_upsert('sms', 'vonage', 2, '9650');
+SELECT public.cat_outbound_channel_provider_upsert('sms', 'local_http', 3, '202701011413');
+
+-- The save door, redefined once in full: 4038 body with the 9626 WhatsApp
+-- approved-template keys, the 9627 custom auth-none rule, and provider
+-- validation reading cat_outbound_channel_provider (custom_* channels keep
+-- provider 'custom'). No stored definition is read or patched.
+CREATE OR REPLACE FUNCTION public.admin_save_outbound_channel(p_key text, p_enabled boolean, p_provider text, p_sender text, p_secret_enc text, p_clear_key boolean,
+  p_templates jsonb, p_max_attempts integer, p_backoff integer[], p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.outbound_channels; errs jsonb := '[]'::jsonb; snd text := btrim(coalesce(p_sender, '')); haskey boolean; t record; before jsonb; tpl jsonb := coalesce(p_templates, '{}'::jsonb); provs text[];
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.outbound_channels WHERE channel = p_key FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_enabled IS NULL THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
+  IF p_key LIKE 'custom\_%' THEN
+    IF coalesce(p_provider, 'default') <> 'custom' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'custom.'); END IF;
+  ELSE
+    SELECT array_agg(c.provider ORDER BY c.ord, c.provider) INTO provs
+      FROM public.cat_outbound_channel_provider c WHERE c.channel = p_key;
+    IF provs IS NULL OR coalesce(p_provider, 'default') <> ALL (provs) THEN
+      errs := errs || public.reg_err_item('/provider', 'invalid',
+        CASE WHEN provs IS NULL THEN 'default.'
+             WHEN cardinality(provs) = 1 THEN provs[1] || '.'
+             ELSE array_to_string(provs[1:cardinality(provs) - 1], ', ') || ' or ' || provs[cardinality(provs)] || '.' END);
+    END IF;
+  END IF;
+  IF p_key = 'whatsapp' AND snd <> '' AND snd !~ '^[0-9]{5,30}$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'The sender id of the account (digits).'); END IF;
+  IF p_key = 'sms' AND snd <> '' AND snd !~ '^(\+[1-9][0-9]{6,14}|[A-Za-z0-9 ]{3,11})$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'A number in international form or a sender name of 3 to 11 letters and digits.'); END IF;
+  IF p_key IN ('telegram', 'mock') AND char_length(snd) > 100 THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'At most 100 characters.'); END IF;
+  IF jsonb_typeof(tpl) <> 'object' THEN
+    errs := errs || public.reg_err_item('/templates', 'invalid', 'An object of texts.');
+  ELSE
+    FOR t IN SELECT key AS k, value AS v FROM jsonb_each(tpl) LOOP
+      IF t.k IN ('approved_template_name', 'approved_template_language') THEN
+        IF p_key <> 'whatsapp' THEN errs := errs || public.reg_err_item('/templates/' || t.k, 'invalid', 'Only WhatsApp has an approved template.'); CONTINUE; END IF;
+        IF jsonb_typeof(t.v) <> 'string' OR (t.k = 'approved_template_name' AND (t.v #>> '{}') !~ '^[a-z0-9_]{1,512}$')
+           OR (t.k = 'approved_template_language' AND (t.v #>> '{}') !~ '^[a-z]{2,3}(_[A-Z]{2})?$') THEN
+          errs := errs || public.reg_err_item('/templates/' || t.k, 'invalid', 'A template name (lower-case, digits, underscore) and a language such as en, ar or en_US.');
+        END IF;
+        CONTINUE;
+      END IF;
+      IF t.k <> 'default' AND t.k <> ALL (public.outbound_event_kinds()) THEN errs := errs || public.reg_err_item('/templates/' || t.k, 'invalid', 'default or a notification kind.'); CONTINUE; END IF;
+      IF jsonb_typeof(t.v) <> 'string' OR char_length(t.v #>> '{}') NOT BETWEEN 1 AND 500
+         OR regexp_replace(t.v #>> '{}', '\{(title|event|link|at)\}', '', 'g') ~ '[{}]' THEN
+        errs := errs || public.reg_err_item('/templates/' || t.k, 'invalid', 'A text of 1 to 500 characters; only {title}, {event}, {link} and {at} may be used.');
+      END IF;
+    END LOOP;
+  END IF;
+  IF p_max_attempts IS NULL OR p_max_attempts NOT BETWEEN 1 AND 8 THEN errs := errs || public.reg_err_item('/max_attempts', 'out_of_range', '1 to 8.'); END IF;
+  IF p_backoff IS NULL OR cardinality(p_backoff) NOT BETWEEN 1 AND 8 OR EXISTS (SELECT 1 FROM unnest(p_backoff) b WHERE b NOT BETWEEN 1 AND 1440) THEN
+    errs := errs || public.reg_err_item('/backoff_minutes', 'out_of_range', '1 to 8 values of 1 to 1440 minutes.');
+  END IF;
+  IF (tpl ? 'approved_template_name') <> (tpl ? 'approved_template_language') THEN
+    errs := errs || public.reg_err_item('/templates', 'required', 'The approved template name and language go together.');
+  END IF;
+  haskey := CASE WHEN coalesce(p_clear_key, false) THEN false ELSE (p_secret_enc IS NOT NULL OR cur.secret_enc IS NOT NULL) END;
+  IF coalesce(p_enabled, false) AND p_key <> 'mock' AND NOT haskey AND coalesce(cur.definition ->> 'auth', '') <> 'none' THEN errs := errs || public.reg_err_item('/secret', 'required', 'Enter the key of the provider before turning the channel on.'); END IF;
+  IF coalesce(p_enabled, false) AND p_key IN ('whatsapp', 'sms') AND snd = '' THEN errs := errs || public.reg_err_item('/sender', 'required', 'Enter the sender before turning the channel on.'); END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  before := jsonb_build_object('enabled', cur.enabled, 'sender', cur.sender, 'templates', cur.templates, 'max_attempts', cur.max_attempts, 'backoff_minutes', to_jsonb(cur.backoff_minutes), 'has_key', cur.secret_enc IS NOT NULL);
+  UPDATE public.outbound_channels SET enabled = p_enabled, provider = coalesce(p_provider, 'default'), sender = snd, templates = tpl, max_attempts = p_max_attempts, backoff_minutes = p_backoff,
+    secret_enc = CASE WHEN coalesce(p_clear_key, false) THEN NULL ELSE coalesce(p_secret_enc, secret_enc) END, version = version + 1, updated_at = clock_timestamp(), updated_by = public.app_actor()
+   WHERE channel = p_key;
+  PERFORM public.log_audit_write('outbound_channel_save', 'outbound_channel', p_key, before,
+    jsonb_build_object('enabled', p_enabled, 'sender', snd, 'templates', tpl, 'max_attempts', p_max_attempts, 'backoff_minutes', to_jsonb(p_backoff), 'has_key', haskey, 'key_changed', p_secret_enc IS NOT NULL OR coalesce(p_clear_key, false)),
+    btrim(p_reason));
+  RETURN public.outbound_channels_json();
 END $$;
 
 -- Row 7: audited save of the SMS local-gateway definition on the sms row.
@@ -241,9 +364,17 @@ DO $$ BEGIN
       'row 54: payments checkout ledger is a financial record; reset keeps it');
     PERFORM public.cat_reset_table_upsert('payment_webhook_events', 'log', NULL, NULL, 0, NULL,
       'row 54: payments signed-webhook event log is append-only; reset keeps it');
+    PERFORM public.cat_reset_table_upsert('cat_outbound_channel_provider', 'keep', NULL, NULL, 0, NULL,
+      'row 7: outbound channel provider catalogue is configuration (ARC-03)');
   END IF;
 END $$;
 
 -- Reset-role rights on the classified payment tables (legal-hold reset check).
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.payment_transactions TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.payment_webhook_events TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN
+  IF to_regclass('public.cat_table_grant') IS NOT NULL THEN
+    PERFORM public.cat_table_grant_upsert('cat_outbound_channel_provider', true,
+      'ARC-03 catalogue, migration-written only');
+  END IF;
+END $$;

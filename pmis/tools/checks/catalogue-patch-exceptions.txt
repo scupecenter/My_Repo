@@ -33,11 +33,3 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
-# 202701011413_connectors69_payments_sms_local: the sms provider list in
-# admin_save_outbound_channel is widened in place from its live definition
-# with one strict anchor (count asserted, fail-closed on drift, idempotent
-# position check; the 9650 pattern), because the door has no cat_*
-# catalogue row for its per-channel provider list and copying its body
-# into a new migration would fork it. Remove when the provider list reads
-# a catalogue row.
-202701011413_connectors69_payments_sms_local
