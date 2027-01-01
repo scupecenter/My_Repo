@@ -58036,6 +58036,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/gitlab/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The GitLab webhook (public, token-verified deliveries only)
+         * @description Connectors69 row 51. Public, no session. GitLab (cloud or self-hosted, configured in Settings > Integrations > Connections from the gitlab template, OFF by default) sends the sealed shared secret in X-Gitlab-Token; an unconfigured or disabled connection answers 200 ignored, a bad token answers 401. A verified delivery is recorded once per X-Gitlab-Event-UUID. Nothing is written back to GitLab.
+         */
+        post: operations["gitlabWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/gis-layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the GIS server layer list now (WMS/WFS/ArcGIS, reason, audited)
+         * @description Connectors69 row 60. System Admin. Fetches the real layer/service list from the configured GIS server (WMS or WFS GetCapabilities, or the ArcGIS REST directory) through pinned HTTPS with the optional sealed token, records the outcome as the connection test, and returns the provider layers. reason 3 to 1000 characters.
+         */
+        post: operations["fetchGisLayers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -189560,6 +189600,72 @@ export interface operations {
         };
         responses: {
             /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    gitlabWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Gitlab-Event"?: string;
+                "X-Gitlab-Event-UUID"?: string;
+                "X-Gitlab-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed or ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    fetchGisLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The provider layer list and the connection. */
             200: {
                 headers: {
                     [name: string]: unknown;

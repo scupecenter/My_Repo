@@ -647,3 +647,27 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /integrations/gitlab/webhook:
+    post:
+      tags: [integrations]
+      operationId: gitlabWebhook
+      summary: The GitLab webhook (public, token-verified deliveries only)
+      description: |
+        Connectors69 row 51. Public, no session. GitLab (cloud or self-hosted, configured in Settings > Integrations > Connections from the gitlab template, OFF by default) sends the sealed shared secret in X-Gitlab-Token; an unconfigured or disabled connection answers 200 ignored, a bad token answers 401. A verified delivery is recorded once per X-Gitlab-Event-UUID. Nothing is written back to GitLab.
+      parameters:
+      - {name: X-Gitlab-Event, in: header, required: false, schema: {type: string}}
+      - {name: X-Gitlab-Event-UUID, in: header, required: false, schema: {type: string}}
+      - {name: X-Gitlab-Token, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed or ignored.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}

@@ -113,6 +113,13 @@ export class IntegrationFrameworkController {
     return this.svc.test(key, body);
   }
 
+  /** Connectors69: fetch the GIS server's real layer list (WMS/WFS/ArcGIS). */
+  @Post(':key/gis-layers')
+  @HttpCode(200)
+  gisLayers(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.gisLayers(key, body);
+  }
+
   @Post(':key/preview')
   @HttpCode(200)
   preview(@Param('key') key: string, @Body() body: unknown) {

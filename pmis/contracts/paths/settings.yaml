@@ -20276,3 +20276,36 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /settings/integrations/connections/{key}/gis-layers:
+    post:
+      tags: [settings]
+      operationId: fetchGisLayers
+      summary: Fetch the GIS server layer list now (WMS/WFS/ArcGIS, reason, audited)
+      description: |
+        Connectors69 row 60. System Admin. Fetches the real layer/service list from the configured GIS server (WMS or WFS GetCapabilities, or the ArcGIS REST directory) through pinned HTTPS with the optional sealed token, records the outcome as the connection test, and returns the provider layers. reason 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The provider layer list and the connection.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

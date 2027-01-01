@@ -30,6 +30,8 @@ export interface ConnectorTemplate {
   required_config: string[];
   /** Sealed secret fields (write-only in Settings, vault-encrypted at rest). */
   secret_fields: string[];
+  /** Sealed secret fields activation does not require (e.g. an optional GIS token). */
+  optional_secret_fields?: string[];
   /** Provider permissions proved individually by the smoke test. */
   scopes: { name: string; purpose: string }[];
   /** Webhook events registered/renewed automatically when supported. */
@@ -292,6 +294,38 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     webhook_events: ['ticket.created', 'ticket.updated'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'connection'],
     runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
+  }),
+  T({
+    // Connectors69 row 51: GitLab inbound webhooks (cloud or self-hosted).
+    // The sealed secret is the X-Gitlab-Token shared secret, verified on
+    // every delivery at POST /integrations/gitlab/webhook; OFF by default.
+    key: 'gitlab', provider: 'gitlab', display_name: 'GitLab', auth_type: 'webhook',
+    default_enabled: false,
+    label_ar: 'GitLab (خطافات ويب واردة)', label_en: 'GitLab (inbound webhooks)',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { base_url: 'https://gitlab.com', direction: 'inbound' },
+    required_config: ['base_url'], secret_fields: ['webhook_secret'],
+    scopes: [{ name: 'webhook:receive', purpose: 'Receive push, merge-request, pipeline, issue and note webhooks verified by the sealed X-Gitlab-Token secret.' }],
+    webhook_events: ['Push Hook', 'Tag Push Hook', 'Merge Request Hook', 'Pipeline Hook', 'Issue Hook', 'Note Hook'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    // Connectors69 row 60: GIS server layers over WMS/WFS GetCapabilities
+    // or the ArcGIS REST services directory; the token is optional and
+    // sealed when present. OFF by default; layers are fetched live from
+    // the provider, never self-reported.
+    key: 'gis_server', provider: 'gis_server', display_name: 'GIS server (WMS/WFS/ArcGIS)', auth_type: 'api_key',
+    default_enabled: false,
+    label_ar: 'خادم نظم المعلومات الجغرافية (WMS/WFS/ArcGIS)', label_en: 'GIS server (WMS/WFS/ArcGIS)',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { gis_protocol: 'wms', direction: 'inbound' },
+    required_config: ['base_url', 'gis_protocol'], secret_fields: [],
+    optional_secret_fields: ['token'],
+    scopes: [{ name: 'layers:read', purpose: 'Read the published layer/service list from GetCapabilities or the ArcGIS REST directory.' }],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
   }),
 
 ];

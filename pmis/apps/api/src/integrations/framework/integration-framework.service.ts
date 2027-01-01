@@ -12,6 +12,7 @@ import { applyContext, jobContext } from '../../common/context';
 import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
+import { fetchGisLayers, gitlabVersionProbe, parseGitlabEvent, verifyGitlabToken, type GisProtocol } from '../gitlab-gis';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
@@ -162,6 +163,9 @@ const configSchema = z.object({
   }).strict().optional(),
   circuit_breaker: circuitSettingsSchema.partial().strict().optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  // Connectors69: GIS protocol choice and the optional GitLab project filter.
+  gis_protocol: z.enum(['wms', 'wfs', 'arcgis']).optional(),
+  project_path: z.string().trim().min(1).max(300).optional(),
   deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
   template_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/).optional(),
   webhook_notification_url: httpsUrl.optional(),
@@ -304,6 +308,66 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (a.length !== b.length || !timingSafeEqual(a, b))
       throw problems.validation([{ path: '/', code: 'invalid', message: 'Webhook signature refused.' }]);
     return this.door(Prisma.sql`SELECT itsm_webhook_record(${key}::text, ${nonce}::text, ${JSON.stringify(body ?? {})}::jsonb) AS j`);
+  }
+
+  /**
+   * Connectors69 row 51: GitLab inbound webhook (public, no session). The
+   * sealed framework secret is the shared `X-Gitlab-Token`, compared in
+   * constant time; an unconfigured or disabled (OFF by default) connection
+   * answers 200 "ignored" without confirming anything, a bad token on an
+   * enabled connection answers 401. A verified delivery is recorded once
+   * (delivery UUID dedupe) through the gated writer, whose signed
+   * 'gitlab_webhook' context is opened only after the token check passes.
+   */
+  async gitlabWebhook(event: string | undefined, delivery: string | undefined, token: string | undefined, rawBody: unknown): Promise<Json> {
+    const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Json;
+    const c = await this.doorJob(Prisma.sql`SELECT intfw_connection_for('gitlab'::text) AS j`);
+    if (c.found !== true || c.enabled !== true) return { ok: true, note: 'ignored' };
+    const secret = this.decrypt('gitlab', c.secret_enc);
+    if (!verifyGitlabToken(secret, token)) {
+      throw problems.unauthenticated('The GitLab webhook token is not valid.');
+    }
+    const summary = parseGitlabEvent(event, body);
+    const cfg = (c.config as Json | null) ?? {};
+    if (typeof cfg.project_path === 'string' && cfg.project_path && summary.projectPath !== cfg.project_path) {
+      return { ok: true, note: 'ignored: other project', event: summary.event };
+    }
+    const deliveryId = delivery?.trim() || `${summary.event}:${summary.projectPath ?? ''}:${summary.ref ?? ''}:${String(body.checkout_sha ?? body.after ?? '')}`;
+    const recorded = await this.doorSvc.doorJInOwnTransaction<Json>(
+      (tx) => applyContext(tx, jobContext('gitlab_webhook')),
+      Prisma.sql`SELECT gitlab_event_record(${deliveryId}::text, ${summary.event}::text,
+        ${summary.objectKind}::text, ${summary.projectPath}::text,
+        ${JSON.stringify({ project_id: summary.projectId, ref: summary.ref, action: summary.action })}::jsonb) AS j`,
+    );
+    return {
+      ok: true, event: summary.event, object_kind: summary.objectKind,
+      project_path: summary.projectPath, duplicate: recorded?.duplicate === true,
+    };
+  }
+
+  /**
+   * Connectors69 row 60: fetch the real layer/service list from the
+   * configured GIS server (WMS/WFS GetCapabilities or ArcGIS REST) with
+   * the optional sealed token, and record the outcome as the connection
+   * test. The layers are the provider's own answer, never self-reported.
+   */
+  async gisLayers(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const c = await this.connectionFor(key);
+    const cfg = (c.config as Json | null) ?? {};
+    const baseUrl = typeof cfg.base_url === 'string' ? cfg.base_url : '';
+    if (!baseUrl) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A GIS base URL is required before layers can be fetched.' }]);
+    }
+    const protocol = (typeof cfg.gis_protocol === 'string' ? cfg.gis_protocol : 'wms') as GisProtocol;
+    const token = this.decrypt(key, c.secret_enc);
+    const result = await fetchGisLayers({ baseUrl, protocol, token });
+    const status = result.ok ? 'ok' : result.httpStatus === null ? 'unreachable' : 'provider_error';
+    const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${status}::text,
+      ${result.detail}::text, ${b.reason}::text) AS j`);
+    if (result.ok) await this.touchConnectorSeen(key);
+    return { ...result, status, connection: saved };
   }
 
   private vault(): KmsProvider {
@@ -905,6 +969,35 @@ export class IntegrationFrameworkService extends TickingJobService {
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    // Connectors69: GitLab and GIS test in their own protocol, not with a
+    // generic credential probe — GitLab answers /api/v4/version, the GIS
+    // server answers GetCapabilities / the ArcGIS directory with its real
+    // layer list, which the test result carries back.
+    const templateKey = typeof cfg.template_key === 'string' ? cfg.template_key : key;
+    if (templateKey === 'gitlab' || templateKey === 'gis_server') {
+      const started = Date.now();
+      const baseUrl = typeof cfg.base_url === 'string' ? cfg.base_url : '';
+      let status: string; let detail: string; let extra: Json = {};
+      if (!baseUrl) {
+        status = 'not_configured'; detail = 'No base URL is configured for this connection yet.';
+      } else if (templateKey === 'gitlab') {
+        const probe = await gitlabVersionProbe(baseUrl);
+        status = probe.ok ? 'ok' : probe.httpStatus === null ? 'unreachable' : 'provider_error';
+        detail = probe.detail;
+        extra = { httpStatus: probe.httpStatus, version: probe.version };
+      } else {
+        const protocol = (typeof cfg.gis_protocol === 'string' ? cfg.gis_protocol : 'wms') as GisProtocol;
+        const gis = await fetchGisLayers({ baseUrl, protocol, token: this.decrypt(key, c.secret_enc) });
+        status = gis.ok ? 'ok' : gis.httpStatus === null ? 'unreachable' : 'provider_error';
+        detail = gis.detail;
+        extra = { httpStatus: gis.httpStatus, protocol: gis.protocol, service_title: gis.serviceTitle, layers: gis.layers };
+      }
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${status}::text,
+        ${detail}::text, ${b.reason}::text) AS j`);
+      if (status === 'ok') await this.touchConnectorSeen(key);
+      return { status, detail, latencyMs: Math.max(0, Date.now() - started),
+        checkedAt: new Date().toISOString(), ...extra, connection: saved };
+    }
     // Embedded / credential-free connectors test internally: ready means the
     // settings are stored; there is no external endpoint to probe.
     if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {

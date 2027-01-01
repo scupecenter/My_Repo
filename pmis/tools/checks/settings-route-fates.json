@@ -1530,6 +1530,10 @@
     "POST /settings/integrations/connections/{}/disable": {
       "fate": "ui"
     },
+    "POST /settings/integrations/connections/{}/gis-layers": {
+      "fate": "api-only",
+      "reason": "operational: GIS layer fetch (connectors69 row 60) returns the provider layer list to API consumers; the IntegrationFramework screen tests the same connection through the wired test action, which carries the layers back."
+    },
     "POST /settings/integrations/connections/{}/oauth/refresh": {
       "fate": "ui"
     },
