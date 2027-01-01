@@ -95,7 +95,7 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports/public-share`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${PS.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; days?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: boolean; days?: number; reason?: string };
     if (typeof b.enabled !== 'boolean' || !b.reason || b.reason.trim().length < 3 || !b.days || b.days < 1 || b.days > 14) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     Object.assign(PS, { enabled: b.enabled, days: b.days, version: PS.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(psBody(), { headers: { ETag: `"${PS.version}"` } });
