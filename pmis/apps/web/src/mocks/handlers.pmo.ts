@@ -160,7 +160,7 @@ const steeringDoor = (fn: (s: SteeringRow, b: SteeringRow) => void, status = 200
   async ({ params, request }: { params: PathParams; request: Request }) => {
     const s = steeringFind(String(params.id));
     if (!s) return problem(404, "not_found", "No such submission");
-    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as SteeringRow;
     const bad = steeringReason(b); if (bad) return bad;
     fn(s, b);
     return HttpResponse.json(steeringScreen(s.id as string), { status });
@@ -476,7 +476,7 @@ export const pmoHandlers = [
     return HttpResponse.json({ submission_id: s.id, events: s.events });
   }),
   http.post(`${B}/steering-committee/actions/:id/close`, async ({ params, request }) => {
-    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as SteeringRow;
     const bad = steeringReason(b); if (bad) return bad;
     for (const s of steeringSubmissions)
       for (const d of s.decisions as SteeringRow[])
@@ -539,7 +539,7 @@ export const pmoHandlers = [
     });
   }),
   http.post(`${B}/steering-committee/activation-wipe`, async ({ request }) => {
-    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as SteeringRow;
     const bad = steeringReason(b); if (bad) return bad;
     steeringSettings = { ...steeringSettings, connect_bridge: {
       enabled: false, external_alert_enabled: false,
@@ -549,7 +549,7 @@ export const pmoHandlers = [
       note: "External alert configuration cleared; committee, decisions and evidence are kept." });
   }),
   http.post(`${B}/steering-committee/committee-clear`, async ({ request }) => {
-    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as SteeringRow;
     const bad = steeringReason(b); if (bad) return bad;
     const at = steeringCommittees.findIndex((c) => c.id === b.committee_id);
     if (at < 0) return problem(404, "not_found", "No such committee");

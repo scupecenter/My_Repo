@@ -159,7 +159,7 @@ export const logsHandlers = [
   }),
   http.post(`${B}/admin/sessions/:id/end`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     const s = sessions.find((x) => x.session_id === params.id);
     if (!s) return problem(404, 'not_found', 'Session not found');
@@ -186,7 +186,7 @@ export const logsHandlers = [
   }),
   http.post(`${B}/admin/security-alerts/:id/ack`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { note?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string };
     if ((b.note ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/note', code: 'too_small' }] });
     const a = alerts.find((x) => x.id === params.id);
     if (!a) return problem(404, 'not_found', 'Alert not found');
@@ -204,7 +204,7 @@ export const logsHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== thresholds.version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; failed_sign_ins?: { count: number; minutes: number }; failed_by_ip?: { count: number; minutes: number }; large_export_rows?: number; new_ip?: boolean;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; failed_sign_ins?: { count: number; minutes: number }; failed_by_ip?: { count: number; minutes: number }; large_export_rows?: number; new_ip?: boolean;
       severity?: Record<string, string>; email_min_severity?: string; trusted_networks?: string[] };
     const errors: { path: string; code: string }[] = [];
     const inr = (v: unknown, a: number, z: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= z;

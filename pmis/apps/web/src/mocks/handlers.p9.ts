@@ -56,7 +56,7 @@ export const p9Handlers = [
   }),
   http.post(`${B}/admin/mail/outbox/:id/retry`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'too_small' }] });
     const m = outbox.find((x) => x.id === params.id);
     if (!m) return problem(404, 'not_found', 'Mail not found');
@@ -72,7 +72,7 @@ export const p9Handlers = [
   }),
   http.post(`${B}/admin/log-integrity/runs`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { log?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { log?: string };
     if (b.log !== 'audit' && b.log !== 'security') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/log', code: 'invalid' }] });
     if (runs.some((r) => r.log === b.log && r.status === 'running')) return problem(409, 'invalid_transition', 'An integrity check of this log is running already');
     const run: LogIntegrityRun = { id: crypto.randomUUID(), log: b.log, trigger: 'manual', status: 'running', started_at: new Date().toISOString(), finished_at: null, requested_by: null,

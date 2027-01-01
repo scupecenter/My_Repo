@@ -139,7 +139,7 @@ export const qcHandlers = [
     const m = ifMatchOf(request);
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== cur.version) return problem(412, 'precondition_failed', 'The site changed; reload and retry');
-    const b = (await request.json().catch(() => ({}))) as { custom?: Record<string, unknown> };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { custom?: Record<string, unknown> };
     const errs: { path: string; code: string }[] = [];
     for (const [k, v] of Object.entries(b.custom ?? {})) {
       const f = SITE_FIELDS.find((x) => x.code === k);
@@ -162,7 +162,7 @@ export const qcHandlers = [
     if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
     if (!isPm()) return problem(403, 'action_forbidden', 'Only a System Admin edits a site directly.');
     if (!stepUpValid()) return stepUp();
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; identity?: Record<string, unknown>; scenario?: string; custom?: Record<string, unknown> };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; identity?: Record<string, unknown>; scenario?: string; custom?: Record<string, unknown> };
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.identity && 'site_code' in b.identity) return fields({ path: '/identity/site_code', code: 'immutable' });
     const cur = siteCustom.get(id) ?? { custom: {}, version: 1 };
@@ -182,7 +182,7 @@ export const qcHandlers = [
     const e = siteAdminEdits.find((x) => x.id === params.oid);
     if (!e) return problem(404, 'not_found', 'Override not found');
     if (e.reverted_at) return problem(409, 'override_not_revertible', 'This override was reverted already.');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     e.reverted_at = new Date().toISOString(); e.revertible = false;
     return HttpResponse.json(e);
@@ -195,7 +195,7 @@ export const qcHandlers = [
     if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
     if (viewer()!.key === 'viewer') return problem(403, 'action_forbidden', 'You need the Change Control create right in this region');
     const cur = siteCustom.get(id) ?? { custom: {}, version: 1 };
-    const b = (await request.json().catch(() => ({}))) as { custom?: Record<string, unknown>; identity?: Record<string, unknown>; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { custom?: Record<string, unknown>; identity?: Record<string, unknown>; reason?: string };
     // Q473: region and cluster change who can see the site: a System Admin only, before any other check
     if (b.identity && ('region_id' in b.identity || 'cluster_code' in b.identity) && !isPm()) return problem(403, 'action_forbidden', 'Only a System Admin proposes or approves a change of the region or the cluster.');
     const errs: { path: string; code: string }[] = [];
@@ -329,7 +329,7 @@ export const qcHandlers = [
     const g = guard(); if (g) return g;
     const i = siteIndex(params.id as string);
     if (i < 0) return problem(404, 'not_found', 'Site not found');
-    const b = (await request.json().catch(() => ({}))) as { snag_type_id?: string; scope?: 'CW' | 'TE'; title?: string; description?: string; task_id?: string; severity?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { snag_type_id?: string; scope?: 'CW' | 'TE'; title?: string; description?: string; task_id?: string; severity?: string };
     const type = TYPES.find((x) => x.id === b.snag_type_id);
     const errs: { path: string; code: string }[] = [];
     if (!type) errs.push({ path: '/snag_type_id', code: 'unknown_snag_type' });
@@ -385,7 +385,7 @@ export const qcHandlers = [
     const g = guard(); if (g) return g;
     const h = snagById(params.id as string);
     if (!h) return problem(404, 'not_found', 'Snag not found');
-    const b = (await request.json().catch(() => ({}))) as { decision?: string; note?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { decision?: string; note?: string };
     if (!['accept', 'reject'].includes(b.decision ?? '') || (b.note ?? '').trim().length < 3) return fields({ path: '/note', code: 'required' });
     const v = view(h.s);
     if (!v.allowed_actions!.includes('decide_evidence')) return problem(403, v.approval_blocked || [h.s.raised_by?.id, h.s.fixed_by?.id].includes(me().id) ? 'self_approval_forbidden' : 'not_eligible_holder', 'Only L2 decides');
@@ -402,7 +402,7 @@ export const qcHandlers = [
     const m = ifMatchOf(request);
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== severities.version) return problem(412, 'precondition_failed', 'The severities changed');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; items?: SnagSeverity[] };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; items?: SnagSeverity[] };
     if (!b.reason || b.reason.trim().length < 3 || !Array.isArray(b.items) || !b.items.length) return fields({ path: '/items', code: 'required' });
     const gone = severities.items.filter((x) => !b.items!.some((y) => y.code === x.code));
     if (gone.length) return fields(...gone.map((x) => ({ path: '/items', code: 'cannot_remove', message: `The severity ${x.code} cannot be removed: deactivate it.` })));
@@ -416,7 +416,7 @@ export const qcHandlers = [
     const m = ifMatchOf(request);
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== qcSettings.version) return problem(412, 'precondition_failed', 'The settings changed');
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Record<string, unknown>;
     const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m', 'require_in_app_camera'].includes(k));
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
@@ -438,7 +438,7 @@ export const qcHandlers = [
     if (op === 'review') return problem(409, 'invalid_transition', 'A snag has two levels');
     const v = view(h.s);
     if (!v.allowed_actions!.includes(op)) return problem(v.state === 'closed' ? 409 : 403, v.state === 'closed' ? 'invalid_transition' : 'not_eligible_holder', 'Not possible now');
-    const b = (await request.json().catch(() => ({}))) as { note?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string };
     if (op === 'reject' && !(b.note ?? '').trim()) return problem(422, 'note_required', 'A rejection needs a note');
     if (op === 'approve' && v.approval_blocked) return problem(403, 'self_approval_forbidden', 'You raised, found or fixed this snag');
     if (op === 'approve' && !stepUpValid()) return stepUp();

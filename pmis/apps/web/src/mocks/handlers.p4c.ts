@@ -15,7 +15,7 @@ const B = API_BASE;
 const R = () => db().reg;
 const isAdmin = () => viewer()?.key === 'pm';
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
-const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
+const body = async <T,>(r: Request) => ((await r.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) ?? {}) as T;
 const ifMatch = (req: Request, v: number) => {
   const h = req.headers.get('If-Match');
   if (!h) return problem(428, 'precondition_required', 'If-Match is required');

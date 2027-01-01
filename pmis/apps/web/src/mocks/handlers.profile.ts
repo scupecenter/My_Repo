@@ -103,7 +103,7 @@ function profileBody(): MyProfile {
   };
 }
 const withEtag = (p: MyProfile) => HttpResponse.json(p, { headers: { ETag: `"${p.version}"` } });
-const json = async (r: Request) => (await r.json().catch(() => ({}))) as Record<string, unknown>;
+const json = async (r: Request) => (await r.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Record<string, unknown>;
 
 function adminRow(x: (ReturnType<typeof changes>)[number]) {
   const u = db().admin.users.find((y) => accountKeyOf(y) === x.account);

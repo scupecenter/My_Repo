@@ -109,7 +109,7 @@ export const documentHandlers = [
     const g = guard(); if (g) return g;
     const t = find(params.id as string);
     if (!t) return problem(404, 'not_found', 'Task not found');
-    const names = ((await request.json().catch(() => ({}))) as { file_names?: string[] }).file_names;
+    const names = ((await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { file_names?: string[] }).file_names;
     if (!names?.length) return fields({ path: '/file_names', code: 'too_small' });
     const slots = slotsOf(t).filter((s) => s.status !== 'not_required');
     return HttpResponse.json({
@@ -124,7 +124,7 @@ export const documentHandlers = [
     const g = guard(); if (g) return g;
     const t = find(params.id as string), v = viewer()!;
     if (!t) return problem(404, 'not_found', 'Task not found');
-    const b = (await request.json().catch(() => ({}))) as { doc_code?: string; candidate_label?: string | null };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { doc_code?: string; candidate_label?: string | null };
     const slots = slotsOf(t);
     const same = slots.find((s) => s.doc_code === b.doc_code && (s.candidate_label ?? null) === (b.candidate_label ?? null));
     if (same && same.status !== 'not_required') return problem(409, 'duplicate', 'The task has this slot already');
@@ -175,7 +175,7 @@ export const documentHandlers = [
   }),
   http.post(`${B}/exports/zip`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Record<string, unknown>;
     if (b.pack !== undefined && (b.pack !== 'acceptance' || !b.site_id || Object.keys(b).some((k) => !['pack', 'site_id', 'include_superseded'].includes(k)))) return fields({ path: '/pack', code: 'pack_scope' });
     if (!b.site_id && !b.stage_code && !b.doc_code && !b.file_ids) return fields({ path: '/', code: 'scope_required' });
     const id = crypto.randomUUID();
@@ -206,7 +206,7 @@ export const documentHandlers = [
   }),
   http.post(`${B}/document-library`, async ({ request }) => {
     const g = need(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<DocumentType> & { reason?: string; code?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<DocumentType> & { reason?: string; code?: string };
     const r = reasonErr(b.reason); if (r) return r;
     if (!/^[A-Z][A-Z0-9_]{0,30}$/.test(b.code ?? '')) return fields({ path: '/code', code: 'invalid' });
     if (lib().some((d) => d.code === b.code)) return problem(409, 'duplicate', 'This code is in use');
@@ -227,7 +227,7 @@ export const documentHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== d.version) return problem(412, 'precondition_failed', 'Changed by someone else');
-    const { reason, ...b } = (await request.json().catch(() => ({}))) as Partial<DocumentType> & { reason?: string };
+    const { reason, ...b } = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<DocumentType> & { reason?: string };
     const r = reasonErr(reason); if (r) return r;
     const e = formsOk(b); if (e.length) return fields(...e);
     Object.assign(d, b, { has_unpublished_changes: true, version: d.version + 1, updated_at: new Date().toISOString() });
@@ -238,7 +238,7 @@ export const documentHandlers = [
     if (!stepUpValid()) return stepUp();
     const d = lib().find((x) => x.id === params.id);
     if (!d) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; apply_to?: string; effective_from?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; apply_to?: string; effective_from?: string };
     const r = reasonErr(b.reason); if (r) return r;
     if (!d.has_unpublished_changes) return fields({ path: '/', code: 'nothing_to_publish' });
     d.published_version = (d.published_version ?? 0) + 1; d.has_unpublished_changes = false; d.needs_review = false; d.version += 1;

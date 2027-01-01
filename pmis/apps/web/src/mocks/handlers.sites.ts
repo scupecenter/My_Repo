@@ -149,7 +149,7 @@ export const siteHandlers = [
     if (miss.length) return problem(422, 'mandatory_slots_missing', 'Mandatory documents are missing', { errors: miss.map((s) => ({ path: `/slots/${s.id}`, code: 'missing' })) });
     const v = viewer()!, sp = skipPath(t, v.employee_id);
     if (sp.final && !stepUpValid()) return stepUp();
-    const { note } = (await request.json().catch(() => ({}))) as { note?: string };
+    const { note } = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string };
     const L = t.levels_required ?? 3;
     t.submitted_by = v.employee_id ?? t.submitted_by;
     t.waiting_since = new Date().toISOString();
@@ -168,7 +168,7 @@ export const siteHandlers = [
     const bad = ifMatch(request, t); if (bad) return bad;
     if (t.state !== 'open') return problem(409, 'invalid_transition', 'The task is not open');
     if (!canEditTask(t)) return problem(403, 'not_eligible_holder', 'You do not hold this level');
-    const { actual_start } = (await request.json().catch(() => ({}))) as { actual_start?: string };
+    const { actual_start } = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { actual_start?: string };
     t.state = 'entry'; t.version += 1;
     t.actual_start = actual_start ?? TODAY;
     save();
