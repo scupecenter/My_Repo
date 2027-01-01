@@ -1,10 +1,10 @@
--- 202701011409_feat02_site_interventions (FEAT-02): a site passes through delivery several times
+-- 202701011416_feat02_site_interventions (FEAT-02): a site passes through delivery several times
 -- over its life. site_interventions is the independent intervention model
 -- (owner decision 2026-12-31): one row per rollout with its own scenario,
 -- discipline, project, programme, workflow version, dates and baseline.
 -- Settings sites.interventions: one open intervention per discipline by
 -- default, configurable (max_open_per_discipline / allow_multiple...).
--- Mirror: db/sql/202701011409_feat02_site_interventions.sql (byte-identical).
+-- Mirror: db/sql/202701011416_feat02_site_interventions.sql (byte-identical).
 -- Renamed from 202701011202_feat02_site_interventions (content changed after a push under that name; earlier name 202701010101_feat02_site_interventions): content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
@@ -312,3 +312,30 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- Project isolation (9432 pattern): restrictive policy on every new
+-- RLS table with a uuid site_id, so multi-project isolation narrows
+-- these rows exactly like the tables 9432 covered.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_interventions' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.site_interventions AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+
+-- Data-reset classification (cat_reset_table rows + reset-role rights;
+-- mirrored in docs/ops/data-reset.md). Keep/log only: data_reset_core
+-- still reads its delete order from stored text, so a delete row here
+-- would need a catalogue-patch exception; these records are kept by a
+-- reset until the core reads delete order from cat_reset_table.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('site_interventions', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-02 site intervention history: kept by a reset until data_reset_core reads delete order from cat_reset_table (no catalogue-patch exception).');
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.site_interventions TO sham_reset_owner'; END IF; END $$;
