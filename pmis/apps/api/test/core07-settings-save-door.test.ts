@@ -77,5 +77,12 @@ describe('CORE-07 settings save door', () => {
         WHERE (schema IS NULL OR schema='{}'::jsonb)
           AND default_value IS NOT NULL AND default_value <> 'null'::jsonb`)).rows[0].n;
     expect(n).toBe(0);
+    // ci.gates (202612312100) shipped without a schema; the CORE-07
+    // timestamp migration fills it, so the door can refuse bad shapes.
+    const ci = (await db.query(
+      `SELECT schema FROM settings_registry WHERE key='ci.gates'`)).rows[0];
+    expect(ci).toBeTruthy();
+    expect(ci.schema).toBeTruthy();
+    expect(Object.keys(ci.schema).length).toBeGreaterThan(0);
   });
 });
