@@ -85,6 +85,16 @@ apply_grants() {
   psql -h "$CUR_PGHOST" -p "$CUR_PGPORT" -v ON_ERROR_STOP=1 -q -1 -d "$1" -f "$GRANTS_SQL" >/dev/null \
     || { echo "::error::app_grants.sql failed on $1" >&2; return 1; }
 }
+# Phase snapshot (ARC-05 diagnosis, #4658): cluster isolation alone did not
+# close the catalogue gap (2027-01-01 exact-head run: isolated clusters,
+# identical 1240-migration list/order on both paths, still fresh
+# template_versions 401 vs upgrade 399, audit_log 731 vs 729). Print the
+# seed counts after every phase so the log names the exact phase where the
+# two paths diverge instead of only the final diff. Read-only; the
+# comparison below is unchanged and exact.
+snapshot() { # label db
+  echo "snapshot $1 ($2): $(psql -h "$CUR_PGHOST" -p "$CUR_PGPORT" -v ON_ERROR_STOP=1 -qAt -d "$2" -c "SELECT 'template_versions=' || count(*) FROM public.template_versions" -c "SELECT 'audit_log=' || count(*) FROM public.audit_log" -c "SELECT 'audit_field_changes=' || count(*) FROM public.audit_field_changes" -c "SELECT 'tpl_master_current=' || coalesce((SELECT v.version || ':' || left(coalesce(v.field_set_hash, 'null'), 12) FROM public.template_versions v JOIN public.template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-MASTER' AND v.is_current), 'none')" | paste -sd' ' -)"
+}
 # Roles the migrations grant to (same prelude as the CI fresh gate), then a
 # virgin database, on the current cluster. Run once per path on its own
 # cluster so both replays start from the identical role state.
@@ -102,7 +112,9 @@ use_fresh
 prelude "$FRESH_DB"
 echo "fresh: all current migrations on $FRESH_DB"
 apply_via_lib "$FRESH_DB" "$CURRENT_MIGRATIONS_DIR"
+snapshot fresh-after-migrations "$FRESH_DB"
 apply_grants "$FRESH_DB"
+snapshot fresh-after-grants "$FRESH_DB"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 ls "$PREVIOUS_MIGRATIONS_DIR" | grep -E '^[0-9]' | LC_ALL=C sort > "$TMP/previous.txt" || true
@@ -131,11 +143,14 @@ done < "$TMP/previous.txt"
 use_upgrade
 prelude "$UPGRADE_DB"
 apply_via_lib "$UPGRADE_DB" "$TMP/previous-overlay"
+snapshot upgrade-after-previous "$UPGRADE_DB"
 # Second run is the real customer upgrade: tracking skips applied names and
 # checksum verification stops on any edited applied file outside the exact
 # allowlist in migration-checksums.sh.
 apply_via_lib "$UPGRADE_DB" "$CURRENT_MIGRATIONS_DIR"
+snapshot upgrade-after-current "$UPGRADE_DB"
 apply_grants "$UPGRADE_DB"
+snapshot upgrade-after-grants "$UPGRADE_DB"
 
 normalise() { # db -> normalised schema-only dump on stdout
   pg_dump -h "$CUR_PGHOST" -p "$CUR_PGPORT" --schema-only --no-owner --no-privileges -d "$1" \
@@ -193,6 +208,18 @@ SQL
   diag_counts "$UPGRADE_DB"
   diff -u "$TMP/$FRESH_DB.audit" "$TMP/$UPGRADE_DB.audit" >&2 || true
   diff -u "$TMP/$FRESH_DB.tpl" "$TMP/$UPGRADE_DB.tpl" >&2 || true
+  # Which template issued the extra versions, with which hash, and does the
+  # hash recomputed at the end still differ (final-state divergence) or did
+  # it flip-flop mid-replay and revert (extra issuance, same end state)?
+  diag_versions() { # db
+    psql -h "$CUR_PGHOST" -p "$CUR_PGPORT" -qAt -d "$1" -c "SELECT d.template_id, v.version, coalesce(v.reason, ''), left(coalesce(v.field_set_hash, 'null'), 12), v.is_current FROM public.template_versions v JOIN public.template_definitions d ON d.id = v.template_def_id ORDER BY d.template_id, v.version" > "$TMP/$1.versions" || true
+    echo "--- $1 recomputed tpl_master_hash: $(psql -h "$CUR_PGHOST" -p "$CUR_PGPORT" -qAt -d "$1" -c "SELECT left(public.tpl_master_hash(public.tpl_master_parts()), 12)" 2>/dev/null || echo unavailable)" >&2
+  }
+  use_fresh
+  diag_versions "$FRESH_DB"
+  use_upgrade
+  diag_versions "$UPGRADE_DB"
+  diff -u "$TMP/$FRESH_DB.versions" "$TMP/$UPGRADE_DB.versions" >&2 || true
   fail=1
 fi
 [[ $fresh_prosrc == "$upgrade_prosrc" ]] || { echo "::error::md5(prosrc) differs between fresh and upgrade" >&2; fail=1; }
