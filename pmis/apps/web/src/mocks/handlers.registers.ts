@@ -309,7 +309,7 @@ export const registerHandlers = [
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
     if (!def) return problem(404, 'not_found', 'Register not found');
-    const b = (await request.json().catch(() => ({}))) as {
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.registers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as {
       bulk_action_id?: string; mode?: string;
       cells?: Array<{ record_id: string; field: string; value: unknown; version: number }>;
     };
