@@ -22,13 +22,22 @@ describe('M365 gap report', () => {
     const r = await viewer.api.call('get', '/reports/m365-gap');
     expect(r.status).toBe(200);
     expect(r.body.summary.total).toBe(7);
-    expect(r.body.summary.detected).toBe(6);
-    expect(r.body.summary.open).toBe(7);
+    expect(r.body.summary.detected).toBe(5);
+    expect(r.body.summary.open).toBe(6);
+    expect(r.body.summary.resolved).toBe(1);
     expect(r.body.sso.enabled).toBe(false);
-    const byKey = new Map<string, { detected: boolean; status: string }>(r.body.items.map((g: { key: string }) => [g.key, g]));
+    const byKey = new Map<string, { detected: boolean; status: string; carrier_ref: string }>(r.body.items.map((g: { key: string }) => [g.key, g]));
     expect(byKey.get('entra_registration')?.detected).toBe(true);
     expect(byKey.get('review_cadence_unset')?.detected).toBe(false);
     expect(byKey.get('scim_not_configured')?.detected).toBe(true);
+    // The SSO carrier is merged on main (migrations 9632-9634): its row is resolved, not an open gap.
+    expect(byKey.get('sso_carrier_unmerged')?.status).toBe('resolved');
+    expect(byKey.get('sso_carrier_unmerged')?.detected).toBe(false);
+    expect(byKey.get('sso_carrier_unmerged')?.carrier_ref).toContain('9632-9634');
+    // The test account sign-in itself has still not been run: that gap stays open.
+    expect(byKey.get('no_test_signin')?.status).toBe('open');
+    expect(byKey.get('no_test_signin')?.detected).toBe(true);
+    expect(byKey.get('no_test_signin')?.carrier_ref).not.toContain('open #853');
 
     const plain = await actor(app, db, { grants: [['sites', 'view']] });
     const denied = await plain.api.call('get', '/reports/m365-gap');

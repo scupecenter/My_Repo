@@ -8,7 +8,8 @@
 -- seeded: the sign-in stand-in routes exist only in the development sign-in mode, never in a production build. There
 -- was no report that named the remaining gaps item by item. This migration builds it:
 --   1. Table m365_gap_items: the gap catalogue (key, area, bilingual title/detail, severity, how it is detected, the
---      carrier that closes it, workflow status). Seeded with the 7 gaps read off the M365 spec and the live main state (rechecked 2027-01-01).
+--      carrier that closes it, workflow status). Seeded with 7 rows read off the M365 spec and the live main state (rechecked 2027-01-01):
+--      6 open gaps and the SSO-carrier row already resolved, because that carrier is merged on main (migrations 9632-9634).
 --      A gap is an execution item linked to its carrier (carrier_ref), not a free-text note.
 --   2. m365_gap_report_json(): the report. For setting-detected gaps the `detected` flag is computed LIVE from
 --      security.m365_sso (and from this report's own setting for the cadence gap), so the report never goes stale; for
@@ -57,36 +58,39 @@ CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL USING (app_is_seeding()) 
 GRANT SELECT, INSERT, UPDATE, DELETE ON m365_gap_items TO pmis_definer;
 
 -- The gaps, read off docs/spec/m365-sso-scim.md and the live main state (rechecked 2027-01-01; the live M365
--- settings surface on main closed the former stand-in-page gap, so it is not seeded).
-INSERT INTO m365_gap_items (key, area, title_en, title_ar, detail_en, detail_ar, severity, detection, setting_field, carrier_ref) VALUES
+-- settings surface on main closed the former stand-in-page gap, so it is not seeded; the SSO carrier itself is
+-- merged on main via migrations 9632-9634, so its row is seeded resolved, while the test account sign-in has
+-- still not been run and stays an open manual gap).
+INSERT INTO m365_gap_items (key, area, title_en, title_ar, detail_en, detail_ar, severity, detection, setting_field, carrier_ref, status, status_note) VALUES
   ('entra_registration', 'sso', 'Entra app registration missing', 'تسجيل تطبيق Entra مفقود',
    'Tenant id, client id and secret/certificate are not provided, so nothing can be activated from the seed (migration 8109).',
    'لم تُقدَّم بيانات المستأجر ومعرّف العميل والسرّ/الشهادة، فلا يمكن تفعيل أي شيء من القيم الأولية (الترحيل 8109).',
-   'critical', 'setting', 'tenant_id', 'migration 8109 / setting security.m365_sso'),
+   'critical', 'setting', 'tenant_id', 'migration 8109 / setting security.m365_sso', 'open', NULL),
   ('scim_not_configured', 'scim', 'SCIM provisioning not configured in Entra', 'توفير SCIM غير مضبوط في Entra',
    'SCIM is off in the preset and no endpoint or token is entered in Entra provisioning, so no account is provisioned or deprovisioned.',
    'وضع SCIM معطّل في الإعدادات ولم يُدخل أي مسار أو رمز في توفير Entra، فلا يُوفَّر أي حساب أو يُلغى.',
-   'high', 'setting', 'scim_enabled', 'migration 8109 / setting security.m365_sso'),
+   'high', 'setting', 'scim_enabled', 'migration 8109 / setting security.m365_sso', 'open', NULL),
   ('allowed_domains_unset', 'sso', 'Allowed domains unset', 'النطاقات المسموح بها غير محددة',
    'No allowed domain is set, so no account can pass the verified-email and allowed-domain rules yet.',
    'لم يُحدَّد أي نطاق مسموح، فلا يمكن لأي حساب أن يجتاز قاعدتي البريد الموثّق والنطاق المسموح بعد.',
-   'high', 'setting', 'allowed_domains', 'migration 8109 / setting security.m365_sso'),
+   'high', 'setting', 'allowed_domains', 'migration 8109 / setting security.m365_sso', 'open', NULL),
   ('saml_jit_off', 'sso', 'SAML disabled and JIT provisioning off', 'تعطيل SAML وإيقاف التوفير الفوري',
    'The SAML carrier (migration 4264) is disabled and JIT provisioning is off, so SAML sign-in and just-in-time provisioning are both unavailable.',
    'ناقل SAML (الترحيل 4264) معطّل والتوفير الفوري متوقف، فتسجيل الدخول عبر SAML والتوفير الفوري غير متاحين.',
-   'medium', 'setting', 'saml_enabled', 'migration 4264 / setting security.m365_sso'),
+   'medium', 'setting', 'saml_enabled', 'migration 4264 / setting security.m365_sso', 'open', NULL),
   ('no_test_signin', 'sso', 'No test account sign-in run', 'لم يُجرَ تسجيل دخول تجريبي',
-   'The activation checklist (test with one account, then enable) has not been run: no account has signed in through SSO yet.',
-   'لم تُنفَّذ خطوة الاختبار من قائمة التفعيل (اختبار حساب واحد ثم التفعيل): لم يسجّل أي حساب دخوله عبر SSO بعد.',
-   'medium', 'manual', NULL, 'open #853 (OIDC SSO)'),
-  ('sso_carrier_unmerged', 'sso', 'SSO sign-in carrier not merged yet', 'ناقل تسجيل الدخول الموحّد لم يُدمج بعد',
-   'The OIDC SSO sign-in carrier lives in open #853 (82 files, off by default): until it merges, SSO sign-in does not exist on main.',
-   'ناقل تسجيل الدخول الموحّد OIDC في البيار المفتوح #853 (82 ملفًا، معطّل افتراضيًا): حتى يُدمج لا يوجد تسجيل دخول موحّد على main.',
-   'high', 'manual', NULL, 'open #853 (OIDC SSO)'),
+   'The SSO doors are merged on main (migrations 9632-9634, including test-connection), but the activation checklist step (test with one account, then enable) has not been run: no test account has signed in through SSO yet, because the Entra app-registration data is still missing and the preset stays off. A test-connection check is not a test account sign-in.',
+   'أبواب SSO مدموجة على main (الترحيلات 9632-9634، ومنها اختبار الاتصال)، لكن خطوة قائمة التفعيل (اختبار حساب واحد ثم التفعيل) لم تُنفَّذ: لم يسجّل أي حساب تجريبي دخوله عبر SSO بعد، لأن بيانات تسجيل تطبيق Entra ما زالت مفقودة والإعدادات معطّلة. اختبار الاتصال ليس تسجيل دخول تجريبيًا بحساب.',
+   'medium', 'manual', NULL, 'migrations 9632-9634 (merged SSO stack) / Entra activation', 'open', NULL),
+  ('sso_carrier_unmerged', 'sso', 'SSO sign-in carrier merged on main', 'ناقل تسجيل الدخول الموحّد مدموج على main',
+   'Closed: the OIDC/SAML/SCIM SSO stack is merged on main (migrations 9632-9634, doors /settings/sso and /settings/m365-sso). The former carrier #853 is closed unmerged; its unique items were transferred into that stack (migration 9633). Activation still waits for the Entra data (see entra_registration and no_test_signin).',
+   'مغلقة: حزمة SSO (OIDC/SAML/SCIM) مدموجة على main (الترحيلات 9632-9634، بابا /settings/sso و/settings/m365-sso). الحاملة السابقة #853 مغلقة غير مدموجة، ونُقلت بنودها الفريدة إلى تلك الحزمة (الترحيل 9633). التفعيل ما زال بانتظار بيانات Entra (انظر entra_registration وno_test_signin).',
+   'high', 'manual', NULL, 'migrations 9632-9634 (merged SSO stack)', 'resolved',
+   'Merged on main via migrations 9632-9634; #853 closed unmerged (unique items transferred, migration 9633).'),
   ('review_cadence_unset', 'report', 'Gap review cadence unset', 'دورية مراجعة الفجوات غير محددة',
    'No review cadence is defined for this report, so nothing re-checks the gaps on a schedule. This report adds the cadence setting (default 30 days).',
    'لم تُحدَّد دورية لمراجعة هذا التقرير، فلا شيء يعيد فحص الفجوات وفق جدول. يضيف هذا التقرير إعداد الدورية (الافتراضي 30 يومًا).',
-   'low', 'setting', 'review_cadence_days', 'this report (REP2-F1) / setting m365.gap_report')
+   'low', 'setting', 'review_cadence_days', 'this report (REP2-F1) / setting m365.gap_report', 'open', NULL)
 ON CONFLICT (key) DO NOTHING;
 
 -- The report: every gap with its live `detected` flag, plus summary counts.
@@ -241,4 +245,4 @@ GRANT SELECT, UPDATE ON public.m365_gap_items TO pmis_reset_owner;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_gap_report_applied', 'setting', 'm365.gap_report',
         jsonb_build_object('gaps', 7, 'enabled', true, 'review_cadence_days', 30),
-        'Migration 10601: M365 gap report (REP2-F1, K-5) seeded with 7 gaps; the report reads live SSO state.');
+        'Migration 10601: M365 gap report (REP2-F1, K-5) seeded with 7 rows (6 open gaps, SSO carrier resolved); the report reads live SSO state.');

@@ -16,8 +16,10 @@ test-connection), the web settings page `settings/SsoSettings.tsx` reads and
 writes the live preset through `api/identity.ts`, and the SharePoint/OneDrive
 files doors (migration 99966) report live Graph connection status. The former
 stand-in-page gap is closed by that surface and is not seeded; the sign-in
-stand-in routes exist only in the development sign-in mode. There was no
-report of what is still missing in one place, checked live.
+stand-in routes exist only in the development sign-in mode. The former SSO
+carrier #853 is closed unmerged; its unique items were transferred into the
+merged stack (migration 9633). There was no report of what is still missing
+in one place, checked live.
 
 ## What this PR builds
 
@@ -32,7 +34,7 @@ and the item statuses each time it is read:
   gap stays resolved only while its detection says so — detection is
   recomputed, status is the workflow).
 
-### The seven seeded gaps (read off the spec and the live main state)
+### The seven seeded rows (read off the spec and the live main state; 6 open gaps, 1 resolved)
 
 | Key | Area | Severity | Detection | Carrier |
 | --- | --- | --- | --- | --- |
@@ -40,8 +42,8 @@ and the item statuses each time it is read:
 | scim_not_configured | scim | high | setting `scim_enabled` off | — |
 | allowed_domains_unset | sso | high | setting `allowed_domains` empty | — |
 | saml_jit_off | sso | medium | setting `saml_enabled` off; JIT off | migration 4264 |
-| no_test_signin | integration | medium | manual | open #853 |
-| sso_carrier_unmerged | integration | high | manual | open #853 |
+| no_test_signin | sso | medium | manual, open | migrations 9632-9634 / Entra activation |
+| sso_carrier_unmerged | sso | high | manual, resolved | migrations 9632-9634 (merged SSO stack) |
 | review_cadence_unset | report | low | setting `review_cadence_days` (default 30) | this report |
 
 ### Endpoints
@@ -63,7 +65,12 @@ and the item statuses each time it is read:
 
 - Table `m365_gap_items` (key, area, bilingual title/detail, severity,
   detection, setting_field, carrier_ref, status, status_note, updated_by/at);
-  RLS on and forced (9152 pattern). Seeded with the seven gaps above.
+  RLS on and forced (9152 pattern). Seeded with the seven rows above: the
+  SSO-carrier row is seeded `resolved` (the stack is merged on main via
+  migrations 9632-9634 and #853 is closed unmerged), while `no_test_signin`
+  stays an open manual gap — test-connection exists on main, but no test
+  account has signed in through SSO yet because the Entra app-registration
+  data is still missing and the preset stays off.
 - Reader `m365_gap_report_json()`, writer `m365_gap_item_set(...)`
   (version-guarded), settings reader/setter `m365_gap_report_settings_json()`
   / `admin_set_m365_gap_report(...)`.
@@ -82,7 +89,7 @@ and the item statuses each time it is read:
 ## Tests
 
 - Scratch Postgres 16: migration applied twice (idempotent); 5 behaviour
-  checks (7 gaps / 6 detected / cadence gap clear; detection follows the
+  checks (7 rows / 5 detected / 6 open / 1 resolved / cadence gap clear; detection follows the
   live setting; resolve + audit + reopen notice to the other admin only;
   bad status / bad cadence / stale version refused; settings round-trip to
   version 1 + audit). All passed.
