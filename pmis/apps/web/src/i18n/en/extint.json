@@ -389,6 +389,8 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "kind_google_drive": "Google Drive documents",
+    "desc_google_drive": "Encrypted document objects in Google Drive. Enter the client and folder, seal the client secret and refresh token, choose the storage destination, then activate."
   }
 }

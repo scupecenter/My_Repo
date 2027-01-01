@@ -24,12 +24,13 @@ import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, 
 import { JobRunsService } from '../jobs/job-runs.service';
 import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
 import { pushNativeErpPayload } from './erp-native-client';
+import { googleDriveMissing } from './google-drive'; // connectors69 google drive documents
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'google_drive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -95,7 +96,7 @@ const configSchema = z.object({
   webhook_url: httpsUrl.optional(),
   webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
   webhook_jql: z.string().trim().min(1).max(1000).optional(),
-  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'quickbooks', 'xero', 'generic']).optional(),
   max_items_per_run: z.number().int().min(1).max(500).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
@@ -109,7 +110,7 @@ const configSchema = z.object({
   field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
-  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none', 'oauth2']).optional(),
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
@@ -125,6 +126,31 @@ const configSchema = z.object({
   oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  dynamics_tenant_id: z.string().trim().min(1).max(200).optional(),
+  dynamics_client_id: z.string().trim().min(1).max(200).optional(),
+  dynamics_resource: httpsUrl.optional(),
+  odoo_db: z.string().trim().min(1).max(200).optional(),
+  odoo_user: z.string().trim().min(1).max(320).optional(),
+  netsuite_account_id: z.string().trim().regex(/^[A-Za-z0-9_-]{1,60}$/).optional(),
+  netsuite_consumer_key: z.string().trim().min(1).max(300).optional(),
+  oauth_token_url: httpsUrl.optional(),
+  oauth_client_id: z.string().trim().min(1).max(200).optional(),
+  oauth_scope: z.string().trim().min(1).max(500).optional(),
+  quickbooks_realm_id: z.string().trim().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  xero_tenant_id: z.string().trim().min(1).max(200).optional(),
+  accounting_client_id: z.string().trim().min(1).max(300).optional(),
+  // Google Drive document storage: folder + destination are data; the
+  // client_secret/refresh_token live in the sealed envelope.
+  folder_id: z.string().trim().regex(/^[A-Za-z0-9_-]{1,256}$/).optional(),
+  document_storage_destination: z.enum(['local_s3', 'google_drive']).optional(),
+  erp_object_purchase_order: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_goods_receipt: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_invoice: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_payment: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_cost_centre: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_project_code: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_vendor: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_employee: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -873,9 +899,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; config: Json }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+    const provider0 = erpProviderFromConfig(s.config);
     return {
       enabled: s.enabled,
-      baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      // QuickBooks/Xero call fixed provider hosts; base_url is not entered.
+      baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url
+        : provider0 === 'quickbooks' ? 'https://quickbooks.api.intuit.com'
+        : provider0 === 'xero' ? 'https://api.xero.com' : null,
       secret: s.secret,
       syncIntervalMinutes: num(s.config.sync_interval_minutes, 60),
       maxItemsPerRun: num(s.config.max_items_per_run, 100),
@@ -972,12 +1002,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
       }
     }
-    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
+    if (b.enabled && (kind === 'esign' || kind === 'jira'
+      || (kind === 'erp' && b.config.erp_provider !== 'quickbooks' && b.config.erp_provider !== 'xero')) && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'erp') {
       const base: URL | null = (() => { try { return new URL(String(b.config.base_url)); } catch { return null; } })();
-      if (!base || base.protocol !== 'https:' || base.username || base.password) {
+      if (b.config.base_url && (!base || base.protocol !== 'https:' || base.username || base.password)) {
         throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' }]);
       }
       const authType = b.config.auth_type ?? 'bearer';
@@ -994,7 +1025,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     }
-    if (b.enabled && kind === 'erp' && (b.config.erp_provider === 'sap' || b.config.erp_provider === 'oracle')) {
+    if (b.enabled && kind === 'erp' && ['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'quickbooks', 'xero'].includes(b.config.erp_provider ?? '')) {
       // Native adapters always present a credential: SAP OData and Oracle Fusion
       // REST reject anonymous calls, so auth 'none' can never activate them.
       if ((b.config.auth_type ?? 'bearer') === 'none') {
@@ -1002,6 +1033,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (b.config.erp_provider === 'oracle' && !b.config.oracle_organization_code) {
         throw problems.validation([{ path: '/config/oracle_organization_code', code: 'invalid', message: 'An Oracle organization code is required to enable the Oracle Fusion adapter.' }]);
+      }
+      if (b.config.erp_provider === 'dynamics' && (!b.config.dynamics_tenant_id || !b.config.dynamics_client_id)) {
+        throw problems.validation([{ path: '/config/dynamics_tenant_id', code: 'invalid', message: 'Dynamics needs tenant id and client id (sealed client secret) to enable the OData adapter.' }]);
+      }
+      if (b.config.erp_provider === 'odoo' && (!b.config.odoo_db || !b.config.odoo_user)) {
+        throw problems.validation([{ path: '/config/odoo_db', code: 'invalid', message: 'Odoo needs database and user (sealed API key) to enable the JSON-RPC adapter.' }]);
+      }
+      if (b.config.erp_provider === 'netsuite' && !b.config.netsuite_account_id) {
+        throw problems.validation([{ path: '/config/netsuite_account_id', code: 'invalid', message: 'NetSuite needs the account id (sealed token-auth envelope) to enable the SuiteTalk adapter.' }]);
+      }
+      if (b.config.erp_provider === 'quickbooks' && (!b.config.quickbooks_realm_id || !(b.config.accounting_client_id || b.config.oauth_client_id || b.config.client_id))) {
+        throw problems.validation([{ path: '/config/quickbooks_realm_id', code: 'invalid', message: 'QuickBooks needs the realm/company id and client id (sealed client_secret + refresh_token) to enable the Online adapter.' }]);
+      }
+      if (b.config.erp_provider === 'xero' && (!b.config.xero_tenant_id || !(b.config.accounting_client_id || b.config.oauth_client_id || b.config.client_id))) {
+        throw problems.validation([{ path: '/config/xero_tenant_id', code: 'invalid', message: 'Xero needs the tenant id and client id (sealed client_secret + refresh_token) to enable the Accounting adapter.' }]);
+      }
+      if (b.config.auth_type === 'oauth2' && !['dynamics', 'quickbooks', 'xero'].includes(b.config.erp_provider ?? '') && (!b.config.oauth_token_url || !b.config.oauth_client_id)) {
+        throw problems.validation([{ path: '/config/oauth_token_url', code: 'invalid', message: 'OAuth2 needs the token URL and client id (sealed client secret).' }]);
       }
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
@@ -1061,7 +1110,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const envelopeFields = kind === 'teams'
       ? (['webhook_url', 'security_token', 'client_secret'] as const)
       : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
-      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+      : kind === 'google_meet' || kind === 'google_drive' ? (['client_secret', 'refresh_token'] as const) : null;
     const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
     if (envelopeFields && (b.secret || activating)) {
       const existing = await this.setting(kind);
@@ -1072,7 +1121,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         try {
           incoming = this.secretEnvelope(b.secret);
         } catch {
-          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : kind === 'slack' ? 'Slack' : 'Google Meet'} secret must be a JSON envelope.` }]);
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : kind === 'slack' ? 'Slack' : kind === 'google_drive' ? 'Google Drive' : 'Google Meet'} secret must be a JSON envelope.` }]);
         }
         // Only the known envelope fields may be carried or written: an unknown or
         // prototype-polluting key in a submitted (or previously stored) envelope is
@@ -1111,6 +1160,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (kind === 'slack' && b.secret && !envelopeFields.some((k) => typeof env[k] === 'string' && (env[k] as string).length > 0)) {
         throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret envelope needs at least one of webhook_url, bot_token, signing_secret or client_secret.' }]);
+      }
+      if (kind === 'google_drive' && b.enabled) {
+        const missing = googleDriveMissing(b.config as Json, JSON.stringify(env));
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Google Drive document storage.`,
+          })));
+        }
       }
       if (kind === 'google_meet' && b.enabled) {
         const missing = googleMeetMissing(b.config as Json, env);
@@ -1531,7 +1589,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
       : { authorization: `Bearer ${s.secret}` };
     const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
-    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
+    const accounting = system === 'erp' && ['quickbooks', 'xero'].includes(erpProviderFromConfig(s.config));
+    if ((needsSecret && !s.secret) || (!accounting && typeof s.config.base_url !== 'string')) return 'integration is not fully configured';
     if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
     if (system === 'erp') {
       const provider = erpProviderFromConfig(s.config);
@@ -1539,7 +1598,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (!s.secret || erpAuthFromConfig(s.config).type === 'none') {
           return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
         }
-        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
+        return pushNativeErpPayload(erpNativeConfig(s.config, provider), (s.config.base_url as string) ?? 'https://api.xero.com', authHeaders, payload, { secret: s.secret, authType: erpAuthFromConfig(s.config).type });
       }
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;

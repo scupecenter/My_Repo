@@ -14,6 +14,9 @@ import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
+import { GoogleDriveClient, googleDriveConfig, parseGoogleDriveSecret } from '../integrations/google-drive';
+import { makeVault } from '../integrations/framework/secret-vault';
+import { integrationEncKeys } from '../config/enc-keys';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -26,7 +29,7 @@ import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha2
 
 /** The things the documents module needs from object storage. Keys are opaque and random; nothing in a key comes from a user. */
 export interface ObjectStorage {
-  readonly driver: 's3' | 'local';
+  readonly driver: 's3' | 'local' | 'google_drive';
   put(key: string, body: Buffer): Promise<void>;
   putFile(key: string, path: string, size: number): Promise<void>;
   get(key: string): Promise<Readable>;
@@ -125,6 +128,61 @@ export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
   return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3) : new LocalStorage(cfg.localDir);
 }
 
+/** The Google Drive setting as the document store needs it (sealed secret decrypted server-side only). */
+export interface DriveSetting {
+  enabled: boolean;
+  config: Record<string, unknown>;
+  secret: string | null;
+}
+
+/**
+ * Google Drive as a raw object driver (connectors69): the encrypted object
+ * bytes go to Drive API v3 under appProperties.storage_key. The setting is
+ * resolved per operation from Settings (kind google_drive), so activation,
+ * folder and destination changes need no restart and no environment value.
+ */
+export class GoogleDriveStorage implements ObjectStorage {
+  readonly driver = 'google_drive' as const;
+  constructor(private readonly resolveSetting: () => Promise<DriveSetting | null>) {}
+
+  private async client(): Promise<GoogleDriveClient> {
+    const s = await this.resolveSetting();
+    if (!s?.enabled) throw new Error('google drive document storage is not enabled in Settings');
+    return new GoogleDriveClient(googleDriveConfig(s.config), parseGoogleDriveSecret(s.secret));
+  }
+
+  /** True when Settings currently routes new document objects to Drive. */
+  async isDestination(): Promise<boolean> {
+    const s = await this.resolveSetting();
+    return Boolean(s?.enabled && googleDriveConfig(s.config).destination === 'google_drive');
+  }
+
+  async put(key: string, body: Buffer): Promise<void> {
+    checkKey(key);
+    await (await this.client()).upload(key, body);
+  }
+  async putFile(key: string, path: string, _size: number): Promise<void> {
+    await this.putStream(key, createReadStream(path), _size);
+  }
+  async putStream(key: string, body: Readable, _size: number, replace = false): Promise<void> {
+    checkKey(key);
+    const chunks: Buffer[] = [];
+    for await (const c of body) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
+    await (await this.client()).upload(key, Buffer.concat(chunks), replace);
+  }
+  async get(key: string): Promise<Readable> {
+    checkKey(key);
+    // Document objects are capped at 200 MB by the library; the ciphertext
+    // has the plaintext size, so the download cap matches that bound.
+    const bytes = await (await this.client()).download(key, 256 * 1024 * 1024);
+    return Readable.from([bytes]);
+  }
+  async remove(key: string): Promise<void> {
+    checkKey(key);
+    await (await this.client()).remove(key);
+  }
+}
+
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
 export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 'chat', now: Date = new Date()): string {
   return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
@@ -133,7 +191,7 @@ export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 
 /** The envelope row of an encrypted object (stored_object_meta). Binary fields are Buffers. */
 export interface Envelope {
   storage_key: string;
-  driver: 'local' | 's3';
+  driver: 'local' | 's3' | 'google_drive';
   key_id: string;
   wrapped_key: Buffer;
   nonce: Buffer;
@@ -175,7 +233,7 @@ export class DbMetaStore implements MetaStore {
 
   private toEnvelope(r: Record<string, unknown>): Envelope {
     return {
-      storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3', key_id: String(r.key_id),
+      storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3' | 'google_drive', key_id: String(r.key_id),
       wrapped_key: Buffer.from(r.wrapped_key as Uint8Array), nonce: Buffer.from(r.nonce as Uint8Array), tag: Buffer.from(r.tag as Uint8Array),
       plain_sha256: String(r.plain_sha256), size_bytes: Number(r.size_bytes), scan_status: r.scan_status as Envelope['scan_status'],
     };
@@ -257,7 +315,7 @@ export class DbMetaStore implements MetaStore {
 
 /** The encryption, scan and envelope layer over a raw driver. Used by StorageService and by the maintenance jobs. */
 export class ProtectedStorage implements ObjectStorage {
-  readonly driver: 's3' | 'local';
+  readonly driver: 's3' | 'local' | 'google_drive';
   private readonly log = new Logger('Storage');
   constructor(
     private readonly raw: ObjectStorage,
@@ -266,8 +324,28 @@ export class ProtectedStorage implements ObjectStorage {
     private readonly scanner: Scanner | null,
     private readonly scanFailure: 'fail_closed' | 'fail_open',
     private readonly events: StorageEvents,
+    private readonly drive: GoogleDriveStorage | null = null,
   ) {
     this.driver = raw.driver;
+  }
+
+  /** The raw driver that holds an existing object, by its envelope driver. */
+  private rawFor(driver: Envelope['driver'] | undefined): ObjectStorage {
+    if (driver === 'google_drive') {
+      if (!this.drive) throw new Error('google drive object but no drive driver configured');
+      return this.drive;
+    }
+    return this.raw;
+  }
+
+  /** The raw driver for a new object: Drive only when Settings routes documents there. */
+  private async rawForNew(replace: boolean, key: string): Promise<ObjectStorage> {
+    if (replace) {
+      const existing = await this.meta.get(key).catch(() => null);
+      if (existing) return this.rawFor(existing.driver);
+    }
+    if (this.drive && await this.drive.isDestination()) return this.drive;
+    return this.raw;
   }
 
   get scanning(): boolean {
@@ -314,15 +392,16 @@ export class ProtectedStorage implements ObjectStorage {
     const wrapped = wrapDataKey(master, dataKey);
     const enc = new GcmEncryptor(dataKey, nonce);
     const tap = new Sha256Tap();
-    await this.raw.putStream(key, source.pipe(tap.stream).pipe(enc.stream), size, replace);
+    const raw = await this.rawForNew(replace, key);
+    await raw.putStream(key, source.pipe(tap.stream).pipe(enc.stream), size, replace);
     const row: Envelope = {
-      storage_key: key, driver: this.raw.driver, key_id: this.keys.activeId, wrapped_key: wrapped, nonce, tag: enc.tag(),
+      storage_key: key, driver: raw.driver, key_id: this.keys.activeId, wrapped_key: wrapped, nonce, tag: enc.tag(),
       plain_sha256: tap.digest(), size_bytes: size, scan_status: scan,
     };
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await this.raw.remove(key).catch(() => undefined);
+      if (!replace) await raw.remove(key).catch(() => undefined);
       throw e;
     }
   }
@@ -365,7 +444,7 @@ export class ProtectedStorage implements ObjectStorage {
     const master = this.keys.keys.get(row.key_id);
     if (!master) throw new Error(`no master key for ${row.key_id}`);
     const dataKey = unwrapDataKey(master, row.wrapped_key);
-    const raw = await this.raw.get(key);
+    const raw = await this.rawFor(row.driver).get(key);
     const dec = gcmDecryptStream(dataKey, row.nonce, row.tag);
     raw.once('error', (e) => dec.destroy(e));
     raw.pipe(dec);
@@ -413,7 +492,8 @@ export class ProtectedStorage implements ObjectStorage {
 
   async remove(key: string): Promise<void> {
     checkKey(key);
-    await this.raw.remove(key);
+    const row = await this.meta.get(key).catch(() => null);
+    await this.rawFor(row?.driver).remove(key);
     await this.meta.delete(key);
   }
 
@@ -467,7 +547,7 @@ export class ProtectedStorage implements ObjectStorage {
     const master = this.keys.keys.get(row.key_id);
     if (!master) throw new Error(`no master key for ${row.key_id}`);
     const dec = gcmDecryptStream(unwrapDataKey(master, row.wrapped_key), row.nonce, row.tag);
-    const raw = await this.raw.get(key);
+    const raw = await this.rawFor(row.driver).get(key);
     raw.once('error', (e) => dec.destroy(e));
     raw.pipe(dec);
     const chunks: Buffer[] = [];
@@ -568,9 +648,30 @@ export class StorageService {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
+    // Google Drive destination (Settings kind google_drive): the setting is
+    // read through its definer door per operation and the sealed envelope is
+    // decrypted here only; a missing door (pre-migration database) keeps the
+    // local/S3 destination and is logged, never silently routed to Drive.
+    const drive = new GoogleDriveStorage(async () => {
+      try {
+        const rows = await db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+          Prisma.sql`SELECT google_drive_setting() AS r`);
+        const r = rows[0]?.r ?? {};
+        const enc = typeof r.secret_enc === 'string' && r.secret_enc ? r.secret_enc : null;
+        const legacy = integrationEncKeys(config.totpEncKey, config.integrationEncKey)?.[0] ?? null;
+        return {
+          enabled: r.enabled === true,
+          config: (r.config as Record<string, unknown>) ?? {},
+          secret: enc ? makeVault(config.fileEnc, legacy).decrypt('google_drive', enc) : null,
+        };
+      } catch (e) {
+        this.logger.warn(`google drive setting unreadable, keeping local/S3 storage: ${e instanceof Error ? e.message : 'unknown'}`);
+        return null;
+      }
+    });
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
-    });
+    }, drive);
   }
 }
 

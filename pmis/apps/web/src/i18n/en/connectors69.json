@@ -1,0 +1,1 @@
+{"connectors69": {"quickbooks_realm": "QuickBooks realm/company ID", "xero_tenant": "Xero tenant ID", "drive_folder": "Google Drive folder ID", "storage_destination": "Document storage destination", "destination_local_s3": "Local / S3 storage", "destination_google_drive": "Google Drive"}}

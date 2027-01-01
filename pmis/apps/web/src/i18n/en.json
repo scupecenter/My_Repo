@@ -7690,6 +7690,8 @@
     "push_path": "Push path",
     "kind_google_meet": "Video meetings",
     "desc_google_meet": "Real video conferences for Connect meetings. Enter the client and calendar, seal the client secret and refresh token, test, then activate.",
+    "kind_google_drive": "Google Drive documents",
+    "desc_google_drive": "Encrypted document objects in Google Drive. Enter the client and folder, seal the client secret and refresh token, choose the storage destination, then activate.",
     "calendar_id": "Calendar ID",
     "organizer_email": "Organizer email",
     "timezone": "Time zone",
@@ -24275,5 +24277,7 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "con12": {"auth_oauth2": "OAuth 2.0 client credentials", "oauth_token_url": "OAuth token URL", "oauth_scope": "OAuth scope", "dynamics_tenant": "Dynamics tenant ID", "dynamics_client": "Dynamics client ID", "dynamics_resource": "Dynamics resource URL", "odoo_db": "Odoo database", "odoo_user": "Odoo user", "netsuite_account": "NetSuite account ID", "netsuite_consumer_key": "NetSuite consumer key", "object_map_hint": "entity:codeField:nameField", "object_purchase_order": "Purchase order map", "object_goods_receipt": "Goods receipt map", "object_invoice": "Invoice map", "object_payment": "Payment map", "object_cost_centre": "Cost centre map", "object_project_code": "Project code map", "object_vendor": "Vendor map", "object_employee": "Employee map"},
+  "connectors69": {"quickbooks_realm": "QuickBooks realm/company ID", "xero_tenant": "Xero tenant ID", "drive_folder": "Google Drive folder ID", "storage_destination": "Document storage destination", "destination_local_s3": "Local / S3 storage", "destination_google_drive": "Google Drive"}
 }

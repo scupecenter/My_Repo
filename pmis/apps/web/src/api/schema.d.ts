@@ -361,7 +361,7 @@ export interface paths {
         };
         /**
          * The ERP sync status
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused).
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused). CON-12: `dynamics` speaks Dynamics OData (tenant/client/resource, OAuth scope resource/.default), `odoo` speaks JSON-RPC execute_kw (db/user/API key), `netsuite` speaks SuiteTalk REST token auth (account id, sealed token envelope); auth_type `oauth2` (shared client-credentials, cache, one renewal) also serves SAP/Oracle; eight object maps erp_object_<key> entity:codeField:nameField. Connectors69: `quickbooks` speaks QuickBooks Online Accounting API v3 (quickbooks_realm_id + accounting_client_id, sealed client_secret + refresh_token, companyinfo probe, Invoice/Account/Item query, item/invoice create) and `xero` speaks Xero Accounting API (xero_tenant_id + accounting_client_id, sealed client_secret + refresh_token, Organisation probe, Invoices/Accounts/Items read, item/invoice create); fixed provider hosts, no base_url. Google Drive document storage is kind `google_drive` (client_id, folder_id, document_storage_destination local_s3|google_drive, sealed client_secret + refresh_token).
          */
         get: operations["getErpSyncStatus"];
         put?: never;
@@ -41770,10 +41770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Vendor rules (/vendor-sla/rules)
-         * @description Lists the contractor/vendor SLA rules used when assessing penalties and deductions and generating vendor scorecards.
-         */
+        /** Vendor rules (/vendor-sla/rules) */
         get: operations["getVendorSlaRules"];
         put?: never;
         /**
@@ -54475,10 +54472,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Gate executions (/pmo/gate-executions)
-         * @description Lists PMO gate executions: the recorded runs of stage gates and their outcomes.
-         */
+        /** Gate executions (/pmo/gate-executions) */
         get: operations["getPmoGateExecutions"];
         put?: never;
         post?: never;
@@ -54495,10 +54489,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Authority route (/pmo/governance/authority-route)
-         * @description Returns the PMO governance authority route: the approval chain that applies to governance decisions under the live governance settings.
-         */
+        /** Authority route (/pmo/governance/authority-route) */
         get: operations["getPmoGovernanceAuthorityRoute"];
         put?: never;
         post?: never;
@@ -54515,10 +54506,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Owner map (/pmo/governance/owner-map)
-         * @description Returns the PMO governance owner map: which role or body owns each governance area and decision.
-         */
+        /** Owner map (/pmo/governance/owner-map) */
         get: operations["getPmoGovernanceOwnerMap"];
         put?: never;
         post?: never;
@@ -57147,10 +57135,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Direct readers (/settings/engine/direct-readers)
-         * @description Lists settings keys that are read directly outside the central settings engine, so those direct readers can be brought behind the one read door.
-         */
+        /** Direct readers (/settings/engine/direct-readers) */
         get: operations["getSettingsEngineDirectReaders"];
         put?: never;
         post?: never;
@@ -57167,10 +57152,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Scope consumers (/settings/engine/scope-consumers)
-         * @description Lists the consumers of each settings scope, showing which screens and engines read settings at that scope.
-         */
+        /** Scope consumers (/settings/engine/scope-consumers) */
         get: operations["getSettingsEngineScopeConsumers"];
         put?: never;
         post?: never;
@@ -57187,10 +57169,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Readiness (/settings/readiness)
-         * @description Returns the settings readiness reading: which settings areas are configured and which still need attention before activation.
-         */
+        /** Readiness (/settings/readiness) */
         get: operations["getSettingsReadiness"];
         put?: never;
         post?: never;
@@ -57207,15 +57186,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Report embeds (/settings/report-embeds)
-         * @description Returns the saved report embed settings: which reports may be embedded and how they are presented.
-         */
+        /** Report embeds (/settings/report-embeds) */
         get: operations["getSettingsReportEmbeds"];
-        /**
-         * Save report embeds (/settings/report-embeds)
-         * @description Saves the report embed settings, replacing the current embed configuration.
-         */
+        /** Save report embeds (/settings/report-embeds) */
         put: operations["putSettingsReportEmbeds"];
         post?: never;
         delete?: never;
@@ -57231,10 +57204,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Transfer export (/settings/transfer/export)
-         * @description Exports the transferable settings package so this installation's configuration can be moved to another installation.
-         */
+        /** Transfer export (/settings/transfer/export) */
         get: operations["getSettingsTransferExport"];
         put?: never;
         post?: never;
@@ -57253,10 +57223,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Start license evaluation (/sales-readiness/license/evaluation)
-         * @description Starts a license evaluation for this installation, opening the time-limited evaluation entitlement.
-         */
+        /** Start license evaluation (/sales-readiness/license/evaluation) */
         post: operations["postSalesReadinessLicenseEvaluation"];
         delete?: never;
         options?: never;
@@ -57273,10 +57240,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Pmo enforce (/settings/engine/pmo-enforce)
-         * @description Applies PMO enforcement in the settings engine, bringing PMO-owned settings under the central engine guard.
-         */
+        /** Pmo enforce (/settings/engine/pmo-enforce) */
         post: operations["postSettingsEnginePmoEnforce"];
         delete?: never;
         options?: never;
@@ -57293,10 +57257,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Restore default (/settings/engine/restore-default)
-         * @description Restores a setting to its shipped registry default, clearing the stored override.
-         */
+        /** Restore default (/settings/engine/restore-default) */
         post: operations["postSettingsEngineRestoreDefault"];
         delete?: never;
         options?: never;
@@ -57313,10 +57274,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Transfer import (/settings/transfer/import)
-         * @description Imports a settings transfer package into this installation, applying the transferred configuration.
-         */
+        /** Transfer import (/settings/transfer/import) */
         post: operations["postSettingsTransferImport"];
         delete?: never;
         options?: never;
@@ -57333,10 +57291,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Transfer preview (/settings/transfer/preview)
-         * @description Previews a settings transfer package, showing what an import would change before anything is applied.
-         */
+        /** Transfer preview (/settings/transfer/preview) */
         post: operations["postSettingsTransferPreview"];
         delete?: never;
         options?: never;
@@ -57353,10 +57308,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Transfer signing key (/settings/transfer/signing-key)
-         * @description Creates or rotates the signing key used to sign settings transfer packages.
-         */
+        /** Transfer signing key (/settings/transfer/signing-key) */
         post: operations["postSettingsTransferSigningKey"];
         delete?: never;
         options?: never;
@@ -57371,16 +57323,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Launch (/launch-scenarios)
-         * @description Lists the saved launch scenarios with their current state.
-         */
+        /** Launch (/launch-scenarios) */
         get: operations["getLaunchScenarios"];
         put?: never;
-        /**
-         * Launch save (/launch-scenarios)
-         * @description Saves a launch scenario, creating it or updating the existing scenario with the same code.
-         */
+        /** Launch save (/launch-scenarios) */
         post: operations["postLaunchScenarios"];
         delete?: never;
         options?: never;
@@ -57395,10 +57341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Launch compare (/launch-scenarios/compare)
-         * @description Compares the saved launch scenarios side by side so their scope, timing and readiness can be weighed against each other.
-         */
+        /** Launch compare (/launch-scenarios/compare) */
         get: operations["getLaunchScenariosCompare"];
         put?: never;
         post?: never;
@@ -57415,10 +57358,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Wave (/launch-scenarios/wave-readiness)
-         * @description Returns launch wave readiness: whether each rollout wave is ready to proceed and what is still blocking it.
-         */
+        /** Wave (/launch-scenarios/wave-readiness) */
         get: operations["getLaunchScenariosWaveReadiness"];
         put?: never;
         post?: never;
@@ -57435,10 +57375,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * My day (/me/day/pmo)
-         * @description Returns the caller's PMO day reading: the PMO items needing their attention today, alongside the My day counts.
-         */
+        /** My day (/me/day/pmo) */
         get: operations["getMeDayPmo"];
         put?: never;
         post?: never;
@@ -57455,10 +57392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Milestones (/pmo-finance/payment-milestones)
-         * @description Lists PMO finance payment milestones with their amounts, due state and progress.
-         */
+        /** Milestones (/pmo-finance/payment-milestones) */
         get: operations["getPmoFinancePaymentMilestones"];
         put?: never;
         post?: never;
@@ -57475,16 +57409,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Content (/pmo-register-templates/content)
-         * @description Returns the PMO register template content: the fields and structure a register is seeded with.
-         */
+        /** Content (/pmo-register-templates/content) */
         get: operations["getPmoRegisterTemplatesContent"];
         put?: never;
-        /**
-         * Content save (/pmo-register-templates/content)
-         * @description Saves PMO register template content, creating or updating the template a register is seeded from.
-         */
+        /** Content save (/pmo-register-templates/content) */
         post: operations["postPmoRegisterTemplatesContent"];
         delete?: never;
         options?: never;
@@ -57499,10 +57427,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Templates (/pmo-wbs/templates)
-         * @description Lists the WBS templates available to apply to a site's work breakdown structure.
-         */
+        /** Templates (/pmo-wbs/templates) */
         get: operations["getPmoWbsTemplates"];
         put?: never;
         post?: never;
@@ -57519,10 +57444,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Capacity (/pmo/demands/intake-capacity)
-         * @description Returns PMO demand intake capacity: how much new demand the intake can take on against the current load.
-         */
+        /** Capacity (/pmo/demands/intake-capacity) */
         get: operations["getPmoDemandsIntakeCapacity"];
         put?: never;
         post?: never;
@@ -57539,10 +57461,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Queue (/pmo/demands/project-queue)
-         * @description Lists the queue of accepted PMO demands waiting to become projects, in queue order.
-         */
+        /** Queue (/pmo/demands/project-queue) */
         get: operations["getPmoDemandsProjectQueue"];
         put?: never;
         post?: never;
@@ -57559,10 +57478,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Presets (/pmo/stage-gates/presets)
-         * @description Lists the stage-gate presets: ready-made gate configurations that can be applied to PMO stage gates.
-         */
+        /** Presets (/pmo/stage-gates/presets) */
         get: operations["getPmoStageGatesPresets"];
         put?: never;
         post?: never;
@@ -57579,10 +57495,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Readiness (/projects/{id}/orchestration-readiness)
-         * @description Returns the orchestration readiness of one project: whether its setup is complete enough for orchestrated delivery to run.
-         */
+        /** Readiness (/projects/{id}/orchestration-readiness) */
         get: operations["getProjectsIdOrchestrationReadiness"];
         put?: never;
         post?: never;
@@ -57599,10 +57512,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Check (/settings/activation-check/{key})
-         * @description Checks activation readiness for one settings key, reporting whether it can be switched on and what is missing if it cannot.
-         */
+        /** Check (/settings/activation-check/{key}) */
         get: operations["getSettingsActivationCheckKey"];
         put?: never;
         post?: never;
@@ -57619,10 +57529,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Packs (/settings/activation-packs)
-         * @description Lists the settings activation packs: bundled settings that can be previewed and applied together.
-         */
+        /** Packs (/settings/activation-packs) */
         get: operations["getSettingsActivationPacks"];
         put?: never;
         post?: never;
@@ -57639,10 +57546,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Preview (/settings/activation-packs/{code}/preview)
-         * @description Previews one activation pack, showing the settings it would change before it is applied.
-         */
+        /** Preview (/settings/activation-packs/{code}/preview) */
         get: operations["getSettingsActivationPacksCodePreview"];
         put?: never;
         post?: never;
@@ -57659,10 +57563,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Evm (/settings/dashboard-evm)
-         * @description Returns the dashboard earned value management reading across sites: planned value, earned value, actual cost and their variances.
-         */
+        /** Evm (/settings/dashboard-evm) */
         get: operations["getSettingsDashboardEvm"];
         put?: never;
         post?: never;
@@ -57679,10 +57580,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Evm site (/settings/dashboard-evm/{site})
-         * @description Returns the dashboard earned value management reading for one site: planned value, earned value, actual cost and their variances.
-         */
+        /** Evm site (/settings/dashboard-evm/{site}) */
         get: operations["getSettingsDashboardEvmSite"];
         put?: never;
         post?: never;
@@ -57699,10 +57597,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Health (/settings/health-states)
-         * @description Lists the recorded settings health states from the latest health evaluation.
-         */
+        /** Health (/settings/health-states) */
         get: operations["getSettingsHealthStates"];
         put?: never;
         post?: never;
@@ -57719,10 +57614,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Label gaps (/settings/label-gaps)
-         * @description Lists label gaps: settings and register entries that are missing a label in one of the supported languages.
-         */
+        /** Label gaps (/settings/label-gaps) */
         get: operations["getSettingsLabelGaps"];
         put?: never;
         post?: never;
@@ -57739,10 +57631,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Fold (/settings/register-fold)
-         * @description Returns how registers are folded in Settings: the grouping that collapses register entries under their parent headings.
-         */
+        /** Fold (/settings/register-fold) */
         get: operations["getSettingsRegisterFold"];
         put?: never;
         post?: never;
@@ -57759,10 +57648,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Specialist (/settings/specialist-surfaces)
-         * @description Lists the specialist surfaces in Settings: the dedicated screens for specialist configuration areas.
-         */
+        /** Specialist (/settings/specialist-surfaces) */
         get: operations["getSettingsSpecialistSurfaces"];
         put?: never;
         post?: never;
@@ -57779,10 +57665,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Engines (/settings/system-values/engines)
-         * @description Lists the engines covered by system values, with the value groups each engine exposes.
-         */
+        /** Engines (/settings/system-values/engines) */
         get: operations["getSettingsSystemValuesEngines"];
         put?: never;
         post?: never;
@@ -57801,10 +57684,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Launch approve (/launch-scenarios/{code}/approve)
-         * @description Approves one launch scenario by its code, marking it approved for promotion.
-         */
+        /** Launch approve (/launch-scenarios/{code}/approve) */
         post: operations["postLaunchScenariosCodeApprove"];
         delete?: never;
         options?: never;
@@ -57821,10 +57701,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Launch promote (/launch-scenarios/{code}/promote)
-         * @description Promotes one approved launch scenario by its code, making it the live launch plan.
-         */
+        /** Launch promote (/launch-scenarios/{code}/promote) */
         post: operations["postLaunchScenariosCodePromote"];
         delete?: never;
         options?: never;
@@ -57841,10 +57718,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Milestone (/pmo-finance/payment-milestones/{nodeId}/{action})
-         * @description Applies the named action to one payment milestone node and returns the milestone in its new state.
-         */
+        /** Milestone (/pmo-finance/payment-milestones/{nodeId}/{action}) */
         post: operations["postPmoFinancePaymentMilestonesNodeidAction"];
         delete?: never;
         options?: never;
@@ -57861,10 +57735,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Apply template (/pmo-wbs/{site}/apply-template)
-         * @description Applies a WBS template to one site, seeding its work breakdown structure from the template.
-         */
+        /** Apply template (/pmo-wbs/{site}/apply-template) */
         post: operations["postPmoWbsSiteApplyTemplate"];
         delete?: never;
         options?: never;
@@ -57881,10 +57752,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create now (/pmo/demands/{id}/create-project)
-         * @description Creates a project now from one PMO demand and returns the created project.
-         */
+        /** Create now (/pmo/demands/{id}/create-project) */
         post: operations["postPmoDemandsIdCreateProject"];
         delete?: never;
         options?: never;
@@ -57901,10 +57769,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Undo (/settings/activation-packs/runs/{id}/undo)
-         * @description Undoes one activation pack run, reverting the settings that run applied.
-         */
+        /** Undo (/settings/activation-packs/runs/{id}/undo) */
         post: operations["postSettingsActivationPacksRunsIdUndo"];
         delete?: never;
         options?: never;
@@ -57921,10 +57786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Apply (/settings/activation-packs/{code}/apply)
-         * @description Applies one activation pack, writing its bundled settings as a recorded run that can be undone.
-         */
+        /** Apply (/settings/activation-packs/{code}/apply) */
         post: operations["postSettingsActivationPacksCodeApply"];
         delete?: never;
         options?: never;
@@ -57941,10 +57803,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Health run (/settings/health-states/run)
-         * @description Runs the settings health evaluation now and records the resulting health states.
-         */
+        /** Health run (/settings/health-states/run) */
         post: operations["postSettingsHealthStatesRun"];
         delete?: never;
         options?: never;
@@ -57961,10 +57820,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Signing key (/settings/system-values/signing-key)
-         * @description Creates or rotates the signing key used to sign system values.
-         */
+        /** Signing key (/settings/system-values/signing-key) */
         post: operations["postSettingsSystemValuesSigningKey"];
         delete?: never;
         options?: never;
@@ -57979,15 +57835,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Public url (/settings/integrations/connections/public-url)
-         * @description Returns the public URL configured for integration connections, used to build inbound webhook addresses.
-         */
+        /** Public url (/settings/integrations/connections/public-url) */
         get: operations["getSettingsIntegrationsConnectionsPublicUrl"];
-        /**
-         * Set public url (/settings/integrations/connections/public-url)
-         * @description Sets the public URL for integration connections, used to build inbound webhook addresses.
-         */
+        /** Set public url (/settings/integrations/connections/public-url) */
         put: operations["putSettingsIntegrationsConnectionsPublicUrl"];
         post?: never;
         delete?: never;
@@ -58005,10 +57855,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook)
-         * @description Receives an inbound webhook from the ITSM connection named by the key and records the event against that connection.
-         */
+        /** Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook) */
         post: operations["postSettingsIntegrationsConnectionsItsmKeyWebhook"];
         delete?: never;
         options?: never;
@@ -58025,10 +57872,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Acceptance (/settings/integrations/connections/{key}/acceptance)
-         * @description Runs the acceptance check for one integration connection and records whether the connection passes acceptance.
-         */
+        /** Acceptance (/settings/integrations/connections/{key}/acceptance) */
         post: operations["postSettingsIntegrationsConnectionsKeyAcceptance"];
         delete?: never;
         options?: never;
@@ -95184,7 +95028,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive" | "google_drive";
             };
             cookie?: never;
         };
