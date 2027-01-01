@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   createPayPalOrder,
@@ -211,5 +213,66 @@ describe("sms local gateway (row 7)", () => {
       expect(r).toMatchObject({ ok: false, retry: false, error: "local gateway address not allowed" });
       expect(called).toBe(false);
     }
+  });
+});
+
+describe("payments definer policies are actor/job-guarded, never unconditional", () => {
+  it("migration and mirror are byte-identical with the CORE-14 guard in USING and WITH CHECK", () => {
+    const root = join(__dirname, "..", "..", "..");
+    const mig = readFileSync(join(root,
+      "apps/api/prisma/migrations/202701010300_connectors69_payments_sms_local/migration.sql"), "utf8");
+    const mirror = readFileSync(join(root,
+      "db/sql/202701010300_connectors69_payments_sms_local.sql"), "utf8");
+    expect(mirror).toBe(mig);
+    expect(mig).not.toMatch(/USING \(true\)|WITH CHECK \(true\)/);
+    for (const t of ["payment_transactions", "payment_webhook_events"]) {
+      expect(mig).toContain(`CREATE POLICY ${t}_definer ON public.${t} TO sham_definer`);
+    }
+    expect(mig.match(/public\.app_ctx_user\(\) IS NOT NULL/g)).toHaveLength(4);
+    expect(mig.match(/public\.app_ctx_get\('via'\) = 'job'/g)).toHaveLength(4);
+    expect(mig.match(/public\.app_ctx_get\('job_name'\) IS NOT NULL/g)).toHaveLength(4);
+  });
+});
+
+// ---- execution proof as sham_app (real door, rolled back) ----
+import type { Client as PgClient } from "pg";
+import { afterAll, beforeAll } from "vitest";
+import { beginAs, superDb } from "./helpers";
+let execDb: PgClient;
+beforeAll(async () => { execDb = await superDb(); });
+afterAll(async () => { await execDb.end(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query("SET LOCAL ROLE sham_app");
+  try { return await run(); } finally { await execDb.query("RESET ROLE"); }
+}
+describe("payments webhook door execution proof as sham_app", () => {
+  it("no context is refused by RLS; a signed job context records exactly once", async () => {
+    const pol = await execDb.query(
+      `SELECT tablename, qual, with_check FROM pg_policies
+        WHERE schemaname = 'public'
+          AND policyname IN ('payment_transactions_definer', 'payment_webhook_events_definer')
+        ORDER BY tablename`);
+    expect(pol.rows).toHaveLength(2);
+    for (const r of pol.rows) {
+      expect(r.qual, r.tablename).toContain("app_ctx_user() IS NOT NULL");
+      expect(r.qual, r.tablename).toContain("job_name");
+      expect(r.qual, r.tablename).not.toBe("true");
+      expect(r.with_check, r.tablename).toContain("app_ctx_user() IS NOT NULL");
+      expect(r.with_check, r.tablename).not.toBe("true");
+    }
+    await execDb.query("BEGIN");
+    try {
+      const eventId = `evt_guard_${Date.now()}`;
+      const call = () => asApp(async () => (await execDb.query(
+        `SELECT public.payments_webhook_record('stripe', $1, 'payment_intent.succeeded',
+           NULL, 'pi_guard', 'succeeded') AS j`, [eventId])).rows[0].j);
+      await beginAs(execDb, null, {});
+      await execDb.query("SAVEPOINT no_ctx");
+      await expect(call()).rejects.toThrow(/row-level security|permission denied/i);
+      await execDb.query("ROLLBACK TO SAVEPOINT no_ctx");
+      await beginAs(execDb, null, { via: "job", jobName: "ext_verify" });
+      expect(await call()).toMatchObject({ accepted: true, duplicate: false });
+      expect(await call()).toMatchObject({ accepted: true, duplicate: true });
+    } finally { await execDb.query("ROLLBACK"); }
   });
 });

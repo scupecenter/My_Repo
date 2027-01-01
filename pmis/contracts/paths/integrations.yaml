@@ -647,7 +647,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680
+# arc20-order: 2681
   /integrations/payments/checkout:
     post:
       tags: [integrations]
@@ -682,7 +682,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2681 blank-after: 1
+# arc20-order: 2682 blank-after: 1
   /integrations/payments/webhook/{provider}:
     post:
       tags: [integrations]

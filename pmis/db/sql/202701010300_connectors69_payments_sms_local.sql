@@ -87,12 +87,19 @@ ALTER TABLE public.payment_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_transactions FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_webhook_events FORCE ROW LEVEL SECURITY;
+-- Definer policies are actor/job-guarded (CORE-14 pattern), never
+-- unconditional: checkout runs with a signed admin actor, the signed
+-- webhook door runs in a signed job context; no context sees nothing.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='payment_transactions' AND policyname='payment_transactions_definer') THEN
-      CREATE POLICY payment_transactions_definer ON public.payment_transactions TO sham_definer USING (true) WITH CHECK (true); END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='payment_webhook_events' AND policyname='payment_webhook_events_definer') THEN
-      CREATE POLICY payment_webhook_events_definer ON public.payment_webhook_events TO sham_definer USING (true) WITH CHECK (true); END IF;
+    DROP POLICY IF EXISTS payment_transactions_definer ON public.payment_transactions;
+    CREATE POLICY payment_transactions_definer ON public.payment_transactions TO sham_definer
+      USING (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))
+      WITH CHECK (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
+    DROP POLICY IF EXISTS payment_webhook_events_definer ON public.payment_webhook_events;
+    CREATE POLICY payment_webhook_events_definer ON public.payment_webhook_events TO sham_definer
+      USING (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))
+      WITH CHECK (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
 END $$;
 
