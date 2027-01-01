@@ -299,3 +299,8 @@ VALUES ('ai_foundation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_provider', 'ai_calls'),
                            'doors', jsonb_build_array('ai_state', 'admin_set_ai_config', 'admin_set_ai_key', 'ai_key_enc', 'ai_call_begin', 'ai_call_finish', 'ai_calls_of_day')),
         'AI integration foundation (migration 1661). Off by default.');
+
+-- The side-menu catalogue gains the AI screen (default heading work, after messages), so a saved layout that holds it is valid. Idempotent.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('ai', 'work', 10, '1661')
+ON CONFLICT (key) DO NOTHING;
