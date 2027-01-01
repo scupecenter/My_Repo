@@ -58,7 +58,7 @@ export class QrLabelsService {
   constructor(private readonly dbCall: DbCallService, private readonly access: AccessService) {}
 
   async settings(): Promise<QrTrustSettings> {
-    const rows = await this.dbCall.rows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch(() => []);
+    const rows = await this.dbCall.rows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch((err: unknown) => { console.warn('[p1] swallowed error in qr-labels.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
     return normalizeQrTrustSettings(rows[0]?.v);
   }
 
@@ -134,7 +134,7 @@ export class QrLabelsService {
     const row = await this.dbCall.call<LabelRow>(auth, Prisma.sql`
       SELECT qr_label_revoke(${jti}::uuid, ${b.reason}) AS r`);
     await this.dbCall.rows(Prisma.sql`SELECT notify('qr_label_revoked', 'qr_signed_label', ${jti}::uuid,
-      ARRAY[${auth.user.id}::uuid], 'Signed QR label revoked', ${`${row.family} ${row.code}: ${b.reason}`}, NULL) AS n`).catch(() => []);
+      ARRAY[${auth.user.id}::uuid], 'Signed QR label revoked', ${`${row.family} ${row.code}: ${b.reason}`}, NULL) AS n`).catch((err: unknown) => { console.warn('[p1] swallowed error in qr-labels.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
     return row;
   }
 
