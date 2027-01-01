@@ -75,7 +75,7 @@ export function MigrationChoice({ userId }: { userId: string }) {
         const patch = toggleImportPatch(view.offToggles, (p.ui_prefs ?? {}) as Record<string, unknown>);
         // Like TogglesSync, a change the administrator locked is dropped silently: the effective server value wins,
         // which is exactly "the server copy wins". The memory import above is the part that must succeed.
-        if (Object.keys(patch).length) await saveProfile.mutateAsync({ version: p.version, patch: { ui_prefs: patch } }).catch(() => undefined);
+        if (Object.keys(patch).length) await saveProfile.mutateAsync({ version: p.version, patch: { ui_prefs: patch } }).catch((err: unknown) => { console.warn('[p1] swallowed error in MigrationChoice.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       }
       close({ state: 'imported', at: Date.now() });
     } catch (e) {
