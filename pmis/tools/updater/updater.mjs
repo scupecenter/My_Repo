@@ -367,7 +367,7 @@ async function healthLoop(config, fetchFn, deps) {
   for (;;) {
     try {
       const r = await fetchFn(config.healthUrl, { signal: AbortSignal.timeout(15000) });
-      const body = await r.json().catch(() => ({}));
+      const body = await r.json().catch((e) => { console.warn(`[p1] health body not JSON: ${e?.name ?? 'unknown'}`); return {}; });
       const checks = body.checks ?? {};
       if (r.ok && body.status !== 'down' && checks.database !== 'down' && checks.migrations !== 'down') return body;
       last = `status=${body.status ?? r.status}`;

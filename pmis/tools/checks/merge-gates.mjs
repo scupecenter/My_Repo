@@ -242,6 +242,7 @@ async function gh(path) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
     headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    signal: AbortSignal.timeout(30_000),
   });
   if (res.status === 403 || res.status === 429) {
     console.error(`GitHub rate limit / forbidden (HTTP ${res.status}) - stopping, no retry`);

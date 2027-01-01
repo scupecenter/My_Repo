@@ -7,8 +7,8 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 
 function req(name, fallbacks) {
-  try { return require(name); } catch (e) {}
-  for (const p of fallbacks) { try { return require(path.join(p, name)); } catch (e) {} }
+  try { return require(name); } catch (e) { console.warn(`[p1] require ${name} failed: ${e && e.code || e && e.name || 'unknown'}`); }
+  for (const p of fallbacks) { if (!p) continue; try { return require(path.join(p, name)); } catch (e) { console.warn(`[p1] require ${name} from fallback failed: ${e && e.code || e && e.name || 'unknown'}`); } }
   return null;
 }
 const playwright = req('playwright', [process.env.PLAYWRIGHT_NODE_PATH || '', '/opt/node-tools/node_modules']);

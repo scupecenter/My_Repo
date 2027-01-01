@@ -10,8 +10,8 @@ function allowed(name,args){const u=me();if(!u)return false;
 function setLang(l){S.lang=l;store.set('sham.lang',l);applyLang();render();renderDrawer()}
 function applyLang(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr'}
 function setTheme(th){S.theme=th;store.set('pmis.theme',th);document.documentElement.dataset.theme=th==='dark'?'dark':'light';render()}
-function signIn(id){S.uid=id;try{sessionStorage.setItem('pmis.uid',id)}catch(e){}const u=me();audit('Signed in','Session','Microsoft 365 + employee ID');go(u.status==='Pending'?'pending':'my-work')}
-function signOut(){S.uid=null;S.drawer=null;S.rg=null;renderRg();try{sessionStorage.removeItem('pmis.uid')}catch(e){}closeModal();location.hash='#/login';render()}
+function signIn(id){S.uid=id;try{sessionStorage.setItem('pmis.uid',id)}catch(e){console.warn('[p1] sessionStorage set failed:',e&&e.name||'unknown')}const u=me();audit('Signed in','Session','Microsoft 365 + employee ID');go(u.status==='Pending'?'pending':'my-work')}
+function signOut(){S.uid=null;S.drawer=null;S.rg=null;renderRg();try{sessionStorage.removeItem('pmis.uid')}catch(e){console.warn('[p1] sessionStorage remove failed:',e&&e.name||'unknown')}closeModal();location.hash='#/login';render()}
 const brand=()=>`<div class="brand"><span class="mk" aria-hidden="true">G</span><span>Sham EPM</span></div>`;
 function navHtml(r){const u=me(),inb=PERMS.indexOf(u.perm)>=2||isAdmin(u)?inbox(u).length:0;
  const a=(k,href,icn,lbl,bdg)=>`<a href="#/${href}" class="${r.name===k||r.name+'/'+r.args[0]===href?'on':''}" ${r.name===k?'aria-current="page"':''}>${ic(icn)}<span class="lb">${t(lbl)}</span>${bdg?`<span class="bdg">${bdg}</span>`:''}</a>`;
