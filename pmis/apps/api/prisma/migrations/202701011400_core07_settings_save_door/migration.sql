@@ -1,4 +1,4 @@
--- CORE-07 (202701011300): the settings save door enforces the schema, the
+-- CORE-07 (202701011400): the settings save door enforces the schema, the
 -- owner door and optimistic concurrency. Restores the 999600 door rules
 -- that 99999984 dropped, keeping its audit masking. Owner doors that call
 -- admin_save_setting internally set app.settings_owner_door to their door
@@ -8,7 +8,7 @@
 -- Settings screens keep working. Timestamp phase runs after every legacy
 -- folder (ARC-05 two-phase order), so this re-asserts the door after
 -- 99999984 and fills schemas for keys registered up to
--- 202701010900 (incl. ci.gates from 202612312100). No new
+-- 202701011300 (incl. ci.gates from 202612312100). No new
 -- trigger (engines guard trigger ratchet 445), and
 -- direct table writes are already refused by the central guard.
 SELECT set_config('app.region_ids','*',true);
