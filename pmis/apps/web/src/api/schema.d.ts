@@ -19260,6 +19260,29 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.3490. One aisle, rack or bin of a store. */
+        WarehouseLocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            site_id: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** @enum {string} */
+            kind: "aisle" | "rack" | "bin";
+            code: string;
+            label?: string | null;
+            path: string;
+            active: boolean;
+            version: number;
+            updated_at?: string;
+            site_code?: string;
+            items_placed?: number;
+        };
+        WarehouseLocationList: {
+            enabled: boolean;
+            items: components["schemas"]["WarehouseLocation"][];
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */

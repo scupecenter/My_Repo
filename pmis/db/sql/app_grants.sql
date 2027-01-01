@@ -177,4 +177,5 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins FROM sham_app, pmis_app;  -- 1491 (item 10): the bin of an item in a store only through warehouse_item_bin_save (audited, with a reason) and the reorder maximum only through admin_save_reorder_max
 REVOKE ALL ON warehouse_item_bins FROM sham_app, pmis_app;  -- 1491: the store bin text only through warehouse_item_bin_save / warehouse_item_bins_list (owner pmis_definer); 0 direct reads in apps/api
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_locations FROM sham_app, pmis_app;  -- 3490 (WH-LOC): the store locations only through warehouse_location_save and the settings doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
