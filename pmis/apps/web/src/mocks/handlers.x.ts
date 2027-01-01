@@ -252,7 +252,7 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const c = everyComment().find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { body?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.x.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { body?: unknown };
     const text = typeof b.body === 'string' ? b.body.trim() : '';
     if (c.author.id !== me().id) return problem(403, 'action_forbidden', 'Only the author can edit a comment.');
     if (!taskOptCfg.comment_edit_minutes) return problem(422, 'validation_failed', 'Editing comments is switched off in Settings.');
