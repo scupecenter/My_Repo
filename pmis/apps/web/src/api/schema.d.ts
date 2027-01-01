@@ -58037,8 +58037,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/system-health/ci-gates": {
-
-    "/finance/assets": {
         parameters: {
             query?: never;
             header?: never;
@@ -58050,7 +58048,21 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
-
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /** FEAT-18 books, classes, capitalisations with net book value, runs, accruals, periods and mode */
         get: operations["listFixedAssets"];
         put?: never;
@@ -189771,8 +189783,6 @@ export interface operations {
         };
     };
     getCiGates: {
-
-    listFixedAssets: {
         parameters: {
             query?: never;
             header?: never;
@@ -189782,8 +189792,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
-
-            /** @description Fixed asset register and KPI. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -189796,7 +189804,22 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-
+        };
+    };
+    listFixedAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fixed asset register and KPI. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };

@@ -210,6 +210,9 @@ CREATE OR REPLACE FUNCTION public.fa_require_open_period(p_code text) RETURNS uu
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid; v_status text;
 BEGIN
+  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.fa_periods (code) VALUES (p_code)
   ON CONFLICT (code) DO NOTHING RETURNING id INTO v_id;
   SELECT id, status INTO v_id, v_status FROM public.fa_periods WHERE code = p_code;
