@@ -58,7 +58,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err: unknown) => { this.log.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private key(): Buffer {
