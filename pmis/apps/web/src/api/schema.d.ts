@@ -43293,6 +43293,8 @@ export interface components {
             as_of: string;
             /** @enum {string} */
             freshness: "live" | "cached";
+            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
+            register?: string | null;
             params: {
                 region_id: number | null;
                 from: string | null;

@@ -24,6 +24,19 @@ describe('Report Center', () => {
     expect(screen.getByTestId('rc-print')).toBeInTheDocument();
   });
 
+
+  it('opens the record behind a row (drill-down) from the table', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    const link = await screen.findByTestId('rc-drill-0');
+    expect(link.getAttribute('href')).toMatch(/^\/registers\/[^/]+\/records\/.+/);
+    expect(link).toHaveAttribute('aria-label', 'Open the record behind this row');
+  });
+
   it('saves a design (display and period), lists it and opens it again', async () => {
     await signIn('pm');
     page();
