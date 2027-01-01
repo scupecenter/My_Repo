@@ -23,7 +23,7 @@ export const settingHistoryHandlers = [
   http.get(`${B}/settings/setting-history`, () => ok(stateBody())),
   http.put(`${B}/settings/setting-history`, async ({ request }) => {
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const raw = await request.json().catch(() => null);
+    const raw = await request.json().catch((err: unknown) => { console.warn('[p1] handlers.settingHistory.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     // the client sends the body flat; an older shape wrapped it in { body }
     const wrapped = (raw as { body?: Record<string, unknown> } | null)?.body;
     const b = wrapped ?? (raw as Record<string, unknown> | null);
