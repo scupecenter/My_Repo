@@ -1006,10 +1006,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
-    if (this.pbxBusy) await this.pbxBusy.catch(() => undefined);
+    if (this.pbxBusy) await this.pbxBusy.catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     this.sipClient?.close();
     this.sipClient = null;
-    await this.sipListener?.stop().catch(() => undefined);
+    await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     this.sipListener = null;
   }
 
@@ -1513,7 +1513,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (kind === 'pbx' && (!b.enabled || b.config.sip_mode !== 'native' || b.config.sip_listen_enabled !== true)) {
       // Any save that turns PBX/native SIP/the listener off stops the
       // listener, the client and every live dialog immediately.
-      await this.sipListener?.stop().catch(() => undefined);
+      await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       this.sipListener = null;
       this.sipListenerKey = '';
       if (!b.enabled || b.config.sip_mode !== 'native') {
@@ -3772,7 +3772,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       && s.config.sip_listen_enabled === true && s.config.direction !== 'outbound';
     if (!want) {
       if (this.sipListener) {
-        await this.sipListener.stop().catch(() => undefined);
+        await this.sipListener.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         this.sipListener = null;
         this.sipListenerKey = '';
       }
@@ -3781,7 +3781,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const port = typeof s.config.sip_listen_port === 'number' ? s.config.sip_listen_port : 5060;
     const key = JSON.stringify([port, pbxStr(s.config.sip_domain), pbxStr(s.config.extension)]);
     if (this.sipListener && this.sipListenerKey === key) return { ok: true, listening: true, port: this.sipListener.port() };
-    await this.sipListener?.stop().catch(() => undefined);
+    await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     const config = s.config;
     this.sipListener = new SipListener(
       { port, domain: pbxStr(config.sip_domain), extension: pbxStr(config.extension) },
@@ -3808,7 +3808,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             extension: pbxStr(config.extension) || call.toNumber,
             conflict_policy: 'external_wins',
             cdr: { disposition: 'ANSWERED', ended_at: new Date().toISOString() },
-          })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
+          })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         },
         onCancel: async (call) => {
           await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
@@ -3818,7 +3818,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             from_number: call.fromNumber, to_number: call.toNumber,
             extension: pbxStr(config.extension) || call.toNumber,
             conflict_policy: 'external_wins',
-          })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
+          })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         },
       });
     this.sipListenerKey = key;
@@ -3863,7 +3863,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         started_at: new Date(entry.startedAt).toISOString(),
         ended_at: new Date().toISOString(),
       },
-    })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
+    })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     void b;
     return { id, status: ringing ? 'cancelled' : 'completed', sip_status: result.status,
       duration_seconds: ringing ? 0 : duration };
@@ -3933,7 +3933,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       } catch (e) {
         sipError = e instanceof Error ? e.message : 'SIP registrar could not be reached';
       } finally {
-        await probe.unregister().catch(() => undefined);
+        await probe.unregister().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         probe.close();
       }
       const fingerprint = pbxFingerprint(config, apiToken, webhookSecret, sipPassword);
@@ -4136,7 +4136,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           event_type: 'call_answered', direction: 'outbound', status: 'answered',
           from_number: fromExtension, to_number: b.destination,
           extension: fromExtension, conflict_policy: 'external_wins',
-        })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
+        })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       }
       return { ...marked, duplicate: false, sip_mode: 'native', answered,
         sip_media: answered ? invitedMedia : null };
@@ -4263,7 +4263,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  when pbx_sync_tick_due() says the stored interval has elapsed; the pass
    *  is one job_runs row, so the interval survives restarts. Never throws. */
   async pbxSyncTick(): Promise<Json> {
-    await this.pbxSipListenerEnsure().catch(() => undefined);
+    await this.pbxSipListenerEnsure().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     if (this.pbxBusy) return { due: false, already_running: true };
     // doorJob unwraps the door result; a boolean door answers as-is.
     const due = await this.doorJob(Prisma.sql`SELECT pbx_sync_tick_due() AS r`, 'pbx_sync')

@@ -658,7 +658,7 @@ export class SipClient {
   }
 
   async unregister(): Promise<void> {
-    await this.register(0).catch(() => undefined);
+    await this.register(0).catch((err) => { console.warn('sip-client.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   }
 
   /** OPTIONS probe: proves the registrar/PBX answers SIP at all. */
