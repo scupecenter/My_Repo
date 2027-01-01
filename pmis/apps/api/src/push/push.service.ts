@@ -14,6 +14,7 @@ import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -180,7 +181,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         await applyContext(tx, jobContext('web_push'));
         return tx.$queryRaw<{ r: { push_notifications?: boolean; push_quiet_start?: string | null; push_quiet_end?: string | null } }[]>(
           Prisma.sql`SELECT connect_policies() AS r`);
-      }).catch(() => []);
+      }).catch(loggedFallback('push:connect_policies', []));
       const policy = policyRows[0]?.r;
       if (policy && policy.push_notifications === false) return { sent: 0, failed: 0 };
       const quiet = (v: string | null | undefined): number | null => {

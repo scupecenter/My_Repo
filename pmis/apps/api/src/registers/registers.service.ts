@@ -38,6 +38,7 @@ import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
 import { DbDoorService } from '../platform/db-door';
+import { loggedFallback } from '../common/logged-fallback';
 
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
@@ -1069,7 +1070,7 @@ export class RegistersService {
     const rows: { entity: string; field: string; n: number }[] = [];
     for (const register of [...new Set(checks.map((c) => c.register))]) {
       const mine = checks.filter((c) => c.register === register);
-      const def = await this.definition(register).catch(() => null);
+      const def = await this.definition(register).catch(loggedFallback('registers:definition', null));
       const projs = def ? await this.access.projects(def.module_key, 'view') : [];
       rows.push(...await this.db.tx.$queryRaw<{ entity: string; field: string; n: number }[]>(Prisma.sql`
         SELECT c.entity::text AS entity, c.field, count(DISTINCT x.entity_id)::int AS n

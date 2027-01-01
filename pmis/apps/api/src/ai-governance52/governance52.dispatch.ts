@@ -1,5 +1,6 @@
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 import { type Body, str, opt, num, hash, lines } from '../ai-design48/dispatch-helpers';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * Governance-52 operations (PLATREV-01/02/03/05, AI-01, AI-04, AI-12, SYS,
@@ -275,7 +276,7 @@ export async function runGov52(store: Ai48Store, ctx: Ai48Ctx, op: string, body:
     idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : null });
   if (status !== 'done') {
     await store.notify(record.id, ctx.scope.user_id, `AI governance ${spec.item}: ${String(result.decision)}`,
-      'Open the AI governance surface to review.', '/ai/governance').catch(() => undefined);
+      'Open the AI governance surface to review.', '/ai/governance').catch(loggedFallback('governance52:notify', undefined));
   }
   const history = kind === 'surface' ? await store.listRecords(spec.item, null, null, 20) : undefined;
   return { ...result, record, ...(history ? { history } : {}) };

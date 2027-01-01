@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   unwrapDekWithKek, wrapDekWithKek, type KekRef, type SecretEnvelope,
 } from './envelope';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * ARC-06 unified KmsProvider for the envelope KEK (Master decision 806).
@@ -209,7 +210,7 @@ export class KekProvider {
   async unwrapDek(env: SecretEnvelope): Promise<Buffer | null> {
     if (env.kek.provider === 'vault-transit') {
       if (!this.vault) return null;
-      const dek = await this.vault.unwrap(env.wrapped_dek).catch(() => null);
+      const dek = await this.vault.unwrap(env.wrapped_dek).catch(loggedFallback('kek-provider:unwrap', null));
       return dek && dek.length === 32 ? dek : null;
     }
     let file: KekFile;

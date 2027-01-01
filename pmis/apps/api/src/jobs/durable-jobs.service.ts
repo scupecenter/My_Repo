@@ -10,6 +10,7 @@ import type { Tx } from '../db/tx';
 import { applyContext, jobContext } from '../common/context';
 import { parse } from '../common/zod';
 import { sealVaultLocked } from '../trust/trust-seal';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * The one durable job engine (migrations 99981/99982): a PostgreSQL queue
@@ -361,7 +362,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
       if (Date.now() - this.lastPurgeAt > 24 * 3600_000) {
         this.lastPurgeAt = Date.now();
         await this.workerDoor(Prisma.sql`SELECT durable_job_purge(
-          ${this.settings.retention_days}::integer) AS j`).catch(() => undefined);
+          ${this.settings.retention_days}::integer) AS j`).catch(loggedFallback('durable-jobs:durable_job_purge', undefined));
       }
       const jobs = await this.claim(queue, concurrency ?? this.settings.concurrency);
       out.claimed = jobs.length;
@@ -369,7 +370,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
         const handler = this.handlers.get(job.kind);
         if (!handler) { out.lost += 1; return; }
         const beat = setInterval(() => {
-          void this.heartbeat(job).catch(() => undefined);
+          void this.heartbeat(job).catch(loggedFallback('durable-jobs:heartbeat', undefined));
         }, (this.settings.lease_seconds * 1000) / 3);
         beat.unref();
         try {
@@ -410,7 +411,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
           let pass = await this.processOnce();
           while (this.running && pass.claimed > 0) pass = await this.processOnce();
         }
-      })().catch(() => undefined).finally(() => {
+      })().catch(loggedFallback('durable-jobs:processOnce', undefined)).finally(() => {
         this.inFlight = null;
         this.schedule(tick);
       });

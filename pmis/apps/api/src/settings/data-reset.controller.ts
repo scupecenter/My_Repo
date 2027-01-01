@@ -5,6 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DataResetArchiveService } from './data-reset-archive.service';
 import { DataResetService } from './data-reset.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 
@@ -20,7 +21,7 @@ export class DataResetController {
 
   @Get()
   async state(): Promise<Json> {
-    await this.archive.purgeDue().catch(() => undefined); // contract 0.15.266: archives past their keep date are removed when the page is read
+    await this.archive.purgeDue().catch(loggedFallback('data-reset:purgeDue', undefined)); // contract 0.15.266: archives past their keep date are removed when the page is read
     return this.svc.state();
   }
 

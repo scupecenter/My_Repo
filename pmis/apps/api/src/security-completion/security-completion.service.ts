@@ -21,6 +21,7 @@ import {
 import { bounceDedupKey, normaliseBounceEvents, verifyBounceSignature } from './mail-bounce';
 import { SECRET_DEFS, secretDef } from './secret-registry';
 import { egressRequest } from '../integrations/egress';
+import { loggedFallback } from '../common/logged-fallback';
 
 const reason = z.string().trim().min(3).max(1000);
 const rotateBody = z.object({ reason }).strict();
@@ -221,7 +222,7 @@ export class SecurityCompletionService {
     const raw = rawBody?.toString('utf8') ?? '';
     if (!raw || raw.length > 256_000) return refused;
     const sealed = await this.door.clientResult<string | null>(
-      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(() => null);
+      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(loggedFallback('security-completion:mail_bounce_secret_for_server', null));
     if (!sealed) return refused;
     let secret: string;
     try {

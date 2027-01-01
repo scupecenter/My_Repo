@@ -15,6 +15,7 @@ import { RegistersService } from '../registers/registers.service';
 import type { TaskSummaryDto } from '../documents/task-view.service';
 import { TaskDetailService } from '../workflow/task-detail.service';
 import { WorkflowService } from '../workflow/workflow.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 const SLACK_API = 'https://slack.com/api';
 const TIMEOUT_MS = 10_000;
@@ -387,7 +388,7 @@ export class SlackService {
         const trigger = typeof form.trigger_id === 'string' && form.trigger_id ? form.trigger_id : `${channelId}:${arg.slice(0, 80)}`;
         await this.createFromMessage(ws, slackUserId, {
           message: { text: arg, ts: `cmd:${trigger}` }, channel: { id: channelId },
-        }, null).catch(() => undefined);
+        }, null).catch(loggedFallback('slack:createFromMessage', undefined));
         const existing = await this.dbCall.jobRows<{ j: { record_id: string; register_key: string } | null }>('slack_events', Prisma.sql`
           SELECT slack_created_record_lookup(${ws.team_id}::text, ${channelId}::text, ${`cmd:${trigger}`}::text) AS j`);
         return ephemeral(existing[0]?.j

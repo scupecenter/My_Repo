@@ -23,6 +23,7 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
+import { loggedFallback } from '../../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -287,7 +288,7 @@ export class IntegrationFrameworkService extends TickingJobService {
         out.sent += 1;
       } catch (e) {
         out.failed += 1;
-        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text) AS j`).catch(() => undefined);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text) AS j`).catch(loggedFallback('integration-framework:itsm_record', undefined));
       }
     }
     return out;
@@ -751,7 +752,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (!clientSecret || !refresh) {
       // Visible, never silent (99994): recorded + audited + alerted.
       await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, 'expired'::text,
-        ${'No refresh token is stored; reconnect this connection.'}::text, ${reason}::text) AS j`).catch(() => undefined);
+        ${'No refresh token is stored; reconnect this connection.'}::text, ${reason}::text) AS j`).catch(loggedFallback('integration-framework:intfw_oauth_refresh_failed', undefined));
       throw problems.validation([{ path: '/oauth', code: 'invalid', message: 'No refresh token is stored; reconnect this connection.' }]);
     }
     let tokens;
@@ -761,16 +762,16 @@ export class IntegrationFrameworkService extends TickingJobService {
       if (e instanceof OAuthError) {
         const status = e.failure === 'invalid_grant' ? 'expired' : 'failed';
         await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, ${status}::text,
-          ${e.message}::text, ${reason}::text) AS j`).catch(() => undefined);
+          ${e.message}::text, ${reason}::text) AS j`).catch(loggedFallback('integration-framework:intfw_oauth_refresh_failed', undefined));
         await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
-          ${JSON.stringify(circuitCfg)}::jsonb, ${false}::boolean, ${e.message}::text) AS j`).catch(() => undefined);
+          ${JSON.stringify(circuitCfg)}::jsonb, ${false}::boolean, ${e.message}::text) AS j`).catch(loggedFallback('integration-framework:integration_circuit_record', undefined));
         throw problems.validation([{ path: '/oauth', code: 'invalid', message: e.message }]);
       }
       throw e;
     }
     const record = Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
       ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`;
-    await (jobDoor ? this.doorOwn(record) : this.door(record)).catch(() => undefined);
+    await (jobDoor ? this.doorOwn(record) : this.door(record)).catch(loggedFallback('integration-framework:integration_circuit_record', undefined));
     const vault = this.vault();
     const save = Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
@@ -869,7 +870,7 @@ export class IntegrationFrameworkService extends TickingJobService {
   private async touchConnectorSeen(key: string): Promise<void> {
     const seenKey = pmoConnectorSeenKey(key);
     if (!seenKey) return;
-    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
+    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(loggedFallback('integration-framework:pmo_connector_seen', undefined));
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
@@ -878,7 +879,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const b = parse(reasonBody, raw);
     // AUTO-01: an expiring OAuth token is refreshed before use, never sent
     // stale; a failed refresh is recorded by oauthRefresh itself.
-    await this.refreshIfDue(key, b.reason).catch(() => undefined);
+    await this.refreshIfDue(key, b.reason).catch(loggedFallback('integration-framework:refreshIfDue', undefined));
     let c: Json;
     const ext = await this.extSetting(key);
     if (ext && this.extConfigured(ext)) {
@@ -939,7 +940,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     });
     await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
       ${JSON.stringify(circuitCfg)}::jsonb, ${result.status === 'ok'}::boolean,
-      ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
+      ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(loggedFallback('integration-framework:integration_circuit_record', undefined));
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
     if (result.status === 'ok') await this.touchConnectorSeen(key);
@@ -1148,7 +1149,7 @@ export class IntegrationFrameworkService extends TickingJobService {
 
   /** Refresh only when the stored access token is expired/expiring (AUTO-01, before use). */
   private async refreshIfDue(key: string, reasonText: string): Promise<void> {
-    const c = await this.connectionFor(key).catch(() => null);
+    const c = await this.connectionFor(key).catch(loggedFallback('integration-framework:connectionFor', null));
     if (!c || c.enabled !== true || c.auth_type !== 'oauth2') return;
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
     if (!tokenExpired(expiresAt, new Date(), 30 * 60_000)) return;
@@ -1204,9 +1205,9 @@ export class IntegrationFrameworkService extends TickingJobService {
         });
         await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
           ${JSON.stringify(circuitCfg)}::jsonb, ${result.status === 'ok'}::boolean,
-          ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
+          ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(loggedFallback('integration-framework:integration_circuit_record', undefined));
         await this.doorOwn(Prisma.sql`SELECT intfw_test_record_auto(${key}::text,
-          ${result.status}::text, ${result.detail}::text) AS j`).catch(() => undefined);
+          ${result.status}::text, ${result.detail}::text) AS j`).catch(loggedFallback('integration-framework:intfw_test_record_auto', undefined));
         probed += 1;
       } catch {
         // One bad connection never stops the probe pass.

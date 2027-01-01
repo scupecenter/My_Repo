@@ -31,6 +31,7 @@ import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { candidateGate81 } from "./ai-registry81.rules";
+import { loggedFallback } from '../common/logged-fallback';
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
@@ -772,7 +773,7 @@ export class AiService extends TickingJobService {
    * before provider keys are read, cost is counted or any model runs.
    * Fail-closed: an unresolvable caller context refuses, never passes. */
   private async assertInternalCaller(): Promise<{ roles?: string[] }> {
-    const caller = await aiPlatformCallerContext(this.db).catch(() => null);
+    const caller = await aiPlatformCallerContext(this.db).catch(loggedFallback('ai:aiPlatformCallerContext', null));
     if (!caller) throw new ProblemException(403, "action_forbidden", { detail: "AI/Ask is internal only; the caller could not be verified." });
     const refused = externalPartyRefusal({ roles: caller.roles });
     if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });

@@ -23,6 +23,7 @@ import { applyContext, jobContext, parseDevice } from '../common/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
 import { auditExcelSurface, authorizeExcelSurface } from '../excel/excel-gateway';
 import { limit } from '../common/ops-limits';
+import { loggedFallback } from '../common/logged-fallback';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
@@ -825,7 +826,7 @@ export class LogsService {
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      await this.inContext(userId, admin, sessionId, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
+      await this.inContext(userId, admin, sessionId, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('logs:doc_job_update', undefined));
       await this.syslog.write('error', 'log export failed', { job_id: id, kind, error: msg });
     }
   }

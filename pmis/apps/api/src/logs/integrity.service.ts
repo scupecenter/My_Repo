@@ -15,6 +15,7 @@ import { nextRunAt } from '../jobs/jobs.service';
 import { gated } from '../jobs/job-gate';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { applyContext, jobContext } from '../common/context';
+import { loggedFallback } from '../common/logged-fallback';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
@@ -145,7 +146,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
       return runDto(r);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      await inTx((tx) => tx.$executeRaw(Prisma.sql`SELECT log_integrity_fail(${id}::uuid, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
+      await inTx((tx) => tx.$executeRaw(Prisma.sql`SELECT log_integrity_fail(${id}::uuid, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('integrity:log_integrity_fail', undefined));
       throw e;
     }
   }

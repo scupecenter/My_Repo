@@ -27,6 +27,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -803,7 +804,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private async touchConnectorSeen(kind: string): Promise<void> {
     const seenKey = pmoConnectorSeenKey(kind);
     if (!seenKey) return;
-    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
+    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(loggedFallback('external-integrations:pmo_connector_seen', undefined));
   }
 
   private async setting(kind: ExtKind, verify = false, job = 'ext_verify'): Promise<{ enabled: boolean; config: Json; secret: string | null }> {    const q = (tx: Prisma.TransactionClient) =>
@@ -1810,9 +1811,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async connectorMaintenance(): Promise<void> {
     const job = (sql: Prisma.Sql) => this.doorJob(sql, 'connector_maintenance');
     await job(Prisma.sql`SELECT intfw_expiry_check(${'connector maintenance expiry watch'}::text) AS r`)
-      .catch(() => undefined);
+      .catch(loggedFallback('external-integrations:intfw_expiry_check', undefined));
     await job(Prisma.sql`SELECT connect_retention_sweep(${'connector maintenance retention'}::text) AS r`)
-      .catch(() => undefined);
+      .catch(loggedFallback('external-integrations:connect_retention_sweep', undefined));
     // Teams subscriptions expiring within a day are renewed automatically.
     try {
       const s = await this.setting('teams', true);
@@ -2142,7 +2143,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           payload: { event: r.event },
         })}::jsonb, ${reasonText}::text) AS r`;
         await (job ? this.doorJob(failedUpsert, 'connector_maintenance') : this.door(failedUpsert))
-          .catch(() => undefined);
+          .catch(loggedFallback('external-integrations:intfw_subscription_upsert', undefined));
         out.push({ event: r.event, ok: false, detail });
       }
     }
@@ -2481,7 +2482,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const { error, externalId } = await this.slackPost(s.config, { webhook_url: webhookUrl, bot_token: botToken }, { channel: typeof s.config.channel === 'string' ? s.config.channel : '', ...b });
       await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
         ${error ? 'failed' : 'sent'}::text, ${error ?? 'dispatched by scheduler'}::text,
-        ${externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
+        ${externalId}::text) AS r`, 'slack_dispatch').catch(loggedFallback('external-integrations:slack_message_mark_job', undefined));
       if (error) failed += 1; else sent += 1;
     }
     return { sent, failed };
@@ -3106,12 +3107,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       && body.refresh_token !== env.refresh_token) {
       const rotated = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
       const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', rotated);
-      const cur = await this.setting('google_meet').catch(() => null);
+      const cur = await this.setting('google_meet').catch(loggedFallback('external-integrations:setting', null));
       if (cur) {
         await this.door(Prisma.sql`SELECT ext_setting_save(${'google_meet'}::text,
           ${cur.enabled}::boolean, ${JSON.stringify(cur.config)}::jsonb, ${enc}::text,
           ${false}::boolean, ${'Google Meet refresh token rotated automatically.'}::text) AS r`)
-          .catch(() => undefined);
+          .catch(loggedFallback('external-integrations:ext_setting_save', undefined));
       }
     }
     return body.access_token;
@@ -4194,7 +4195,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (posted.error) failed += 1; else sent += 1;
       await this.door(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
         ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? `dispatched (${b.reason})`}::text,
-        ${posted.externalId}::text) AS r`).catch(() => undefined);
+        ${posted.externalId}::text) AS r`).catch(loggedFallback('external-integrations:slack_message_mark_job', undefined));
     }
     return { messages_sent: sent, messages_failed: failed, queued: messages.length };
   }
@@ -4225,7 +4226,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const posted = await this.slackPostQueued(s.config, env, m);
         await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
           ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? 'dispatched by scheduler'}::text,
-          ${posted.externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
+          ${posted.externalId}::text) AS r`, 'slack_dispatch').catch(loggedFallback('external-integrations:slack_message_mark_job', undefined));
       }
     } catch (e) {
       this.log.warn(`channel chat dispatch scheduler failed: ${e instanceof Error ? e.message : 'unknown'}`);
@@ -4290,7 +4291,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (Object.keys(unfurls).length > 0) {
         await this.slackCall(config, env, 'chat.unfurl', { channel: inner.channel, ts: inner.message_ts, unfurls })
-          .catch(() => undefined);
+          .catch(loggedFallback('external-integrations:slack_event_inbound', undefined));
       }
     }
     // Threaded bot reply (Settings: thread_replies_enabled, off by default): an app
@@ -4306,7 +4307,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ? config.thread_reply_text : 'Received and recorded.';
       const reply = await this.slackCall(config, env, 'chat.postMessage', {
         channel: inner.channel, thread_ts: threadTs, text,
-      }).catch(() => null);
+      }).catch(loggedFallback('external-integrations:slackCall', null));
       return { ...recorded, thread_reply: reply?.ok === true,
         ...(reply?.ok === true && typeof reply.data.ts === 'string' ? { thread_reply_ts: reply.data.ts } : {}) };
     }
@@ -4347,7 +4348,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ response_type: 'ephemeral', text: 'Captured in the channel chat log.' }),
         signal: AbortSignal.timeout(10_000), redirect: 'error',
-      }).catch(() => undefined);
+      }).catch(loggedFallback('external-integrations:slack_event_inbound', undefined));
     }
     return { ok: true, duplicate: recorded.duplicate === true };
   }

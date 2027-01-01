@@ -19,6 +19,7 @@ import {
   type DeliveryAttachment,
   DELIVERY_MODES, TICKET_CATEGORIES, TICKET_PRIORITIES,
 } from './support-centre-core';
+import { loggedFallback } from '../common/logged-fallback';
 
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({
@@ -83,7 +84,7 @@ export class SupportCentreService {
 
   async config_(): Promise<Json> {
     await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
-    await this.door.rows(Prisma.sql`SELECT support_events_consume(100)`).catch(() => []);
+    await this.door.rows(Prisma.sql`SELECT support_events_consume(100)`).catch(loggedFallback('support-centre:support_events_consume', []));
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT support_centre_config() AS r`);
     return rows[0]!.r;
   }

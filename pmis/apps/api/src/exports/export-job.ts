@@ -14,6 +14,7 @@ import { attachmentHeader } from '../documents/naming';
 import { StorageService } from '../documents/storage.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { exportCursorClause, exportPage, exportPageQuery } from './export-page';
+import { loggedFallback } from '../common/logged-fallback';
 
 // Re-exported so subclasses declare their Nest constructor (design:paramtypes
 // for the shared trio) without duplicating this import header.
@@ -109,7 +110,7 @@ export abstract class ExportJobService {
     await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, { ...jobContext(this.kind), userId: auth.user.id, sessionId: auth.session?.id });
       await tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', ${Math.min(0.99, value)}::numeric, NULL, NULL, NULL, NULL)`);
-    }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
+    }, { maxWait: 10_000, timeout: 10_000 }).catch(loggedFallback('export-job:doc_job_update', undefined));
   }
 
   /** The DTO tail every export job answers with. */

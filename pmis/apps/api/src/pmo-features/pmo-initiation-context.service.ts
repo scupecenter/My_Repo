@@ -25,6 +25,7 @@ import {
   initiationContextAssessSchema,
   initiationContextUndoSchema,
 } from "./pmo-features.schema";
+import { loggedFallback } from '../common/logged-fallback';
 
 export abstract class PmoInitiationContextService extends PmoJsonDoorService {
   protected async admin(): Promise<void> {
@@ -382,7 +383,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       for (const recipient of recipients) {
         await store.notify(contextRecord.id, recipient,
           `Initiation change ${b.change.decision}: ${b.change.title}`,
-          b.change.decision_reason ?? b.reason, "/pmo/initiation").catch(() => undefined);
+          b.change.decision_reason ?? b.reason, "/pmo/initiation").catch(loggedFallback('pmo-initiation-context:notify', undefined));
       }
       receipt.sends = recipients.length > 0;
     }
@@ -443,7 +444,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       for (const recipient of recipients) {
         await store.notify(record.id, recipient, String(comm.subject),
           `Initiation communication released: ${String(comm.subject)}`,
-          "/pmo/initiation").catch(() => undefined);
+          "/pmo/initiation").catch(loggedFallback('pmo-initiation-context:notify', undefined));
       }
       released.push(id);
     }
@@ -499,7 +500,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       ]);
     }
     for (const recordId of Object.values((receipt.configuration_record_ids as Record<string, string> | undefined) ?? {})) {
-      const item = await store.getRecord(recordId).catch(() => null);
+      const item = await store.getRecord(recordId).catch(loggedFallback('pmo-initiation-context:getRecord', null));
       if (item && item.status === "open") {
         await store.transition(recordId, "closed", b.reason, { undone: true });
       }

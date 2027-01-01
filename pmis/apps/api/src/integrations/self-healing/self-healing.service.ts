@@ -20,6 +20,7 @@ import {
   suppressionSettings, suppressionSettingsSchema, verifyFeedbackSignature,
   type FeedbackKind,
 } from './suppression';
+import { loggedFallback } from '../../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -224,7 +225,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     }
     this.feedbackWindow.push(now);
     const enc = await this.jobDoor<string | null>('ext_verify',
-      Prisma.sql`SELECT outbound_feedback_secret_enc() AS j`).catch(() => null);
+      Prisma.sql`SELECT outbound_feedback_secret_enc() AS j`).catch(loggedFallback('self-healing:outbound_feedback_secret_enc', null));
     if (!enc) throw problems.notFound();
     let secret: string;
     try {
@@ -329,17 +330,17 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       }
       if (healing.circuit_probe) {
         out.probed = await this.framework.probeOpenCircuits(healing.oauth_max_per_tick)
-          .catch(() => 0);
+          .catch(loggedFallback('self-healing:recordHealth', 0));
       }
       if (healing.dlq_auto_replay) {
         const n = await this.jobDoor<number>('outbound_send',
-          Prisma.sql`SELECT outbound_deadletter_auto() AS j`).catch(() => 0);
+          Prisma.sql`SELECT outbound_deadletter_auto() AS j`).catch(loggedFallback('self-healing:outbound_deadletter_auto', 0));
         const m = await this.jobDoor<number>('integration_tick',
-          Prisma.sql`SELECT integration_dlq_requeue_due() AS j`).catch(() => 0);
+          Prisma.sql`SELECT integration_dlq_requeue_due() AS j`).catch(loggedFallback('self-healing:integration_dlq_requeue_due', 0));
         out.dlq_requeued = Math.min(Number(n ?? 0) + Number(m ?? 0), healing.dlq_max_per_tick * 2);
       }
       out.expired = await this.jobDoor<number>('connector_self_healing',
-        Prisma.sql`SELECT outbound_suppression_expire() AS j`).catch(() => 0);
+        Prisma.sql`SELECT outbound_suppression_expire() AS j`).catch(loggedFallback('self-healing:outbound_suppression_expire', 0));
       // Continuous mail<->outbound suppression sync is trigger-driven in
       // the database; this reconcile is the safety net that converges any
       // row written before the triggers existed (either carrier order).
@@ -354,7 +355,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       return out;
     } catch (e) {
       await this.runs.finish(run, 'failed', 0,
-        e instanceof Error ? e.message.slice(0, 300) : 'self-healing failed', out).catch(() => undefined);
+        e instanceof Error ? e.message.slice(0, 300) : 'self-healing failed', out).catch(loggedFallback('self-healing:slice', undefined));
       throw e;
     }
   }
@@ -362,7 +363,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
   private async recordHealth(key: string, state: string, detail: Json): Promise<void> {
     await this.jobDoor<Json>('connector_self_healing', Prisma.sql`
       SELECT connector_health_record(${key}::text, ${state}::text,
-        ${JSON.stringify(detail)}::jsonb) AS j`).catch(() => undefined);
+        ${JSON.stringify(detail)}::jsonb) AS j`).catch(loggedFallback('self-healing:connector_health_record', undefined));
   }
 
   /** Per-connector health snapshot from live state (circuit + test + DLQ). */
@@ -372,7 +373,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
       Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
-      .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);
+      .then((r) => Number(r[0]?.n ?? 0)).catch(loggedFallback('self-healing:count', 0));
     for (const c of rows) {
       const state = healthState({
         enabled: c.enabled, deadLetters: dead, lastTestStatus: c.last_test_status,

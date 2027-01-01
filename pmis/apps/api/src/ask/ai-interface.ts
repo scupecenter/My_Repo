@@ -1,3 +1,4 @@
+import { loggedFallback } from '../common/logged-fallback';
 /**
  * The ONE interface between the Ask module and the AI system (AI/Ask independence, 2026-12-12).
  *
@@ -89,7 +90,7 @@ export async function loadAiInterface(
       askSettings: async () => {
         // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
         // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
-        const s = (await ai.askSettings?.().catch(() => null)) ?? {};
+        const s = (await ai.askSettings?.().catch(loggedFallback('ai-interface:askSettings', null))) ?? {};
         return {
           max_records: Number(s.max_records ?? 0),
           max_answer_chars: Number(s.max_answer_chars ?? 8000),

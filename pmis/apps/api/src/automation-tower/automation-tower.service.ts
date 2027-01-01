@@ -22,6 +22,7 @@ import {
   normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
 } from './engine-adapters';
+import { loggedFallback } from '../common/logged-fallback';
 
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({
@@ -153,7 +154,7 @@ export class AutomationTowerService {
                         c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : (c.last_seen_at as string | null), settings, now) }));
     const escalation = await this.door.jsonOr<unknown>(Prisma.sql`
       SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '[]'::jsonb) AS j`, [])
-      .catch(() => []);
+      .catch(loggedFallback('automation-tower:escalationSettings', []));
     const alerts = await this.door.json<{ open: number; items: unknown[] }>(
       Prisma.sql`SELECT automation_silent_alerts_json() AS j`).catch(() => ({ open: 0, items: [] }));
     const engines = [];

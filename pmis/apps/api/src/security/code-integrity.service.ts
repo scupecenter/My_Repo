@@ -17,6 +17,7 @@ import {
   readManifest,
   verifyIntegrity,
 } from './code-integrity';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * Start-up + interval code-integrity verification and the immediate alert on tampering or an
@@ -40,7 +41,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const settings = await this.settings().catch(() => null);
+    const settings = await this.settings().catch(loggedFallback('code-integrity:settings', null));
     if (settings?.integrity.enabled) {
       const findings = await this.runCheck('startup');
       if (settings.integrity.strict_mode && findings.length > 0) {

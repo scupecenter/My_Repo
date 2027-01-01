@@ -3,6 +3,7 @@
  * gallery then shows type icons instead of thumbnails and says so in Settings (thumbnails_unavailable).
  */
 import type sharp from 'sharp';
+import { loggedFallback } from './logged-fallback';
 
 export type ThumbFormat = 'webp' | 'jpeg';
 
@@ -16,7 +17,7 @@ let sharpMod: Promise<SharpFn | null> | null = null;
 export function loadSharp(): Promise<SharpFn | null> {
   sharpMod ??= import('sharp')
     .then((m) => (m as { default?: SharpFn }).default ?? (m as unknown as SharpFn))
-    .catch(() => null);
+    .catch(loggedFallback('thumbs:loadSharp', null));
   return sharpMod;
 }
 

@@ -18,6 +18,7 @@ import {
   m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
   mapM365Library, parseM365Secret,
 } from './m365-files-graph';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -277,7 +278,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     // Recording never masks the operation result; the door itself enforces the write right.
     await this.door(viaJob, Prisma.sql`SELECT m365_file_event_record(${JSON.stringify({
       kind, operation, status, item_id: itemIdValue, drive_id: driveId, detail, error,
-    })}::jsonb) AS r`).catch(() => undefined);
+    })}::jsonb) AS r`).catch(loggedFallback('m365-files:m365_file_event_record', undefined));
   }
 
   private drive(ctx: { kind: M365Kind; cfg: M365Config }): string {
@@ -307,7 +308,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       const detail = e instanceof ProblemException ? e.opts.detail ?? e.message : 'connection test failed';
       await this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, false, ${JSON.stringify({ error: detail })}::jsonb, ${b.reason}::text) AS r`)
-        .catch(() => undefined);
+        .catch(loggedFallback('m365-files:m365_connection_test_record', undefined));
       throw e;
     }
   }
@@ -454,7 +455,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     if (location) {
       for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
         await new Promise((r) => setTimeout(r, 1000));
-        const mon = await this.graph(ctx, 'GET', location).catch(() => null);
+        const mon = await this.graph(ctx, 'GET', location).catch(loggedFallback('m365-files:graph', null));
         if (!mon) break;
         status = typeof mon.data.status === 'string' ? mon.data.status : status;
         if (status === 'completed' && typeof mon.data.resourceId === 'string') {
@@ -627,7 +628,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         failed += 1;
         const note = e instanceof Error ? e.message.slice(0, 500) : 'failed';
         await this.door(viaJob, Prisma.sql`SELECT m365_decision_queue_mark(
-          ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(() => undefined);
+          ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(loggedFallback('m365-files:m365_decision_queue_mark', undefined));
       }
     }
     return { kind: ctx.kind, queued: items.length, done, failed };
@@ -978,7 +979,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       if (!b.keep_file) {
         await this.graph(ctx, 'DELETE', `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}`)
           .then(() => { deleted = true; })
-          .catch(() => undefined);
+          .catch(loggedFallback('m365-files:probeDelete', undefined));
       }
     }
     const ok = downloadedSha === expectedSha && downloadedBytes === bytes.length;

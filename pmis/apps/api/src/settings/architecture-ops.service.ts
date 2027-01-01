@@ -18,6 +18,7 @@ import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { gateVerdict, REQUIRED_CONTEXTS } from './ci-gates';
 import { containsPrivateKeyMaterial, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -82,16 +83,16 @@ export class ArchitectureOpsService extends TickingJobService {
 
   override onApplicationBootstrap(): void {
     super.onApplicationBootstrap();
-    void this.heartbeat().catch(() => undefined);
+    void this.heartbeat().catch(loggedFallback('architecture-ops:heartbeat', undefined));
   }
 
   protected tick(): void {
     this.tickCount += 1;
-    void this.heartbeat().catch(() => undefined);
-    void this.cachePoll().catch(() => undefined);
+    void this.heartbeat().catch(loggedFallback('architecture-ops:heartbeat', undefined));
+    void this.cachePoll().catch(loggedFallback('architecture-ops:cachePoll', undefined));
     if (this.config.jobsEnabled && this.tickCount % 2 === 0) {
-      void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(() => []);
-      void this.siemDrain().catch(() => undefined);
+      void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(loggedFallback('architecture-ops:plc_governance_dispatch', []));
+      void this.siemDrain().catch(loggedFallback('architecture-ops:plc_governance_dispatch', undefined));
     }
   }
 
@@ -197,7 +198,7 @@ export class ArchitectureOpsService extends TickingJobService {
         sent += events.length;
       } catch (e) {
         await this.door.rows(Prisma.sql`SELECT siem_cursor_advance(${cur.stream}::text, ${Number(cur.last_id)}::bigint, false, ${e instanceof Error ? e.message : String(e)}::text) AS r`)
-          .catch(() => []);
+          .catch(loggedFallback('architecture-ops:siem_cursor_advance', []));
       }
     }
     return { sent };
@@ -208,7 +209,7 @@ export class ArchitectureOpsService extends TickingJobService {
     // action class. Guarded: a database without the table sends nothing.
     const rows = await this.door.rows<{ id: number; kind: string; at: string; actor: string | null; detail: string | null }>(Prisma.sql`
       SELECT id, action AS kind, created_at::text AS at, actor_email AS actor, entity AS detail
-        FROM audit_log WHERE id > ${afterId} ORDER BY id LIMIT 200`).catch(() => []);
+        FROM audit_log WHERE id > ${afterId} ORDER BY id LIMIT 200`).catch(loggedFallback('architecture-ops:siemEvents', []));
     return rows.map((r) => ({
       id: Number(r.id), stream, kind: r.kind, severity: 'info' as const,
       at: r.at, actor: r.actor, detail: r.detail,
@@ -282,7 +283,7 @@ export class ArchitectureOpsService extends TickingJobService {
         const pseudo = pseudonymFor(createHmac('sha256', 'dsar').update(String(req.subject_user_id)).digest('hex'));
         await this.door.rows(Prisma.sql`
           UPDATE users SET email = ${pseudo}, full_name = 'Anonymised subject'
-           WHERE id = ${String(req.subject_user_id)}::uuid`).catch(() => []);
+           WHERE id = ${String(req.subject_user_id)}::uuid`).catch(loggedFallback('architecture-ops:dsrList', []));
       }
       exportSha = createHash('sha256').update(JSON.stringify(req ?? { id })).digest('hex');
     }

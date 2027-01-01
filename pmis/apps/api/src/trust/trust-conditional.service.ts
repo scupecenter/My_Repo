@@ -22,6 +22,7 @@ import { decryptSecretEnvelope, encryptSecretEnvelope, envelopeMetadata, isSecre
 import { KekProvider, normalizeKekSettings, restoreKekBlockers, type KekSettings, type VaultTransitDoor } from './kek-provider';
 import { readFileSync, statSync } from 'node:fs';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -41,9 +42,9 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     // ARC-06: automatic unlock at start in every PROCESS_ROLE (api/worker/all),
     // then LISTEN trust_seal so a setup/unlock/lock/rotation in another process
     // is applied here without a restart (host_key re-unwraps; lock drops).
-    void this.autoUnlockSealVault().catch(() => undefined);
-    void this.listenSealChanges().catch(() => undefined);
-    void this.applySealedActivationKeys().catch(() => undefined);
+    void this.autoUnlockSealVault().catch(loggedFallback('trust-conditional:autoUnlockSealVault', undefined));
+    void this.listenSealChanges().catch(loggedFallback('trust-conditional:listenSealChanges', undefined));
+    void this.applySealedActivationKeys().catch(loggedFallback('trust-conditional:applySealedActivationKeys', undefined));
     configurePurposeSigningDoor({
       sign: (purpose, message, localSign) => this.signForPurpose(purpose, message, localSign),
       verify: (purpose, message, signature, keyVersion, localVerify) =>
@@ -72,9 +73,9 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
           this.removeVaultFileKey();
           this.unlockedSealKey?.fill(0);
           this.unlockedSealKey = null;
-          void this.sealStatus().catch(() => undefined);
+          void this.sealStatus().catch(loggedFallback('trust-conditional:sealStatus', undefined));
         } else {
-          void this.autoUnlockSealVault().catch(() => undefined);
+          void this.autoUnlockSealVault().catch(loggedFallback('trust-conditional:autoUnlockSealVault', undefined));
         }
       });
       let reconnecting = false;
@@ -85,8 +86,8 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
         if (this.sealListenerStopped) return;
         const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
         this.sealReconnectTimer = setTimeout(() => {
-          void this.autoUnlockSealVault().catch(() => undefined);
-          void this.listenSealChanges(attempt + 1).catch(() => undefined);
+          void this.autoUnlockSealVault().catch(loggedFallback('trust-conditional:autoUnlockSealVault', undefined));
+          void this.listenSealChanges(attempt + 1).catch(loggedFallback('trust-conditional:listenSealChanges', undefined));
         }, delay);
         this.sealReconnectTimer.unref?.();
       };
@@ -99,7 +100,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       if (!this.sealListenerStopped) {
         const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
         this.sealReconnectTimer = setTimeout(() => {
-          void this.listenSealChanges(attempt + 1).catch(() => undefined);
+          void this.listenSealChanges(attempt + 1).catch(loggedFallback('trust-conditional:listenSealChanges', undefined));
         }, delay);
         this.sealReconnectTimer.unref?.();
       }
@@ -209,7 +210,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async setting(key: string): Promise<unknown> {
-    const rows = await this.db.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(() => []);
+    const rows = await this.db.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(loggedFallback('trust-conditional:settingRead', []));
     return rows[0]?.v;
   }
 
@@ -239,7 +240,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   // trust secrets, and a locked vault refuses both directions.
   private async secretStatus(): Promise<Record<string, boolean>> {
     const rows = await this.db.queryRows<{ j: Record<string, boolean> }[]>(
-      Prisma.sql`SELECT trust_secret_status() AS j`).catch(() => []);
+      Prisma.sql`SELECT trust_secret_status() AS j`).catch(loggedFallback('trust-conditional:trust_secret_status', []));
     return rows[0]?.j ?? { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false };
   }
   /** ARC-06 (decision 806): the unified KEK provider. The KEK is outside
@@ -276,7 +277,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     const out: Record<string, unknown> = {};
     for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys'] as const) {
       const rows = await this.db.queryRows<{ j: string | null }[]>(
-        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(loggedFallback('trust-conditional:trust_secret_read', []));
       const enc = rows[0]?.j;
       out[kind] = enc ? (envelopeMetadata(enc) ?? { kind, provider: 'seal-vault-v2', key_id: null, kek_version: null }) : null;
     }
@@ -295,7 +296,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     const results: { kind: string; action: string; kek_version: number | null }[] = [];
     for (const kind of kinds) {
       const rows = await this.db.queryRows<{ j: string | null }[]>(
-        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(loggedFallback('trust-conditional:trust_secret_read', []));
       const enc = rows[0]?.j;
       if (!enc) { results.push({ kind, action: 'absent', kek_version: null }); continue; }
       const meta = envelopeMetadata(enc);
@@ -339,7 +340,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
   private async readSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys'): Promise<string | null> {
     const rows = await this.db.queryRows<{ j: string | null }[]>(
-      Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+      Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(loggedFallback('trust-conditional:trust_secret_read', []));
     const enc = rows[0]?.j;
     if (!enc) return null;
     if (isSecretEnvelope(enc)) {
@@ -359,13 +360,13 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   /** Load sealed Excel-signing / vendor public keys from Settings into their
    * consumers. Presence only ever leaves the server. */
   async applySealedActivationKeys(): Promise<void> {
-    const excel = await this.readSecret('excel_signing').catch(() => null);
+    const excel = await this.readSecret('excel_signing').catch(loggedFallback('trust-conditional:readSecret', null));
     if (excel) {
       try { const v = JSON.parse(excel) as { current?: string; old?: string[] };
         configureExcelSigningKeys({ current: v.current, old: Array.isArray(v.old) ? v.old : [] });
       } catch { configureExcelSigningKeys(undefined); }
     } else configureExcelSigningKeys(undefined);
-    const vendor = await this.readSecret('vendor_keys').catch(() => null);
+    const vendor = await this.readSecret('vendor_keys').catch(loggedFallback('trust-conditional:readSecret', null));
     if (vendor) {
       try { const v = JSON.parse(vendor) as { vendor_pem?: string; license_pem?: string };
         configureVendorPublicKeys(v);
@@ -383,7 +384,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   private unlockedSealKey: Buffer | null = null;
   private async sealVaultRecord(): Promise<SealVaultRecord | null> {
     const rows = await this.db.queryRows<{ j: string | null }[]>(
-      Prisma.sql`SELECT trust_secret_read('seal_vault'::text) AS j`).catch(() => []);
+      Prisma.sql`SELECT trust_secret_read('seal_vault'::text) AS j`).catch(loggedFallback('trust-conditional:trust_secret_read', []));
     if (!rows[0]?.j) return null;
     try { return JSON.parse(rows[0].j) as SealVaultRecord; } catch { return null; }
   }
@@ -442,7 +443,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async sealUnlockMode(record: SealVaultRecord | null): Promise<SealUnlockMode> {
-    const v = await this.setting('trust.seal_unlock_mode').catch(() => undefined);
+    const v = await this.setting('trust.seal_unlock_mode').catch(loggedFallback('trust-conditional:setting', undefined));
     const raw = typeof v === 'string' ? v : (v as { mode?: unknown } | undefined)?.mode;
     if (raw === 'host_key' || raw === 'kms' || raw === 'passphrase') return raw;
     return record?.unlock_mode ?? 'host_key';
@@ -466,18 +467,18 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       const host = this.hostFileKey();
       sealKey = host ? unwrapSealKeyForHost(host, record) : null;
     } else if (mode === 'kms') {
-      sealKey = await this.unwrapSealKeyViaKms(record).catch(() => null);
+      sealKey = await this.unwrapSealKeyViaKms(record).catch(loggedFallback('trust-conditional:unwrapSealKeyViaKms', null));
     }
     if (!sealKey) {
       await this.emitTrust('trust_seal_vault_locked',
         { unlock_mode: mode, fingerprint: record.fingerprint },
-        `trust-seal-locked:${record.fingerprint}:${mode}`).catch(() => undefined);
+        `trust-seal-locked:${record.fingerprint}:${mode}`).catch(loggedFallback('trust-conditional:sealLockedNotify', undefined));
       return false;
     }
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
     noteSealVaultState({ configured: true, unlocked: true, unlock_mode: mode });
-    await this.applySealedActivationKeys().catch(() => undefined);
+    await this.applySealedActivationKeys().catch(loggedFallback('trust-conditional:applySealedActivationKeys', undefined));
     return true;
   }
   /** ARC-06 kms unlock: the credential is host-wrapped in the record, the
@@ -509,7 +510,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     if (!choice || choice.provider === 'local' || !choice.key_id || !choice.endpoint) return false;
     const host = this.hostFileKey();
     if (!host) return false;
-    const credential = await this.readSecret('key_provider').catch(() => null);
+    const credential = await this.readSecret('key_provider').catch(loggedFallback('trust-conditional:readSecret', null));
     if (!credential) return false;
     const transport = { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) };
     const wrapper = nativeKeyWrapper(transport as never, credential);
@@ -528,7 +529,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async notifySealChange(event: string): Promise<void> {
-    await this.db.queryRows(Prisma.sql`SELECT pg_notify('trust_seal', ${event}::text) AS j`).catch(() => undefined);
+    await this.db.queryRows(Prisma.sql`SELECT pg_notify('trust_seal', ${event}::text) AS j`).catch(loggedFallback('trust-conditional:pg_notify', undefined));
   }
   private installVaultFileKey(sealKey: Buffer): void {
     // ARC-06: vault1 joins the FILE_ENC_KEY base ring; the env active key
@@ -566,7 +567,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
     // ARC-06: the chosen unlock mode is the trust.seal_unlock_mode setting
     // (declared in 999843), so every process reads the same choice.
-    await this.writeSetting('trust.seal_unlock_mode', { mode: b.unlock_mode }, b.reason).catch(() => undefined);
+    await this.writeSetting('trust.seal_unlock_mode', { mode: b.unlock_mode }, b.reason).catch(loggedFallback('trust-conditional:trust_secret_save', undefined));
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
     noteSealVaultState({ configured: true, unlocked: true, unlock_mode: b.unlock_mode });
@@ -576,7 +577,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     let autoUnlockReady = b.unlock_mode === 'passphrase';
     if (b.unlock_mode === 'host_key') autoUnlockReady = Boolean(record.host_wrapped_key);
     if (b.unlock_mode === 'kms') {
-      autoUnlockReady = await this.wrapSealKeyViaKms(record).catch(() => false);
+      autoUnlockReady = await this.wrapSealKeyViaKms(record).catch(loggedFallback('trust-conditional:wrapSealKeyViaKms', false));
     }
     await this.applySealedActivationKeys();
     await this.emitTrust('trust_seal_vault_created', { fingerprint: record.fingerprint },
@@ -605,13 +606,13 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
         record.host_wrapped_key = wrapSealKeyForHost(host, sealKey);
         record.unlock_mode = 'host_key';
         await this.db.queryRows(Prisma.sql`
-          SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
+          SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(loggedFallback('trust-conditional:trust_secret_save', undefined));
       }
     }
     // ARC-06: a vault in kms mode without a KMS wrap (setup before the
     // provider existed) gains it on this manual unlock, like host_key above.
     if ((await this.sealUnlockMode(record)) === 'kms' && !record.kms_wrapped_key) {
-      await this.wrapSealKeyViaKms(record).catch(() => false);
+      await this.wrapSealKeyViaKms(record).catch(loggedFallback('trust-conditional:wrapSealKeyViaKms', false));
     }
     await this.applySealedActivationKeys();
     await this.notifySealChange('unlock');
@@ -624,7 +625,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     this.unlockedSealKey?.fill(0);
     this.unlockedSealKey = null;
     await this.applySealedActivationKeys();
-    await this.sealStatus().catch(() => undefined);
+    await this.sealStatus().catch(loggedFallback('trust-conditional:sealStatus', undefined));
     await this.notifySealChange('lock');
     return { configured: Boolean(await this.sealVaultRecord()), unlocked: false };
   }
@@ -870,7 +871,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       RETURNING purpose, kid, status, verify_until`);
     if (!rows[0]) throw problems.notFound('No active key with that purpose and id.');
     await this.db.queryRows(Prisma.sql`SELECT notify('passkey_revoked', 'user', ${auth.user.id}::uuid,
-      ARRAY[${auth.user.id}::uuid], 'Trust key revoked', ${`${b.purpose}/${b.kid}: ${b.reason}`}, NULL) AS n`).catch(() => []);
+      ARRAY[${auth.user.id}::uuid], 'Trust key revoked', ${`${b.purpose}/${b.kid}: ${b.reason}`}, NULL) AS n`).catch(loggedFallback('trust-conditional:revokeNotify', []));
     return rows[0];
   }
 
@@ -904,7 +905,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     // the client facts with secret_ok only.
     const rows = await this.db.queryRows<{ id: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null; secret_ok: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, scopes, quota_per_minute, revoked_at, secret_ok
-      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(() => []);
+      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(loggedFallback('trust-conditional:setting', []));
     const c = rows[0];
     const verdict = checkVerifiedSvcClient(cfg,
       c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
@@ -982,11 +983,11 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
           record.host_wrapped_key = wrapSealKeyForHost(host, this.unlockedSealKey);
           record.unlock_mode = 'host_key';
           await this.db.queryRows(Prisma.sql`
-            SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
+            SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(loggedFallback('trust-conditional:trust_secret_save', undefined));
         }
       }
       if (record && b.seal_unlock_mode === 'kms' && this.unlockedSealKey) {
-        const wrapped = await this.wrapSealKeyViaKms(record).catch(() => false);
+        const wrapped = await this.wrapSealKeyViaKms(record).catch(loggedFallback('trust-conditional:wrapSealKeyViaKms', false));
         if (!wrapped) {
           throw problems.badRequest('KMS unlock needs a seal_unlock key provider (aws_kms, azure_key_vault, gcp_kms or vault) with key_id, endpoint and the stored credential, plus the host key; the mode was not changed.');
         }
@@ -1084,7 +1085,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       await this.saveSecret('verifiable_credential', b.vc_signing_key_pem ?? null, b.clear_vc_secret === true);
     }
     if (b.excel_signing_key !== undefined || b.excel_signing_old_keys !== undefined) {
-      const prev = await this.readSecret('excel_signing').catch(() => null);
+      const prev = await this.readSecret('excel_signing').catch(loggedFallback('trust-conditional:readSecret', null));
       let old: string[];
       try { old = prev ? ((JSON.parse(prev) as { old?: string[] }).old ?? []) : []; } catch { old = []; }
       await this.saveSecret('excel_signing', JSON.stringify({
@@ -1096,7 +1097,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
           throw problems.badRequest('Vendor/licence public key must be a PEM public key.');
         }
       }
-      const prev = await this.readSecret('vendor_keys').catch(() => null);
+      const prev = await this.readSecret('vendor_keys').catch(loggedFallback('trust-conditional:readSecret', null));
       let cur: { vendor_pem?: string; license_pem?: string } = {};
       try { cur = prev ? JSON.parse(prev) as typeof cur : {}; } catch { cur = {}; }
       await this.saveSecret('vendor_keys', JSON.stringify({

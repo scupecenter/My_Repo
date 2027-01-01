@@ -33,6 +33,7 @@ import {
   mobileSyncOutboxEvent,
   mobileSyncRecordId,
 } from './mobile-outbox';
+import { loggedFallback } from '../common/logged-fallback';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -1368,7 +1369,7 @@ export class ConnectMobileService {
         });
       if (!res.ok) throw new Error(`dispatch refused (${res.status})`);
     } catch (e) {
-      await this.call(Prisma.sql`SELECT mobile_build_token_revoke(${hash}::text) AS r`).catch(() => undefined);
+      await this.call(Prisma.sql`SELECT mobile_build_token_revoke(${hash}::text) AS r`).catch(loggedFallback('connect-mobile:mobile_build_token_revoke', undefined));
       throw new ProblemException(502, 'internal_error', {
         detail: `The build could not be started: ${e instanceof Error ? e.message : 'the build service did not answer'}. Check the repository, workflow, ref and token, then test the build connection.`,
       });

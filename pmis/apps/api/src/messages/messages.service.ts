@@ -26,6 +26,7 @@ import { MailService } from '../mail/mail.service';
 import { PasswordService } from '../auth/password.service';
 import { passwordPolicyErrors } from '../auth/password.policy';
 import type { UserRef } from '../me/users.repo';
+import { loggedFallback } from '../common/logged-fallback';
 
 /** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -476,7 +477,7 @@ export class MessagesService extends FeatureSettingsService {
       : [];
     // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
     // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
-    const cth = await this.channelThreadsFeatures().catch(() => null);
+    const cth = await this.channelThreadsFeatures().catch(loggedFallback('messages:channelThreadsFeatures', null));
     const cthOpen = cth?.enabled === true;
     const showMarks = cthOpen && cth?.show_reply_marks_in_flow === true && head.kind === 'channel' && !head.parent_channel_id;
     const panelCap = typeof cth?.max_thread_panel_messages === 'number' ? (cth.max_thread_panel_messages as number) : 200;
@@ -1063,7 +1064,7 @@ export class MessagesService extends FeatureSettingsService {
     if (!body) return;
     const urls = extractUrls(body);
     if (!urls.length) return;
-    void this.runLinkPreviewFetches(urls, auth.user.id).catch(() => undefined);
+    void this.runLinkPreviewFetches(urls, auth.user.id).catch(loggedFallback('messages:runLinkPreviewFetches', undefined));
   }
 
   private async runLinkPreviewFetches(urls: string[], userId: string): Promise<void> {

@@ -16,6 +16,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';
 import { StorageService, newObjectKey } from './storage.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 const body = z
   .object({
@@ -250,7 +251,7 @@ export class ZipService implements OnApplicationBootstrap {
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(userId, admin, async () => {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`);
-      }).catch(() => undefined);
+      }).catch(loggedFallback('zip:doc_job_update', undefined));
       await this.syslog.write('error', 'zip export failed', { job_id: jobId, error: msg });
     } finally {
       if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);

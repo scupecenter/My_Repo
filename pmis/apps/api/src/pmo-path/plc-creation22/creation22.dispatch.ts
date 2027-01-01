@@ -7,6 +7,7 @@ import {
   assessInitiationCard, assessInitiationRoleAction, assessSteeringCommittee,
   assessSteeringDecision, buildInitiationContext, buildInitiationGeneratedViews,
 } from './project-initiation';
+import { loggedFallback } from '../../common/logged-fallback';
 
 /**
  * PLC-041..PLC-062 typed operations: one operation per item with real
@@ -238,7 +239,7 @@ async function save(store: Plc22Store, ctx: Plc22Ctx, item: string, kind: string
     links: [{ type: 'plc-creation', id: kind }],
     ...(idempotencyKey ? { idempotencyKey } : {}) });
   await store.notify(rec.id, ctx.scope.user_id, `${item} ${kind}`,
-    title, '/pmo/plc-creation').catch(() => undefined);
+    title, '/pmo/plc-creation').catch(loggedFallback('creation22:notify', undefined));
   return rec;
 }
 
@@ -263,7 +264,7 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
       let existing = s(body, 'existingDraftId');
       if (!existing && (requestId || key)) {
         const prior = await store.listRecords(item, 'draft-open', null)
-          .catch(() => []);
+          .catch(loggedFallback('creation22:listRecords', []));
         const found = (prior as Array<Record<string, unknown>>).find((r) => {
           const payload = (r.payload ?? {}) as Record<string, unknown>;
           return (requestId && payload.requestId === requestId)

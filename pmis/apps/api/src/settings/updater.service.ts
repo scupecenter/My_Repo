@@ -10,6 +10,7 @@ import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { assertNotRollback, hostClaimSettings, reportTokenMatches, verifyManifest, verifyPackage, type UpdateManifest } from './updater-core';
 import { trustAnchors } from '../common/trust-anchors';
+import { loggedFallback } from '../common/logged-fallback';
 
 const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
@@ -70,7 +71,7 @@ export class UpdaterService {
 
   async state(): Promise<Json> {
     await this.requireAdmin();
-    await this.door.rows(Prisma.sql`SELECT updater_events_consume(100)`).catch(() => []);
+    await this.door.rows(Prisma.sql`SELECT updater_events_consume(100)`).catch(loggedFallback('updater:updater_events_consume', []));
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT updater_state() AS r`);
     return rows[0]!.r;
   }

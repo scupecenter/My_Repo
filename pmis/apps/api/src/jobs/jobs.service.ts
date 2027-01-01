@@ -14,6 +14,7 @@ import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -157,7 +158,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.db.client.$queryRaw`
         SELECT automation_emit_event('scheduler', 'loop_failed',
           ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
-          ${`scheduler:${code}:${bucket}`})`.catch(() => undefined);
+          ${`scheduler:${code}:${bucket}`})`.catch(loggedFallback('jobs:automation_emit_event', undefined));
     });
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
@@ -169,7 +170,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // tick (FT-42, every 5 minutes; its stored interval still gates a pass).
     this.jiraSyncTimer = setInterval(() => {
       this.minuteTicks += 1;
-      void this.automationEventBusTick().catch(() => undefined);
+      void this.automationEventBusTick().catch(loggedFallback('jobs:automationEventBusTick', undefined));
       if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
     }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();

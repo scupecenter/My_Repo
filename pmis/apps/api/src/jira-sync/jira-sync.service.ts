@@ -10,6 +10,7 @@ import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "
 import { jiraRunSchema } from "./jira-sync.schema";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { loggedFallback } from '../common/logged-fallback';
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -109,7 +110,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async fetchIssues(): Promise<JiraIssue[] | null> {
     const j = await this.ext.jiraOwnerConnection().catch((e: unknown) => { this.log.error(`jira owner connection read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
     if (!j?.baseUrl || !j.token || !j.projectKey) return null;
-    const cfg = await this.jiraConfig().catch(() => null);
+    const cfg = await this.jiraConfig().catch(loggedFallback('jira-sync:jiraConfig', null));
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {

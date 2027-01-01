@@ -11,6 +11,7 @@ import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOu
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
 import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems } from "../integrations/erp-native-client";
+import { loggedFallback } from '../common/logged-fallback';
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -143,7 +144,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
    */
   async testConnection() {
     await this.access.requireAdmin("admin.settings", "view");
-    const cfg = await this.ext.erpConnection().catch(() => null);
+    const cfg = await this.ext.erpConnection().catch(loggedFallback('erp-sync:erpConnection', null));
     // Native adapters prove the credential through the provider protocol itself
     // (SAP OData $metadata, Oracle Fusion items page): a wrong secret answers
     // 401/403 and the test fails, even before any item read.
@@ -157,7 +158,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       : null;
     const fetched = probe && !probe.ok ? null : await this.fetchRaw(false);
     const items = fetched?.items ?? null;
-    const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
+    const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(loggedFallback('erp-sync:erp_items_json', null)) : null;
     const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
     return {
       ok: items !== null && !fetched?.companyMismatch && (probe?.ok ?? true),
@@ -204,7 +205,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The interval tick: run only while the `erp` integration is on and the interval has passed. */
   private async tick(): Promise<void> {
-    const cfg = await this.ext.erpConnection(true).catch(() => null);
+    const cfg = await this.ext.erpConnection(true).catch(loggedFallback('erp-sync:erpConnection', null));
     if (!cfg?.enabled) return;
     if (Date.now() - this.lastRunAt < cfg.syncIntervalMinutes * 60_000) return;
     await this.sync(true);
@@ -216,7 +217,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     return r && !r.companyMismatch ? r.items : null;
   }
   async fetchRaw(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<{ items: ErpItem[]; companyMismatch: boolean } | null> {
-    const cfg = known ?? (await this.ext.erpConnection(job).catch(() => null));
+    const cfg = known ?? (await this.ext.erpConnection(job).catch(loggedFallback('erp-sync:erpConnection', null)));
     if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return null;
@@ -226,7 +227,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (cfg.native.syncMode === "delta") {
         const info = await (job
           ? this.door.jobDoorJ<Record<string, unknown>>("erp_sync", Prisma.sql`SELECT erp_sync_info_json() AS j`)
-          : this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT erp_sync_info_json() AS j`)).catch(() => null);
+          : this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT erp_sync_info_json() AS j`)).catch(loggedFallback('erp-sync:erp_sync_info_json', null));
         since = typeof info?.last_success_at === "string" ? info.last_success_at : null;
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
@@ -336,7 +337,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async drain(job: boolean): Promise<ErpRunResult> {
-    const cfg = await this.ext.erpConnection(job).catch(() => null);
+    const cfg = await this.ext.erpConnection(job).catch(loggedFallback('erp-sync:erpConnection', null));
     const out: ErpRunResult = {
       provider: cfg?.provider ?? "generic",
       protocol: cfg?.native.protocol ?? "generic_rest",
