@@ -62,7 +62,7 @@ CREATE OR REPLACE FUNCTION notification_deliveries_on_outbound() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NEW.status IS DISTINCT FROM OLD.status OR NEW.attempts IS DISTINCT FROM OLD.attempts THEN
-    BEGIN PERFORM public.notif_delivery_webhook_sync(NEW.notification_id); EXCEPTION WHEN others THEN NULL; END;
+    BEGIN PERFORM public.notif_delivery_webhook_sync(NEW.notification_id); EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM; END;
   END IF;
   RETURN NULL;
 END $$;
@@ -104,7 +104,7 @@ BEGIN
       UPDATE public.notification_deliveries SET status = public.notif_delivery_mail_status(NEW.status), attempts = NEW.attempts, next_attempt_at = NEW.next_attempt_at,
              last_error = left(NEW.last_error, 500), updated_at = clock_timestamp()
        WHERE channel = 'mail' AND ref_id = NEW.id;
-    EXCEPTION WHEN others THEN NULL;
+    EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
     END;
   END IF;
   RETURN NULL;

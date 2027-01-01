@@ -111,7 +111,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('web_push'));
           await tx.$executeRaw(Prisma.sql`SELECT notification_delivery_push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
-        }).catch(() => undefined);
+        }).catch((err) => { console.warn('push.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         // 9470: push_mark checks the signed web_push job context
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('web_push'));
