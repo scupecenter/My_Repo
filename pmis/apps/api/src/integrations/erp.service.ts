@@ -61,7 +61,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err: unknown) => { console.warn('[p1] erp.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private key(): Buffer {
