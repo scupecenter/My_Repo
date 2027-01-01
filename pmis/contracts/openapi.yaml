@@ -4058,7 +4058,7 @@ paths:
       operationId: getExternalIntegrations
       summary: The external integrations, their config and on/off
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. CON-05: the response also carries `provider_urls` (server-built provider redirect/webhook URLs from system.public_url under /api/v1, copy only).
       responses:
         '200':
           description: The integrations.
@@ -76728,21 +76728,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
-  /settings/integrations/external/provider-urls:
-    get:
-      tags: [settings]
-      operationId: getProviderUrls
-      summary: Server-provided provider redirect and webhook URLs (CON-05)
-      description: |
-        System Admin. URLs are built by the server from system.public_url (Settings, environment fallback) under /api/v1 for Teams, Jira, Slack, Zoom, Google Meet, M365 and e-sign; the screen only displays and copies them. OAuth callbacks accept code+state only and redirect back to the integrations card. `Cache-Control: no-store`.
-      responses:
-        '200':
-          description: The provider URLs.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:

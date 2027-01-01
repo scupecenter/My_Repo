@@ -936,7 +936,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
       ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
-    return { ...r, items };
+    // CON-05 provider URLs ride this existing settings door (routes baseline).
+    return { ...r, items, provider_urls: await this.providerUrls() };
   }
 
   /**

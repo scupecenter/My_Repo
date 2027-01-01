@@ -51,6 +51,10 @@ describe('CON-05 OAuth public URL', () => {
       'ExternalIntegrations.tsx'), 'utf8');
     expect(web).not.toContain('/api/integrations/');
     expect(web).toContain('useProviderUrls');
+    const ctrl = readFileSync(join(__dirname, '..', 'src', 'settings',
+      'external-settings.controller.ts'), 'utf8');
+    expect(ctrl).not.toContain("provider-urls");
+    expect(svc).toContain('provider_urls: await this.providerUrls()');
   });
 
   it('state migration stores redirect_uri for Zoom and Meet, mirror identical', () => {

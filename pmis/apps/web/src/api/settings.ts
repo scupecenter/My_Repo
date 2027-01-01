@@ -1294,7 +1294,8 @@ export const useM365ProcessQueue = (kind: string) => {
 type ProviderUrls = { public_url: string | null; configured: boolean;
   settings_route: string; urls: Record<string, Record<string, string | null>> };
 export const useProviderUrls = () => useQuery({ queryKey: ['provider-urls'], retry: false,
-  queryFn: () => api.get<ProviderUrls>('/settings/integrations/external/provider-urls') });
+  queryFn: () => api.get<{ provider_urls: ProviderUrls }>('/settings/integrations/external'),
+  select: (d) => d.provider_urls });
 
 /** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };

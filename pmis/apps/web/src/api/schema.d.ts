@@ -2993,7 +2993,7 @@ export interface paths {
         };
         /**
          * The external integrations, their config and on/off
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. CON-05: the response also carries `provider_urls` (server-built provider redirect/webhook URLs from system.public_url under /api/v1, copy only).
          */
         get: operations["getExternalIntegrations"];
         put?: never;
@@ -58048,26 +58048,6 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/external/provider-urls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Server-provided provider redirect and webhook URLs (CON-05)
-         * @description System Admin. URLs are built by the server from system.public_url (Settings, environment fallback) under /api/v1 for Teams, Jira, Slack, Zoom, Google Meet, M365 and e-sign; the screen only displays and copies them. OAuth callbacks accept code+state only and redirect back to the integrations card. `Cache-Control: no-store`.
-         */
-        get: operations["getProviderUrls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -189625,30 +189605,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getProviderUrls: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The provider URLs. */
             200: {
                 headers: {
                     [name: string]: unknown;
