@@ -60,7 +60,7 @@ describe('FEAT-10/DOM-30 under sham_app', () => {
       const row = (await db.query(
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'property.leases'`)).rows[0];
       expect(row.default_value.rent_payments_included).toBe(true);
-      expect(row.screen).toBe('/settings/property/leases');
+      expect(row.screen).toBe('/admin/settings/property/leases');
       expect(row.owner_door).toBe('admin_save_setting');
       await db.query('RESET ROLE');
       await db.query('UPDATE site_leases SET created_by = NULL WHERE id = $1', [lease.id]);

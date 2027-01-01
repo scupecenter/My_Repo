@@ -189697,8 +189697,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Leases */
+            /** @description Leases, sharing agreements, tasks and KPI. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -189776,6 +189783,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     saveSharingAgreement: {
@@ -189789,6 +189803,13 @@ export interface operations {
         responses: {
             /** @description Saved agreement. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

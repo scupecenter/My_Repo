@@ -78,7 +78,7 @@
       operationId: listSiteLeases
       summary: FEAT-10/DOM-30 leases with schedules, sharing, renewal tasks and rent KPI
       responses:
-        '200': { description: Leases, sharing agreements, tasks and KPI. }
+        '200': { description: 'Leases, sharing agreements, tasks and KPI.' }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
     post:
       operationId: saveSiteLease

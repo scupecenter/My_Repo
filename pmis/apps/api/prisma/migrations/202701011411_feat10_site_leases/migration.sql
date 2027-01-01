@@ -253,10 +253,10 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at,
    scopes, validation, editor, audit_policy, consumers) VALUES
-  ('property.leases','property','object','{"enabled": true, "rent_payments_included": true, "lead_days": 180, "notice_lead_days": 30, "escalation_types": ["fixed_pct", "cpi", "none"], "payment_frequencies": ["monthly", "quarterly", "semiannual", "annual"], "invoice_tolerance_pct": 1, "auto_draft_invoices": true, "auto_renewal_task": true, "expiry_radar_enabled": true, "default_currency": "LYD", "sharing_enabled": true, "require_bank_details": true, "grace_days": 0}'::jsonb,'admin_save_setting','/settings/property/leases',
+  ('property.leases','property','object','{"enabled": true, "rent_payments_included": true, "lead_days": 180, "notice_lead_days": 30, "escalation_types": ["fixed_pct", "cpi", "none"], "payment_frequencies": ["monthly", "quarterly", "semiannual", "annual"], "invoice_tolerance_pct": 1, "auto_draft_invoices": true, "auto_renewal_task": true, "expiry_radar_enabled": true, "default_currency": "LYD", "sharing_enabled": true, "require_bank_details": true, "grace_days": 0}'::jsonb,'admin_save_setting','/admin/settings/property/leases',
    'Site leases and tower sharing: rent payments included (PR 975 decision cancelled), renewal lead days, escalation types, invoice tolerance, expiry radar and sharing switch.','202701010103 FEAT-10/DOM-30',now(),ARRAY['global'],
    '{"required_keys":["enabled", "rent_payments_included", "lead_days", "escalation_types", "payment_frequencies", "invoice_tolerance_pct"]}'::jsonb,
-   '{"control":"json","section":"/settings/property/leases","label_en":"Site leases","label_ar":"إيجارات المواقع","order":40}'::jsonb,
+   '{"control":"json","section":"/admin/settings/property/leases","label_en":"Site leases","label_ar":"إيجارات المواقع","order":40}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/finance-hub","en":"Finance hub","ar":"مركز المالية"},{"surface":"api","route":"/finance-hub","en":"Finance hub","ar":"مركز المالية"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
@@ -651,7 +651,7 @@ DO $$ BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_leases' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.site_leases AS RESTRICTIVE FOR ALL
+    CREATE POLICY project_isolation ON public.site_leases AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_definer
       USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
       WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
   END IF;
@@ -660,7 +660,7 @@ DO $$ BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_sharing_agreements' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.site_sharing_agreements AS RESTRICTIVE FOR ALL
+    CREATE POLICY project_isolation ON public.site_sharing_agreements AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_definer
       USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
       WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
   END IF;
