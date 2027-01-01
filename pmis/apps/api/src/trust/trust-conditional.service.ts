@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Client as PgClient } from 'pg';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
@@ -30,7 +30,6 @@ import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret,
  */
 @Injectable()
 export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
-  private readonly log = new Logger('TrustConditional');
   private readonly svcQuota = new QuotaWindow();
   constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
@@ -230,10 +229,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
    */
   private async publicSetting(key: string): Promise<unknown> {
     return this.db.jobDoorJ<unknown>('ext_verify',
-      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = ${key}) AS j`).catch((e) => {
-        this.log.warn(`public setting read failed for ${key}: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
-        return undefined;
-      });
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = ${key}) AS j`).catch(() => undefined);
   }
 
   async status() {

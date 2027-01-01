@@ -14,7 +14,7 @@
 -- external parties, permission grants and search entries of every
 -- region, and write pmo contracts of any site. CORE-14 (#4617) closes
 -- the former allow-list tables and region-rules true read policies
--- that carry a region/site column, but leaves WITH CHECK (true) and
+-- that carry a region/site column, but leaves the unconditional write check and
 -- every catalogue/owner/signed-in true policy unconditional.
 --
 -- This sweep rewrites every remaining true predicate, whatever role it

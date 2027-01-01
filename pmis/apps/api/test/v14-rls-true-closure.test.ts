@@ -68,14 +68,20 @@ describe('V14-14A unconditional policy closure', () => {
       `INSERT INTO roles (code, name_en) VALUES ($1, 'V14 region role') RETURNING id`,
       [`V14_${Date.now().toString(36).toUpperCase()}`],
     )).rows[0].id;
-    const assignment = (await db.query(
-      `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules)
-       VALUES ($1, $2, 'view', false, true) RETURNING id`,
-      [ordinary.id, role],
-    )).rows[0].id;
-    await db.query(
-      'INSERT INTO user_role_assignment_regions (assignment_id, region_id) VALUES ($1, 1)',
-      [assignment]);
+    // assignment_scope_check is deferred: the assignment and its region
+    // row must land in one transaction (logs-core pattern).
+    await db.query('BEGIN');
+    try {
+      const assignment = (await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules)
+         VALUES ($1, $2, 'view', false, true) RETURNING id`,
+        [ordinary.id, role],
+      )).rows[0].id;
+      await db.query(
+        'INSERT INTO user_role_assignment_regions (assignment_id, region_id) VALUES ($1, 1)',
+        [assignment]);
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
     const tag = Date.now().toString(36).toUpperCase();
     const sites: Record<number, string> = {};
     for (const region of [1, 2]) {
