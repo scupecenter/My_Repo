@@ -271,6 +271,15 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const warnable = key === 'procurement' || key === 'dismantle';
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
+  // contract 0.15.1106: while a NEW record is typed, the main text field is searched in the register and similar records are listed (a warning, never a block)
+  const simF = uif.similar_warning;
+  const simField = !record ? def.fields.find((x) => x.type === 'text' && x.in_list && !x.read_only) : undefined;
+  const simText = simField ? String(data[simField.code] ?? '').trim() : '';
+  const [simQ, setSimQ] = useState('');
+  useEffect(() => { const h = setTimeout(() => setSimQ(simText), 500); return () => clearTimeout(h); }, [simText]);
+  const simOn = simF.enabled && !!simField && simQ.length >= simF.min_chars && simQ === simText;
+  const simList = useRegisterRecords(key, { q: simQ, region_id: '', state: '', record_type: '' }, simOn);
+  const similar = simOn ? (simList.data?.pages.flatMap((pg) => pg.items) ?? []).filter((r) => r.state !== 'voided' && !r.id.startsWith('tmp-')).slice(0, 5) : [];
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
@@ -496,6 +505,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {fieldHint(uif.field_hints, key, f.code, lang) && <p id={`reg-field-${f.code}-hint`} data-testid={`reg-hint-${f.code}`} className="text-xs text-mute">{fieldHint(uif.field_hints, key, f.code, lang)}</p>}
+                      {simField?.code === f.code && similar.length > 0 && (
+                        <div role="status" className="rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid="reg-similar">
+                          <p className="font-semibold">{t('registers.similar_title', { count: similar.length })}</p>
+                          <ul className="list-disc ps-4">{similar.map((r) => <li key={r.id}><a className="underline" target="_blank" rel="noreferrer" href={`/registers/${key}?record=${r.id}`} data-testid={`reg-similar-${r.id}`}>{[r.site_code, String(r.data[simField.code] ?? '')].filter(Boolean).join(' · ')}</a></li>)}</ul>
+                        </div>
+                      )}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
                   );
