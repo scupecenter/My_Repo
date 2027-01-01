@@ -72,7 +72,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 2680
+# arc20-order: 2681
   /finance-hub/leases:
     get:
       operationId: listSiteLeases
@@ -85,7 +85,7 @@
       responses:
         '200': { description: Saved draft lease. }
         '422': { description: Frequency/escalation not enabled or bank details missing. }
-# arc20-order: 2681
+# arc20-order: 2682
   /finance-hub/leases/{id}/approve:
     post:
       operationId: approveSiteLease
@@ -94,7 +94,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Active lease with schedule lines. }
-# arc20-order: 2682
+# arc20-order: 2683
   /finance-hub/leases/{id}/renew:
     post:
       operationId: renewSiteLease
@@ -103,7 +103,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Renewed lease. }
-# arc20-order: 2683
+# arc20-order: 2684
   /finance-hub/leases/{id}/terminate:
     post:
       operationId: terminateSiteLease
@@ -112,7 +112,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Terminated lease. }
-# arc20-order: 2684
+# arc20-order: 2685
   /finance-hub/leases/lines/{lineId}/pay:
     post:
       operationId: payLeaseLine
@@ -121,7 +121,7 @@
         - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Paid line. }
-# arc20-order: 2685
+# arc20-order: 2686
   /finance-hub/sharing/agreements:
     post:
       operationId: saveSharingAgreement
