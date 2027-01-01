@@ -26,7 +26,7 @@ export function ConnectorStatusMobilePanel() {
   const [thisDeviceId, setThisDeviceId] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void deviceId().then((id) => { if (live) setThisDeviceId(id); }).catch(() => undefined);
+    void deviceId().then((id) => { if (live) setThisDeviceId(id); }).catch((err: unknown) => { console.warn('[p1] ConnectorStatusMobilePanel.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     return () => { live = false; };
   }, []);
   const customEnabled = (channels.data?.channels ?? [])
