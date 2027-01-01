@@ -142,13 +142,13 @@ jobs:
             -e POSTGRES_DB=postgres \
             -p 5432:5432 \
             pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
-          docker run -d --name migrate-both-postgres-upgrade \
+          docker run -d --name migrate-both-upgrade-postgres \
             -e POSTGRES_USER=postgres \
             -e POSTGRES_PASSWORD="$PGPASSWORD" \
             -e POSTGRES_DB=postgres \
             -p 5433:5432 \
             pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
-          for c in migrate-both-postgres migrate-both-postgres-upgrade; do
+          for c in migrate-both-postgres migrate-both-upgrade-postgres; do
             for i in $(seq 1 60); do
               docker exec "$c" pg_isready -U postgres && break
               sleep 2
@@ -158,6 +158,6 @@ jobs:
       - name: Migrate both ways and compare schema + catalogue md5
         env:
           PREVIOUS_MIGRATIONS_DIR: /tmp/previous-migrations
-          PGPORT_FRESH: '5432'
-          PGPORT_UPGRADE: '5433'
+          UPGRADE_PGHOST: 127.0.0.1
+          UPGRADE_PGPORT: '5433'
         run: bash pmis/tools/checks/migrate-both-ways.sh

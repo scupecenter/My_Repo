@@ -16,7 +16,7 @@
 # Required: PGHOST/PGPORT/PGUSER/PGPASSWORD for a throwaway PostgreSQL 16
 # with pgvector available, and PREVIOUS_MIGRATIONS_DIR (the previous
 # release's prisma/migrations folder). Optional: MIGRATIONS_DIR,
-# GRANTS_SQL, FRESH_DB, UPGRADE_DB, PGPORT_FRESH, PGPORT_UPGRADE.
+# GRANTS_SQL, FRESH_DB, UPGRADE_DB, FRESH_PGPORT, UPGRADE_PGPORT.
 #
 # The two paths must start from the same cluster state, as on two real
 # servers: roles are cluster-global, and the legacy migrations create the
@@ -24,7 +24,7 @@
 # paths in one cluster lets the fresh path's renamed roles leak into the
 # upgrade path, whose migrations then take the already-renamed branch and
 # seed two fewer template versions/audit rows than a real upgrade (whose
-# cluster only ever held the previous release). PGPORT_FRESH/PGPORT_UPGRADE
+# cluster only ever held the previous release). FRESH_PGPORT/UPGRADE_PGPORT
 # point each path at its own throwaway cluster; both default to PGPORT.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,9 +33,9 @@ MIGRATIONS_DIR=${MIGRATIONS_DIR:-$ROOT/pmis/apps/api/prisma/migrations}
 GRANTS_SQL=${GRANTS_SQL:-$ROOT/pmis/db/sql/app_grants.sql}
 FRESH_DB=${FRESH_DB:-mig_both_fresh}
 UPGRADE_DB=${UPGRADE_DB:-mig_both_upgrade}
-PGPORT_FRESH=${PGPORT_FRESH:-${PGPORT:-5432}}
-PGPORT_UPGRADE=${PGPORT_UPGRADE:-$PGPORT_FRESH}
-for port in "$PGPORT_FRESH" "$PGPORT_UPGRADE"; do
+FRESH_PGPORT=${FRESH_PGPORT:-${PGPORT:-5432}}
+UPGRADE_PGPORT=${UPGRADE_PGPORT:-$FRESH_PGPORT}
+for port in "$FRESH_PGPORT" "$UPGRADE_PGPORT"; do
   [[ $port =~ ^[0-9]+$ ]] || { echo "unsafe port: $port" >&2; exit 2; }
 done
 [[ -n ${PREVIOUS_MIGRATIONS_DIR:-} && -d $PREVIOUS_MIGRATIONS_DIR ]] || {
@@ -50,7 +50,7 @@ psql_admin() { local port=$1; shift; psql -v ON_ERROR_STOP=1 -qAt -p "$port" -d 
 # CORE-01/CORE-03: one migration engine only. Both paths run the real
 # installer library (two-phase order, ARC-04 sweep, checksum verification),
 # never a copied loop that can drift from production installs.
-CURRENT_PGPORT=$PGPORT_FRESH
+CURRENT_PGPORT=$FRESH_PGPORT
 psql_su() { psql -v ON_ERROR_STOP=1 -qAt -p "$CURRENT_PGPORT" "$@"; }
 LEGACY_LAST=0009_identity_writes
 . "$ROOT/pmis/tools/install/lib-migrate.sh"
@@ -68,7 +68,7 @@ apply_grants() { # db port
 
 # Roles the migrations grant to (same prelude as the CI fresh gate), created
 # on each path's own cluster.
-for port in "$PGPORT_FRESH" "$PGPORT_UPGRADE"; do
+for port in "$FRESH_PGPORT" "$UPGRADE_PGPORT"; do
   psql_admin "$port" <<'SQL'
 SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', 'migrate-both-ways-ci')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
@@ -76,12 +76,12 @@ SELECT 'CREATE ROLE pmis_app NOLOGIN'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
 SQL
 done
-psql_admin "$PGPORT_FRESH" -c "DROP DATABASE IF EXISTS $FRESH_DB WITH (FORCE)" -c "CREATE DATABASE $FRESH_DB"
-psql_admin "$PGPORT_UPGRADE" -c "DROP DATABASE IF EXISTS $UPGRADE_DB WITH (FORCE)" -c "CREATE DATABASE $UPGRADE_DB"
+psql_admin "$FRESH_PGPORT" -c "DROP DATABASE IF EXISTS $FRESH_DB WITH (FORCE)" -c "CREATE DATABASE $FRESH_DB"
+psql_admin "$UPGRADE_PGPORT" -c "DROP DATABASE IF EXISTS $UPGRADE_DB WITH (FORCE)" -c "CREATE DATABASE $UPGRADE_DB"
 
-echo "fresh: all current migrations on $FRESH_DB (port $PGPORT_FRESH)"
-apply_via_lib "$FRESH_DB" "$CURRENT_MIGRATIONS_DIR" "$PGPORT_FRESH"
-apply_grants "$FRESH_DB" "$PGPORT_FRESH"
+echo "fresh: all current migrations on $FRESH_DB (port $FRESH_PGPORT)"
+apply_via_lib "$FRESH_DB" "$CURRENT_MIGRATIONS_DIR" "$FRESH_PGPORT"
+apply_grants "$FRESH_DB" "$FRESH_PGPORT"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 ls "$PREVIOUS_MIGRATIONS_DIR" | grep -E '^[0-9]' | LC_ALL=C sort > "$TMP/previous.txt" || true
@@ -107,20 +107,20 @@ while IFS= read -r name; do
     echo "previous overlay: allowlisted correction $name"
   fi
 done < "$TMP/previous.txt"
-apply_via_lib "$UPGRADE_DB" "$TMP/previous-overlay" "$PGPORT_UPGRADE"
+apply_via_lib "$UPGRADE_DB" "$TMP/previous-overlay" "$UPGRADE_PGPORT"
 # Second run is the real customer upgrade: tracking skips applied names and
 # checksum verification stops on any edited applied file outside the exact
 # allowlist in migration-checksums.sh.
-apply_via_lib "$UPGRADE_DB" "$CURRENT_MIGRATIONS_DIR" "$PGPORT_UPGRADE"
-apply_grants "$UPGRADE_DB" "$PGPORT_UPGRADE"
+apply_via_lib "$UPGRADE_DB" "$CURRENT_MIGRATIONS_DIR" "$UPGRADE_PGPORT"
+apply_grants "$UPGRADE_DB" "$UPGRADE_PGPORT"
 
 normalise() { # db port -> normalised schema-only dump on stdout
   pg_dump --schema-only --no-owner --no-privileges -p "$2" -d "$1" \
     | grep -vE '^--|^\\(un)?restrict|^SET |^SELECT pg_catalog\.set_config|^$' \
     | LC_ALL=C sort
 }
-normalise "$FRESH_DB" "$PGPORT_FRESH" > "$TMP/fresh.schema"
-normalise "$UPGRADE_DB" "$PGPORT_UPGRADE" > "$TMP/upgrade.schema"
+normalise "$FRESH_DB" "$FRESH_PGPORT" > "$TMP/fresh.schema"
+normalise "$UPGRADE_DB" "$UPGRADE_PGPORT" > "$TMP/upgrade.schema"
 catalogue_md5() { # db port
   psql -v ON_ERROR_STOP=1 -qAt -p "$2" -d "$1" <<'SQL' | md5sum | cut -d' ' -f1
 SELECT format('SELECT %L, count(*) FROM public.%I;', tablename, tablename)
@@ -130,11 +130,11 @@ SQL
 prosrc_md5() { # db port
   psql -v ON_ERROR_STOP=1 -qAt -p "$2" -d "$1" -c "SELECT md5(string_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')=' || md5(p.prosrc), E'\n' ORDER BY p.proname, pg_get_function_identity_arguments(p.oid))) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'"
 }
-fresh_prosrc=$(prosrc_md5 "$FRESH_DB" "$PGPORT_FRESH")
-upgrade_prosrc=$(prosrc_md5 "$UPGRADE_DB" "$PGPORT_UPGRADE")
+fresh_prosrc=$(prosrc_md5 "$FRESH_DB" "$FRESH_PGPORT")
+upgrade_prosrc=$(prosrc_md5 "$UPGRADE_DB" "$UPGRADE_PGPORT")
 echo "prosrc md5: fresh=$fresh_prosrc upgrade=$upgrade_prosrc"
-fresh_md5=$(catalogue_md5 "$FRESH_DB" "$PGPORT_FRESH")
-upgrade_md5=$(catalogue_md5 "$UPGRADE_DB" "$PGPORT_UPGRADE")
+fresh_md5=$(catalogue_md5 "$FRESH_DB" "$FRESH_PGPORT")
+upgrade_md5=$(catalogue_md5 "$UPGRADE_DB" "$UPGRADE_PGPORT")
 echo "catalogue md5: fresh=$fresh_md5 upgrade=$upgrade_md5"
 fail=0
 if ! diff -u "$TMP/fresh.schema" "$TMP/upgrade.schema" > "$TMP/schema.diff"; then
@@ -150,10 +150,10 @@ SELECT format('SELECT %L, count(*) FROM public.%I;', tablename, tablename)
 FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
 SQL
   }
-  catalogue_counts "$FRESH_DB" "$PGPORT_FRESH" > "$TMP/fresh.counts"
-  catalogue_counts "$UPGRADE_DB" "$PGPORT_UPGRADE" > "$TMP/upgrade.counts"
+  catalogue_counts "$FRESH_DB" "$FRESH_PGPORT" > "$TMP/fresh.counts"
+  catalogue_counts "$UPGRADE_DB" "$UPGRADE_PGPORT" > "$TMP/upgrade.counts"
   diff -u "$TMP/fresh.counts" "$TMP/upgrade.counts" >&2 || true
-  for pair in "$FRESH_DB $PGPORT_FRESH" "$UPGRADE_DB $PGPORT_UPGRADE"; do
+  for pair in "$FRESH_DB $FRESH_PGPORT" "$UPGRADE_DB $UPGRADE_PGPORT"; do
     read -r db port <<< "$pair"
     echo "--- $db audit_log tail / template_versions tail" >&2
     psql -qAt -p "$port" -d "$db" -c "SELECT action, entity_type, count(*) FROM public.audit_log GROUP BY 1,2 ORDER BY 1,2" > "$TMP/$db.audit" || true
