@@ -8,7 +8,7 @@
 -- system_user_id() and every SECURITY DEFINER function) is NOT carried
 -- here: #4659 is its sole carrier (migration
 -- 202701011401_p0_public_execute_closure, whose sweep revokes PUBLIC and
--- grants every named sham_*/pmis_* system role, sham_identity_owner and
+-- grants every named sham_* system role, sham_identity_owner and
 -- sham_migrator included, empties public-execute-allowlist.txt and
 -- re-runs from app_grants.sql). This carrier is item 2 only, so the two
 -- never duplicate a grant change; merge order must land #4659 first or
@@ -87,7 +87,7 @@ DO $$
 DECLARE
   r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['sham_definer', 'pmis_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('ALTER FUNCTION public.pmo_contract_scope_ok(uuid, text) OWNER TO %I', r);
       EXECUTE format('ALTER FUNCTION public.pmo_contract_child_scope_ok(uuid, text) OWNER TO %I', r);
@@ -96,7 +96,7 @@ BEGIN
   END LOOP;
   REVOKE ALL ON FUNCTION public.pmo_contract_scope_ok(uuid, text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.pmo_contract_child_scope_ok(uuid, text) FROM PUBLIC;
-  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_contract_scope_ok(uuid, text) TO %I', r);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_contract_child_scope_ok(uuid, text) TO %I', r);
