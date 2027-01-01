@@ -58037,8 +58037,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/system-health/ci-gates": {
-
-    "/coverage/progress": {
         parameters: {
             query?: never;
             header?: never;
@@ -58050,7 +58048,21 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
-
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coverage/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /** FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off */
         get: operations["getCoverageProgress"];
         put?: never;
@@ -189703,8 +189715,6 @@ export interface operations {
         };
     };
     getCiGates: {
-
-    getCoverageProgress: {
         parameters: {
             query?: never;
             header?: never;
@@ -189714,8 +189724,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
-
-            /** @description Progress items */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -189728,7 +189736,22 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-
+        };
+    };
+    getCoverageProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
