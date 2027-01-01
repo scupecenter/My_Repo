@@ -211,7 +211,7 @@ export class ScanConnectorsService {
               // empty text (or a blank-image refusal) on it is fine.
               await worker.recognize(Buffer.from(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64"))
-                .catch(() => "");
+                .catch((err: unknown) => { console.warn('[p1] scan-connectors.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ""; });
             } finally { await worker.terminate(); }
             parts.push(`OCR worker ok (${languages.join("+")})`);
           } catch {
