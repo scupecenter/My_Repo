@@ -18,6 +18,11 @@
 -- including the timestamp definitions it patches (for example the
 -- three-argument pmo_demand_create_project of 202612310701, which does
 -- not exist yet during the legacy phase).
+-- A final definition wrapped by 202612282203_definer_caller_wrap carries no
+-- swallow in the wrapper: the original body lives in <name>_arc19_core, so
+-- the patch and the checks below resolve to that core when the wrapper
+-- itself has none of the expected sites (report_calendar_missed_alerts was
+-- the first such case: 0 sites in the wrapper, 1 in the core).
 -- Mirror: db/sql/202701011815_applied_sql_swallow_log.sql (byte-identical).
 -- No table, grant widening or permission change: the one new helper is
 -- invoker, PUBLIC execute is revoked, and same-signature CREATE OR REPLACE
@@ -68,6 +73,10 @@ DECLARE
   found_count int;
   pos int;
   h text;
+  core_sig text;
+  core_fn oid;
+  core_def text;
+  core_count int;
 BEGIN
   FOR t IN
     SELECT * FROM (VALUES
@@ -122,6 +131,21 @@ BEGIN
     END IF;
     found_count := (length(def) - length(replace(lower(def), token, ''))) / length(token);
     IF found_count <> array_length(t.handlers, 1) THEN
+      core_sig := regexp_replace(t.sig, '^public\.([a-z0-9_]+)\(', 'public.\1_arc19_core(');
+      core_fn := to_regprocedure(core_sig);
+      IF core_fn IS NOT NULL THEN
+        core_def := pg_get_functiondef(core_fn);
+        IF position('202701011815' IN core_def) > 0 THEN
+          CONTINUE; -- core already patched: running twice changes nothing
+        END IF;
+        core_count := (length(core_def) - length(replace(lower(core_def), token, ''))) / length(token);
+        IF core_count = array_length(t.handlers, 1) THEN
+          def := core_def;
+          found_count := core_count;
+        END IF;
+      END IF;
+    END IF;
+    IF found_count <> array_length(t.handlers, 1) THEN
       RAISE EXCEPTION '202701011815: % carries % swallow sites, expected %; refusing to guess',
         t.sig, found_count, array_length(t.handlers, 1);
     END IF;
@@ -148,18 +172,24 @@ END $patch$;
 -- the swallow. A swallow here means a later definition changed the facts;
 -- fail loudly instead of patching a body this migration did not measure.
 DO $verify_clean$
-DECLARE sig text; fn oid; src text;
+DECLARE sig text; check_sig text; fn oid; src text;
 BEGIN
   FOREACH sig IN ARRAY ARRAY['public.pmo_control_tower_scan()',
       'public.pmo_milestone_post_ledger(uuid)'] LOOP
-    fn := to_regprocedure(sig);
-    IF fn IS NULL THEN
-      RAISE EXCEPTION '202701011815: % does not exist', sig;
-    END IF;
-    SELECT prosrc INTO src FROM pg_proc WHERE oid = fn;
-    IF lower(src) LIKE '%exception when others then ' || 'null;%' THEN
-      RAISE EXCEPTION '202701011815: % final definition swallows again; re-measure before patching', sig;
-    END IF;
+    FOREACH check_sig IN ARRAY ARRAY[sig,
+        regexp_replace(sig, '^public\.([a-z0-9_]+)\(', 'public.\1_arc19_core(')] LOOP
+      fn := to_regprocedure(check_sig);
+      IF fn IS NULL THEN
+        IF check_sig = sig THEN
+          RAISE EXCEPTION '202701011815: % does not exist', sig;
+        END IF;
+        CONTINUE;
+      END IF;
+      SELECT prosrc INTO src FROM pg_proc WHERE oid = fn;
+      IF lower(src) LIKE '%exception when others then ' || 'null;%' THEN
+        RAISE EXCEPTION '202701011815: % final definition swallows again; re-measure before patching', check_sig;
+      END IF;
+    END LOOP;
   END LOOP;
 END $verify_clean$;
 
@@ -317,7 +347,7 @@ END $g3_job$;
 -- in pg_proc any more. The 66 historical file rows stay in the applied
 -- migrations and mirrors, untouched, by design.
 DO $self_check$
-DECLARE sig text; fn oid; src text; bad int := 0;
+DECLARE sig text; check_sig text; fn oid; src text; bad int := 0;
 BEGIN
   FOREACH sig IN ARRAY ARRAY[
       'public.log_ip_trusted(text)',
@@ -341,17 +371,23 @@ BEGIN
       'public.admin_allow_sso_link(uuid,text,boolean,text)',
       'public.pmo_monte_carlo_run_create(uuid,integer,integer,bigint,jsonb,jsonb,text)',
       'public.attendance_field_link_on_insert()'] LOOP
-    fn := to_regprocedure(sig);
-    IF fn IS NULL THEN
-      RAISE EXCEPTION '202701011815 self-check: % does not exist', sig;
-    END IF;
-    SELECT prosrc INTO src FROM pg_proc WHERE oid = fn;
-    IF lower(src) LIKE '%exception when others then ' || 'null;%' THEN
-      bad := bad + 1;
-      RAISE WARNING '202701011815 self-check: % still swallows', sig;
-    END IF;
+    FOREACH check_sig IN ARRAY ARRAY[sig,
+        regexp_replace(sig, '^public\.([a-z0-9_]+)\(', 'public.\1_arc19_core(')] LOOP
+      fn := to_regprocedure(check_sig);
+      IF fn IS NULL THEN
+        IF check_sig = sig THEN
+          RAISE EXCEPTION '202701011815 self-check: % does not exist', sig;
+        END IF;
+        CONTINUE;
+      END IF;
+      SELECT prosrc INTO src FROM pg_proc WHERE oid = fn;
+      IF lower(src) LIKE '%exception when others then ' || 'null;%' THEN
+        bad := bad + 1;
+        RAISE WARNING '202701011815 self-check: % still swallows', check_sig;
+      END IF;
+    END LOOP;
   END LOOP;
   IF bad > 0 THEN
-    RAISE EXCEPTION '202701011815 self-check: % of 21 final definitions still swallow', bad;
+    RAISE EXCEPTION '202701011815 self-check: % final definition(s) still swallow', bad;
   END IF;
 END $self_check$;

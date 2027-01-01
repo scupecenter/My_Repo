@@ -45,15 +45,26 @@ const FINAL_DEFINITIONS = [
 describe('applied-SQL swallow log (202701011815)', () => {
   it('no final definition swallows in pg_proc', async () => {
     for (const sig of FINAL_DEFINITIONS) {
-      const r = await db.query(
-        `SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure($1)`,
-        [sig],
+      // A definition wrapped by 202612282203 keeps its original body in
+      // <name>_arc19_core; the wrapper alone proves nothing.
+      const coreSig = sig.replace(
+        /^public\.([a-z0-9_]+)\(/,
+        'public.$1_arc19_core(',
       );
-      expect(r.rows.length, sig).toBe(1);
-      expect(
-        /exception\s+when\s+others\s+then\s+null\s*;/i.test(r.rows[0].prosrc),
-        sig,
-      ).toBe(false);
+      for (const checkSig of [sig, coreSig]) {
+        const r = await db.query(
+          `SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure($1)`,
+          [checkSig],
+        );
+        if (checkSig === coreSig && r.rows.length === 0) continue;
+        expect(r.rows.length, checkSig).toBe(1);
+        expect(
+          /exception\s+when\s+others\s+then\s+null\s*;/i.test(
+            r.rows[0].prosrc,
+          ),
+          checkSig,
+        ).toBe(false);
+      }
     }
   });
 
