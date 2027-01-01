@@ -10,6 +10,8 @@ import {
   paymentMilestoneShapeErrors, summarizePaymentMilestones,
 } from './payment-milestone.rules';
 import type { PaymentMilestoneRow } from './payment-milestone.rules';
+import { milestonePayable, payableVerdict, paymentGuardSettings } from './payment-guard.rules';
+import type { CanonicalPayable, PaymentGuardSettings } from './payment-guard.rules';
 
 interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
@@ -25,7 +27,7 @@ export interface FinanceControls {
 }
 
 /**
- * GR-7, finance controls over the existing registers. Derived: no table and no flag stored. The match warns; refusing a Paid invoice is a separate switch, off by default (assertPaymentAllowed). Every part reads its registers with
+ * GR-7, finance controls over the existing registers. Derived: no table and no flag stored. The match warns; refusing a Paid invoice whose claimed amount exceeds the server-recalculated payable is ON by default (assertPaymentAllowed, SEC-VIDEO14-P4). Every part reads its registers with
  * the region visibility of their own screens and is null when the caller cannot view the register. (a) The 3-way match compares, per order, the quantity
  * of its Contract Quantities lines with the quantity of its posted warehouse receipts and the invoiced amount with the received and ordered values, beyond a
  * tolerance percent (finance_hub.match_tolerance_pct of ui.features). (b) The duplicate check groups invoices (not Cancelled) by supplier and invoice number.
@@ -45,19 +47,133 @@ export class FinanceControlsService {
     return { tolerance_pct: tol, grace_days: grace, currency: 'LYD', match, duplicates, custody };
   }
 
+  /** SEC-VIDEO14-P4: the payment guard settings, from the one registry key finance.payment_guard. */
+  async paymentGuardCfg(): Promise<PaymentGuardSettings> {
+    const rows = await this.db.tx.$queryRaw<{ s: unknown }[]>(
+      Prisma.sql`SELECT public.payment_guard_settings() AS s`);
+    return paymentGuardSettings(rows[0]?.s);
+  }
+
   /**
-   * The payment switch (finance_hub.block_payment of ui.features, default OFF). When it is on and the 3-way match flags the order an invoice bills, saving
-   * that invoice as Paid is refused with a reason. Off, or no order on the invoice, or the match not readable by the caller: nothing is refused.
+   * SEC-VIDEO14-P4 (Ahmed decision 957): saving an invoice as Paid recomputes
+   * the payable amount server-side from the canonical records -- the contract
+   * (pmo_contracts), the purchase order (procurement + contract_boq lines) and
+   * the receipt/acceptance (posted warehouse receipts) -- less amounts already
+   * paid against the same record. The client amount is a claimed value only.
+   * Blocking is ON by default; an invoice with no valid order/contract, no
+   * receipt (when required), a currency mismatch, or a claimed amount over
+   * the recalculated payable is refused (422, the save rolls back) unless a
+   * dual-approved, unexpired, single-use exception covers this invoice and
+   * amount. The recalculated payable is stamped on the record either way.
    */
-  async assertPaymentAllowed(order: string | null | undefined): Promise<void> {
-    if (!order) return;
-    const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number; block_payment?: boolean } | null }[]>(
-      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
-    if (s?.block_payment !== true) return;
-    const tol = typeof s.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
-    const m = await this.match(tol, order);
-    const row = m?.rows.find((r) => r.order_id === order);
-    if (row) throw problems.validation([{ path: '/data/invoice_state', code: 'payment_blocked', message: `The 3-way match flags this order (${row.flags.join(', ')}). Fix the quantities or amounts, or ask an admin to switch the payment block off.` }]);
+  async assertPaymentAllowed(rec: Record<string, unknown>): Promise<void> {
+    const cfg = await this.paymentGuardCfg();
+    const data = (rec.data ?? {}) as Record<string, unknown>;
+    const claimed = numOrNull(data.amount);
+    const orderId = textOrNull(data.procurement_record_id);
+    const contractId = textOrNull(data.contract_id);
+    const canonical = await this.canonicalPayable(rec, orderId, contractId);
+    const verdict = payableVerdict(cfg, claimed, textOrNull(data.currency), canonical);
+    await this.stampPayable(rec, verdict.payable, canonical.currency ?? cfg.default_currency, verdict.code);
+    if (!cfg.block_payment || verdict.ok) return;
+    if (!cfg.require_order_or_contract && verdict.code === 'no_canonical_record') return;
+    if (cfg.exception_enabled && claimed !== null) {
+      const used = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT public.payment_guard_exception_consume(${String(rec.entity_id ?? '')}::uuid,
+          ${claimed}::numeric, ${(textOrNull(data.currency) ?? canonical.currency ?? cfg.default_currency)}::text) AS ok`);
+      if (used[0]?.ok) return;
+    }
+    throw problems.validation([{
+      path: '/data/amount', code: 'payment_blocked',
+      message: `Payment blocked (${verdict.code}): the server-recalculated payable is ${verdict.payable ?? 'none'} ${canonical.currency ?? cfg.default_currency}, the claimed amount is ${claimed ?? 'missing'}. Link a valid order or contract with a receipt, correct the amount, or obtain a dual-approved exception with a recorded reason.`,
+    }]);
+  }
+
+  /** Canonical ordered/received/already-paid figures for one invoice, from the existing registers and contracts. */
+  private async canonicalPayable(
+    rec: Record<string, unknown>, orderId: string | null, contractId: string | null,
+  ): Promise<CanonicalPayable> {
+    let ordered: number | null = null;
+    let received: number | null = null;
+    let currency: string | null = null;
+    if (contractId !== null) {
+      const c = (await this.db.tx.$queryRaw<{ contract_value: string; currency: string; state: string }[]>(Prisma.sql`
+        SELECT contract_value::text AS contract_value, currency, state::text AS state
+          FROM public.pmo_contracts WHERE id::text = ${contractId}`))[0];
+      if (c && ['awarded', 'active', 'renewal_pending'].includes(c.state)) { ordered = Number(c.contract_value); currency = c.currency; }
+    }
+    if (orderId !== null) {
+      const exists = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM public.register_records r
+                        WHERE r.register_key = 'procurement' AND r.entity_id::text = ${orderId}
+                          AND r.is_current AND r.state <> 'voided') AS ok`))[0];
+      if (exists?.ok) {
+        const lines = await this.db.tx.$queryRaw<{ item: string | null; qty: string; price: string | null }[]>(Prisma.sql`
+          SELECT nullif(r.data ->> 'warehouse_item_id', '') AS item,
+                 coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0)::text AS qty,
+                 nullif(r.data ->> 'unit_price', '') AS price
+            FROM public.register_records r
+           WHERE r.register_key = 'contract_boq' AND r.is_current
+             AND r.data ->> 'procurement_record_id' = ${orderId}`);
+        if (lines.length) {
+          ordered = lines.reduce((t, l) => t + Number(l.qty) * Number(l.price ?? 0), 0);
+          const priceOf = new Map(lines.filter((l) => l.item).map((l) => [l.item as string, Number(l.price ?? 0)]));
+          const recv = await this.db.tx.$queryRaw<{ item: string; qty: string }[]>(Prisma.sql`
+            SELECT wl.item_id::text AS item, sum(wl.qty)::text AS qty
+              FROM public.register_records r
+              JOIN public.wh_movements m ON m.entity_id = r.entity_id AND m.status = 'posted' AND m.kind = 'receipt'
+              JOIN public.wh_movement_lines wl ON wl.movement_id = m.id
+             WHERE r.register_key = 'warehouse' AND r.is_current AND r.state <> 'voided'
+               AND r.record_type IN ('pl', 'open') AND r.data ->> 'procurement_order_id' = ${orderId}
+             GROUP BY 1`);
+          if (recv.length) {
+            received = recv.reduce((t, r) => t + Number(r.qty) * (priceOf.get(r.item) ?? 0), 0);
+          }
+        }
+      }
+    }
+    // Acceptance leg (services/contractors): an approved acceptance test with
+    // result Pass naming this invoice's acceptance_record_id accepts the
+    // canonical value in full when no warehouse receipt exists.
+    const recData = (rec.data ?? {}) as Record<string, unknown>;
+    const acceptanceId = textOrNull(recData.acceptance_record_id);
+    if (received === null && ordered !== null && acceptanceId !== null) {
+      const acc = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM public.register_records r
+                        WHERE r.register_key = 'acceptance_tests' AND r.entity_id::text = ${acceptanceId}
+                          AND r.is_current AND r.state = 'approved'
+                          AND r.data ->> 'result' = 'Pass') AS ok`))[0];
+      if (acc?.ok) received = ordered;
+    }
+    const paid = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+      SELECT coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                               THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::text AS total
+        FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND r.is_current
+         AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
+         AND r.data ->> 'invoice_state' = 'Paid'
+         AND ((${orderId}::text IS NOT NULL AND r.data ->> 'procurement_record_id' = ${orderId})
+           OR (${contractId}::text IS NOT NULL AND r.data ->> 'contract_id' = ${contractId}))`))[0];
+    return {
+      ordered_value: ordered,
+      received_value: received,
+      already_paid: Number(paid?.total ?? 0),
+      currency,
+    };
+  }
+
+  /** Stamp the server-recalculated payable on the saved record; the claimed amount stays a claim. */
+  private async stampPayable(
+    rec: Record<string, unknown>, payable: number | null, currency: string, code: string,
+  ): Promise<void> {
+    if (!rec.entity_id) return;
+    await this.db.tx.$queryRaw(Prisma.sql`
+      UPDATE public.register_records
+         SET data = data || jsonb_build_object(
+               'server_payable_amount', ${payable}::numeric,
+               'server_payable_currency', ${currency}::text,
+               'payment_guard_status', ${code}::text)
+       WHERE register_key = 'invoices' AND entity_id::text = ${String(rec.entity_id)} AND is_current`);
   }
 
   private vis(key: string, alias: string): Promise<Prisma.Sql | null> {
@@ -178,13 +294,17 @@ export class FinanceControlsService {
   private async paymentMilestoneCfg() {
     const s = (await this.db.tx.$queryRaw<{ s: Record<string, unknown> | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
-    return paymentMilestoneSettings(s);
+    const guard = await this.paymentGuardCfg();
+    // SEC-VIDEO14-P4: the milestone guard is ON by default in
+    // finance.payment_guard; the legacy ui.features switch can only add the
+    // computational-weight option, never silently disable the protection.
+    return { ...paymentMilestoneSettings(s), enabled: guard.payment_milestones };
   }
 
   /**
    * Payment Milestone linked to contract/PO/IPC (999997), optional from Settings
-   * (finance_hub.payment_milestones, default OFF: the fields are inert and nothing is
-   * validated or emitted). When ON, a saved invoice that claims a payment milestone
+   * (finance.payment_guard.payment_milestones, default ON: tranches are validated
+   * and their claimed amount is checked against the recalculated tranche payable). When ON, a saved invoice that claims a payment milestone
    * (milestone_code / payment_milestone_pct / invoice_kind IPC) is refused with 422 --
    * the save rolls back with the request, as assertPaymentAllowed -- unless the milestone
    * exists in a published workflow version, the linked order (procurement register) or
@@ -237,6 +357,27 @@ export class FinanceControlsService {
       if (over) throw problems.validation([over]);
     }
     if (link.cancelled) return;
+    // SEC-VIDEO14-P4: the claimed tranche amount never exceeds the
+    // recalculated percent of the canonical contract/order value.
+    if (data.invoice_state === 'Paid') {
+      const guard = await this.paymentGuardCfg();
+      const canonical = await this.canonicalPayable(rec, link.procurementRecordId, link.contractId);
+      const verdict = milestonePayable(guard, numOrNull(data.amount), link.pct, canonical.ordered_value, canonical.already_paid);
+      await this.stampPayable(rec, verdict.payable, canonical.currency ?? guard.default_currency, verdict.code);
+      let excepted = false;
+      if (guard.block_payment && !verdict.ok && guard.exception_enabled && numOrNull(data.amount) !== null) {
+        const used = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+          SELECT public.payment_guard_exception_consume(${String(rec.entity_id ?? '')}::uuid,
+            ${numOrNull(data.amount)}::numeric, ${(textOrNull(data.currency) ?? canonical.currency ?? guard.default_currency)}::text) AS ok`);
+        excepted = used[0]?.ok === true;
+      }
+      if (guard.block_payment && !verdict.ok && !excepted) {
+        throw problems.validation([{
+          path: '/data/amount', code: 'payment_blocked',
+          message: `Milestone payment blocked (${verdict.code}): the server-recalculated tranche payable is ${verdict.payable ?? 'none'}, the claimed amount is ${numOrNull(data.amount) ?? 'missing'}.`,
+        }]);
+      }
+    }
     const subject = {
       invoice_entity_id: rec.entity_id ?? null, invoice_id: rec.id ?? null,
       milestone_code: link.milestoneCode, procurement_record_id: link.procurementRecordId,
@@ -288,3 +429,10 @@ export class FinanceControlsService {
 }
 
 function round(n: number): number { return Math.round(n * 100) / 100; }
+function numOrNull(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+function textOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}

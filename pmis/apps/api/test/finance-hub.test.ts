@@ -26,7 +26,7 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
 }, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
-  await putUiFeatures(admin, { sections: { finance_hub: { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 } }, reason: 'Back to the default' });
+  await putUiFeatures(admin, { sections: { finance_hub: { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: true, match_tolerance_pct: 5 } }, reason: 'Back to the default' });
   await db.end();
   await app.close();
   await releaseUiFeaturesLock(uiLock);
@@ -101,9 +101,9 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
-  it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
+  it('GR-7/SEC-VIDEO14-P4: the payment block is a setting, on by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
+    expect(cur.body.sections.finance_hub.block_payment ?? true).toBe(true);
     const tag = { 'If-Match': String(cur.headers.etag) };
     const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: 'yes' } }, reason: 'Bad switch' }, tag);
     expect(bad.status).toBe(422);

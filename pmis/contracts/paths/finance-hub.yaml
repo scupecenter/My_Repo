@@ -19,7 +19,7 @@
       tags: [finance]
       operationId: getFinancePaymentMilestones
       summary: Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
-      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance.payment_guard.payment_milestones, default on since SEC-VIDEO14-P4).
       responses:
         '200':
           description: The payment-milestone summary.
@@ -72,3 +72,132 @@
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+
+# arc20-order: 757
+  /finance-hub/payment-guard/settings:
+    get:
+      tags: [finance]
+      operationId: getPaymentGuardSettings
+      summary: Payment guard settings (SEC-VIDEO14-P4)
+      description: The dedicated finance.payment_guard registry key; server-recalculated payable, block on mismatch default on, dual-approval exception rules. Requires admin.settings view.
+      responses:
+        '200':
+          description: The settings, secure defaults and edit right.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [finance]
+      operationId: putPaymentGuardSettings
+      summary: Save payment guard settings with a reason (audited)
+      description: Requires admin.settings edit; validated frontend and backend; saved through admin_save_setting with a recorded reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, settings]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                settings: {$ref: '#/components/schemas/PaymentGuardSettings'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 758
+  /finance-hub/payment-guard/settings/restore-defaults:
+    post:
+      tags: [finance]
+      operationId: restorePaymentGuardDefaults
+      summary: Restore the secure payment guard defaults with a reason (audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The restored settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 759
+  /finance-hub/payment-guard/exceptions:
+    get:
+      tags: [finance]
+      operationId: listPaymentGuardExceptions
+      summary: Dual-approval payment exceptions visible to the caller
+      responses:
+        '200':
+          description: The exceptions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardExceptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [finance]
+      operationId: requestPaymentGuardException
+      summary: Request a payment exception with a recorded reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_entity_id, amount, currency, reason]
+              properties:
+                invoice_entity_id: { type: string, format: uuid }
+                amount: { type: number, exclusiveMinimum: 0 }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                reason: { type: string, minLength: 3, maxLength: 2000 }
+      responses:
+        '201':
+          description: The pending exception.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 760
+  /finance-hub/payment-guard/exceptions/{id}/approve:
+    post:
+      tags: [finance]
+      operationId: approvePaymentGuardException
+      summary: Approve a payment exception (distinct qualified approver, never the requester)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The approval state.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

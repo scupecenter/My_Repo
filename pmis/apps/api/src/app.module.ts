@@ -558,6 +558,7 @@ import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { PaymentGuardService } from './finance-hub/payment-guard.service';
 import { ContractLifecycleController } from './contract-lifecycle/contract-lifecycle.controller';
 import { ContractLifecycleService } from './contract-lifecycle/contract-lifecycle.service';
 import { AssetsController } from './assets/assets.controller';
@@ -858,7 +859,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
-      FinanceControlsService, // 0.15.1065 (GR-7)
+      PaymentGuardService, FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
       AssetsService, // 999611

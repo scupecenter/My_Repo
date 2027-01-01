@@ -70941,12 +70941,59 @@ export interface components {
             aging_days: number[];
             /** @description 0.15.1065 (GR-7): the tolerance of the 3-way match, in percent. */
             match_tolerance_pct?: number;
-            /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
+            /** @description SEC-VIDEO14-P4: default true. The payable amount is recalculated server-side from contract + purchase order + receipt/acceptance; saving an invoice as Paid over the recalculated payable is refused (422 `payment_blocked`) unless a dual-approved exception covers it. */
             block_payment?: boolean;
         };
         /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
+        /** @description SEC-VIDEO14-P4 payment guard settings (finance.payment_guard registry key). Block on mismatch and milestone validation are on by default; exception approvers are distinct and never the requester. */
+        PaymentGuardSettings: {
+            /** Format: default */
+            block_payment: boolean;
+            require_order_or_contract: boolean;
+            require_receipt: boolean;
+            tolerance_amount: number;
+            tolerance_pct: number;
+            rounding_minor_units: number;
+            require_currency_match: boolean;
+            default_currency: string;
+            payment_milestones: boolean;
+            exception_enabled: boolean;
+            exception_required_approvals: number;
+            exception_reason_min_length: number;
+            exception_expiry_days: number;
+            /** @enum {string} */
+            exception_approver_module: "admin.settings" | "settings";
+        };
+        PaymentGuardSettingsDto: {
+            settings: components["schemas"]["PaymentGuardSettings"];
+            defaults: components["schemas"]["PaymentGuardSettings"];
+            can_edit: boolean;
+        };
+        PaymentGuardExceptions: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                invoice_entity_id: string;
+                max_amount: number;
+                currency: string;
+                reason: string;
+                /** Format: uuid */
+                requested_by: string;
+                required_approvals: number;
+                approvals: number;
+                /** @enum {string} */
+                status: "pending" | "approved" | "used" | "expired";
+                /** Format: date-time */
+                expires_at: string | null;
+                /** Format: date-time */
+                used_at: string | null;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         FinancePaymentMilestones: {
-            /** @description finance_hub.payment_milestones of ui.features (default false, fields inert). */
+            /** @description finance.payment_guard.payment_milestones (default true since SEC-VIDEO14-P4; tranches validated and amount-checked). */
             enabled: boolean;
             /** @description finance_hub.payment_milestone_weight_computational (default false, milestone weight display only). */
             weight_computational: boolean;

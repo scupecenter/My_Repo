@@ -7,7 +7,7 @@
 // Payment Certificate) is the same record with invoice_kind 'IPC'; there is no
 // parallel table, register or engine. The whole link is optional and driven
 // from Settings (finance_hub section of ui.features): payment_milestones
-// (default OFF: fields are inert, nothing is validated or emitted) and
+// (default ON since SEC-VIDEO14-P4: tranches are validated; only an explicit false in finance.payment_guard disables) and
 // payment_milestone_weight_computational (default OFF: the milestone weight
 // stays display-only exactly as migration 10030 left it; ON, the weight
 // counts computationally in the earned-weight figure of the summary).
@@ -20,7 +20,7 @@ export interface PaymentMilestoneSettings {
 export function paymentMilestoneSettings(section: unknown): PaymentMilestoneSettings {
   const s = (section ?? {}) as Record<string, unknown>;
   return {
-    enabled: s.payment_milestones === true,
+    enabled: s.payment_milestones !== false,
     weightComputational: s.payment_milestone_weight_computational === true,
   };
 }
