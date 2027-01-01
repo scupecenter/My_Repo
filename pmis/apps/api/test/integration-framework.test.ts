@@ -760,12 +760,12 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    // INT-06: ServiceNow + Zendesk ITSM templates join the catalogue; union with
-    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23.
-    expect(templates.body.items).toHaveLength(23);
+    // CON-04: one registry, engine-backed tiles only (LiveKit and calendar
+    // sync have no registered engine and are hidden): 23 - 2 = 21 visible.
+    expect(templates.body.items).toHaveLength(21);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
-    expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.activation_templates).toHaveLength(21);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
@@ -802,7 +802,7 @@ describe('integration framework doors (9991, database)', () => {
     const mine = (list.body.items as { key: string; config: unknown; activation: { health: { status: string } } }[])
       .find((c) => c.key === akey);
     expect(mine?.activation.health.status).toBe('healthy');
-    expect(list.body.templates).toHaveLength(14);
+    expect(list.body.templates).toHaveLength(21);
     const resaved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
       auth_type: 'none', config: mine?.config, reason,

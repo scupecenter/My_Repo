@@ -225,7 +225,7 @@ export function IntegrationFramework() {
     onSuccess: (r) => toast(`${t('intfw.expiring')}: ${r.expiring}`),
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'smoke-test' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -301,6 +301,7 @@ export function IntegrationFramework() {
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
               <button className="btn" data-testid={`intfw-smoke-btn-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke' })}>{t('intfw.smoke')}</button>
+              <button className="btn" data-testid={`intfw-smoke-test-btn-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke-test' })}>{t('intfw.smoke_gate_test')}</button>
               <button className="btn" data-testid={`intfw-enable-${c.key}`} disabled={act.isPending || c.enabled} onClick={() => act.mutate({ key: c.key, action: 'activation' })}>{t('intfw.enable')}</button>
               {c.activation?.webhook.configured && (
                 <button className="btn" data-testid={`intfw-webhook-renew-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'webhook/renew' })}>{t('intfw.webhook_renew')}</button>

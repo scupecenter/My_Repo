@@ -1037,7 +1037,7 @@ export class IntegrationFrameworkService extends TickingJobService {
   }
   async setPublicUrl(raw: unknown): Promise<Json> {
     const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
-    const origin = b.url.replace(/\/+$/, '');
+    let origin = b.url; while (origin.endsWith('/')) origin = origin.slice(0, -1);
     if (!/^https:\/\/[^/\s]+$/.test(origin)) {
       throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
     }

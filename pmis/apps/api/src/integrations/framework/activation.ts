@@ -262,7 +262,7 @@ export function evaluateActivation(conn: ActivationConnection, now: Date = new D
   }
 
   // Configuration: template required fields + a reachable provider address.
-  const missingFields = (template?.requiredFields ?? []).filter((f) => !asString(cfg[f]));
+  const missingFields = (template?.requiredFields ?? []).filter((f) => cfg[f] === undefined || cfg[f] === null || (typeof cfg[f] === 'string' && !asString(cfg[f])));
   if (missingFields.length > 0) {
     add('configuration', 'fail', `Missing required setting(s): ${missingFields.join(', ')}.`);
   } else if (!embedded && authType !== 'none' && !asString(cfg.base_url) && !template?.baseUrl) {

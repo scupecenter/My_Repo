@@ -11,8 +11,8 @@ describe('CON-04 connector tiles', () => {
   it('one registry: every tile declares route, engine, test kind and ar/en labels', () => {
     for (const t of CONNECTOR_TEMPLATES) {
       expect(t.settings_route, t.key).toMatch(/^\//);
-      expect(t.label_ar.length, t.key).toBeGreaterThan(1);
-      expect(t.label_en.length, t.key).toBeGreaterThan(1);
+      expect(t.label_ar?.length ?? 0, t.key).toBeGreaterThan(1);
+      expect(t.label_en?.length ?? 0, t.key).toBeGreaterThan(1);
       expect(['framework', 'settings_page', 'embedded_engine'], t.key).toContain(t.activation_mode);
       expect(['provider_probe', 'engine_health', 'settings_page'], t.key).toContain(t.test_kind);
     }
@@ -90,7 +90,7 @@ describe('CON-04 connector tiles', () => {
 // ---- execution proof as sham_app (real doors, rolled back) ----
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
