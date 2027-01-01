@@ -66,6 +66,6 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister(this.code);
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err: unknown) => this.log.warn(`job ${this.code} failed during shutdown: ${err instanceof Error ? err.name : 'unknown'}`));
   }
 }

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PDFParse } from 'pdf-parse';
 import mammoth from 'mammoth';
 
@@ -33,7 +34,7 @@ export async function extractText(bytes: Buffer, name: string, mime: string): Pr
     let text = '';
     if (kind === 'pdf') {
       const parser = new PDFParse({ data: new Uint8Array(bytes) });
-      try { text = (await withTimeout(parser.getText(), EXTRACT_TIMEOUT_MS)).text; } finally { await parser.destroy().catch(() => undefined); }
+      try { text = (await withTimeout(parser.getText(), EXTRACT_TIMEOUT_MS)).text; } finally { await parser.destroy().catch((err: unknown) => new Logger('TextExtract').warn(`pdf parser destroy failed: ${err instanceof Error ? err.name : 'unknown'}`)); }
     } else {
       text = (await withTimeout(mammoth.extractRawText({ buffer: bytes }), EXTRACT_TIMEOUT_MS)).value;
     }

@@ -29,9 +29,9 @@ const listeners = new Set<(to: string | null) => void>();
 const announce = (to: string | null) => { cache = { to }; listeners.forEach((f) => f(to)); };
 
 async function pull(): Promise<string | null> {
-  const d = await getDraft(KEY).catch(() => null);
+  const d = await getDraft(KEY).catch((err: unknown) => { console.warn('[home-pref-load] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   const to = typeof d?.payload?.to === 'string' ? d.payload.to : null;
-  if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS) void saveDraft(KEY, { to }, d.version).catch(() => undefined);
+  if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS) void saveDraft(KEY, { to }, d.version).catch((err: unknown) => { console.warn('[home-pref-touch] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return to;
 }
 
@@ -48,8 +48,8 @@ export function useHomeScreen(): [string | null, (to: string | null) => void, bo
   }, []);
   const set = (v: string | null) => {
     announce(v);
-    if (v === null) void discardDraft(KEY).catch(() => undefined);
-    else void getDraft(KEY).then((cur) => saveDraft(KEY, { to: v }, cur ? cur.version : null)).catch(() => undefined);
+    if (v === null) void discardDraft(KEY).catch((err: unknown) => { console.warn('[home-pref-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    else void getDraft(KEY).then((cur) => saveDraft(KEY, { to: v }, cur ? cur.version : null)).catch((err: unknown) => { console.warn('[home-pref-save] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   };
   return [to, set, ready];
 }

@@ -62,7 +62,7 @@ export function ensureLocale(l: Locale, full = true): Promise<void> {
 
 /** Loads the full catalogue for the current language once the page is idle after first paint. */
 export function scheduleFullLocale(): void {
-  const start = () => { void loadFull(saved()).catch(() => undefined); };
+  const start = () => { void loadFull(saved()).catch((err: unknown) => { console.warn('[locale-full-load] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); };
   // A few seconds of quiet first: the catalogue parse must not compete with the login paint, its
   // fonts or its public-settings calls. Entering the signed-in area loads it immediately anyway.
   setTimeout(() => {

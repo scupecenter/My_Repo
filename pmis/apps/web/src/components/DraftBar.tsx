@@ -51,7 +51,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
   /** After a real save (or when the user discards it): the draft is no longer needed. */
   const clear = useCallback(() => {
     setOfferOf(null); setSavedOf(null); base.current = null;
-    if (on) void discardDraft(key).catch(() => undefined);
+    if (on) void discardDraft(key).catch((err: unknown) => { console.warn('[draft-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }, [key, on]);
   return { offer: offer ? (offer.payload as T | undefined) ?? null : null, offerAt: offer?.saved_at ?? null, savedAt, error, clear, dismiss: () => setOfferOf(null) };
 }

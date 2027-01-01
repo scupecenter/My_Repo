@@ -38,11 +38,11 @@ export function AutomationSuite() {
   const load = async () => {
     applyLoaded(await getAutomationSuite(), await listAutoAlerts(),
       await listCompliancePacks(), await listReconciliationRuns());
-    setReadiness(await getActivationReadiness().catch(() => null));
+    setReadiness(await getActivationReadiness().catch((err: unknown) => { console.warn('[activation-readiness] failed:', err instanceof Error ? err.name : 'unknown'); return null; }));
   };
   useEffect(() => {
     let live = true;
-    Promise.all([getAutomationSuite(), listAutoAlerts(), listCompliancePacks(), listReconciliationRuns(), getActivationReadiness().catch(() => null)])
+    Promise.all([getAutomationSuite(), listAutoAlerts(), listCompliancePacks(), listReconciliationRuns(), getActivationReadiness().catch((err: unknown) => { console.warn('[activation-readiness] failed:', err instanceof Error ? err.name : 'unknown'); return null; })])
       .then(([s, a, pk, rn, rd]) => { if (live) { applyLoaded(s, a, pk, rn); setReadiness(rd); } })
       .catch(() => { if (live) setMsg('Could not load.'); });
     return () => { live = false; };

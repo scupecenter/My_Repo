@@ -326,7 +326,7 @@ export async function installMobileListeners(
   return {
     supported: true,
     remove: async () => {
-      await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
+      await Promise.all(handles.map((h) => h.remove().catch((err: unknown) => { console.warn('[mobile-listener-remove] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; })));
     },
   };
 }

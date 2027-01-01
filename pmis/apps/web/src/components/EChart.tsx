@@ -82,7 +82,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     let dead = false;
     let ro: ResizeObserver | undefined;
     // Wait for the fonts, so text is measured with IBM Plex and not with the fallback (legends and labels would overlap in Arabic otherwise).
-    const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
+    const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.catch((err: unknown) => { console.warn('[chart-fonts] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }) : Promise.resolve();
     void Promise.all([import('@/lib/echarts'), fonts]).then(([{ init }]) => {
       if (dead || !el.current) return;
       if (renderer === 'canvas' && !canPaintCanvas()) return;
@@ -97,7 +97,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
         ro = new ResizeObserver(() => c.resize());
         ro.observe(el.current);
       }
-    }).catch(() => undefined);
+    }).catch((err: unknown) => { console.warn('[chart] init failed:', err instanceof Error ? err.name : 'unknown'); });
     return () => { dead = true; ro?.disconnect(); try { chart.current?.dispose(); } catch { /* canvas already gone (jsdom or a torn-down page) */ } chart.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the renderer is fixed for the life of the chart
   }, []);

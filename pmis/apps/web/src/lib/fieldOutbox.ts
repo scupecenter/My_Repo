@@ -289,7 +289,7 @@ export function indexedDbStore(userId: string): FieldStore {
         // Another tab upgrading or wiping the database: close so it is not blocked, and let the next use reopen.
         db.onversionchange = () => { db.close(); untrackDb(name, db); if (opened === p) opened = null; };
         // Move the records of the legacy database first; best-effort, a failure leaves it untouched and the next open retries.
-        void migrateLegacy(db).catch(() => undefined).finally(() => resolve(db));
+        void migrateLegacy(db).catch((err: unknown) => { console.warn('[field-legacy-migrate] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }).finally(() => resolve(db));
       };
       r.onerror = () => reject(r.error ?? new Error('indexeddb'));
       r.onblocked = () => reject(new Error('indexeddb_blocked'));
@@ -302,7 +302,7 @@ export function indexedDbStore(userId: string): FieldStore {
   /** Copies every record of the legacy database into the new one, then deletes the legacy database. Best-effort: on any
    * failure the legacy database is left untouched and the next open retries, so nothing is ever dropped silently. */
   const migrateLegacy = async (db: IDBDatabase): Promise<void> => {
-    const list = await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => undefined);
+    const list = await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch((err: unknown) => { console.warn('[field-databases-list] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     if (!list || !list.some((d) => d.name === LEGACY_NAME)) return;
     const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(LEGACY_NAME);
@@ -510,7 +510,7 @@ export function indexedDbStore(userId: string): FieldStore {
  */
 export async function wipeFieldDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
-  const listed = (await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => [])) ?? [];
+  const listed = (await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch((err: unknown) => { console.warn('[field-databases-list] failed:', err instanceof Error ? err.name : 'unknown'); return []; })) ?? [];
   const names = new Set<string>(knownDbNames);
   for (const d of listed) if ((d.name?.startsWith('sham-field-') || d.name?.startsWith('gsdn-field-'))) names.add(d.name);
   for (const name of names) {

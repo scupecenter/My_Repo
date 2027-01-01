@@ -17,7 +17,7 @@ export function PushSection() {
   const unsub = usePushUnsubscribe();
   useEffect(() => {
     if (!supported) return;
-    void navigator.serviceWorker.getRegistration('/sw.js').then((r) => r?.pushManager.getSubscription()).then((s) => setEndpoint(s?.endpoint ?? null)).catch(() => undefined);
+    void navigator.serviceWorker.getRegistration('/sw.js').then((r) => r?.pushManager.getSubscription()).then((s) => setEndpoint(s?.endpoint ?? null)).catch((err: unknown) => { console.warn('[push-subscription] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }, [supported]);
 
   const turnOn = async () => {

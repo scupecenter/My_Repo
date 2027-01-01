@@ -22,7 +22,7 @@ export async function loadPerfSettings(project?: string): Promise<PerfSettingsRe
 let bootLoad: Promise<PerfSettingsResponse | null> | null = null;
 /** Once per session, after sign-in: stored settings replace the code defaults. Failure keeps the safe defaults. */
 export function loadPerfSettingsOnce(): Promise<PerfSettingsResponse | null> {
-  bootLoad ??= loadPerfSettings().catch(() => null);
+  bootLoad ??= loadPerfSettings().catch((err: unknown) => { console.warn('[perf-settings-load] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   return bootLoad;
 }
 
@@ -30,7 +30,7 @@ export async function savePerfSettings(scope: string, scopeId: string, value: Pa
   const r = await api.put<{ scope: string; scope_id: string; version: number }>('/perf/settings', {
     body: { scope, scopeId, value, reason },
   });
-  await loadPerfSettings().catch(() => undefined);
+  await loadPerfSettings().catch((err: unknown) => { console.warn('[perf-settings-reload] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return r;
 }
 
@@ -38,7 +38,7 @@ export async function rollbackPerfSettings(scope: string, scopeId: string, toVer
   const r = await api.post<{ scope: string; scope_id: string; version: number }>('/perf/settings/rollback', {
     body: { scope, scopeId, toVersion, reason },
   });
-  await loadPerfSettings().catch(() => undefined);
+  await loadPerfSettings().catch((err: unknown) => { console.warn('[perf-settings-reload] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return r;
 }
 

@@ -1,4 +1,4 @@
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createExcelWorkbook, readStoredExcelSurfaceWorkbook, storeExcelSurfaceWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
@@ -210,7 +210,7 @@ export class MasterImportService extends DoorService {
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_stage`;
       return { value };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => new Logger('MasterImport').warn(`orphan import file remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       const p = e instanceof ProblemException ? e : this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_stage`;

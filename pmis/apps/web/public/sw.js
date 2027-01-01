@@ -14,7 +14,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = safeUrl(event.notification.data && event.notification.data.url);
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if ('focus' in c) { c.navigate(url).catch(() => undefined); return c.focus(); } }
+    for (const c of list) { if ('focus' in c) { c.navigate(url).catch((err) => { console.warn('[sw] notification navigate failed:', err && err.name ? err.name : 'unknown'); }); return c.focus(); } }
     return self.clients.openWindow(url);
   }));
 });

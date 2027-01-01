@@ -40,7 +40,7 @@ export function RecordVideo({ formats, onFile, testid }: { formats: string[]; on
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: true });
       streamRef.current = stream;
       setOpen(true);
-      requestAnimationFrame(() => { if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play().catch(() => undefined); } });
+      requestAnimationFrame(() => { if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play().catch((err: unknown) => { console.warn('[video-play] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); } });
     } catch {
       setErr(true);
       setOpen(true);

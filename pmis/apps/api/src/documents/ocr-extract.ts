@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
@@ -48,7 +49,7 @@ async function ocrWorkerCreate(): Promise<OcrWorker> {
       const { data } = await worker.recognize(bytes);
       return (data.text ?? '').replace(/\s+/g, ' ').trim();
     },
-    terminate: async (): Promise<void> => { await worker.terminate().catch(() => undefined); },
+    terminate: async (): Promise<void> => { await worker.terminate().catch((err: unknown) => new Logger('OcrExtract').warn(`ocr worker terminate failed: ${err instanceof Error ? err.name : 'unknown'}`)); },
   };
 }
 
@@ -70,6 +71,6 @@ export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES
     const shots = await parser.getScreenshot(pages ? { scale: 2, partial: pages } : { scale: 2, first: maxPages });
     return shots.pages.map((p) => Buffer.from(p.data));
   } finally {
-    await parser.destroy().catch(() => undefined);
+    await parser.destroy().catch((err: unknown) => new Logger('OcrExtract').warn(`pdf parser destroy failed: ${err instanceof Error ? err.name : 'unknown'}`));
   }
 }

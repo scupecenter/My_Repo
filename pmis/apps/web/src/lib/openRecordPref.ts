@@ -18,10 +18,10 @@ const listeners = new Set<(m: OpenRecordMode) => void>();
 const announce = (m: OpenRecordMode) => { cache = m; listeners.forEach((f) => f(m)); };
 
 async function pull(): Promise<OpenRecordMode> {
-  const d = await getDraft(KEY).catch(() => null);
+  const d = await getDraft(KEY).catch((err: unknown) => { console.warn('[open-record-load] failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   const mode: OpenRecordMode = d?.payload?.mode === 'page' ? 'page' : 'drawer';
   if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS)
-    void saveDraft(KEY, { mode }, d.version).catch(() => undefined);
+    void saveDraft(KEY, { mode }, d.version).catch((err: unknown) => { console.warn('[open-record-touch] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return mode;
 }
 
@@ -41,8 +41,8 @@ export function useOpenRecordMode(): [OpenRecordMode, (m: OpenRecordMode) => voi
   }, []);
   const set = (m: OpenRecordMode) => {
     announce(m);
-    if (m === 'drawer') void discardDraft(KEY).catch(() => undefined);
-    else void getDraft(KEY).then((cur) => saveDraft(KEY, { mode: m }, cur ? cur.version : null)).catch(() => undefined);
+    if (m === 'drawer') void discardDraft(KEY).catch((err: unknown) => { console.warn('[open-record-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    else void getDraft(KEY).then((cur) => saveDraft(KEY, { mode: m }, cur ? cur.version : null)).catch((err: unknown) => { console.warn('[open-record-save] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   };
   return [mode, set];
 }

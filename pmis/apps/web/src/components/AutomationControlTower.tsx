@@ -211,7 +211,7 @@ export function AutomationControlTower() {
       <UnsavedGuard scope="settings" dirty={Object.keys(draft).length > 0} needsReason
         label={t('ui.guard_settings')}
         onSave={(guardReason) => save.mutateAsync({ reason: guardReason, settings: draft })
-          .then(() => { setDraft({}); return true; }).catch(() => false)} />
+          .then(() => { setDraft({}); return true; }).catch((err: unknown) => { console.warn('[automation-save] failed:', err instanceof Error ? err.name : 'unknown'); return false; })} />
     </section>
   );
 }

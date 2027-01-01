@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -61,7 +61,7 @@ export class ConnectAskService extends FeatureSettingsService {
   private async bridgeFn(): Promise<AskBridgeFn | null> {
     if (!this.moduleRef) return null;
     const spec = '../ask/ask.service';
-    const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+    const mod = (await import(spec).catch((err: unknown) => { new Logger('ConnectAsk').warn(`ask bridge module unavailable: ${err instanceof Error ? err.name : 'unknown'}`); return null; })) as { AskService?: unknown } | null;
     if (!mod?.AskService) return null;
     try {
       const svc = this.moduleRef.get(mod.AskService as never, { strict: false }) as
@@ -85,10 +85,10 @@ export class ConnectAskService extends FeatureSettingsService {
       try {
         await this.db.tx.$queryRaw`SELECT 1 AS ok`;
       } catch {
-        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ask_bridge`.catch(() => undefined);
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ask_bridge`.catch((err: unknown) => new Logger('ConnectAsk').warn(`ask_bridge rollback failed: ${err instanceof Error ? err.name : 'unknown'}`));
       }
     }
-    await this.db.tx.$executeRaw`RELEASE SAVEPOINT ask_bridge`.catch(() => undefined);
+    await this.db.tx.$executeRaw`RELEASE SAVEPOINT ask_bridge`.catch((err: unknown) => new Logger('ConnectAsk').warn(`ask_bridge release failed: ${err instanceof Error ? err.name : 'unknown'}`));
     return answer;
   }
 

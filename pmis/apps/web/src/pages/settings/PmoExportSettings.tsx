@@ -177,7 +177,7 @@ function PmoExportRulesSection() {
           <button type="button" className="btn" data-testid="pmoExportSet-discard" disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="pmoExportSet-readonly">{t('tstd.settings_read_only')}</p>}
-      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => save.mutateAsync({ version: q.data.version ?? 0, body: { ...v, default_format: v.default_format as PmoExportFormat, pdf_orientation: v.pdf_orientation as 'portrait' | 'landscape', reason } }).then(() => { toast(t('settings.audited')); setDraft(null); return true; }).catch(() => false)} />
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => save.mutateAsync({ version: q.data.version ?? 0, body: { ...v, default_format: v.default_format as PmoExportFormat, pdf_orientation: v.pdf_orientation as 'portrait' | 'landscape', reason } }).then(() => { toast(t('settings.audited')); setDraft(null); return true; }).catch((err: unknown) => { console.warn('[pmo-export-save] failed:', err instanceof Error ? err.name : 'unknown'); return false; })} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmoExportSet-dialog" title={t('pmoExportSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}

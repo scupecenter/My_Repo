@@ -104,13 +104,13 @@ export class DataResetArchiveService {
       const entries = { registers: counts.map((c) => ({ register: c.sheet, rows: c.rows })), records: sel.records.length, files: sel.files.length, files_bytes: bytesFiles };
       await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_archive_done(${archiveId}::uuid, ${key}::text, ${hash.digest('hex')}::text, ${size}::bigint, ${JSON.stringify(entries)}::jsonb, NULL) AS r`));
     } catch (e) {
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch((err: unknown) => new Logger('DataResetArchive').warn(`orphan archive remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
       const msg = (pgInfo(e)?.message ?? (e instanceof Error ? e.message : 'unknown error')).replace(/\s+/g, ' ').slice(0, 500);
       await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_archive_done(${archiveId}::uuid, NULL, NULL, NULL, NULL, ${msg}::text) AS r`))
         .catch((e2) => this.log.error(`archive ${archiveId}: the failure could not be recorded: ${e2 instanceof Error ? e2.message : 'unknown'}`));
     } finally {
-      await fs.rm(xlsx, { force: true }).catch(() => undefined);
-      await fs.rm(zipPath, { force: true }).catch(() => undefined);
+      await fs.rm(xlsx, { force: true }).catch((err: unknown) => this.log.warn(`archive temp xlsx remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
+      await fs.rm(zipPath, { force: true }).catch((err: unknown) => this.log.warn(`archive temp zip remove failed: ${err instanceof Error ? err.name : 'unknown'}`));
     }
   }
 
@@ -133,7 +133,13 @@ export class DataResetArchiveService {
     const due = await this.one(Prisma.sql`SELECT admin_data_reset_archive_due() AS r`) as unknown as Json[] | Json;
     const list = Array.isArray(due) ? due : [];
     for (const d of list) {
-      await this.storage.store.remove(String(d.storage_key)).catch(() => undefined);
+      try {
+        await this.storage.store.remove(String(d.storage_key));
+      } catch (err) {
+        // Fail closed: an archive whose object could not be removed stays due and is retried, never marked purged.
+        this.log.error(`archive ${String(d.archive_id)} purge remove failed, will retry: ${err instanceof Error ? err.name : 'unknown'}`);
+        continue;
+      }
       await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_data_reset_archive_purged(${String(d.archive_id)}::uuid)`);
     }
   }

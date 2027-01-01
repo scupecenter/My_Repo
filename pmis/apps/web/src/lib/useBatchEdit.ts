@@ -25,7 +25,7 @@ export function useBatchEdit<R extends { id: string; version: number }>(register
       if (!d) return;
       base.current = d.version;
       const b = readBatch(d.payload);
-      if (b && countChanges(b) > 0) { setDraft(b); setOn(true); onRestored(); } else void discardDraft(key).catch(() => undefined);
+      if (b && countChanges(b) > 0) { setDraft(b); setOn(true); onRestored(); } else void discardDraft(key).catch((err: unknown) => { console.warn('[batch-draft-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }).catch(() => { loaded.current = true; });
     return () => { alive = false; };
   }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps -- batch state keyed by key/enabled; writers must not retrigger the reset
@@ -33,8 +33,8 @@ export function useBatchEdit<R extends { id: string; version: number }>(register
   useEffect(() => {
     if (!loaded.current) return;
     const h = setTimeout(() => {
-      if (n === 0) { if (base.current !== null) { base.current = null; void discardDraft(key).catch(() => undefined); } return; }
-      void saveDraft(key, draft as unknown as Record<string, unknown>, base.current).then((d) => { base.current = d.version; }).catch(() => undefined);
+      if (n === 0) { if (base.current !== null) { base.current = null; void discardDraft(key).catch((err: unknown) => { console.warn('[batch-draft-discard] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); } return; }
+      void saveDraft(key, draft as unknown as Record<string, unknown>, base.current).then((d) => { base.current = d.version; }).catch((err: unknown) => { console.warn('[batch-draft-save] failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }, 700);
     return () => clearTimeout(h);
   }, [draft, n, key]);
