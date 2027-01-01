@@ -52,7 +52,7 @@ export const whiteboardHandlers = [
   http.put(`${B}/settings/whiteboard`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: unknown; max_notes?: unknown; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.whiteboard.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: unknown; max_notes?: unknown; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (!Number.isInteger(b.max_notes) || (b.max_notes as number) < 10 || (b.max_notes as number) > 1000) errs.push({ path: '/max_notes', code: 'out_of_range' });
@@ -70,7 +70,7 @@ export const whiteboardHandlers = [
   http.get(`${B}/whiteboards`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: S().filter((b) => !b.hidden).sort((a, c) => c.updated_at.localeCompare(a.updated_at)).map((b) => boardView(b, false)) }); }),
   http.post(`${B}/whiteboards`, async ({ request }) => {
     const g = gate(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { title?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.whiteboard.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { title?: unknown };
     const title = typeof b.title === 'string' ? b.title.trim() : '';
     if (title.length < 1 || title.length > 120) return bad('/title');
     const r: BoardRow = { id: `00000000-0000-4000-8000-${String(++seq + 800).padStart(12, '0')}`, title, version: 1, hidden: false, updated_at: new Date().toISOString(), updated_by: me(), notes: [] };
@@ -84,7 +84,7 @@ export const whiteboardHandlers = [
   }),
   http.put(`${B}/whiteboards/:id`, async ({ request, params }) => {
     const g = gate(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { title?: unknown; version?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.whiteboard.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { title?: unknown; version?: unknown };
     const r = find(params.id as string); if (!r) return problem(404, 'not_found', 'The board does not exist.');
     const title = typeof b.title === 'string' ? b.title.trim() : '';
     if (title.length < 1 || title.length > 120) return bad('/title');
@@ -102,7 +102,7 @@ export const whiteboardHandlers = [
   http.post(`${B}/whiteboards/:id/notes`, async ({ request, params }) => {
     const g = gate(); if (g) return g;
     const r = find(params.id as string); if (!r) return problem(404, 'not_found', 'The board does not exist.');
-    const c = checkNote((await request.json().catch(() => ({}))) as Record<string, unknown>, r, null);
+    const c = checkNote((await request.json().catch((err: unknown) => { console.warn('[p1] handlers.whiteboard.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Record<string, unknown>, r, null);
     if ('err' in c) return c.err;
     if (r.notes.filter((n) => !n.hidden).length >= wbCfg.max_notes) return bad('/body', 'board_full');
     const n: NoteRow = { id: `00000000-0000-4000-8000-${String(++seq + 900).padStart(12, '0')}`, board_id: r.id, parent_id: c.parent, body: c.text, color: c.color, x: c.x, y: c.y, version: 1, updated_at: new Date().toISOString(), updated_by: me(), hidden: false };
@@ -112,7 +112,7 @@ export const whiteboardHandlers = [
   http.patch(`${B}/whiteboard-notes/:id`, async ({ request, params }) => {
     const g = gate(); if (g) return g;
     const f = findNote(params.id as string); if (!f) return problem(404, 'not_found', 'The note does not exist.');
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.whiteboard.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Record<string, unknown>;
     const c = checkNote(b, f.b, f.n.id);
     if ('err' in c) return c.err;
     if (b.version !== f.n.version) return problem(412, 'precondition_failed', 'The note was changed by someone else. Reload the board.');
