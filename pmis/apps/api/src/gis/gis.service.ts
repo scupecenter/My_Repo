@@ -9,10 +9,10 @@ import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
-import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { buildAiDraft, geofenceStatus, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
 
 interface GisOverview {
-  settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
+  settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; gis_geofence_radius_m?: number; route_link_url?: string };
   projects: unknown[];
   layers: unknown[];
   networks: { id: string; sites: (GisStop & { latitude: number | null; longitude: number | null; has_coordinates: boolean })[] }[];
@@ -97,7 +97,9 @@ export class GisService {
       network_id: network.id,
       provider: ov.settings.gis_provider ?? 'osm',
       start: { lat, lon },
-      stops: ordered,
+      stops: ordered.map((s) => ({ ...s,
+        geofence: geofenceStatus({ lat: s.lat, lon: s.lon }, { lat, lon },
+          ov.settings.gis_geofence_radius_m ?? 500) })),
       total_m: ordered.length ? ordered[ordered.length - 1]!.total_m : 0,
       navigation_link: navigationLink(ov.settings.route_link_url ?? '', ordered),
       sites_without_coordinates: network.sites.filter((s) => !s.has_coordinates).length,

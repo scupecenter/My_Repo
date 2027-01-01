@@ -16,7 +16,7 @@ import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
-import { renderSmsText, SMS_CHANNEL_DEFAULTS, validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
+import { renderSmsText, SMS_CHANNEL_DEFAULTS, smsSendable, validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { chatText, outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
@@ -82,7 +82,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>`SELECT admin_outbound_overview() AS j`;
-    return withFormat(r[0]!.j);
+    const j = withFormat(r[0]!.j) as OverviewJson & { channels?: { key?: string; enabled?: boolean; has_key?: boolean }[] };
+    const sms = (j.channels ?? []).find((c) => c.key === "sms");
+    return { ...j, sms_sendable: smsSendable(sms ? { enabled: sms.enabled === true, has_key: sms.has_key === true } : null) };
   }
 
   /** PUT /settings/integrations/outbound/enabled */

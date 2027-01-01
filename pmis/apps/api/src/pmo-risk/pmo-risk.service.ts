@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { DbDoorService } from "../platform/db-door";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES, validatePmoRiskSettings } from "./pmo-risk.rules";
+import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES, trendDelta, trendDirection, validatePmoRiskSettings } from "./pmo-risk.rules";
 import { ProblemException } from "../common/problem";
 import {
   assessPlcGateRisks,
@@ -78,10 +78,13 @@ export class PmoRiskService {
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+    const result = (await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks === null ? null : clampTrendWeeks(weeks)}) AS result
-    `);
-    return result;
+    `)) as { items?: { exposure?: number | null }[] } | null;
+    const pts = (result?.items ?? []).map((i) => i.exposure).filter((v): v is number => typeof v === "number");
+    if (!result || pts.length < 2) return result;
+    const before = pts[0]!, after = pts[pts.length - 1]!;
+    return { ...result, trend_direction: trendDirection(before, after), trend_delta: trendDelta(before, after) };
   }
 
   async responses(_auth: AuthContext, riskId: string) {

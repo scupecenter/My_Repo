@@ -211,7 +211,3 @@ export function createSmsAdapter(
   };
 }
 
-/** An adapter plugs into the central registry (called by the notification module setup, and by tests). */
-export function registerSmsAdapter(registry: { register(adapter: SmsProviderAdapter): void }, fetchFn?: SmsFetchLike): void {
-  registry.register(fetchFn ? createSmsAdapter(fetchFn) : createSmsAdapter());
-}

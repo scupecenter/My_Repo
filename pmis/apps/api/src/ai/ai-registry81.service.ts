@@ -49,7 +49,7 @@ export class AiRegistry81Service {
   async state() {
     await this.access.requireAdmin("ai", "view");
     const settings = await this.settings();
-    return { posture: AI_CAPABILITY_POSTURE, settings, validation: validateRegistry81(settings) };
+    return { posture: AI_CAPABILITY_POSTURE, settings, validation: validateRegistry81(settings), events: AI81_EVENTS };
   }
 
   /**

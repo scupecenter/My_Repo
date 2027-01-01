@@ -8,7 +8,7 @@ import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
-import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
+import { analyseWbs, wbsDependencyCycle, wbsImpact, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
 import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
 import {
   assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
@@ -223,7 +223,9 @@ export class PmoWbsService extends DoorService {
     // Order, cycle and the critical duration+lag chain come from the one graph engine;
     // the CPM dates/float above stay the working-day domain layer over that graph.
     const tree = (await this.tree(site)) as { nodes: WbsGraphNode[]; dependencies: WbsGraphEdge[] };
-    return { ...cpm, graph: analyseWbs(tree.nodes, tree.dependencies) };
+    const graph = analyseWbs(tree.nodes, tree.dependencies);
+    return { ...cpm, graph: { ...graph,
+      impact: Object.fromEntries(graph.critical_path.map((id) => [id, wbsImpact(tree.nodes, tree.dependencies, id)])) } };
   }
 
   async simulate(auth: AuthContext, site: string, body: unknown): Promise<unknown> {

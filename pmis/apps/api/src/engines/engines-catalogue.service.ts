@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DEPENDENCY_TYPES, GRAPH_LIMITS, analyseGraph, graphImpact } from './graph';
-import { ESIGN_STATES, ESIGN_TRANSITIONS, SLOT_OWNER_KINDS } from './document-esign';
+import { ESIGN_STATES, ESIGN_TRANSITIONS, SLOT_OWNER_KINDS, slotIsGlobal } from './document-esign';
 import { orchestrationView, type JobState } from './orchestration';
 
 const graphBody = z.object({
@@ -66,7 +66,7 @@ export class EnginesCatalogueService {
       ...(orchestration ? { orchestration } : {}),
       relations: { catalogue: 'register_links', links, link_count: links.length },
       graph: { dependency_types: DEPENDENCY_TYPES, limits: GRAPH_LIMITS },
-      documents: { slot_owner_kinds: SLOT_OWNER_KINDS, global_owner_kinds: ['party'] },
+      documents: { slot_owner_kinds: SLOT_OWNER_KINDS, global_owner_kinds: SLOT_OWNER_KINDS.filter((k) => slotIsGlobal(k)) },
       esign: { states: ESIGN_STATES, transitions: ESIGN_TRANSITIONS, document_ref_kinds: ['slot', 'record', 'legacy'] },
     };
   }

@@ -21,7 +21,7 @@ import { ImportService } from '../templates/import.service';
 import { TemplatesService, type TemplateRow, type TplColumn } from '../templates/templates.service';
 import {
   applyMappingOverride, approvalGate, canTransition, cleanCell, closestOptions, DOCUMENT_ENGINE_BOUNDS,
-  findHeaderRow, FIX_KINDS, LEGACY_DOORS, mapColumns, nextRun, normalizeDocumentEngineSettings,
+  findHeaderRow, FIX_KINDS, isTerminal, LEGACY_DOORS, mapColumns, nextRun, normalizeDocumentEngineSettings,
   previewGate, rollbackGate, scheduleIntervalHours, summarizeDiff, wizardCleanOptions,
   type ColumnMatch, type DocumentEngineSettings, type FixKind, type JobKind, type JobStage,
   type ScheduleRule, type WizardColumn,
@@ -684,9 +684,10 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   // -------------------------------------------------------------- jobs & audit
   async listJobs(_auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
-    const rows = await this.door.rows<{ j: unknown }>(
+    const rows = await this.door.rows<{ j: { items?: { stage: JobStage }[] } }>(
       Prisma.sql`SELECT document_engine_jobs_json(${limit}::int) AS j`);
-    return rows[0]!.j;
+    const j = rows[0]!.j;
+    return { ...j, items: (j.items ?? []).map((i) => ({ ...i, terminal: isTerminal(i.stage) })) };
   }
 
   async listAudit(_auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {

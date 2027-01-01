@@ -18,7 +18,7 @@ import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
-import { assignmentScopesOverlap, EnforcedAssignmentScope, filterByProjectScope } from './assignment-scope.rules';
+import { assignmentScopesOverlap, authorityProjects, EnforcedAssignmentScope, filterByProjectScope } from './assignment-scope.rules';
 import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
@@ -201,7 +201,10 @@ export class AssignmentsService {
     const membersOf = new Map<string, string[]>();
     for (const m of filterByProjectScope(memberRows, projectId ? [projectId] : null)) membersOf.set(m.user_id, [...(membersOf.get(m.user_id) ?? []), m.project_id]);
     const items = slice.map((r) => byId.get(r.id)).filter((r): r is AssignmentRow => r !== undefined)
-      .map((r) => toAssignmentDto(r, now, membersOf.get(r.user.id) ?? []));
+      .map((r) => { const dto = toAssignmentDto(r, now, membersOf.get(r.user.id) ?? []);
+        const named = (dto as { projects?: { project_id: string }[] }).projects?.map((p) => p.project_id) ?? [];
+        return { ...dto, authority_project_ids: authorityProjects(named, membersOf.get(r.user.id) ?? [],
+          (dto as { all_projects?: boolean }).all_projects === true) }; });
     const last = slice[slice.length - 1];
     return { items, page: { limit, next_cursor: ids.length > limit && last ? encodeCursor([last.name, last.id]) : null, total: Number(total[0]?.n ?? 0) } };
   }
