@@ -162,7 +162,7 @@ export const qcHandlers = [
     const g = guard(); if (g) return g;
     const id = params.id as string;
     if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
-    const b = (await request.json().catch(() => ({}))) as { user_id?: string | null; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.qc.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { user_id?: string | null; reason?: string };
     if (!b.reason || !b.reason.trim()) return fields({ path: '/reason', code: 'required' });
     if (b.user_id !== null && b.user_id !== undefined && !/^[0-9a-f-]{36}$/.test(b.user_id)) return fields({ path: '/user_id', code: 'unknown_user' });
     const uid2 = b.user_id ?? null;
