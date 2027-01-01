@@ -144,7 +144,7 @@ export class MailboxService {
     await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
     const activated = await this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${id}::uuid, ${fingerprint}::text) AS j`);
     if (provider === 'gmail' && probeResult?.historyId) {
-      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${id}::uuid, ${probeResult.historyId}::text) AS j`).catch(() => undefined);
+      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${id}::uuid, ${probeResult.historyId}::text) AS j`).catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     return activated;
   }
@@ -160,13 +160,13 @@ export class MailboxService {
     } catch (e) {
       const detail = scrubMailSecrets(e instanceof Error ? e.message : 'test failed', [secret, smtpSecret, clientSecret]);
       await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'error'::text) AS j`)
-        .catch(() => undefined);
+        .catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw problems.validation([{ path: '/', code: 'test_connection_failed', message: `Test Connection failed: ${detail}` }]);
     }
     await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
     const activated = await this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${acc.id}::uuid, ${fingerprint}::text) AS j`);
     if (acc.provider === 'gmail' && checkResult?.historyId) {
-      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${acc.id}::uuid, ${checkResult.historyId}::text) AS j`).catch(() => undefined);
+      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${acc.id}::uuid, ${checkResult.historyId}::text) AS j`).catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     return activated;
   }
@@ -298,7 +298,7 @@ export class MailboxService {
       const logError = mode === 'push'
         ? this.call<J>(Prisma.sql`SELECT public.mail_gmail_push_sync_write(${acc.id}::uuid, 'sync', 'error', ${detail}::text, NULL::jsonb, NULL::text, ${detail}::text, 'manual'::text) AS j`)
         : this.call<J>(Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'error', ${detail}::text, NULL::jsonb, NULL::text, ${detail}::text, 'manual'::text) AS j`);
-      await logError.catch(() => undefined);
+      await logError.catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw problems.validation([{ path: '/', code: 'sync_failed', message: `The mailbox sync failed: ${detail}` }]);
     }
   }
@@ -373,9 +373,9 @@ export class MailboxService {
     } catch (e) {
       const detail = scrubMailSecrets(e instanceof Error ? e.message : 'send failed', [secret, smtpSecret, clientSecret]);
       await this.call<J>(Prisma.sql`SELECT public.mail_delivery_finish(${acc.id}::uuid, ${key}::text, 'dead'::text, ${Math.max(attempts, 1)}::integer, ${detail}::text) AS j`)
-        .catch(() => undefined);
+        .catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'send', 'error', ${`${to}: ${detail}`}::text, NULL::jsonb, NULL::text, ${detail}::text, 'manual'::text) AS j`)
-        .catch(() => undefined);
+        .catch((err: unknown) => { console.warn('[p1] mailbox.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw problems.validation([{ path: '/', code: 'send_failed', message: `The send failed: ${detail}` }]);
     }
   }
