@@ -651,6 +651,9 @@
     "GET /settings/integrations/external/jira/webhook-registrations": {
       "fate": "ui"
     },
+    "GET /settings/integrations/external/provider-urls": {
+      "fate": "ui"
+    },
     "GET /settings/integrations/external/slack/channels": {
       "fate": "ui"
     },
