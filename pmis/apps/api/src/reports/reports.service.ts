@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -73,6 +73,8 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
+  private readonly log = new Logger('Reports');
+
   constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
@@ -85,8 +87,8 @@ export class ReportsService {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // Calendar sync figures sit behind the same admin.settings right as its
       // doors; a dashboard viewer never sees the report offered.
-      if (r.source === 'calendar' && !(await this.access.isAdmin('admin.settings', 'view').catch(() => false))
-        && !(await this.access.isAdmin('admin.settings', 'edit').catch(() => false))) continue;
+      if (r.source === 'calendar' && !(await this.access.isAdmin('admin.settings', 'view').catch((e: unknown) => { this.log.warn(`calendar report admin.settings view check failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return false; }))
+        && !(await this.access.isAdmin('admin.settings', 'edit').catch((e: unknown) => { this.log.warn(`calendar report admin.settings edit check failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return false; }))) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;

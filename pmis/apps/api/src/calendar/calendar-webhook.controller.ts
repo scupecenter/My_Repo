@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -19,6 +19,8 @@ const WEBHOOK_PER_MINUTE = 120;
  */
 @Controller('integrations/calendar')
 export class CalendarWebhookController {
+  private readonly log = new Logger('CalendarWebhook');
+
   constructor(
     private readonly sync: CalendarSyncService,
     private readonly external: ExternalIntegrationsService,
@@ -56,7 +58,7 @@ export class CalendarWebhookController {
     for (const r of result.recorded) {
       if (r.duplicate === true) { duplicates++; continue; }
       if (r.scope === 'shared') {
-        await this.external.calendarWebhookPull().catch(() => undefined);
+        await this.external.calendarWebhookPull().catch((e: unknown) => { this.log.warn(`calendar shared webhook pull failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
       }
     }
     return { accepted: result.recorded.length - duplicates, duplicates };

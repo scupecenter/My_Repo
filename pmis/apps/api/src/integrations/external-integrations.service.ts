@@ -840,7 +840,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
-    if (this.calendarBusy) await this.calendarBusy.catch(() => undefined);
+    if (this.calendarBusy) await this.calendarBusy.catch((e: unknown) => { this.log.warn(`calendar sync drain on shutdown failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
   }
 
   private async zoomQueueTick(): Promise<void> {
@@ -4694,7 +4694,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
         });
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Google token response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
         token = data.access_token as string;
         exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
@@ -4703,7 +4703,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `client_id=${encodeURIComponent(String(config.client_id))}&client_secret=${encodeURIComponent(credential)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
         });
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Outlook token response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
         token = data.access_token as string;
         exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
@@ -4783,7 +4783,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // outbox row itself), before any new due-link push is enqueued.
       if (direction !== 'inbound') {
         const dueBox = await this.doorJob(Prisma.sql`SELECT calendar_outbox_due(50) AS r`, 'calendar_sync')
-          .catch(() => ({ items: [] }) as Json);
+          .catch((e: unknown) => { this.log.warn(`calendar outbox due list failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({ items: [] }) as Json; });
         for (const item of (Array.isArray(dueBox.items) ? dueBox.items : []) as Json[]) {
           const subject = (item.subject as Json) ?? {};
           if (typeof subject.link_id !== 'string') continue;
@@ -4870,7 +4870,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
           });
         }
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar push provider response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         if (!res.ok) { error = `provider answered ${res.status}`; transient = res.status === 429 || res.status >= 500; }
         else externalId = typeof data.id === 'string' ? data.id : externalId ?? deterministicId;
         if (!error && !externalId) error = 'provider returned no event id';
@@ -4913,7 +4913,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           signal: AbortSignal.timeout(15_000), redirect: 'error',
         });
         if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Google pull response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         rawItems.push(...(((data.items as Json[]) ?? [])));
         pageToken = typeof data.nextPageToken === 'string' && data.nextPageToken ? data.nextPageToken : null;
         if (!pageToken) break;
@@ -4947,7 +4947,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           signal: AbortSignal.timeout(15_000), redirect: 'error',
         });
         if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Outlook pull response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         rawItems.push(...(((data.value as Json[]) ?? [])));
         const rawNext = data['@odata.nextLink'];
         nextUrl = calendarOutlookNextLink(rawNext);
@@ -4997,7 +4997,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(10_000), redirect: 'error',
       });
       if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Google freebusy response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
       const cals = (data.calendars as Json) ?? {};
       const cal = (cals[calendarId] as Json) ?? {};
       return { provider, calendar_id: calendarId, busy: (cal.busy as unknown[]) ?? [] };
@@ -5013,7 +5013,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       signal: AbortSignal.timeout(10_000), redirect: 'error',
     });
     if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Outlook freebusy response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
     const first = ((data.value as Json[]) ?? [])[0] ?? {};
     return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
   }
@@ -5082,7 +5082,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const res = await this.pinnedFetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) error = `provider answered ${res.status}`;
       else {
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar test connection response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         summary = typeof data.summary === 'string' ? data.summary : typeof data.name === 'string' ? data.name : null;
       }
     } catch {
@@ -5129,14 +5129,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async calendarWebhookStopAll(reason: string): Promise<Json> {
     const scope: CalendarWebhookScope = 'shared';
     const listed = await this.door(Prisma.sql`SELECT calendar_webhook_channels_list(${scope}::text, NULL::uuid) AS r`)
-      .catch(() => ({ items: [] }) as Json);
+      .catch((e: unknown) => { this.log.warn(`calendar shared webhook channel list on stop-all failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({ items: [] }) as Json; });
     const items = (Array.isArray(listed.items) ? listed.items : []) as Json[];
     if (items.length) {
       try {
         const { provider, config, parts } = await this.calendarSetting(true);
-        const token = await this.calendarAccessToken(provider, config, parts).catch(() => '');
+        const token = await this.calendarAccessToken(provider, config, parts).catch((e: unknown) => { this.log.warn(`calendar access token on webhook stop-all failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ''; });
         if (token) {
-          for (const c of items) await this.calendarWebhookStopRemote(provider, token, c).catch(() => undefined);
+          for (const c of items) await this.calendarWebhookStopRemote(provider, token, c).catch((e: unknown) => { this.log.warn(`calendar shared webhook remote stop failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
         }
       } catch { /* rows still go; an orphan channel expires at the provider */ }
     }
@@ -5169,12 +5169,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try { setting = await this.calendarSetting(false, true); } catch { return { ok: false, error: 'calendar is off' }; }
     const { provider, calendarId, config, parts } = setting;
     if (config.webhook_enabled === false || config.direction === 'outbound') {
-      await this.calendarWebhookStopAll('Calendar webhook turned off.').catch(() => undefined);
+      await this.calendarWebhookStopAll('Calendar webhook turned off.').catch((e: unknown) => { this.log.warn(`calendar webhook stop-all on disable failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
       return { ok: false, error: 'webhook is off in Settings' };
     }
     const listed = await this.doorJob(
       Prisma.sql`SELECT calendar_webhook_channels_list('shared'::text, NULL::uuid) AS r`, 'calendar_sync')
-      .catch(() => ({ items: [] }) as Json);
+      .catch((e: unknown) => { this.log.warn(`calendar shared webhook channel list on ensure failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({ items: [] }) as Json; });
     const items = ((Array.isArray(listed.items) ? listed.items : []) as Json[])
       .filter((c) => c.provider === provider && c.calendar_id === calendarId && c.status === 'active');
     const current = items[0];
@@ -5192,9 +5192,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(renewBody),
         signal: AbortSignal.timeout(15_000), redirect: 'error',
-      }).catch(() => null);
+      }).catch((e: unknown) => { this.log.warn(`calendar Graph subscription renewal failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return null; });
       if (res?.ok) {
-        const data = (await res.json().catch(() => ({}))) as Json;
+        const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Graph renewal response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
         const expiration = typeof data.expirationDateTime === 'string'
           ? data.expirationDateTime : String(renewBody.expirationDateTime);
         await this.doorJob(Prisma.sql`SELECT calendar_webhook_channel_renew(
@@ -5217,7 +5217,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(15_000), redirect: 'error',
       });
       if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `Google watch registration answered ${res.status}.` });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Google watch response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
       resourceId = typeof data.resourceId === 'string' ? data.resourceId : null;
       const expMs = typeof data.expiration === 'string' ? Number(data.expiration) : NaN;
       expiration = Number.isFinite(expMs) ? new Date(expMs).toISOString()
@@ -5231,7 +5231,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(15_000), redirect: 'error',
       });
       if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `Graph subscription registration answered ${res.status}.` });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      const data = (await res.json().catch((e: unknown) => { this.log.warn(`calendar Graph subscription response parse failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ({}); })) as Json;
       registeredId = typeof data.id === 'string' ? data.id : '';
       if (!registeredId) throw new ProblemException(502, 'internal_error', { detail: 'Graph returned no subscription id.' });
       expiration = typeof data.expirationDateTime === 'string' ? data.expirationDateTime
@@ -5245,12 +5245,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // Stop replaced channels at the provider and locally.
     for (const old of items) {
       if (old.channel_id === registeredId) continue;
-      await this.calendarWebhookStopRemote(provider, token, old).catch(() => undefined);
+      await this.calendarWebhookStopRemote(provider, token, old).catch((e: unknown) => { this.log.warn(`calendar replaced shared webhook remote stop failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
     }
     for (const old of items) {
       if (old.channel_id === registeredId) continue;
       await this.doorJob(Prisma.sql`SELECT calendar_webhook_channel_delete(${String(old.channel_id)}::text) AS r`, 'calendar_sync')
-        .catch(() => undefined);
+        .catch((e: unknown) => { this.log.warn(`calendar replaced shared webhook channel delete failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
     }
     return { ok: true, channel_id: registeredId, expiration, renewed: Boolean(current) };
   }
@@ -5263,7 +5263,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Full delete of the one calendar system: config, sealed secret, links, log,
    *  per-person connections/tokens, OAuth states and outbox rows, audited. */
   async deleteCalendar(reason: string): Promise<Json> {
-    await this.calendarWebhookStopAll(reason).catch(() => undefined);
+    await this.calendarWebhookStopAll(reason).catch((e: unknown) => { this.log.warn(`calendar webhook stop-all on delete failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
     const r = await this.door(Prisma.sql`SELECT calendar_delete_all(${reason}::text) AS r`);
     this.calTokenCache.clear();
     return r;

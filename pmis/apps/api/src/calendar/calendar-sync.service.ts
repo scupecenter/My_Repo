@@ -255,9 +255,9 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   /** DELETE /me/calendar-sync/connections/:id: disconnects (the links go with the connection). */
   async remove(auth: AuthContext, id: string): Promise<{ items: unknown[] }> {
     const u = parse(uuidSchema, id);
-    const tokens = await this.tokens(u).catch(() => null);
+    const tokens = await this.tokens(u).catch((e: unknown) => { this.log.warn(`calendar connection token load on disconnect failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return null; });
     if (tokens && tokens.user_id === auth.user.id) {
-      await this.webhookStopAll(tokens).catch(() => undefined);
+      await this.webhookStopAll(tokens).catch((e: unknown) => { this.log.warn(`calendar webhook stop on disconnect failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
     }
     const r = await this.door.queryRows<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connection_delete(${u}::uuid) AS j`);
     return r[0]!.j;
@@ -362,7 +362,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
-    await this.door.execute(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
+    await this.door.execute(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch((e: unknown) => { this.log.warn(`calendar connection mark failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
   }
 
   private async loadTasks(userId: string): Promise<SyncTask[]> {
@@ -466,12 +466,12 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   }
 
   async webhookStopAll(tokens: ConnectionTokens): Promise<void> {
-    const channels = await this.webhookChannels(tokens.id).catch(() => []);
+    const channels = await this.webhookChannels(tokens.id).catch((e: unknown) => { this.log.warn(`calendar webhook channel list on stop-all failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return []; });
     if (channels.length) {
-      const client = await this.client(tokens.provider, tokens.calendar_id).catch(() => null);
-      const access = client ? await this.freshAccess(tokens, client).catch(() => '') : '';
+      const client = await this.client(tokens.provider, tokens.calendar_id).catch((e: unknown) => { this.log.warn(`calendar provider client load on webhook stop-all failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return null; });
+      const access = client ? await this.freshAccess(tokens, client).catch((e: unknown) => { this.log.warn(`calendar access token on webhook stop-all failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return ''; }) : '';
       if (access) {
-        for (const c of channels) await this.webhookStopRemote(tokens, access, c).catch(() => undefined);
+        for (const c of channels) await this.webhookStopRemote(tokens, access, c).catch((e: unknown) => { this.log.warn(`calendar webhook remote stop failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
       }
     }
     await this.door.queryRows(
@@ -502,7 +502,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
         body: JSON.stringify(renewBody),
-      }).catch(() => null);
+      }).catch((e: unknown) => { this.log.warn(`calendar Graph subscription renewal failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return null; });
       if (res?.ok) {
         const data = await res.json();
         const expiration = typeof data.expirationDateTime === 'string'
@@ -549,10 +549,10 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     })}::jsonb) AS j`);
     for (const oldChannel of channels) {
       if (oldChannel.channel_id === channelId) continue;
-      await this.webhookStopRemote(tokens, access, oldChannel).catch(() => undefined);
+      await this.webhookStopRemote(tokens, access, oldChannel).catch((e: unknown) => { this.log.warn(`calendar replaced webhook remote stop failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
       await this.door.queryRows(
         Prisma.sql`SELECT calendar_webhook_channel_delete(${String(oldChannel.channel_id)}::text) AS j`)
-        .catch(() => undefined);
+        .catch((e: unknown) => { this.log.warn(`calendar replaced webhook channel delete failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
     }
     return { ok: true };
   }
@@ -672,7 +672,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     } catch (e) {
       const msg = (e instanceof Error ? e.message.split('\n')[0] : 'failed') ?? 'failed';
       out.error = msg.slice(0, 500);
-      await this.mark(conn.id, null, out.error).catch(() => undefined);
+      await this.mark(conn.id, null, out.error).catch((e: unknown) => { this.log.warn(`calendar connection error mark failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`); return undefined; });
       this.log.warn(`calendar sync ${conn.id}: ${msg}`);
     }
     return out;
