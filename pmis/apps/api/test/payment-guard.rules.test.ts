@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PAYMENT_GUARD_DEFAULTS, milestonePayable, payableVerdict,
+  PAYMENT_GUARD_DEFAULTS, combinedPayableVerdict, milestonePayable, payableVerdict,
   paymentGuardSettings, paymentGuardSettingsErrors,
 } from "../src/finance-hub/payment-guard.rules";
 
@@ -21,6 +21,20 @@ describe("payment guard settings (SEC-VIDEO14-P4)", () => {
     const bad = paymentGuardSettingsErrors({ ...PAYMENT_GUARD_DEFAULTS, exception_required_approvals: 1, default_currency: "lyd", nope: 1 });
     expect(bad.map((e) => e.path)).toEqual(expect.arrayContaining(["/exception_required_approvals", "/default_currency", "/nope"]));
     expect(paymentGuardSettingsErrors(PAYMENT_GUARD_DEFAULTS)).toEqual([]);
+  });
+
+  it("approver module is restricted to the valid list and advance/retention are validated", () => {
+    expect(PAYMENT_GUARD_DEFAULTS.deduct_advance).toBe(true);
+    expect(PAYMENT_GUARD_DEFAULTS.retention_pct).toBe(0);
+    const bad = paymentGuardSettingsErrors({
+      ...PAYMENT_GUARD_DEFAULTS, exception_approver_module: "invoices",
+      deduct_advance: "yes", retention_pct: 101,
+    });
+    expect(bad.map((e) => e.path)).toEqual(expect.arrayContaining([
+      "/exception_approver_module", "/deduct_advance", "/retention_pct",
+    ]));
+    expect(paymentGuardSettings({ exception_approver_module: "invoices", retention_pct: 500 }))
+      .toMatchObject({ exception_approver_module: "admin.settings", retention_pct: 0 });
   });
 });
 
@@ -55,5 +69,21 @@ describe("server-recalculated payable (SEC-VIDEO14-P4)", () => {
     expect(milestonePayable(cfg, 250, 30, 1000, 50)).toMatchObject({ ok: true, payable: 250, ceiling: 300 });
     expect(milestonePayable(cfg, 251, 30, 1000, 50).ok).toBe(false);
     expect(milestonePayable(cfg, 10, 30, null, 0).code).toBe("no_canonical_record");
+  });
+  it("one combined main+milestone verdict: the lower ceiling wins, a single exception covers it", () => {
+    const canonical = { ordered_value: 1000, received_value: 1000, already_paid: 0, currency: "LYD" };
+    expect(combinedPayableVerdict(cfg, 500, "LYD", canonical, 50))
+      .toMatchObject({ ok: true, payable: 500, ceiling: 500 });
+    expect(combinedPayableVerdict(cfg, 800, "LYD", canonical, 50))
+      .toMatchObject({ ok: false, payable: 500, code: "amount_over_payable" });
+    expect(combinedPayableVerdict(cfg, 800, "LYD", canonical, null))
+      .toMatchObject({ ok: true, payable: 1000 });
+  });
+
+  it("currency falls back to the configured default on both sides (PO-only path)", () => {
+    const canonical = { ordered_value: 100, received_value: 100, already_paid: 0, currency: null };
+    expect(payableVerdict(cfg, 10, "USD", canonical).code).toBe("currency_mismatch");
+    expect(payableVerdict(cfg, 10, null, canonical).ok).toBe(true);
+    expect(payableVerdict({ ...cfg, default_currency: "USD" }, 10, "USD", canonical).ok).toBe(true);
   });
 });

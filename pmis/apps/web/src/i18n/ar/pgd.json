@@ -37,6 +37,19 @@
     "status_pending": "قيد الانتظار",
     "status_approved": "معتمد",
     "status_used": "مستعمل",
-    "status_expired": "منتهٍ"
+    "status_expired": "منتهٍ",
+    "deduct_advance": "خصم دفعة العقد المقدمة",
+    "deduct_advance_hint": "مفعّل افتراضيًا: يُخصم مبلغ الدفعة المقدمة من سقف العقد.",
+    "retention_pct": "الاحتفاظ (%)",
+    "retention_pct_hint": "نسبة تُخصم من سقف العقد قبل الدفع.",
+    "restore_diff_note": "تعود هذه الإعدادات إلى الافتراضي الآمن:",
+    "restore_no_diff": "الإعدادات عند الافتراضي الآمن أصلًا.",
+    "request_exception": "طلب استثناء",
+    "invoice_entity_id": "معرف الفاتورة",
+    "exception_amount": "مبلغ الاستثناء",
+    "exception_currency": "عملة الاستثناء",
+    "request_invalid": "أدخل معرف الفاتورة ومبلغًا موجبًا وعملة من ثلاثة أحرف.",
+    "revoke": "إلغاء",
+    "status_revoked": "ملغى"
   }
 }

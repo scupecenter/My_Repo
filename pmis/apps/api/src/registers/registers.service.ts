@@ -1351,7 +1351,7 @@ export class RegistersService {
     // SEC-VIDEO14-P4: a Paid invoice is rechecked against the server-recalculated
     // payable on every approval transition too, never only at save time.
     if (key === 'invoices' && ['submit', 'review', 'approve'].includes(action)) {
-      await this.paymentGuard(key, { entity_id: row.entity_id, data: row.data });
+      await this.paymentGuard(key, { entity_id: row.entity_id, site_id: row.site_id, data: row.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));

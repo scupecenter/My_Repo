@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 import { PaymentGuardService } from './payment-guard.service';
@@ -38,13 +38,18 @@ export class FinanceHubController {
   }
 
   @Put('payment-guard/settings')
-  putPaymentGuardSettings(@Body() body: unknown) {
-    return this.guard.putSettings(body);
+  putPaymentGuardSettings(@Body() body: unknown, @Headers('if-match') ifMatch?: string) {
+    return this.guard.putSettings(body, ifMatch);
+  }
+
+  @Get('payment-guard/settings/restore-preview')
+  paymentGuardRestorePreview() {
+    return this.guard.restorePreview();
   }
 
   @Post('payment-guard/settings/restore-defaults') @HttpCode(200)
-  restorePaymentGuardDefaults(@Body() body: unknown) {
-    return this.guard.restoreDefaults(body);
+  restorePaymentGuardDefaults(@Body() body: unknown, @Headers('if-match') ifMatch?: string) {
+    return this.guard.restoreDefaults(body, ifMatch);
   }
 
   /** Dual-approval payment exceptions: list, request, approve (distinct qualified approvers, recorded reason). */
@@ -61,5 +66,10 @@ export class FinanceHubController {
   @Post('payment-guard/exceptions/:id/approve') @HttpCode(200)
   approvePaymentGuardException(@Param('id') id: string, @Body() body: unknown) {
     return this.guard.approveException(id, body);
+  }
+
+  @Post('payment-guard/exceptions/:id/revoke') @HttpCode(200)
+  revokePaymentGuardException(@Param('id') id: string, @Body() body: unknown) {
+    return this.guard.revokeException(id, body);
   }
 }

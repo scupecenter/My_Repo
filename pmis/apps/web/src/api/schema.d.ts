@@ -70963,11 +70963,21 @@ export interface components {
             exception_expiry_days: number;
             /** @enum {string} */
             exception_approver_module: "admin.settings" | "settings";
+            deduct_advance: boolean;
+            retention_pct: number;
         };
         PaymentGuardSettingsDto: {
             settings: components["schemas"]["PaymentGuardSettings"];
             defaults: components["schemas"]["PaymentGuardSettings"];
             can_edit: boolean;
+            /** @description Settings row version for If-Match. */
+            version: number;
+        };
+        PaymentGuardRestorePreview: {
+            key: string;
+            current?: components["schemas"]["PaymentGuardSettings"];
+            default?: components["schemas"]["PaymentGuardSettings"];
+            changed: boolean;
         };
         PaymentGuardExceptions: {
             items: {
@@ -70976,6 +70986,8 @@ export interface components {
                 /** Format: uuid */
                 invoice_entity_id: string;
                 max_amount: number;
+                claimed_amount?: number | null;
+                payable_before?: number | null;
                 currency: string;
                 reason: string;
                 /** Format: uuid */
@@ -70983,7 +70995,8 @@ export interface components {
                 required_approvals: number;
                 approvals: number;
                 /** @enum {string} */
-                status: "pending" | "approved" | "used" | "expired";
+                status: "pending" | "approved" | "used" | "expired" | "revoked";
+                can_approve: boolean;
                 /** Format: date-time */
                 expires_at: string | null;
                 /** Format: date-time */

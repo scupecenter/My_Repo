@@ -10,7 +10,7 @@ import {
   paymentMilestoneShapeErrors, summarizePaymentMilestones,
 } from './payment-milestone.rules';
 import type { PaymentMilestoneRow } from './payment-milestone.rules';
-import { milestonePayable, payableVerdict, paymentGuardSettings } from './payment-guard.rules';
+import { combinedPayableVerdict, paymentGuardSettings } from './payment-guard.rules';
 import type { CanonicalPayable, PaymentGuardSettings } from './payment-guard.rules';
 
 interface MatchRow {
@@ -72,93 +72,175 @@ export class FinanceControlsService {
     const claimed = numOrNull(data.amount);
     const orderId = textOrNull(data.procurement_record_id);
     const contractId = textOrNull(data.contract_id);
-    const canonical = await this.canonicalPayable(rec, orderId, contractId);
-    const verdict = payableVerdict(cfg, claimed, textOrNull(data.currency), canonical);
-    await this.stampPayable(rec, verdict.payable, canonical.currency ?? cfg.default_currency, verdict.code);
-    if (!cfg.block_payment || verdict.ok) return;
-    if (!cfg.require_order_or_contract && verdict.code === 'no_canonical_record') return;
-    if (cfg.exception_enabled && claimed !== null) {
-      const used = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-        SELECT public.payment_guard_exception_consume(${String(rec.entity_id ?? '')}::uuid,
-          ${claimed}::numeric, ${(textOrNull(data.currency) ?? canonical.currency ?? cfg.default_currency)}::text) AS ok`);
-      if (used[0]?.ok) return;
+    const canonical = await this.canonicalPayable(rec, orderId, contractId, cfg);
+    // One combined verdict (main + milestone tranche): the database trigger
+    // enforces the same verdict on every writer (API, import, portal,
+    // automation, direct register save) and consumes a dual-approved
+    // exception exactly once; this API check never consumes it a second time.
+    const link = paymentMilestoneLink(data);
+    const pct = cfg.payment_milestones && isPaymentMilestone(link) ? link.pct : null;
+    const verdict = combinedPayableVerdict(cfg, claimed, textOrNull(data.currency), canonical, pct);
+    const currency = canonical.currency ?? cfg.default_currency;
+    if (!cfg.block_payment || verdict.ok) {
+      await this.stampPayable(rec, verdict.payable, currency, verdict.code);
+      return;
+    }
+    if (!cfg.require_order_or_contract && verdict.code === 'no_canonical_record') {
+      await this.stampPayable(rec, verdict.payable, currency, verdict.code);
+      return;
+    }
+    if (claimed !== null && rec.entity_id) {
+      const covered = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT public.payment_guard_exception_covers(${String(rec.entity_id)}::uuid,
+          ${claimed}::numeric, ${(textOrNull(data.currency) ?? currency)}::text) AS ok`);
+      if (covered[0]?.ok) {
+        await this.stampPayable(rec, verdict.payable, currency, 'exception');
+        return;
+      }
     }
     throw problems.validation([{
       path: '/data/amount', code: 'payment_blocked',
-      message: `Payment blocked (${verdict.code}): the server-recalculated payable is ${verdict.payable ?? 'none'} ${canonical.currency ?? cfg.default_currency}, the claimed amount is ${claimed ?? 'missing'}. Link a valid order or contract with a receipt, correct the amount, or obtain a dual-approved exception with a recorded reason.`,
+      message: `Payment blocked (${verdict.code}): the server-recalculated payable is ${verdict.payable ?? 'none'} ${currency}, the claimed amount is ${claimed ?? 'missing'}. Link a valid order or contract with a receipt, correct the amount, or obtain a dual-approved exception with a recorded reason.`,
     }]);
   }
 
-  /** Canonical ordered/received/already-paid figures for one invoice, from the existing registers and contracts. */
+  /**
+   * Canonical ordered/received/already-paid figures for one invoice. The
+   * ceiling is the lowest legal cap that exists: contract value (less the
+   * configured advance/retention deductions), approved purchase-order BOQ
+   * value, and the received/accepted value. A named order or contract that
+   * is not approved, belongs to another site, or carries another currency
+   * invalidates the canonical record instead of being silently ignored.
+   * The database function payment_guard_canonical computes the same figures
+   * for the enforcement trigger; keep the two in step.
+   */
   private async canonicalPayable(
     rec: Record<string, unknown>, orderId: string | null, contractId: string | null,
+    cfg: PaymentGuardSettings,
   ): Promise<CanonicalPayable> {
-    let ordered: number | null = null;
+    const data = (rec.data ?? {}) as Record<string, unknown>;
+    const siteId = textOrNull(rec.site_id as string | null);
+    let contractCap: number | null = null;
+    let boqValue: number | null = null;
     let received: number | null = null;
     let currency: string | null = null;
+    let invalid = false;
     if (contractId !== null) {
-      const c = (await this.db.tx.$queryRaw<{ contract_value: string; currency: string; state: string }[]>(Prisma.sql`
-        SELECT contract_value::text AS contract_value, currency, state::text AS state
+      const c = (await this.db.tx.$queryRaw<{ contract_value: string; advance_amount: string; currency: string; state: string; site_id: string | null }[]>(Prisma.sql`
+        SELECT contract_value::text AS contract_value, advance_amount::text AS advance_amount,
+               currency, state::text AS state, site_id::text AS site_id
           FROM public.pmo_contracts WHERE id::text = ${contractId}`))[0];
-      if (c && ['awarded', 'active', 'renewal_pending'].includes(c.state)) { ordered = Number(c.contract_value); currency = c.currency; }
+      if (!c || !['awarded', 'active', 'renewal_pending'].includes(c.state)
+          || (c.site_id !== null && siteId !== null && c.site_id !== siteId)) {
+        invalid = true;
+      } else {
+        currency = c.currency;
+        contractCap = Math.max(0,
+          Number(c.contract_value) * (1 - cfg.retention_pct / 100)
+          - (cfg.deduct_advance ? Number(c.advance_amount) : 0));
+      }
     }
     if (orderId !== null) {
-      const exists = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-        SELECT EXISTS (SELECT 1 FROM public.register_records r
-                        WHERE r.register_key = 'procurement' AND r.entity_id::text = ${orderId}
-                          AND r.is_current AND r.state <> 'voided') AS ok`))[0];
-      if (exists?.ok) {
-        const lines = await this.db.tx.$queryRaw<{ item: string | null; qty: string; price: string | null }[]>(Prisma.sql`
+      const po = (await this.db.tx.$queryRaw<{ site_id: string | null; state: string; data: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT site_id::text AS site_id, state, data FROM public.register_records r
+         WHERE r.register_key = 'procurement' AND r.entity_id::text = ${orderId} AND r.is_current`))[0];
+      const poState = String(po?.data?.po_state ?? po?.data?.order_status ?? '').toLowerCase();
+      if (!po || po.state !== 'approved'
+          || (siteId !== null && po.site_id !== siteId)
+          || ['draft', 'cancelled', 'canceled', 'rejected', 'voided'].includes(poState)) {
+        invalid = true;
+      } else {
+        const poCurrency = currencyOf(po.data);
+        if (poCurrency !== null) {
+          if (currency !== null && currency !== poCurrency) invalid = true;
+          currency = currency ?? poCurrency;
+        }
+        const lines = await this.db.tx.$queryRaw<{ item: string | null; qty: string; price: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
           SELECT nullif(r.data ->> 'warehouse_item_id', '') AS item,
                  coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0)::text AS qty,
-                 nullif(r.data ->> 'unit_price', '') AS price
+                 nullif(r.data ->> 'unit_price', '') AS price, r.data
             FROM public.register_records r
-           WHERE r.register_key = 'contract_boq' AND r.is_current
+           WHERE r.register_key = 'contract_boq' AND r.is_current AND r.state = 'approved'
              AND r.data ->> 'procurement_record_id' = ${orderId}`);
-        if (lines.length) {
-          ordered = lines.reduce((t, l) => t + Number(l.qty) * Number(l.price ?? 0), 0);
-          const priceOf = new Map(lines.filter((l) => l.item).map((l) => [l.item as string, Number(l.price ?? 0)]));
+        const priced = lines.filter((l) => l.price !== null && Number(l.price) > 0 && Number(l.qty) > 0);
+        const lineCurrencies = new Set(priced.map((l) => currencyOf(l.data)).filter((v) => v !== null));
+        if (lineCurrencies.size > 1) invalid = true;
+        for (const l of priced) {
+          const lineCurrency = currencyOf(l.data);
+          if (lineCurrency !== null) {
+            if (currency !== null && currency !== lineCurrency) invalid = true;
+            currency = currency ?? lineCurrency;
+          }
+        }
+        if (priced.length) {
+          boqValue = priced.reduce((t, l) => t + Number(l.qty) * Number(l.price), 0);
+          const qtyOf = new Map<string, number>();
+          const priceOf = new Map<string, number>();
+          for (const l of priced) {
+            if (!l.item) continue;
+            qtyOf.set(l.item, (qtyOf.get(l.item) ?? 0) + Number(l.qty));
+            priceOf.set(l.item, Number(l.price));
+          }
           const recv = await this.db.tx.$queryRaw<{ item: string; qty: string }[]>(Prisma.sql`
             SELECT wl.item_id::text AS item, sum(wl.qty)::text AS qty
               FROM public.register_records r
               JOIN public.wh_movements m ON m.entity_id = r.entity_id AND m.status = 'posted' AND m.kind = 'receipt'
               JOIN public.wh_movement_lines wl ON wl.movement_id = m.id
-             WHERE r.register_key = 'warehouse' AND r.is_current AND r.state <> 'voided'
-               AND r.record_type IN ('pl', 'open') AND r.data ->> 'procurement_order_id' = ${orderId}
+             WHERE r.register_key = 'warehouse' AND r.is_current AND r.state = 'approved'
+               AND coalesce(r.record_type, '') <> 'adj'
+               AND r.data ->> 'procurement_order_id' = ${orderId}
              GROUP BY 1`);
           if (recv.length) {
-            received = recv.reduce((t, r) => t + Number(r.qty) * (priceOf.get(r.item) ?? 0), 0);
+            // Over-receipt never raises the payable beyond the ordered qty.
+            received = recv.reduce((t, r) => t
+              + Math.min(Number(r.qty), qtyOf.get(r.item) ?? 0) * (priceOf.get(r.item) ?? 0), 0);
           }
         }
       }
     }
-    // Acceptance leg (services/contractors): an approved acceptance test with
-    // result Pass naming this invoice's acceptance_record_id accepts the
-    // canonical value in full when no warehouse receipt exists.
-    const recData = (rec.data ?? {}) as Record<string, unknown>;
-    const acceptanceId = textOrNull(recData.acceptance_record_id);
-    if (received === null && ordered !== null && acceptanceId !== null) {
-      const acc = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-        SELECT EXISTS (SELECT 1 FROM public.register_records r
-                        WHERE r.register_key = 'acceptance_tests' AND r.entity_id::text = ${acceptanceId}
-                          AND r.is_current AND r.state = 'approved'
-                          AND r.data ->> 'result' = 'Pass') AS ok`))[0];
-      if (acc?.ok) received = ordered;
+    // Acceptance leg (services/contractors): an approved Pass acceptance that
+    // is linked to this invoice's contract, order or supplier company, on the
+    // same site, accepts only its recorded accepted amount, never the full
+    // canonical value by its mere existence.
+    const acceptanceId = textOrNull(data.acceptance_record_id);
+    if (acceptanceId !== null && !invalid) {
+      const acc = (await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT site_id::text AS site_id, data FROM public.register_records r
+         WHERE r.register_key = 'acceptance_tests' AND r.entity_id::text = ${acceptanceId}
+           AND r.is_current AND r.state = 'approved' AND r.data ->> 'result' = 'Pass'`))[0];
+      const acceptedAmount = acc ? numOrNull(acc.data.accepted_amount) : null;
+      const linked = acc !== undefined && acceptedAmount !== null && acceptedAmount > 0
+        && (siteId === null || acc.site_id === siteId)
+        && ((contractId !== null && textOrNull(acc.data.contract_id as string | null) === contractId)
+          || (orderId !== null && textOrNull(acc.data.procurement_record_id as string | null) === orderId)
+          || (textOrNull(data.supplier_party_id) !== null
+            && textOrNull(acc.data.contractor_record_id as string | null) === textOrNull(data.supplier_party_id)));
+      const accCurrency = acc ? currencyOf(acc.data) : null;
+      if (linked && (accCurrency === null || currency === null || accCurrency === currency)) {
+        currency = currency ?? accCurrency;
+        received = (received ?? 0) + (acceptedAmount as number);
+      }
     }
     const paid = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
-      SELECT coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
-                               THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::text AS total
+      SELECT (coalesce((SELECT sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                               THEN (r.data ->> 'amount')::numeric ELSE 0 END)
         FROM public.register_records r
        WHERE r.register_key = 'invoices' AND r.is_current
          AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
          AND r.data ->> 'invoice_state' = 'Paid'
          AND ((${orderId}::text IS NOT NULL AND r.data ->> 'procurement_record_id' = ${orderId})
-           OR (${contractId}::text IS NOT NULL AND r.data ->> 'contract_id' = ${contractId}))`))[0];
+           OR (${contractId}::text IS NOT NULL AND r.data ->> 'contract_id' = ${contractId}))), 0)
+      + coalesce((SELECT sum(n.payment_amount) FROM public.pmo_wbs_nodes n
+       WHERE n.payment_milestone AND n.payment_status IN ('paid', 'closed')
+         AND n.removed_at IS NULL AND ${orderId}::text IS NOT NULL
+         AND n.po_record_id::text = ${orderId}
+         AND coalesce(n.ipc_record_id::text, '') <> ${String(rec.entity_id ?? '')}), 0))::text AS total`))[0];
+    const caps = [contractCap, boqValue].filter((v): v is number => v !== null);
     return {
-      ordered_value: ordered,
-      received_value: received,
+      ordered_value: invalid || caps.length === 0 ? null : Math.min(...caps),
+      received_value: invalid ? null : received,
       already_paid: Number(paid?.total ?? 0),
-      currency,
+      currency: currency ?? cfg.default_currency,
     };
   }
 
@@ -357,27 +439,9 @@ export class FinanceControlsService {
       if (over) throw problems.validation([over]);
     }
     if (link.cancelled) return;
-    // SEC-VIDEO14-P4: the claimed tranche amount never exceeds the
-    // recalculated percent of the canonical contract/order value.
-    if (data.invoice_state === 'Paid') {
-      const guard = await this.paymentGuardCfg();
-      const canonical = await this.canonicalPayable(rec, link.procurementRecordId, link.contractId);
-      const verdict = milestonePayable(guard, numOrNull(data.amount), link.pct, canonical.ordered_value, canonical.already_paid);
-      await this.stampPayable(rec, verdict.payable, canonical.currency ?? guard.default_currency, verdict.code);
-      let excepted = false;
-      if (guard.block_payment && !verdict.ok && guard.exception_enabled && numOrNull(data.amount) !== null) {
-        const used = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-          SELECT public.payment_guard_exception_consume(${String(rec.entity_id ?? '')}::uuid,
-            ${numOrNull(data.amount)}::numeric, ${(textOrNull(data.currency) ?? canonical.currency ?? guard.default_currency)}::text) AS ok`);
-        excepted = used[0]?.ok === true;
-      }
-      if (guard.block_payment && !verdict.ok && !excepted) {
-        throw problems.validation([{
-          path: '/data/amount', code: 'payment_blocked',
-          message: `Milestone payment blocked (${verdict.code}): the server-recalculated tranche payable is ${verdict.payable ?? 'none'}, the claimed amount is ${numOrNull(data.amount) ?? 'missing'}.`,
-        }]);
-      }
-    }
+    // SEC-VIDEO14-P4: the tranche amount itself is enforced by the combined
+    // verdict in assertPaymentAllowed and by the database trigger on every
+    // writer, so one dual-approved exception is consumed exactly once.
     const subject = {
       invoice_entity_id: rec.entity_id ?? null, invoice_id: rec.id ?? null,
       milestone_code: link.milestoneCode, procurement_record_id: link.procurementRecordId,
@@ -435,4 +499,11 @@ function numOrNull(v: unknown): number | null {
 }
 function textOrNull(v: unknown): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+function currencyOf(data: Record<string, unknown>): string | null {
+  for (const k of ['currency', 'order_currency', 'po_currency']) {
+    const v = textOrNull(data[k]);
+    if (v !== null && /^[A-Z]{3}$/.test(v)) return v;
+  }
+  return null;
 }

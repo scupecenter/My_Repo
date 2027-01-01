@@ -36,6 +36,10 @@ export interface PaymentGuardSettings {
   exception_expiry_days: number;
   /** Permission module whose approve holders may approve an exception. */
   exception_approver_module: string;
+  /** The contract advance is deducted from the contract ceiling. Default ON. */
+  deduct_advance: boolean;
+  /** Retention percent deducted from the contract ceiling before payment. */
+  retention_pct: number;
 }
 
 export const PAYMENT_GUARD_DEFAULTS: PaymentGuardSettings = {
@@ -53,6 +57,8 @@ export const PAYMENT_GUARD_DEFAULTS: PaymentGuardSettings = {
   exception_reason_min_length: 10,
   exception_expiry_days: 7,
   exception_approver_module: 'admin.settings',
+  deduct_advance: true,
+  retention_pct: 0,
 };
 
 export const PAYMENT_GUARD_APPROVER_MODULES = ['admin.settings', 'settings'] as const;
@@ -84,6 +90,8 @@ export function paymentGuardSettings(raw: unknown): PaymentGuardSettings {
     exception_expiry_days: int(s.exception_expiry_days, d.exception_expiry_days, 1, 90),
     exception_approver_module: (PAYMENT_GUARD_APPROVER_MODULES as readonly string[]).includes(String(s.exception_approver_module))
       ? String(s.exception_approver_module) : d.exception_approver_module,
+    deduct_advance: bool(s.deduct_advance, d.deduct_advance),
+    retention_pct: num(s.retention_pct, d.retention_pct, 0, 100),
   };
 }
 
@@ -97,7 +105,7 @@ export function paymentGuardSettingsErrors(raw: unknown): GuardError[] {
   for (const k of Object.keys(s)) {
     if (!known.has(k)) errs.push({ path: `/${k}`, code: 'unknown_key', message: `Unknown payment guard setting ${k}.` });
   }
-  for (const k of ['block_payment', 'require_order_or_contract', 'require_receipt', 'require_currency_match', 'payment_milestones', 'exception_enabled'] as const) {
+  for (const k of ['block_payment', 'require_order_or_contract', 'require_receipt', 'require_currency_match', 'payment_milestones', 'exception_enabled', 'deduct_advance'] as const) {
     if (typeof s[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'invalid', message: 'On or off.' });
   }
   const range = (k: string, lo: number, hi: number, integer: boolean) => {
@@ -112,6 +120,7 @@ export function paymentGuardSettingsErrors(raw: unknown): GuardError[] {
   range('exception_required_approvals', 2, 5, true);
   range('exception_reason_min_length', 3, 500, true);
   range('exception_expiry_days', 1, 90, true);
+  range('retention_pct', 0, 100, false);
   if (typeof s.default_currency !== 'string' || !/^[A-Z]{3}$/.test(s.default_currency)) {
     errs.push({ path: '/default_currency', code: 'invalid', message: 'A three-letter currency code.' });
   }
@@ -156,8 +165,10 @@ export function payableVerdict(
   if (canonical.ordered_value === null) {
     return { payable: null, ceiling: null, ok: false, code: 'no_canonical_record' };
   }
-  if (cfg.require_currency_match && canonical.currency !== null
-      && (claimedCurrency ?? cfg.default_currency) !== canonical.currency) {
+  // The canonical currency is always known: contract, else purchase order,
+  // else the configured default currency (a PO-only invoice is checked too).
+  if (cfg.require_currency_match
+      && (claimedCurrency ?? cfg.default_currency) !== (canonical.currency ?? cfg.default_currency)) {
     return { payable: null, ceiling: null, ok: false, code: 'currency_mismatch' };
   }
   if (cfg.require_receipt && canonical.received_value === null) {
@@ -174,6 +185,36 @@ export function payableVerdict(
     ceiling: round2(ceiling),
     ok: claimed <= payable + allowance + 1e-9,
     code: claimed <= payable + allowance + 1e-9 ? 'ok' : 'amount_over_payable',
+  };
+}
+
+/**
+ * One verdict for a Paid invoice, milestone tranche or not: the payable is
+ * the lower of the main recalculation and the milestone percent ceiling, so
+ * a single dual-approved exception covers the one payment exactly once and
+ * is never consumed twice by two separate checks.
+ */
+export function combinedPayableVerdict(
+  cfg: PaymentGuardSettings,
+  claimed: number | null,
+  claimedCurrency: string | null,
+  canonical: CanonicalPayable,
+  milestonePct: number | null,
+): PayableVerdict {
+  const main = payableVerdict(cfg, claimed, claimedCurrency, canonical);
+  if (milestonePct === null || !main.ok && main.code !== 'amount_over_payable') return main;
+  const tranche = milestonePayable(cfg, claimed, milestonePct, canonical.ordered_value, canonical.already_paid);
+  if (tranche.payable === null) return tranche;
+  if (main.payable === null) return main;
+  const payable = Math.min(main.payable, tranche.payable);
+  const allowance = cfg.tolerance_amount + (payable * cfg.tolerance_pct) / 100
+    + cfg.rounding_minor_units / 100;
+  const ok = claimed !== null && claimed <= payable + allowance + 1e-9;
+  return {
+    payable: round2(payable),
+    ceiling: main.ceiling === null || tranche.ceiling === null ? main.ceiling : round2(Math.min(main.ceiling, tranche.ceiling)),
+    ok,
+    code: ok ? 'ok' : 'amount_over_payable',
   };
 }
 

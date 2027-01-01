@@ -91,8 +91,13 @@
     put:
       tags: [finance]
       operationId: putPaymentGuardSettings
-      summary: Save payment guard settings with a reason (audited)
-      description: Requires admin.settings edit; validated frontend and backend; saved through admin_save_setting with a recorded reason.
+      summary: Save payment guard settings with If-Match and a reason (audited)
+      description: Requires admin.settings edit and If-Match with the version last read; validated frontend, backend and by the registry schema; saved through admin_save_setting with a recorded reason.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -117,7 +122,13 @@
     post:
       tags: [finance]
       operationId: restorePaymentGuardDefaults
-      summary: Restore the secure payment guard defaults with a reason (audited)
+      summary: Restore the secure payment guard defaults with If-Match and a reason (audited)
+      description: Writes the registry default through admin_restore_setting_default after the diff preview; If-Match carries the version last read.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -195,6 +206,50 @@
       responses:
         '200':
           description: The approval state.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 761
+  /finance-hub/payment-guard/settings/restore-preview:
+    get:
+      tags: [finance]
+      operationId: previewPaymentGuardRestore
+      summary: Diff preview before restoring payment guard defaults
+      description: Current finance.payment_guard value against the registry default. Requires admin.settings view.
+      responses:
+        '200':
+          description: The current and default values and whether they differ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardRestorePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 762
+  /finance-hub/payment-guard/exceptions/{id}/revoke:
+    post:
+      tags: [finance]
+      operationId: revokePaymentGuardException
+      summary: Revoke a payment exception (requester or qualified approver, recorded reason)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The revoked state.
           content:
             application/json:
               schema: { type: object }

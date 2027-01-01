@@ -710,6 +710,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| payment_guard_exceptions | KEEP | SEC-VIDEO14-P4 dual-approval payment exceptions: financial record, kept by a reset. |
+| payment_guard_exception_approvals | LOG | SEC-VIDEO14-P4 payment exception approvals: append-only evidence, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
