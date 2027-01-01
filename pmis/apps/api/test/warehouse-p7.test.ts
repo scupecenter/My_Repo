@@ -453,13 +453,16 @@ describe("Q106: numbering service and the Doc No. lock", () => {
     expect(down.status).toBe(422);
     expect(down.body.errors[0]).toMatchObject({ code: "only_up" });
 
+    // The counter period is the Africa/Tripoli year (doc_today in the database), which at a
+    // year boundary is ahead of the runner clock: derive the year the same way the system does.
+    const tripoliYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric' }).format(new Date()));
     const numbered = await move({
       ...noNumber,
-      doc_date: `${new Date().getFullYear()}-03-01`,
+      doc_date: `${tripoliYear}-03-01`,
       site_id: site6.id,
       lines: [{ item_id: it1.id, qty: 1 }],
     });
-    expect(numbered.body.doc_no).toBe(`DN-TE-GM-${new Date().getFullYear()}-0041`);
+    expect(numbered.body.doc_no).toBe(`DN-TE-GM-${tripoliYear}-0041`);
     const audit = await db.query(
       `SELECT action, reason FROM audit_log WHERE entity_type = 'doc_sequence' AND entity_id = $1`,
       [key],
