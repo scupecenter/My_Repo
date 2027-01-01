@@ -105,7 +105,7 @@ BEGIN
       BEGIN
         PERFORM public.log_audit_write('register_chain_error', 'register_record', NEW.id::text, NULL,
                   jsonb_build_object('target_register', k.target_register, 'error', SQLERRM), 'chain rule failed', NEW.site_id, NEW.region_id);
-      EXCEPTION WHEN OTHERS THEN NULL;
+      EXCEPTION WHEN OTHERS THEN RAISE WARNING 'register_chain_error_audit failed: %', SQLERRM;
       END;
     END;
   END LOOP;
