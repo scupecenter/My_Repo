@@ -22,7 +22,7 @@ export function useMemoryOps() {
       const empty = Array.isArray(data) ? data.length === 0 : !data || Object.keys(data as object).length === 0;
       if (empty) delete cur[kind]; else cur[kind] = data;
       qc.setQueryData(KEY, cur);
-      return api.put(`/me/memory/${encodeURIComponent(kind)}`, { body: { data } }).catch(() => undefined);
+      return api.put(`/me/memory/${encodeURIComponent(kind)}`, { body: { data } }).catch((err: unknown) => { console.warn('[p1] userMemory.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     },
     /** The one-time, idempotent move of the browser memory; a kind already on the server is kept. */
     importMemory: useMutation({
