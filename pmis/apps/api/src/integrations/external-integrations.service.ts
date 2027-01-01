@@ -700,7 +700,7 @@ export class ExternalIntegrationsService {
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as Json;
       if (!res.ok) return { header: null, error: `provider answered ${res.status}` };
       const token = body.access_token;
       if (typeof token !== 'string' || !token) return { header: null, error: 'provider returned no access token' };
@@ -825,7 +825,7 @@ export class ExternalIntegrationsService {
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as Json;
       if (!res.ok) return { externalId: null, error: `provider answered ${res.status}` };
       const externalId = typeof body.id === 'string' ? body.id
         : typeof body.envelope_id === 'string' ? body.envelope_id : null;
@@ -1042,7 +1042,7 @@ export class ExternalIntegrationsService {
               signal: AbortSignal.timeout(10_000),
               redirect: 'error',
             });
-            const body = (await res.json().catch(() => ({}))) as Json;
+            const body = (await res.json().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as Json;
             if (!res.ok) providerCheck = { ok: false, detail: `provider answered ${res.status}` };
             else {
               providerCheck = { ok: true, detail: 'provider validation endpoint answered' };
@@ -1373,7 +1373,7 @@ export class ExternalIntegrationsService {
   /** Sends an auto-raised replacement round from the sweep job (no signed-in person). */
   private async sendEnvelopeAsJob(id: string): Promise<Json> {
     const env = await this.doorJob(
-      Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch(() => null);
+      Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
     const adapter = await this.esignAdapterConfig(id, 'esign_sweep');
     if (!env || env.status !== 'draft'
         || (typeof env.external_id === 'string' && env.external_id)
