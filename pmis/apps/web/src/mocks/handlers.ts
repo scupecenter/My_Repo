@@ -495,11 +495,11 @@ export const pendingDecisionsHandlers = [
 /** Report AI mock handlers (contract 0.15.1670): in this file so the mocks file count only shrinks. */
 export const reportAiHandlers = [
   http.post(`${B}/reports/ai/ask`, async ({ request }) => { const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { question?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { question?: string };
     if ((b.question ?? '').includes('صحح الرقم')) return HttpResponse.json({ text: 'هل تقصد تصحيح عرض التقرير/صيغته أم اقتراح تصحيح البيانات المصدر؟', sources: [], clarifications: [{ code: 'report_or_data', question_en: 'Report or data?', question_ar: 'التقرير أم البيانات؟', options: [] }], definition: { report_key: 'site_portfolio' }, changes: [] });
     return HttpResponse.json({ output_id: '00000000-0000-4000-8000-000000000021', ai_call_id: null, text: 'إجمالي السجلات 1 [c1] كما في لحظة الاستشهاد.', sources: [{ entity: 'report', id: 'site_portfolio', display: 'Site portfolio' }], definition: { report_key: 'site_portfolio' }, changes: [], clarifications: [], preview: { narrative: 'إجمالي السجلات 1 [c1] كما في لحظة الاستشهاد.', citations: [{ id: 'c1', value: 1, label_en: 'Total records', label_ar: 'إجمالي السجلات', source: 'site_portfolio', as_of: new Date().toISOString(), formula: 'count(records)' }], plan: { intent: 'Read site_portfolio', query_id: 'q_mock', plan_hash: 'mock' }, mobile: { columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع' }], rows: [{ site_code: 'T-101' }] } } }); }),
   http.post(`${B}/reports/ai/conversations`, async ({ request }) => { const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { report_key?: string; message?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { report_key?: string; message?: string };
     return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000022', status: 'ready', turn_count: b.message ? 1 : 0,
       definition: { report_key: b.report_key ?? 'site_portfolio', title_en: 'Site portfolio', title_ar: 'محفظة المواقع', kind: 'draft', columns: [], filters: [], group_by: 'state', aggregations: [], format: { view: 'grouped', decimals: 2, conditional: false, currency: '' }, limit: 500, period: {}, scope: {}, parameters: {} },
       changes: [], clarifications: [], definition_diff: [],
@@ -507,7 +507,7 @@ export const reportAiHandlers = [
   http.get(`${B}/reports/ai/conversations`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/reports/ai/conversations/:id`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: String(params.id), definition: { report_key: 'site_portfolio' }, turns: [] }); }),
   http.post(`${B}/reports/ai/conversations/:id/turns`, async ({ params, request }) => { const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { message?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { message?: string };
     const clarify = (b.message ?? '').includes('صحح الرقم');
     return HttpResponse.json({ id: String(params.id), status: clarify ? 'clarifying' : 'ready', turn_count: 2,
       definition: { report_key: 'issues_overview', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', kind: 'draft', columns: ['site_code'], filters: [], group_by: 'state', aggregations: [], format: { view: 'chart', decimals: 2, conditional: true, currency: '' }, limit: 10, period: {}, scope: {}, parameters: {} },
@@ -528,6 +528,6 @@ export const reportAiHandlers = [
   http.post(`${B}/reports/ai/outputs/:id/send`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: String(params.id), status: 'sent' }); }),
   http.post(`${B}/reports/ai/outputs/:id/discard`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: String(params.id), status: 'discarded' }); }),
   http.get(`${B}/reports/ai/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ kill_switch: false, require_confirmation: true, summary_max_chars: 4000, anomaly_bands: {}, version: 1, can_edit: false }); }),
-  http.put(`${B}/reports/ai/settings`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json().catch(() => ({}))) as Record<string, unknown>; return HttpResponse.json({ ...b, version: 2 }); }),
+  http.put(`${B}/reports/ai/settings`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Record<string, unknown>; return HttpResponse.json({ ...b, version: 2 }); }),
 
 ];
