@@ -139,7 +139,7 @@ BEGIN
         jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
                            'ticket_id', v_ticket, 'severity', p_severity),
         'monitoring:' || p_provider || ':' || p_external_id || ':' || p_state);
-    EXCEPTION WHEN OTHERS THEN NULL;
+    EXCEPTION WHEN OTHERS THEN RAISE WARNING '[p1] swallowed SQL error: %', SQLERRM;
     END;
   END IF;
   PERFORM public.log_audit_write('external_monitor_incident_' || p_state,

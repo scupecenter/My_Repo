@@ -351,7 +351,7 @@ BEGIN
           'link', '/settings/system-health'),
         'monitoring:' || coalesce(nullif(p_dedupe_key, ''),
           p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') || ':' || p_attempt::text));
-    EXCEPTION WHEN OTHERS THEN NULL;
+    EXCEPTION WHEN OTHERS THEN RAISE WARNING '[p1] swallowed SQL error: %', SQLERRM;
     END;
   END IF;
   RETURN jsonb_build_object('recorded', coalesce(inserted, false),
