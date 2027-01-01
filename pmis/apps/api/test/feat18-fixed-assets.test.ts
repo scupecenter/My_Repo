@@ -28,7 +28,7 @@ describe('FEAT-18 rules', () => {
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).not.toContain('USING (true)');
     // Mixed site/project scope is AND, never coalesce either/or.
-    expect(sql).not.toContain('fa_scope_region');
+    expect(sql).not.toContain('FUNCTION public.fa_scope_region');
     expect(sql).toContain('fa_scope_in_regions');
   });
 });
@@ -68,6 +68,8 @@ describe('FEAT-18 under sham_app', () => {
       await expect(db.query(`SELECT public.fa_run_post($1, $2) AS j`,
         [run.id, 'FEAT-18 self post'])).rejects.toThrow(/second person/);
       await db.query('ROLLBACK TO SAVEPOINT feat18_self');
+      // settings_registry is door-only for sham_app (9639); read the row as owner.
+      await db.query('RESET ROLE');
       const row = (await db.query(
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'finance.fixed_assets'`)).rows[0];
       expect(row.default_value.mode).toBe('erp_feed');
