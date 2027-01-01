@@ -164,6 +164,7 @@ describe('New sites: the template and the L2 review of the batch', () => {
     await screen.findByTestId('page-register-batch');
     expect(await screen.findByTestId('batch-count-valid')).toHaveTextContent('2');
     expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('2');
+    // the rows come from their own request after the counts: wait for the first row before reading the others (a loaded CI runner showed the counts first)
     // the preview: the diff of a new row (with the Arabic name), the reasons of the invalid ones, the cluster warning
     expect(await screen.findByTestId('batch-diff-2-name_ar')).toHaveTextContent('الموقع الجديد الأول');
     expect(screen.getByTestId('batch-cell-error-4-site_code')).toHaveTextContent(/never reused/);
