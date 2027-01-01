@@ -69,6 +69,9 @@ export function FixedAssetsSettings() {
           disabled={!valid || save.isPending}
           onClick={() => save.mutate({ key: KEY, scope: 'global', value: draft,
             reason: reason.trim(), version: item.value_version })}>{t('feat18.settings_save')}</button>
+        <button type="button" className="btn" data-testid="settings-feat18-restore-defaults"
+          disabled={save.isPending || !item.default}
+          onClick={() => setDraft({ ...(item.default as Cfg) })}>{t('feat18.settings_restore_defaults')}</button>
       </div>
       {save.isError && <p role="alert" className="text-sm">{errText(save.error, t)}</p>}
       {save.isSuccess && <p className="text-sm" data-testid="settings-feat18-saved">{t('feat18.settings_saved')}</p>}
