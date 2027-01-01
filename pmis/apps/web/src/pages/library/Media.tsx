@@ -18,7 +18,7 @@ function Card({ it, ar }: { it: MediaItem; ar: boolean }) {
   const to = mediaLinkTo(it.link as Record<string, unknown>);
   const typeName = (ar && it.type.name_ar) || it.type.name_en;
   const site = it.site as { code?: string } | null;
-  const dl = () => void downloadFile(it.download_url).catch(() => undefined);
+  const dl = () => void downloadFile(it.download_url).catch((err: unknown) => { console.warn('[p1] Media.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return (
     <li className={`card overflow-hidden ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-card-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <div className="flex aspect-[4/3] items-center justify-center bg-card2">
