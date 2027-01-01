@@ -1883,7 +1883,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
       if (!res.ok) return { header: null, error: `provider answered ${res.status}` };
       const token = body.access_token;
       if (typeof token !== 'string' || !token) return { header: null, error: 'provider returned no access token' };
@@ -1963,7 +1963,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         return { ok: true, error: null, bytes, httpStatus: res.status,
           contentType: responseType || 'application/pdf' };
       }
-      const json = (await res.json().catch(() => ({}))) as Json;
+      const json = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
       return { ok: true, error: null, json, httpStatus: res.status };
     } catch {
       return { ok: false, error: 'provider request failed' };
@@ -2038,7 +2038,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
       const externalId = typeof body.id === 'string' ? body.id
         : typeof body.envelope_id === 'string' ? body.envelope_id : null;
       const error = !res.ok ? `provider answered ${res.status}`
@@ -2089,7 +2089,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!libraryDocumentId) {
       const sourceQ = Prisma.sql`SELECT esign_source_file(${id}::uuid) AS r`;
       const source = await (job ? this.doorJob(sourceQ, job) : this.door(sourceQ))
-        .catch(() => null);
+        .catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
       if (!source || source.found !== true || typeof source.storage_key !== 'string') {
         return fail('Adobe Sign needs a slot document or a library document id in Settings');
       }
@@ -2371,7 +2371,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               signal: AbortSignal.timeout(10_000),
               redirect: 'error',
             });
-            const body = (await res.json().catch(() => ({}))) as Json;
+            const body = (await res.json().catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return {}; })) as Json;
             if (!res.ok) providerCheck = { ok: false, detail: `provider answered ${res.status}` };
             else {
               providerCheck = { ok: true, detail: 'provider validation endpoint answered' };
@@ -2528,7 +2528,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (e instanceof ProblemException && (e.getStatus() === 409 || e.getStatus() === 422)) {
         await this.doorJob(Prisma.sql`SELECT esign_webhook_rejected_record(
           ${JSON.stringify(payload)}::jsonb, ${e.message}::text) AS r`, 'esign_callback')
-          .catch(() => undefined);
+          .catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
       }
       throw e;
     }
@@ -2856,13 +2856,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const key = String(row.idempotency_key ?? '');
       retried += 1;
       if (operation === 'send' && envelopeId) {
-        const sent = await this.sendEnvelopeAsJob(envelopeId, attempt).catch(() => null);
+        const sent = await this.sendEnvelopeAsJob(envelopeId, attempt).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
         if (!sent || sent._pushed !== true) {
           // sendEnvelopeAsJob records the provider outcome itself when it
           // pushes; no push (off/unconfigured/already sent) must still
           // advance toward dead-letter or close as succeeded, never spin.
           const alreadySent = typeof sent?.status === 'string' && sent.status !== 'draft';
-          const s = await this.setting('esign', true).catch(() => null);
+          const s = await this.setting('esign', true).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
           await this.recordEsignDelivery({
             envelopeId, provider, operation: 'send', idempotencyKey: key,
             attempt, ok: alreadySent, httpStatus: null,
@@ -2876,9 +2876,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if ((operation === 'void' || operation === 'reminder') && envelopeId) {
         const env = await this.doorJob(
           Prisma.sql`SELECT esign_get(${envelopeId}::uuid) AS r`, 'esign_sweep')
-          .catch(() => null);
+          .catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
         const adapter = await this.esignAdapterConfig(envelopeId, 'esign_sweep')
-          .catch(() => null);
+          .catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
         const externalId = typeof env?.external_id === 'string' ? env.external_id : null;
         if (!adapter || !externalId || !adapter.secret
             || typeof adapter.config.base_url !== 'string') {
@@ -2916,7 +2916,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         envelopeId, provider, operation, idempotencyKey: key, attempt,
         ok: false, httpStatus: null, forceDeadLetter: true,
         error: 'operation cannot be replayed automatically; run it again from Settings',
-        config: (await this.setting('esign', true).catch(() => null))?.config ?? {},
+        config: (await this.setting('esign', true).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; }))?.config ?? {},
         payload: { envelope_id: envelopeId }, job: 'esign_sweep',
       });
     }
@@ -2927,7 +2927,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Sends an auto-raised replacement round from the sweep job (no signed-in person). */
   private async sendEnvelopeAsJob(id: string, attempt = 1): Promise<Json> {
     const env = await this.doorJob(
-      Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch(() => null);
+      Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch((err: unknown) => { this.log.warn(`[p1] swallowed error in external-integrations.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return null; });
     const adapter = await this.esignAdapterConfig(id, 'esign_sweep');
     if (!env || env.status !== 'draft'
         || (typeof env.external_id === 'string' && env.external_id)
