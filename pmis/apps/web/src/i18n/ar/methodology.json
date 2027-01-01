@@ -260,6 +260,16 @@
     "present": "حاضر",
     "covered": "مغطى",
     "not_covered": "غير مغطى",
-    "delegate": "المفوض"
+    "delegate": "المفوض",
+    "rollup_title": "ملخص منهجيات التسليم",
+    "rollup_loading": "جارٍ تحميل ملخص المنهجيات…",
+    "rollup_error": "تعذّر تحميل ملخص المنهجيات.",
+    "rollup_empty": "لا يستخدم أي مشروع منهجية تسليم بعد.",
+    "rollup_projects": "المشاريع",
+    "rollup_open": "عناصر مفتوحة",
+    "rollup_done": "عناصر منجزة",
+    "rollup_points": "النقاط المتبقية",
+    "rollup_handover": "إصدارات مُسلَّمة",
+    "badge_open": "فتح صفحة التسليم"
   }
 }

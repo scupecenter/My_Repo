@@ -10,6 +10,10 @@
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
     "go_approvals": "Approvals",
-    "ics": "Calendar file (.ics)"
+    "ics": "Calendar file (.ics)",
+    "agile_title": "My agile items",
+    "agile_loading": "Loading agile items…",
+    "agile_empty": "No open agile item is assigned to you.",
+    "agile_due": "Due {{date}}"
   }
 }

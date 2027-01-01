@@ -45,6 +45,7 @@ export function PmoProjectSites() {
       </p>
       <PmoSitesTable rowTestid="pmo-project-site-row" sites={p.sites.map((s) => ({ ...s, project: p.code }))} />
       <p><Link className="btn" to={`/pmo/gates?kind=project&id=${projectId}`}>{t("pmoCore.open_gates")}</Link></p>
+      <p><Link className="btn" to={`/projects/${projectId}/agile`} data-testid="pmo-project-open-delivery">{t("methodology.title")}</Link></p>
       <section className="card space-y-2 p-4" data-testid="pmo-project-attach-sites">
         <h2 className="font-bold">{t("pmoCore.attach_sites")}</h2>
         <select multiple className="input block w-full" value={siteIds}

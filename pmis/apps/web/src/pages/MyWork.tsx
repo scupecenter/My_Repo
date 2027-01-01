@@ -7,6 +7,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useMe, useMyTasks } from '@/api/hooks';
+import { useQueries } from '@tanstack/react-query';
+import { methodologyKeys, type AgileBoard } from '@/api/methodology';
+import { api } from '@/api/client';
+import { usePmoPortfolioRollup } from '@/api/pmo';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { MyWorkBulk } from '@/components/MyWorkBulk';
@@ -129,6 +133,7 @@ export function MyWork() {
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
       <MyDayStrip />
+      <MyAgileItems userId={me.data?.user.id} />
       <MyWorkCalendar late={late.data?.items ?? []} doNow={doNow.data?.items ?? []} onOpen={setOpen} />
       {board ? (
         <div className="space-y-2">
@@ -180,5 +185,49 @@ export function MyWork() {
       )}
       </>)}
     </div>
+  );
+}
+
+/** DOM-35: the caller's open agile work items across the projects of the
+ * portfolio rollup, read from each project's real agile board and linked
+ * back to that project's delivery page. */
+function MyAgileItems({ userId }: { userId: string | undefined }) {
+  const { t } = useTranslation();
+  const rollup = usePmoPortfolioRollup(!!userId);
+  const projects = (rollup.data?.projects ?? []).filter((p) => p.project);
+  const boards = useQueries({
+    queries: projects.map((p) => ({
+      queryKey: methodologyKeys.board(p.project!.id),
+      queryFn: () => api.get<AgileBoard>(`/projects/${p.project!.id}/agile/board`),
+      enabled: !!userId,
+    })),
+  });
+  const mine = projects.flatMap((p, i) =>
+    (boards[i]?.data?.items ?? [])
+      .filter((item) => item.assignee_id === userId && item.status !== 'done')
+      .map((item) => ({ project: p.project!, item })));
+  const loading = rollup.isLoading || boards.some((b) => b.isLoading);
+  return (
+    <section className="card space-y-2 p-4" data-testid="my-work-agile">
+      <h2 className="font-bold">{t('myWork.agile_title')}</h2>
+      {loading && <p className="text-sm text-mute" data-testid="my-work-agile-loading">{t('myWork.agile_loading')}</p>}
+      {!loading && mine.length === 0 && (
+        <p className="text-sm text-mute" data-testid="my-work-agile-empty">{t('myWork.agile_empty')}</p>
+      )}
+      {mine.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {mine.map(({ project, item }) => (
+            <li key={item.id} data-testid={`my-work-agile-item-${item.id}`} className="flex flex-wrap items-center gap-2">
+              <Link className="text-accent hover:underline" to={`/projects/${project.id}/agile`}>
+                {project.code}
+              </Link>
+              <span className="font-semibold">{item.title}</span>
+              <span className="chip">{t(`methodology.status_${item.status}`, { defaultValue: item.status })}</span>
+              {item.due_at && <span className="text-xs text-mute">{t('myWork.agile_due', { date: item.due_at.slice(0, 10) })}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

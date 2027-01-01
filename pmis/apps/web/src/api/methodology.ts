@@ -66,7 +66,7 @@ export interface AgileRelease {
   site_id: string | null; om_workflow_ref: string | null;
   governance_decision_ref: string | null; scope_change_percent: number; version: number;
 }
-interface MethodologyEffective {
+export interface MethodologyEffective {
   project_id: string; code: string; delivery_methodology: Methodology;
   inherited_default_methodology: Methodology; methodology_source: string;
   handover_mode: string; version: number; config: MethodologyConfig;
@@ -110,6 +110,10 @@ export function useSaveMethodologySettings() {
     onSettled: () => void qc.invalidateQueries({ queryKey: methodologyKeys.settings }),
   });
 }
+export function useMethodologyEffective(projectId: string, enabled = true) {
+  return useQuery({ queryKey: methodologyKeys.effective(projectId), enabled: enabled && !!projectId,
+    queryFn: () => api.get<MethodologyEffective>(`/projects/${projectId}/methodology/effective`) });
+}
 export function useAgileBoard(projectId: string) {
   return useQuery({ queryKey: methodologyKeys.board(projectId),
     queryFn: () => api.get<AgileBoard>(`/projects/${projectId}/agile/board`) });
@@ -127,7 +131,7 @@ interface MethodologyRoleRow {
   id: string; user_id: string; display_name: string | null; employee_id: string | null;
   role: MethodologyRole; is_primary: boolean; version: number;
 }
-interface PortfolioRollupRow {
+export interface PortfolioRollupRow {
   delivery_methodology: Methodology; projects: number; open_items: number;
   done_items: number; remaining_points: number; handed_over_releases: number;
 }

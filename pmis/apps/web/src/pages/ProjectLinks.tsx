@@ -30,6 +30,9 @@ export function ProjectLinksPage() {
   return (
     <div data-testid="page-project-links" className="space-y-4">
       <PageHeader title={t('projectlinks.title', { code })} subtitle={t('projectlinks.subtitle')} />
+      <nav className="flex gap-2" data-testid="project-delivery-tab">
+        <Link className="btn" to={`/projects/${code}/agile`} data-testid="project-open-delivery">{t('methodology.title')}</Link>
+      </nav>
       {!d.enabled && <p className="card p-4 text-sm text-mute" data-testid="project-links-off">{t('projectlinks.off')}</p>}
       <p className="text-sm text-mute" data-testid="project-links-count">{t('projectlinks.count', { count: d.total })}</p>
       {!d.show_on_mobile && <p className="card p-4 text-sm text-mute md:hidden" data-testid="project-links-mobile-off">{t('projectlinks.mobile_off')}</p>}

@@ -28,6 +28,7 @@ import {
   type PmoType,
 } from '@/api/pmo';
 import { PageHeader } from '@/components/PageHeader';
+import { MethodologyBadge } from '@/components/MethodologyBadge';
 import { RolloutPlanPanel } from '@/components/RolloutPlanPanel';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { RAG_CLASS } from '@/lib/progressRag';
@@ -348,6 +349,7 @@ function ProjectCard({ p, lang, siteByCode, testid, onSelect, compact }: { p: Po
       <header className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold"><ProjectName p={p} lang={lang} /></h2>
         <RagChip rag={p.rag} testid={`${testid}-rag`} />
+        {p.project && <MethodologyBadge projectId={p.project.id} testid={`${testid}-methodology`} />}
         <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: p.sites })}</span>
       </header>
       <div className="mb-2 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
