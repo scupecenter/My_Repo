@@ -132,7 +132,7 @@ export class ExternalMonitorService extends TickingJobService {
   }
 
   protected tick(): void {
-    void gated(this.db, 'external_monitor', () => this.heartbeat()).catch(() => undefined);
+    void gated(this.db, 'external_monitor', () => this.heartbeat()).catch((err: unknown) => { console.warn('[p1] health-checks.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   /** Circuit settings: integrations.global.circuit, the same settings outbound destinations use (99994). */
