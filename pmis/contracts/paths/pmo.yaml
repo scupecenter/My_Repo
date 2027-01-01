@@ -9251,6 +9251,7 @@
       tags: [pmo]
       operationId: getPmoGateExecutions
       summary: Gate executions (/pmo/gate-executions)
+      description: "Lists PMO gate executions: the recorded runs of stage gates and their outcomes."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9262,6 +9263,7 @@
       tags: [pmo]
       operationId: getPmoGovernanceAuthorityRoute
       summary: Authority route (/pmo/governance/authority-route)
+      description: "Returns the PMO governance authority route: the approval chain that applies to governance decisions under the live governance settings."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9273,6 +9275,7 @@
       tags: [pmo]
       operationId: getPmoGovernanceOwnerMap
       summary: Owner map (/pmo/governance/owner-map)
+      description: "Returns the PMO governance owner map: which role or body owns each governance area and decision."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9284,6 +9287,7 @@
       tags: [pmo]
       operationId: getPmoDemandsIntakeCapacity
       summary: Capacity (/pmo/demands/intake-capacity)
+      description: "Returns PMO demand intake capacity: how much new demand the intake can take on against the current load."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9295,6 +9299,7 @@
       tags: [pmo]
       operationId: getPmoDemandsProjectQueue
       summary: Queue (/pmo/demands/project-queue)
+      description: "Lists the queue of accepted PMO demands waiting to become projects, in queue order."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9306,6 +9311,7 @@
       tags: [pmo]
       operationId: getPmoStageGatesPresets
       summary: Presets (/pmo/stage-gates/presets)
+      description: "Lists the stage-gate presets: ready-made gate configurations that can be applied to PMO stage gates."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9317,6 +9323,7 @@
       tags: [pmo]
       operationId: postPmoDemandsIdCreateProject
       summary: Create now (/pmo/demands/{id}/create-project)
+      description: "Creates a project now from one PMO demand and returns the created project."
       parameters:
         - name: id
           in: path

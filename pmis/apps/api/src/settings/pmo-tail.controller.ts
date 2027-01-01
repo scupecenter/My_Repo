@@ -18,7 +18,7 @@ export class PmoTailController {
   queue(@Auth() auth: AuthContext) { return this.svc.demandQueue(auth); }
 
   @Get('pmo-finance/payment-milestones')
-  milestones() { return this.svc.milestones(); }
+  milestones(@Auth() auth: AuthContext) { return this.svc.milestones(auth); }
   @Post('pmo-finance/payment-milestones/:nodeId/:action') @HttpCode(200)
   milestone(@Param('nodeId') id: string, @Param('action') action: string, @Body() body: unknown) {
     return this.svc.milestoneTransition(id, action, body);
@@ -55,21 +55,21 @@ export class PmoTailController {
   healthRun(@Auth() auth: AuthContext) { return this.svc.settingsHealthRun(auth); }
 
   @Get('pmo-wbs/templates')
-  templates() { return this.svc.wbsTemplates(); }
+  templates(@Auth() auth: AuthContext) { return this.svc.wbsTemplates(auth); }
   @Post('pmo-wbs/:site/apply-template') @HttpCode(200)
   applyTemplate(@Auth() auth: AuthContext, @Param('site') site: string, @Body() body: unknown) {
     return this.svc.wbsApplyTemplate(auth, site, body);
   }
 
   @Get('pmo-register-templates/content')
-  content(@Query() q: Record<string, unknown>) { return this.svc.contentLibrary(q); }
+  content(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.contentLibrary(auth, q); }
   @Post('pmo-register-templates/content') @HttpCode(200)
   contentSave(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.contentSave(auth, body); }
 
   @Get('vendor-sla/rules')
-  vendorRules() { return this.svc.vendorSla(); }
+  vendorRules(@Auth() auth: AuthContext) { return this.svc.vendorSla(auth); }
   @Get('pmo/stage-gates/presets')
-  presets() { return this.svc.gatePresets(); }
+  presets(@Auth() auth: AuthContext) { return this.svc.gatePresets(auth); }
 
   @Get('settings/dashboard-evm')
   evm() { return this.svc.dashboardEvm(); }

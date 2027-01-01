@@ -1,4 +1,4 @@
--- CORE-08 (202612312100): a personal-data erase request is done only when
+-- CORE-08 (202701011500): a personal-data erase request is done only when
 -- the mapped data is actually erased. State machine open -> approved
 -- (second person) -> running -> done; dsr_execute walks personal_data_map
 -- and writes a stable pseudonym or NULL, returning counts per table; a

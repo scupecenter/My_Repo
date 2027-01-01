@@ -650,3 +650,64 @@ DO $$ BEGIN
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
   END IF;
 END $$;
+
+-- Wave 0 0B (202612311242, Gemini ruling): the blanket grant above must not
+-- reopen the closed tables or the unchecked originals. Definer doors with
+-- internal checks are the only path; exact-signature EXECUTE grants are
+-- re-asserted here after every sweep. Guarded: no-op before 202612311242.
+DO $$ DECLARE t text; f text; BEGIN
+  IF to_regprocedure('public.pmo_payment_milestones_json()') IS NOT NULL THEN
+    FOREACH t IN ARRAY ARRAY[
+      'pmo_wbs_nodes','vendor_sla_rules','vendor_scorecards','pmo_risk_responses',
+      'pmo_demands','pmo_stage_gate_decisions','pmo_allocations','pmo_budget_cost_class',
+      'pmo_funding_sources','pmo_risk_exposure_snapshots','settings_scoped','support_cases',
+      'slack_workspaces','activation_packs','activation_pack_runs','automation_flows',
+      'wbs_template_nodes','pmo_gate_presets','automation_flow_skips','link_triggers',
+      'intake_staged','pmo_demand_project_queue','pmo_milestone_ledger_links',
+      'automation_event_outbox','pmo_content_library','intfw_connections'] LOOP
+      IF to_regclass('public.' || t) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+      END IF;
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY[
+      'public.notif_escalation_tick(timestamptz)',
+      'public.automation_flow_conditions_match(uuid,uuid)',
+      'public.link_column_gaps()','public.check_constraint_gaps()',
+      'public.delete_retention_matrix()','public.attachment_owner_report()',
+      'public.record_lineage(text,text)','public.delete_impact_dry_run(text)',
+      'public.payment_milestone_validate(uuid)','public.pmo_benefit_reviews_due(date)',
+      'public.pmo_in_scope_site(uuid,integer)','public.fin_balance(uuid)',
+      'public.wbs_templates_json()','public.pmo_content_library_json(text)'] LOOP
+      IF to_regprocedure(f) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, sham_app, pmis_app', f);
+      END IF;
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY[
+      'public.log_audit_write_job(text,text,text,jsonb,jsonb,text)',
+      'public.dashboard_target_policy_state()','public.pmo_plc_governance_settings_state()',
+      'public.notifications_retention_tick()','public.activation_setting_json(text)',
+      'public.notif_escalation_tick_checked()',
+      'public.automation_flow_conditions_match_checked(uuid,uuid)',
+      'public.engines_entity_reports_json()','public.record_lineage_checked(text,text)',
+      'public.delete_impact_dry_run_checked(text)','public.fin_balance_checked(uuid)',
+      'public.pmo_demand_project_queue_json()','public.pmo_payment_milestones_json()',
+      'public.activation_packs_json()','public.wbs_templates_checked_json()',
+      'public.wbs_template_apply_json(uuid,text,text)',
+      'public.pmo_content_library_checked_json(text)','public.pmo_content_library_save_json(jsonb)',
+      'public.vendor_sla_json()','public.pmo_gate_presets_json()','public.pmo_my_day_json()',
+      'public.pmo_integration_flow_counts_json()','public.settings_scoped_summary_json(text,int,int)',
+      'public.support_cases_report_json()','public.slack_workspace_team_json(uuid)',
+      'public.automation_outbox_queue_json()','public.automation_flow_skips_json(uuid)',
+      'public.automation_flow_exists_json(text)','public.automation_impact_json(text[],text[])',
+      'public.intake_staged_report_json(int)','public.trust_outbox_emit_json(text,jsonb,text)',
+      'public.gateway_outbox_summary_json()','public.intfw_connections_job_json(boolean,int)',
+      'public.report_subscription_count_json(uuid[])',
+      'public.mail_send_guard(text)','public.meeting_carry_actions(uuid)',
+      'public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)'] LOOP
+      IF to_regprocedure(f) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+      END IF;
+    END LOOP;
+  END IF;
+END $$;

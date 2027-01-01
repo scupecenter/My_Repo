@@ -19,6 +19,8 @@
 import { createHash, createHmac, createPublicKey, createSign, verify as cryptoVerify } from 'node:crypto';
 import { KeyProviderUnavailable, type ExternalSigner, type PinnedTransport } from './key-provider';
 
+const stripTrailingSlashes = (s: string): string => { let r = s; while (r.endsWith('/')) r = r.slice(0, -1); return r; };
+
 export type NativeKeyProviderKind = 'aws_kms' | 'azure_key_vault' | 'gcp_kms' | 'vault' | 'pkcs11';
 export const NATIVE_KEY_PROVIDERS: NativeKeyProviderKind[] = ['aws_kms', 'azure_key_vault', 'gcp_kms', 'vault', 'pkcs11'];
 
@@ -96,7 +98,7 @@ function awsSigV4Headers(
     'x-amz-target': target,
     ...(creds.session_token ? { 'x-amz-security-token': creds.session_token } : {}),
   };
-  const signedNames = Object.keys(headers).sort();
+  const signedNames = Object.keys(headers).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const canonicalHeaders = signedNames.map((n) => `${n}:${headers[n]!.trim()}\n`).join('');
   const canonicalRequest = ['POST', '/', '', canonicalHeaders, signedNames.join(';'), sha256(body).toString('hex')].join('\n');
   const scope = `${dateStamp}/${region}/kms/aws4_request`;
@@ -116,7 +118,7 @@ async function awsCall(
   action: 'Sign' | 'Verify', message: Buffer, signature?: Buffer,
 ): Promise<Record<string, unknown>> {
   const region = input.region ?? creds.region ?? 'us-east-1';
-  const endpoint = input.endpoint.replace(/\/+$/, '');
+  const endpoint = stripTrailingSlashes(input.endpoint);
   const host = new URL(endpoint).host;
   const body = JSON.stringify({
     KeyId: input.keyId,
@@ -161,7 +163,7 @@ async function azureCall(
     value: b64url(sha256(message)),
     ...(signature ? { signature: b64url(signature) } : {}),
   });
-  return callJson(transport, `${input.endpoint.replace(/\/+$/, '')}${path}`, {
+  return callJson(transport, `${stripTrailingSlashes(input.endpoint)}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body,
@@ -226,7 +228,7 @@ async function vaultCall(
   });
   const res = await callJson(
     transport,
-    `${input.endpoint.replace(/\/+$/, '')}/v1/transit/${action}/${encodeURIComponent(input.keyId)}`,
+    `${stripTrailingSlashes(input.endpoint)}/v1/transit/${action}/${encodeURIComponent(input.keyId)}`,
     {
       method: 'POST',
       headers: {
@@ -394,7 +396,7 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
           const token = await gcpToken(transport, creds);
           const res = await callJson(
             transport,
-            `${input.endpoint.replace(/\/+$/, '')}/v1/${gcpKeyPath(input.keyId)}:asymmetricSign`,
+            `${stripTrailingSlashes(input.endpoint)}/v1/${gcpKeyPath(input.keyId)}:asymmetricSign`,
             {
               method: 'POST',
               headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -437,7 +439,7 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
           const token = await gcpToken(transport, creds);
           const res = await callJson(
             transport,
-            `${input.endpoint.replace(/\/+$/, '')}/v1/${gcpKeyPath(input.keyId)}/publicKey`,
+            `${stripTrailingSlashes(input.endpoint)}/v1/${gcpKeyPath(input.keyId)}/publicKey`,
             { method: 'GET', headers: { authorization: `Bearer ${token}` }, body: '' },
             'GCP KMS',
           );
@@ -486,7 +488,7 @@ async function awsWrapCall(
   action: 'Encrypt' | 'Decrypt', data: Buffer,
 ): Promise<Record<string, unknown>> {
   const region = input.region ?? creds.region ?? 'us-east-1';
-  const endpoint = input.endpoint.replace(/\/+$/, '');
+  const endpoint = stripTrailingSlashes(input.endpoint);
   const host = new URL(endpoint).host;
   const body = JSON.stringify(action === 'Encrypt'
     ? { KeyId: input.keyId, Plaintext: data.toString('base64') }
@@ -503,7 +505,7 @@ async function azureWrapCall(
   const token = await azureToken(transport, creds);
   const [name, version] = input.keyId.split('/');
   const path = `/keys/${encodeURIComponent(name ?? '')}${version ? `/${encodeURIComponent(version)}` : ''}/${action}?api-version=7.4`;
-  return callJson(transport, `${input.endpoint.replace(/\/+$/, '')}${path}`, {
+  return callJson(transport, `${stripTrailingSlashes(input.endpoint)}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify({ alg: 'RSA-OAEP-256', value: b64url(data) }),
@@ -519,7 +521,7 @@ async function gcpWrapCall(
   const keyPath = gcpKeyPath(input.keyId).replace(/\/cryptoKeyVersions\/\d+$/, '');
   return callJson(
     transport,
-    `${input.endpoint.replace(/\/+$/, '')}/v1/${keyPath}:${action}`,
+    `${stripTrailingSlashes(input.endpoint)}/v1/${keyPath}:${action}`,
     {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -539,7 +541,7 @@ async function vaultWrapCall(
   const token = creds.token ?? need(creds, 'vault_token', 'Vault');
   const res = await callJson(
     transport,
-    `${input.endpoint.replace(/\/+$/, '')}/v1/transit/${action}/${encodeURIComponent(input.keyId)}`,
+    `${stripTrailingSlashes(input.endpoint)}/v1/transit/${action}/${encodeURIComponent(input.keyId)}`,
     {
       method: 'POST',
       headers: {
