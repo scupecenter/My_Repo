@@ -188,7 +188,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     if (!range || !sel) return;
     const text = toTsv(shown.slice(sel.r0, sel.r1 + 1).map((r) => tbl.cols.slice(sel.c0, sel.c1 + 1).map((c) => byId.get(c.id)?.text(r) ?? '')));
     e.preventDefault();
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    void navigator.clipboard?.writeText(text).catch((err: unknown) => { console.warn('[p1] StandardTable.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     onCopyRange?.(text);
   };
 
