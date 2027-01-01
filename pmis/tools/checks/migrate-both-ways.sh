@@ -124,7 +124,26 @@ if ! diff -u "$TMP/fresh.schema" "$TMP/upgrade.schema" > "$TMP/schema.diff"; the
   head -200 "$TMP/schema.diff" >&2
   fail=1
 fi
-[[ $fresh_md5 == "$upgrade_md5" ]] || { echo "::error::catalogue md5 differs" >&2; fail=1; }
+if [[ $fresh_md5 != "$upgrade_md5" ]]; then
+  echo "::error::catalogue md5 differs; per-table row-count diff (fresh vs upgrade):" >&2
+  catalogue_counts() {
+    psql -v ON_ERROR_STOP=1 -qAt -d "$1" <<'SQL'
+SELECT format('SELECT %L, count(*) FROM public.%I;', tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+SQL
+  }
+  catalogue_counts "$FRESH_DB" > "$TMP/fresh.counts"
+  catalogue_counts "$UPGRADE_DB" > "$TMP/upgrade.counts"
+  diff -u "$TMP/fresh.counts" "$TMP/upgrade.counts" >&2 || true
+  for db in "$FRESH_DB" "$UPGRADE_DB"; do
+    echo "--- $db audit_log tail / template_versions tail" >&2
+    psql -qAt -d "$db" -c "SELECT action, entity_type, count(*) FROM public.audit_log GROUP BY 1,2 ORDER BY 1,2" > "$TMP/$db.audit" || true
+    psql -qAt -d "$db" -c "SELECT v.reason, count(*) FROM public.template_versions v GROUP BY 1 ORDER BY 1" > "$TMP/$db.tpl" || true
+  done
+  diff -u "$TMP/$FRESH_DB.audit" "$TMP/$UPGRADE_DB.audit" >&2 || true
+  diff -u "$TMP/$FRESH_DB.tpl" "$TMP/$UPGRADE_DB.tpl" >&2 || true
+  fail=1
+fi
 [[ $fresh_prosrc == "$upgrade_prosrc" ]] || { echo "::error::md5(prosrc) differs between fresh and upgrade" >&2; fail=1; }
 [[ $fail -eq 0 ]] && echo "migrate-both-ways: ok (0 errors, empty schema diff, catalogue and prosrc md5 equal)"
 exit "$fail"

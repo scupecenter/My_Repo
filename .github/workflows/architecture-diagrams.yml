@@ -4,11 +4,10 @@
 # generated or hand-rewritten by this workflow; route and parity checks fail
 # the run if code and contract disagree.
 #
-# On every push to main, regenerate from the merged code, verify the result,
-# and commit directly to main only when a generated file changed. The commit
-# message carries [skip ci] so the generated commit does not retrigger this
-# workflow. No pull request is opened. On schedule and manual dispatch the
-# same checks are a drift gate and nothing is committed.
+# RUN-02: check only. The bot never pushes to protected main (GH006 turned
+# every main push red); regeneration happens in the pull request that changes
+# the inputs, and this workflow fails on drift and uploads the regenerated
+# files as an artifact for that pull request.
 name: Architecture diagrams
 
 on:
@@ -19,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: generated-files-main
@@ -33,48 +32,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
-          # Credentials persist only on a main push, where generated files
-          # are committed back; gate runs stay read-only in effect.
-          persist-credentials: ${{ github.event_name == 'push' }}
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
       - name: Commit-generated script tests
         run: bash .github/scripts/commit-generated.test.sh
-      - name: Regenerate on main; fail on drift elsewhere
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Regenerate and fail on drift (check only, no push to main)
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            # A tag that just merged is the expected result of the merge
-            # itself: refresh tags, regenerate every output, then verify
-            # the regenerated files pass the same drift and tag gates
-            # before committing them back directly to main.
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
-            node pmis/tools/quality/architecture/generate-diagrams.mjs
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
-            node pmis/tools/checks/check-openapi-routes.mjs
-            npx -y openapi-typescript@7.13.0 pmis/contracts/openapi.yaml -o pmis/apps/web/src/api/schema.d.ts
-            node pmis/tools/checks/check-openapi-schema-parity.mjs
-            bash .github/scripts/commit-generated.sh \
-              "chore(generated): regenerate diagrams, relations and API types [skip ci]" \
-              pmis/docs/architecture/full-system.components.json \
-              pmis/docs/architecture/full-system.md \
-              pmis/docs/architecture/merged-system.md \
-              pmis/docs/reference/relations-map.md \
-              pmis/apps/web/src/api/schema.d.ts
-          else
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
-            node pmis/tools/checks/check-openapi-routes.mjs
-            node pmis/tools/checks/check-openapi-schema-parity.mjs
-          fi
-      - name: Upload regenerated files (main only)
-        if: github.event_name == 'push'
+          node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
+          node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
+          node pmis/tools/quality/architecture/generate-diagrams.mjs
+          node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+          node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+          node pmis/tools/checks/check-openapi-routes.mjs
+          npx -y openapi-typescript@7.13.0 pmis/contracts/openapi.yaml -o pmis/apps/web/src/api/schema.d.ts
+          node pmis/tools/checks/check-openapi-schema-parity.mjs
+          git diff --exit-code -- \
+            pmis/docs/architecture/full-system.components.json \
+            pmis/docs/architecture/full-system.md \
+            pmis/docs/architecture/merged-system.md \
+            pmis/docs/reference/relations-map.md \
+            pmis/apps/web/src/api/schema.d.ts
+      - name: Upload regenerated files
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: architecture-regenerated
