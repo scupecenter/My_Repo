@@ -1,7 +1,11 @@
 -- CON-05: OAuth redirect_uri is stored with the single-use state row.
 -- Providers return only code+state; the callback never reads redirect_uri
 -- from the query. Google Meet gets the same hashed state table as Zoom.
--- Mirror: db/sql/202612311705_con05_oauth_state_redirect.sql (byte-identical).
+-- Mirror: db/sql/202701011201_con05_oauth_state_redirect.sql (byte-identical).
+-- Renamed from 202612311705_con05_oauth_state_redirect: content changed after a push under the old name
+-- (ARC-05 checksum guard). Re-application after the old name converges:
+-- policies are dropped and recreated, stale grants revoked, functions
+-- replaced, and seed inserts keep their original source stamp.
 ALTER TABLE public.zoom_oauth_states ADD COLUMN IF NOT EXISTS redirect_uri text;
 
 CREATE TABLE IF NOT EXISTS public.google_meet_oauth_states (

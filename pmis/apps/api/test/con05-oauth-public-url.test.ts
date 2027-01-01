@@ -56,9 +56,9 @@ describe('CON-05 OAuth public URL', () => {
   it('state migration stores redirect_uri for Zoom and Meet, mirror identical', () => {
     const root = join(__dirname, '..', '..', '..');
     const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-      '202612311705_con05_oauth_state_redirect', 'migration.sql'), 'utf8');
+      '202701011201_con05_oauth_state_redirect', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(root, 'db', 'sql',
-      '202612311705_con05_oauth_state_redirect.sql'), 'utf8');
+      '202701011201_con05_oauth_state_redirect.sql'), 'utf8');
     expect(mirror).toBe(migration);
     expect(migration).toContain('google_meet_oauth_states');
     expect(migration).toContain('SECURITY DEFINER');
