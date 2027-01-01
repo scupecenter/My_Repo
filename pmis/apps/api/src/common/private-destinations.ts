@@ -79,7 +79,7 @@ export async function loadPrivateDestinationTransport(
   source: PrivateDestinationSource | undefined, rawUrl: string, kind: string,
 ): Promise<PinnedTransportOptions | undefined> {
   if (!source) return undefined;
-  const value = await source.read().catch(() => undefined);
+  const value = await source.read().catch((err) => { console.warn('private-destinations.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   return privateDestinationTransport(value, rawUrl, kind, new Date(), source.openSealedKey);
 }
 

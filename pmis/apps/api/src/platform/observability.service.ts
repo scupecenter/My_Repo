@@ -244,7 +244,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
         await this.door.clientTransaction(async (tx) => {
           await applyContext(tx, jobContext('otel_flush'));
           await this.door.rowsIn(tx, Prisma.sql`SELECT otel_purge() AS n`);
-        }).catch(() => undefined);
+        }).catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       }
       return n;
     } catch (e) {
@@ -269,7 +269,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
           });
       return rows[0]?.e ?? null;
     };
-    const envelope = await read().catch(() => null);
+    const envelope = await read().catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
     if (!envelope) return null;
     return makeVault(this.config.fileEnc).decrypt('observability.otel_exporter', envelope);
   }
@@ -404,7 +404,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
             SELECT otel_export_retry_fail(${row.id}::uuid, ${message}::text,
               ${refused}::boolean,
               ${otlpExportRetryBackoffSeconds(row.attempts)}::int) AS j`)
-            .catch(() => undefined);
+            .catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         }
       }
       return (claimed ?? []).length;
@@ -456,14 +456,14 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       await this.door.json(Prisma.sql`
         SELECT log_audit_write('otel_test_connection', 'slo_state', NULL, NULL,
           ${JSON.stringify({ by: auth.user.id, status, http_status: httpStatus })}::jsonb,
-          ${b.reason}::text) AS j`).catch(() => undefined);
+          ${b.reason}::text) AS j`).catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       return {
         status, http_status: httpStatus, detail,
         protocol: cfg.exporter.protocol,
         config_fingerprint: exporterFingerprint(cfg),
         latency_ms: Math.max(0, Date.now() - started),
         checked_at: new Date().toISOString(),
-        secret_configured: Boolean(b.secret) || Boolean(await this.sealedSecret(auth).catch(() => null)),
+        secret_configured: Boolean(b.secret) || Boolean(await this.sealedSecret(auth).catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; })),
       };
     };
     if (!endpoint) return done('not_configured', null, 'No safe collector endpoint is configured.');
@@ -694,7 +694,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     await this.settingsEngine.save(auth,
       { key: 'observability.otel_slo', scope: 'global', value: merged, reason: b.reason }, undefined);
     await this.door.json(Prisma.sql`
-      SELECT otel_exporter_secret_clear(${b.reason}::text) AS j`).catch(() => undefined);
+      SELECT otel_exporter_secret_clear(${b.reason}::text) AS j`).catch((err) => { console.warn('observability.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     this.cfg = merged;
     this.cfgLoadedAt = Date.now();
     setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
