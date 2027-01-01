@@ -367,7 +367,7 @@ export class ExternalIntegrationsService {
           signal: AbortSignal.timeout(10_000),
           redirect: 'error',
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
+        const body = (await res.json().catch((err: unknown) => { console.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Json;
         if (!res.ok) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
