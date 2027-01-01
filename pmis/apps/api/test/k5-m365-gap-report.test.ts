@@ -21,9 +21,9 @@ describe('M365 gap report', () => {
     const viewer = await actor(app, db, { grants: [['reports', 'view']] });
     const r = await viewer.api.call('get', '/reports/m365-gap');
     expect(r.status).toBe(200);
-    expect(r.body.summary.total).toBe(8);
-    expect(r.body.summary.detected).toBe(7);
-    expect(r.body.summary.open).toBe(8);
+    expect(r.body.summary.total).toBe(7);
+    expect(r.body.summary.detected).toBe(6);
+    expect(r.body.summary.open).toBe(7);
     expect(r.body.sso.enabled).toBe(false);
     const byKey = new Map<string, { detected: boolean; status: string }>(r.body.items.map((g: { key: string }) => [g.key, g]));
     expect(byKey.get('entra_registration')?.detected).toBe(true);

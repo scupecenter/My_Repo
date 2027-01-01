@@ -2,10 +2,13 @@
 -- Mirror: db/sql/10601_m365_gap_report.sql (kept byte-identical).
 --
 -- The M365 integration on main is the Entra preset (migration 8109, setting security.m365_sso, off by default; activation
--- waits for the Entra app-registration data) plus the OIDC SSO carrier in open #853. There was no report that named the
--- gaps item by item. This migration builds it:
+-- waits for the Entra app-registration data), the merged SSO stack (migrations 9632-9634, doors /settings/sso and
+-- /settings/m365-sso, web page settings/SsoSettings.tsx reading and writing the live preset) and the SharePoint/OneDrive
+-- files doors (migration 99966, live Graph status/test). The former stand-in-page gap is therefore closed and is not
+-- seeded: the sign-in stand-in routes exist only in the development sign-in mode, never in a production build. There
+-- was no report that named the remaining gaps item by item. This migration builds it:
 --   1. Table m365_gap_items: the gap catalogue (key, area, bilingual title/detail, severity, how it is detected, the
---      carrier that closes it, workflow status). Seeded with the 8 gaps read off the M365 spec and the live main state.
+--      carrier that closes it, workflow status). Seeded with the 7 gaps read off the M365 spec and the live main state (rechecked 2027-01-01).
 --      A gap is an execution item linked to its carrier (carrier_ref), not a free-text note.
 --   2. m365_gap_report_json(): the report. For setting-detected gaps the `detected` flag is computed LIVE from
 --      security.m365_sso (and from this report's own setting for the cadence gap), so the report never goes stale; for
@@ -53,7 +56,8 @@ DROP POLICY IF EXISTS rls_seed_write ON m365_gap_items;
 CREATE POLICY rls_seed_write ON m365_gap_items FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON m365_gap_items TO pmis_definer;
 
--- The gaps, read off docs/spec/m365-sso-scim.md and the live main state (2026-12-12).
+-- The gaps, read off docs/spec/m365-sso-scim.md and the live main state (rechecked 2027-01-01; the live M365
+-- settings surface on main closed the former stand-in-page gap, so it is not seeded).
 INSERT INTO m365_gap_items (key, area, title_en, title_ar, detail_en, detail_ar, severity, detection, setting_field, carrier_ref) VALUES
   ('entra_registration', 'sso', 'Entra app registration missing', 'تسجيل تطبيق Entra مفقود',
    'Tenant id, client id and secret/certificate are not provided, so nothing can be activated from the seed (migration 8109).',
@@ -75,10 +79,6 @@ INSERT INTO m365_gap_items (key, area, title_en, title_ar, detail_en, detail_ar,
    'The activation checklist (test with one account, then enable) has not been run: no account has signed in through SSO yet.',
    'لم تُنفَّذ خطوة الاختبار من قائمة التفعيل (اختبار حساب واحد ثم التفعيل): لم يسجّل أي حساب دخوله عبر SSO بعد.',
    'medium', 'manual', NULL, 'open #853 (OIDC SSO)'),
-  ('mock_page_not_live', 'integration', 'M365 page is a mock, not a live integration surface', 'صفحة M365 نموذج وهمي لا واجهة تكامل حية',
-   'The web M365 page is a mock: it shows the integration shape without reading live Entra state, so an admin cannot see the real connection from it.',
-   'صفحة M365 في الواجهة نموذج وهمي: تعرض شكل التكامل دون قراءة حالة Entra الحية، فلا يرى المدير الاتصال الحقيقي منها.',
-   'medium', 'manual', NULL, 'pmis/apps/web/src/pages/MockM365.tsx'),
   ('sso_carrier_unmerged', 'sso', 'SSO sign-in carrier not merged yet', 'ناقل تسجيل الدخول الموحّد لم يُدمج بعد',
    'The OIDC SSO sign-in carrier lives in open #853 (82 files, off by default): until it merges, SSO sign-in does not exist on main.',
    'ناقل تسجيل الدخول الموحّد OIDC في البيار المفتوح #853 (82 ملفًا، معطّل افتراضيًا): حتى يُدمج لا يوجد تسجيل دخول موحّد على main.',
@@ -240,5 +240,5 @@ GRANT SELECT, UPDATE ON public.m365_gap_items TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_gap_report_applied', 'setting', 'm365.gap_report',
-        jsonb_build_object('gaps', 8, 'enabled', true, 'review_cadence_days', 30),
-        'Migration 10601: M365 gap report (REP2-F1, K-5) seeded with 8 gaps; the report reads live SSO state.');
+        jsonb_build_object('gaps', 7, 'enabled', true, 'review_cadence_days', 30),
+        'Migration 10601: M365 gap report (REP2-F1, K-5) seeded with 7 gaps; the report reads live SSO state.');

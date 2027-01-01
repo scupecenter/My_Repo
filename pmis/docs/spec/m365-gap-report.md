@@ -9,10 +9,15 @@ The M365 SSO/SCIM implementation is complete on main and off by default
 (migration 8109 presets `security.m365_sso`: enabled false, empty tenant,
 OIDC/SAML/SCIM/JIT off, no allowed domains; spec
 `docs/spec/m365-sso-scim.md`). Activation waits for the Entra app-registration
-data; local sign-in stays the fallback. There was no report of what is still
-missing: the gaps lived in the spec, in the open carrier PR #853 (SSO OIDC,
-82 files) and in the mock page `MockM365.tsx` — none of it visible in one
-place, and none of it checked live.
+data; local sign-in stays the fallback. The live integration surface exists on
+main (rechecked 2027-01-01): the merged SSO stack (migrations 9632-9634)
+serves `GET`/`PUT /settings/m365-sso` and `/settings/sso` (with
+test-connection), the web settings page `settings/SsoSettings.tsx` reads and
+writes the live preset through `api/identity.ts`, and the SharePoint/OneDrive
+files doors (migration 99966) report live Graph connection status. The former
+stand-in-page gap is closed by that surface and is not seeded; the sign-in
+stand-in routes exist only in the development sign-in mode. There was no
+report of what is still missing in one place, checked live.
 
 ## What this PR builds
 
@@ -27,7 +32,7 @@ and the item statuses each time it is read:
   gap stays resolved only while its detection says so — detection is
   recomputed, status is the workflow).
 
-### The eight seeded gaps (read off the spec and the live main state)
+### The seven seeded gaps (read off the spec and the live main state)
 
 | Key | Area | Severity | Detection | Carrier |
 | --- | --- | --- | --- | --- |
@@ -36,7 +41,6 @@ and the item statuses each time it is read:
 | allowed_domains_unset | sso | high | setting `allowed_domains` empty | — |
 | saml_jit_off | sso | medium | setting `saml_enabled` off; JIT off | migration 4264 |
 | no_test_signin | integration | medium | manual | open #853 |
-| mock_page_not_live | integration | medium | manual | `MockM365.tsx` |
 | sso_carrier_unmerged | integration | high | manual | open #853 |
 | review_cadence_unset | report | low | setting `review_cadence_days` (default 30) | this report |
 
@@ -59,7 +63,7 @@ and the item statuses each time it is read:
 
 - Table `m365_gap_items` (key, area, bilingual title/detail, severity,
   detection, setting_field, carrier_ref, status, status_note, updated_by/at);
-  RLS on and forced (9152 pattern). Seeded with the eight gaps above.
+  RLS on and forced (9152 pattern). Seeded with the seven gaps above.
 - Reader `m365_gap_report_json()`, writer `m365_gap_item_set(...)`
   (version-guarded), settings reader/setter `m365_gap_report_settings_json()`
   / `admin_set_m365_gap_report(...)`.
@@ -70,15 +74,15 @@ and the item statuses each time it is read:
 
 - It does not activate M365 sign-in, register the Entra app, or change any
   M365 setting: activation still waits for the Entra app-registration data.
-- It does not touch open #853 (the SSO carrier) or the mock page: both are
-  linked as carriers, not duplicated.
+- It does not activate the live surface or duplicate it: the settings doors
+  and page above stay the one place an admin sees and edits the connection.
 - It does not add a committee or any other entity: the report is a read
   model over the settings and its own gap table.
 
 ## Tests
 
 - Scratch Postgres 16: migration applied twice (idempotent); 5 behaviour
-  checks (8 gaps / 7 detected / cadence gap clear; detection follows the
+  checks (7 gaps / 6 detected / cadence gap clear; detection follows the
   live setting; resolve + audit + reopen notice to the other admin only;
   bad status / bad cadence / stale version refused; settings round-trip to
   version 1 + audit). All passed.
