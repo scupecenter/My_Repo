@@ -33,7 +33,7 @@ export class EmailIntakeController {
         load: () => readFile(file.path),
       });
     } finally {
-      if (file) await unlink(file.path).catch(() => undefined);
+      if (file) await unlink(file.path).catch((err: unknown) => { console.warn('[p1] swallowed error in email-intake.controller.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 
