@@ -10,6 +10,9 @@
  * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
+import { Logger } from '@nestjs/common';
+
+const log = new Logger('AiInterface');
 
 interface AiAskSettingsLike {
   // AI-side model tuning only. Citations, answer language and the Ask caps live once in
@@ -73,7 +76,7 @@ export async function loadAiInterface(
   if (!moduleRef || !reader) return null;
   try {
     const aiSpec = '../ai/ai.service';
-    const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
+    const aiMod = (await import(aiSpec).catch((e: unknown) => { log.warn(`AI service module unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; })) as { AiService?: unknown } | null;
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
       | {
@@ -89,7 +92,7 @@ export async function loadAiInterface(
       askSettings: async () => {
         // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
         // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
-        const s = (await ai.askSettings?.().catch(() => null)) ?? {};
+        const s = (await ai.askSettings?.().catch((e: unknown) => { log.warn(`ai.config.ask settings read failed, failing closed: ${e instanceof Error ? e.message : String(e)}`); return null; })) ?? {};
         return {
           max_records: Number(s.max_records ?? 0),
           max_answer_chars: Number(s.max_answer_chars ?? 8000),
@@ -108,7 +111,8 @@ export async function loadAiInterface(
           { cited_values: citedValues ?? [], portfolio_id: opts?.portfolio_id ?? null }),
       readRecords: reader,
     };
-  } catch {
+  } catch (e) {
+    log.warn(`AI interface load failed: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
@@ -132,7 +136,7 @@ export async function askCapabilityGateRefusal(
   governance: { raw: unknown } | null,
 ): Promise<string | null> {
   const spec = '../ai/ai-governance';
-  const mod = (await import(spec).catch(() => null)) as {
+  const mod = (await import(spec).catch((e: unknown) => { log.warn(`AI governance module unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; })) as {
     askCapabilityGateRefusal?: (
       gov: unknown, door: string, context: unknown, roles: readonly string[],
     ) => string | null;
@@ -158,7 +162,7 @@ export async function askCapabilityGateRefusal(
  */
 export async function askInjectionRefusal(text: string): Promise<string | null> {
   const spec = '../ai/ai-governance';
-  const mod = (await import(spec).catch(() => null)) as {
+  const mod = (await import(spec).catch((e: unknown) => { log.warn(`AI governance module unavailable for injection check: ${e instanceof Error ? e.message : String(e)}`); return null; })) as {
     retrievedContentRefusal?: (gov: unknown, sourceKinds: string[], text: string) => string | null;
   } | null;
   if (!mod?.retrievedContentRefusal) return null;
