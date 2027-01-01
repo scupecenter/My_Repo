@@ -22,7 +22,7 @@ fail=0
 # (9999_site_health_card) in byte order and is refused. The 12850-12859
 # batch-1A tail reservation is the one named exception range.
 grandfather="$(dirname "$0")/migration-grandfather.txt"
-exceptions=" 99999991_catalogue_tables 99999992_rls_closure_arc08 99999993_definer_owner_arc19 97033_multi_methodology_agile 99999994_multi_methodology_agile_guard 99999996_applied_sql_swallow_log "
+exceptions=" 99999991_catalogue_tables 99999992_rls_closure_arc08 99999993_definer_owner_arc19 97033_multi_methodology_agile 99999994_multi_methodology_agile_guard "
 for path in "$dir"/*/; do
   name=$(basename "$path")
   [[ $name == migration_lock.toml ]] && continue

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
 /**
- * P1 applied-SQL forward fix (99999996): none of the 21 final definitions
+ * P1 applied-SQL forward fix (202701011815): none of the 21 final definitions
  * carries the swallowed-exception pattern in pg_proc, the logging helper
  * writes the SQLSTATE/SQLERRM row and never blocks, a malformed trusted
  * network still matches nothing, and the re-asserted settings-health job
@@ -42,7 +42,7 @@ const FINAL_DEFINITIONS = [
   'public.attendance_field_link_on_insert()',
 ];
 
-describe('applied-SQL swallow log (99999996)', () => {
+describe('applied-SQL swallow log (202701011815)', () => {
   it('no final definition swallows in pg_proc', async () => {
     for (const sig of FINAL_DEFINITIONS) {
       const r = await db.query(
