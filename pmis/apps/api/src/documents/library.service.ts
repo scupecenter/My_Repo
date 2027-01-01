@@ -295,7 +295,7 @@ export class LibraryService {
     // File protection item 6: a blank form is disarmed like any upload (EXIF strip, PDF/OOXML CDR, isolated worker).
     let stored: Buffer;
     try {
-      const cfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+      const cfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err) => { console.warn('library.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
       stored = (await sanitizeFile(file.buffer, sn.ext, cfg[0]?.j?.sanitize ?? null)).bytes;
     } catch (e) {
       if (e instanceof SanitizeError) throw new ProblemException(422, 'file_rejected', { detail: e.message, extra: { reason: e.code }, errors: [{ path: '/file', code: e.code, message: e.message }] });

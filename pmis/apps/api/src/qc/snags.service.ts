@@ -529,7 +529,7 @@ export class SnagsService {
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
     // File protection item 6: strip EXIF/GPS and re-encode in an isolated worker before storage. The EXIF
     // date and the GPS point above/below are read from the ORIGINAL bytes into database metadata only.
-    const sanitizeCfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+    const sanitizeCfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err) => { console.warn('snags.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return []; });
     let stored: Buffer;
     try {
       stored = (await sanitizeFile(file.buffer, ext, sanitizeCfg[0]?.j?.sanitize ?? null)).bytes;
