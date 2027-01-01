@@ -35,7 +35,7 @@ export function PhotoCamera({ onFile, testid, label }: { onFile: (f: File) => vo
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
       streamRef.current = stream;
       setOpen(true);
-      requestAnimationFrame(() => { if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play().catch(() => undefined); } });
+      requestAnimationFrame(() => { if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play().catch((err) => { console.warn('PhotoCamera.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); } });
       if (navigator.geolocation) {
         watchRef.current = navigator.geolocation.watchPosition(
           (p) => { fixRef.current = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; setAcc(Math.round(p.coords.accuracy)); },

@@ -129,7 +129,7 @@ export class PhotoStampService {
         }
       }
     } catch {
-      if (copyKey) await this.storage.store.remove(copyKey).catch(() => undefined);
+      if (copyKey) await this.storage.store.remove(copyKey).catch((err) => { console.warn('photo-stamp.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     }
   }
 
