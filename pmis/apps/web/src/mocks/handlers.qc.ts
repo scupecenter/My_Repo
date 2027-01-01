@@ -195,7 +195,7 @@ export const qcHandlers = [
     const id = params.id as string;
     if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
     if (viewer()!.key === 'viewer') return problem(403, 'action_forbidden', 'You need the Change Control create right in this region');
-    const b = (await request.json().catch(() => ({}))) as { stage_code?: string; new_date?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.qc.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { stage_code?: string; new_date?: string; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!b.reason?.trim()) errs.push({ path: '/reason', code: 'required' });
     if (!b.stage_code || !detail(siteIndex(id)).pipeline.some((p) => p.code === b.stage_code)) errs.push({ path: '/stage_code', code: 'unknown_milestone' });
