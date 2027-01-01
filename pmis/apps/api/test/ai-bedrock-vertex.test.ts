@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { aiProviderStyle, aiRequestShape, aiEmbedShape, parseAiJsonReply, parseVertexCredential, vertexJwtAssertion, vertexTokenRequest } from '../src/ai/ai.client';
 import { generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
 import { AI_PROVIDER_CATALOG, aiApplyMapping, aiConflictDecision, aiDedupeKey } from '../src/ai/ai-provider-catalog';
 
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
 const cfg = (endpoint_url: string) => ({ endpoint_url, models: ['m'], default_model: 'm', timeout_ms: 1000 });
 
 describe('AI Bedrock + Vertex (25)', () => {

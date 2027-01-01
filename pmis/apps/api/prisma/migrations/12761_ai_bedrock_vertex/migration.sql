@@ -35,13 +35,10 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer', t);
-    EXECUTE format('CREATE POLICY %I ON public.%I TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
+    EXECUTE format('CREATE POLICY %I ON public.%I TO pmis_definer USING (current_user = 'pmis_definer') WITH CHECK (current_user = 'pmis_definer')', t || '_definer', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
   END LOOP;
@@ -96,10 +93,17 @@ BEGIN
     FROM public.ai_delivery_log GROUP BY provider), '[]'::jsonb));
 END $$;
 
-INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
-  ('ai.provider.bedrock', 'ai', 'object', '{"enabled":false}'::jsonb, 'admin_save_ai_settings', '/settings/ai', 'Amazon Bedrock provider (OFF until tested and activated).', 'ai bedrock/vertex 12761', now()),
-  ('ai.provider.vertex', 'ai', 'object', '{"enabled":false}'::jsonb, 'admin_save_ai_settings', '/settings/ai', 'Google Vertex AI provider (OFF until tested and activated).', 'ai bedrock/vertex 12761', now())
-ON CONFLICT (key) DO NOTHING;
+-- settings_registry is created by 9639, which sorts after 12761 in legacy byte
+-- order: guard the seed exactly like 10182/12730 so a fresh install does not
+-- fail here (the registry backfill owns rows for keys seeded before it exists).
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+      ('ai.provider.bedrock', 'ai', 'object', '{"enabled":false}'::jsonb, 'admin_save_ai_settings', '/settings/ai', 'Amazon Bedrock provider (OFF until tested and activated).', 'ai bedrock/vertex 12761', now()),
+      ('ai.provider.vertex', 'ai', 'object', '{"enabled":false}'::jsonb, 'admin_save_ai_settings', '/settings/ai', 'Google Vertex AI provider (OFF until tested and activated).', 'ai bedrock/vertex 12761', now())
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
 
 DO $$
 BEGIN

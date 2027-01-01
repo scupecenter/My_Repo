@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
 describe('AI provider emit + Report reader wiring (25)', () => {
   it('AiService emits delivered/dlq through ai_delivery_log_add on every outcome path', () => {
     const svc = read('../src/ai/ai.service.ts');

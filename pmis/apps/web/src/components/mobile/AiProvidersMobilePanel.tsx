@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import {
   mobileAiProviderLabel, mobileAiProviders, type MobileAiProvider,
-} from '../../../connectmobile/src/ai-providers';
+} from '../../../../connectmobile/src/ai-providers';
 
 /**
  * Connect Mobile AI providers surface, rendered by the Capacitor app
