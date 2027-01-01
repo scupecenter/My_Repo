@@ -14,7 +14,12 @@ deployment and creates the first System Admin when none exists.
     ADMIN_NAME="Full Name" ADMIN_EMAIL=name@example.org ADMIN_PASSWORD='...' \
       docker compose -f infra/docker/docker-compose.yml up -d --build
 
-`setup.sh` takes `SERVER_NAME` (default `localhost`), `HTTPS_PORT` (443) and `HTTP_PORT` (80) from the environment. The admin values are read from the
+`setup.sh` takes `SERVER_NAME` (default `localhost`), `HTTPS_PORT` (443) and `HTTP_PORT` (80) from the environment.
+It also takes `COLLECTOR_BIND_ADDR` (default `127.0.0.1`): the host address the SNMP/syslog collector ports
+(514/tcp+udp, 162/udp) bind to. Loopback means an idle collector is unreachable from the network; to receive
+traps/syslog from devices, set it to the address of the management interface the devices send to (one specific
+address, firewalled to the trusted device sources) and recreate the `collector` service. `0.0.0.0` publishes
+on every interface and is never the default. The admin values are read from the
 shell for the first start only and are never written to a file. Later starts need no admin values.
 
 Open `https://<SERVER_NAME>:<HTTPS_PORT>/` and sign in with the admin email and password.

@@ -33,9 +33,19 @@ server {
   gzip_proxied any;
   gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
 
+  # V14-13B: Permissions-Policy denies every device/payment feature the app never uses
+  # (clipboard-write, fullscreen, picture-in-picture and WebAuthn stay same-origin), and
+  # COOP/COEP/CORP isolate the origin. The CSP above already limits scripts, styles,
+  # images, fonts, connections, workers and frames to 'self' (data:/blob: where needed),
+  # so require-corp/same-origin break no subresource the app is allowed to load; top-level
+  # SSO redirects are navigations, not subresources, and are unaffected.
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
   add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
   @@CSP_DIRECTIVE@@
 
@@ -109,7 +119,7 @@ server {
     proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
     client_max_body_size 25m;
   }
-  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
+  # SEC-5/V14-13B: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the security headers
   # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
   location /assets/ {
     expires 1y;
@@ -117,6 +127,10 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
@@ -126,6 +140,10 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
@@ -135,6 +153,10 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
@@ -144,6 +166,10 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
@@ -153,6 +179,10 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
+  add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), clipboard-write=(self), fullscreen=(self), picture-in-picture=(self), publickey-credentials-get=(self)" always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Embedder-Policy require-corp always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
   }
