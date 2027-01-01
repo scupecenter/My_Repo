@@ -5,14 +5,14 @@
   "staticForeignKeys": 1383,
   "closureForeignKeys": 164,
   "static": {
-   "components": 207,
+   "components": 208,
    "largest": 641,
-   "singletons": 186
+   "singletons": 188
   },
   "runtime": {
-   "components": 177,
+   "components": 178,
    "largest": 683,
-   "singletons": 163
+   "singletons": 165
   }
  },
  "mergedByClosure": [
@@ -1586,11 +1586,17 @@
   },
   {
    "tables": [
-    "payment_transactions",
+    "payment_transactions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "payments checkout ledger keyed by provider/reference (row 54); written only by its definer doors, no FK parent"
+  },
+  {
+   "tables": [
     "payment_webhook_events"
    ],
    "disposition": "intentional-standalone-domain",
-   "reason": "payments checkout ledger and signed-webhook event log keyed by provider/reference (row 54); written only by its definer doors, no FK parent"
+   "reason": "payments signed-webhook event log keyed by provider/event id (row 54); written only by its definer door, no FK parent"
   }
  ]
 }
