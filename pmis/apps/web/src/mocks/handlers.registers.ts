@@ -419,7 +419,7 @@ export const registerHandlers = [
     if (!r) return problem(404, 'not_found', 'Record not found');
     const bad = noMatch(request, r); if (bad) return bad;
     if (!actions(r)!.includes('merge')) return problem(403, 'not_eligible_holder', 'Only the reviewer (L2) merges records.');
-    const b = (await request.json().catch(() => ({}))) as { duplicate?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.registers.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { duplicate?: string; reason?: string };
     const reason = (b.reason ?? '').trim();
     if (reason.length < 3) return invalid([{ path: '/reason', code: 'required' }]);
     const d = R().records.find((x) => x.id === b.duplicate && x.register_key === r.register_key);
@@ -443,7 +443,7 @@ export const registerHandlers = [
     const m = recordMerges.get(params.merge as string);
     if (!m || m.register_key !== params.key) return problem(404, 'not_found', 'The merge does not exist');
     if (m.undone_at) return problem(409, 'invalid_transition', 'This merge is already undone.');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.registers.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return invalid([{ path: '/reason', code: 'required' }]);
     if (!stepUpValid()) return stepUp();
     const d = R().records.find((x) => x.id === m.dup_row), r = R().records.find((x) => x.id === m.keep_row);
