@@ -33,7 +33,7 @@ function PresencePicker() {
   const last = useRef(0);
   useEffect(() => {
     if (!autoAway) return;
-    const beat = () => { const n = Date.now(); if (n - last.current >= 60_000) { last.current = n; void touchMyPresence().catch(() => undefined); } };
+    const beat = () => { const n = Date.now(); if (n - last.current >= 60_000) { last.current = n; void touchMyPresence().catch((err: unknown) => { console.warn('[p1] swallowed error in Connect.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; }); } };
     const evs = ['pointerdown', 'keydown', 'visibilitychange'] as const;
     evs.forEach((e) => window.addEventListener(e, beat));
     beat();
