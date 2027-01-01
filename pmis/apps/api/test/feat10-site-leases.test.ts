@@ -55,6 +55,8 @@ describe('FEAT-10/DOM-30 under sham_app', () => {
       await expect(db.query(`SELECT public.site_lease_approve($1, $2) AS j`,
         [lease.id, 'FEAT-10 self approve'])).rejects.toThrow(/second person/);
       await db.query('ROLLBACK TO SAVEPOINT feat10_self');
+      // settings_registry is door-only for sham_app (9639); read the row as owner.
+      await db.query('RESET ROLE');
       const row = (await db.query(
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'property.leases'`)).rows[0];
       expect(row.default_value.rent_payments_included).toBe(true);

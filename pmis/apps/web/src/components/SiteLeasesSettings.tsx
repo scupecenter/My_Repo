@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettingValue, useSettingsRegistry } from '@/api/settingsRegistry';
 import { errText } from '@/components/FormDialog';
@@ -21,9 +21,9 @@ export function SiteLeasesSettings() {
   const save = useSaveSettingValue();
   const item = reg.data?.items.find((i) => i.key === KEY);
   const current = (item?.current_value ?? item?.default ?? null) as Cfg | null;
-  const [draft, setDraft] = useState<Cfg | null>(null);
+  const [edits, setDraft] = useState<Cfg | null>(null);
   const [reason, setReason] = useState('');
-  useEffect(() => { if (current && !draft) setDraft({ ...current }); }, [current, draft]);
+  const draft = edits ?? current;
   if (reg.isError) return <p role="alert" className="text-sm">{errText(reg.error, t)}</p>;
   if (!item || !draft) return <p className="text-sm" data-testid="settings-feat10-loading">{t('feat10.settings_title')}</p>;
   const numsOk = Number.isInteger(draft.lead_days) && draft.lead_days >= 0 && draft.lead_days <= 730
