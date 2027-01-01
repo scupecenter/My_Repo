@@ -14,7 +14,7 @@ INSERT INTO public.settings_registry
    scopes, validation, editor, audit_policy, consumers) VALUES
   ('ci.gates','repo','object',
    '{"enabled":false,"required_contexts":8,"first_install_gates":["Docker compose stack (build, start, restart)","ARC-05 migrate both ways (fresh vs upgrade)"]}'::jsonb,
-   'admin_save_setting','/settings/system-health/ci-gates',
+   NULL,'/settings/system-health/ci-gates',
    'CI gate registry: the owner eight required contexts plus first-install gates reporting on pull requests. OFF by default.',
    '202612312100 RUN-02',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,
    '{"control":"json","section":"system-health/ci-gates","label_en":"CI gates","label_ar":"بوابات CI","order":71}'::jsonb,
