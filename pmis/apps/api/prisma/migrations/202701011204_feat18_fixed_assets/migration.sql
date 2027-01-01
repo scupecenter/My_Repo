@@ -367,7 +367,7 @@ BEGIN
   SELECT id, status INTO v_id, v_status FROM public.fa_periods WHERE code = p_code;
   IF v_status = 'closed' THEN
     RAISE EXCEPTION 'period % is closed and refuses changes', p_code
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   RETURN v_id;
 END $$;
@@ -379,7 +379,7 @@ BEGIN
   PERFORM public.fa_require_global('edit');
   PERFORM public.calc_require_reason(p_reason);
   IF NOT (v_cfg -> 'depreciation_methods' @> to_jsonb(coalesce(nullif(p ->> 'method',''),'straight_line'))) THEN
-    RAISE EXCEPTION 'depreciation method is not enabled in Settings' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'depreciation method is not enabled in Settings' USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO public.fa_books (code, name_en, name_ar, method, currency)
   VALUES (p ->> 'code', p ->> 'name_en', nullif(p ->> 'name_ar',''),
@@ -424,12 +424,12 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true) THEN
     RAISE EXCEPTION 'fixed assets are disabled in Settings (finance.fixed_assets)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF coalesce(nullif(p ->> 'trigger_kind',''),'manual') <> 'manual'
      AND NOT (v_cfg -> 'capitalise_on' @> to_jsonb(p ->> 'trigger_kind')) THEN
     RAISE EXCEPTION 'capitalisation trigger is not enabled in Settings'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF v_cost IS NULL AND jsonb_typeof(p -> 'source_lines') = 'array' THEN
     SELECT coalesce(sum((x ->> 'amount')::numeric),0) INTO v_cost
@@ -437,7 +437,7 @@ BEGIN
   END IF;
   IF coalesce(v_cost,0) <= 0 THEN
     RAISE EXCEPTION 'capitalisation cost must be positive (typed or from ledger source lines)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   SELECT id INTO v_book FROM public.fa_books
    WHERE code = coalesce(nullif(p ->> 'book_code',''), v_cfg ->> 'default_book', 'main');
@@ -476,7 +476,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF NOT (v_cfg -> 'modes' @> to_jsonb(v_mode)) THEN
     RAISE EXCEPTION 'fixed asset mode % is not enabled in Settings', v_mode
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   v_period := public.fa_require_open_period(p_period);
   SELECT id INTO v_book FROM public.fa_books
@@ -486,7 +486,7 @@ BEGIN
   ON CONFLICT (book_id, period_code, mode) DO NOTHING RETURNING id INTO v_run;
   IF v_run IS NULL THEN
     RAISE EXCEPTION 'a depreciation run for period % already exists and cannot be posted twice',
-      p_period USING ERRCODE = 'validation_failed';
+      p_period USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO public.fa_depreciation_lines
     (run_id, capitalisation_id, asset_id, amount, accumulated_after, net_book_value, gl_account)
@@ -546,16 +546,16 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   SELECT status, mode, period_code, created_by INTO v_status, v_mode, v_period, v_creator
     FROM public.fa_depreciation_runs WHERE id = p_run FOR UPDATE;
-  IF v_status IS NULL THEN RAISE EXCEPTION 'depreciation run not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_status IS NULL THEN RAISE EXCEPTION 'depreciation run not found' USING ERRCODE = 'P0001'; END IF;
   IF v_status <> 'draft' THEN
     RAISE EXCEPTION 'this depreciation run was already % and cannot be posted twice', v_status
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   PERFORM public.fa_require_open_period(v_period);
   IF coalesce((v_cfg ->> 'run_requires_second_person')::boolean, true)
      AND v_creator IS NOT NULL AND v_creator = public.app_actor() THEN
     RAISE EXCEPTION 'the depreciation run must be posted by a second person'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF v_mode = 'system' THEN
     UPDATE public.fa_capitalisations c
@@ -588,7 +588,7 @@ BEGIN
     gain_loss = p_proceeds - (cost - accumulated_depreciation), updated_at = now()
    WHERE id = p_cap AND status = 'capitalised';
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'only a capitalised asset can be disposed' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'only a capitalised asset can be disposed' USING ERRCODE = 'P0001';
   END IF;
   RETURN (SELECT to_jsonb(c) FROM public.fa_capitalisations c WHERE c.id = p_cap);
 END $$;
@@ -635,21 +635,21 @@ BEGIN
   PERFORM public.fa_require('approve', v_site, v_project);
   IF p_action = 'approve' THEN
     IF v_status <> 'proposed' THEN
-      RAISE EXCEPTION 'only a proposed accrual can be approved' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only a proposed accrual can be approved' USING ERRCODE = 'P0001';
     END IF;
     PERFORM public.fa_require_open_period(v_period);
     UPDATE public.fin_accruals SET status = 'approved',
       approved_by = public.app_actor(), updated_at = now() WHERE id = p_id;
   ELSIF p_action = 'reverse' THEN
     IF v_status <> 'approved' THEN
-      RAISE EXCEPTION 'only an approved accrual can be reversed' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only an approved accrual can be reversed' USING ERRCODE = 'P0001';
     END IF;
     v_next := to_char((v_period || '-01')::date + interval '1 month', 'YYYY-MM');
     PERFORM public.fa_require_open_period(v_next);
     UPDATE public.fin_accruals SET status = 'reversed', reversed_in = v_next,
       updated_at = now() WHERE id = p_id;
   ELSE
-    RAISE EXCEPTION 'unknown accrual action %', p_action USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'unknown accrual action %', p_action USING ERRCODE = 'P0001';
   END IF;
   RETURN (SELECT to_jsonb(a) FROM public.fin_accruals a WHERE a.id = p_id);
 END $$;
