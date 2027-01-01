@@ -37,4 +37,6 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
+  // CORE-08: personal-data requests (create, second-person approve, execute erase/access export)
+  { key: 'privacy', sections: [] },
 ];
