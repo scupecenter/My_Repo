@@ -4715,7 +4715,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  ids/counts only, never a secret; a failure to emit never fails the sync itself. */
   private async scheduleOutbox(event: string, subject: Json, dedupe: string, job = false): Promise<void> {
     const sql = Prisma.sql`SELECT schedule_outbox_emit(${event}::text, ${JSON.stringify(subject)}::jsonb, ${dedupe}::text) AS r`;
-    await (job ? this.doorJob(sql, 'schedule_sync') : this.door(sql)).catch(() => undefined);
+    await (job ? this.doorJob(sql, 'schedule_sync') : this.door(sql)).catch((err: unknown) => { console.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   /**
@@ -5186,7 +5186,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const link = links.find((l) => l.external_id === body.external_id);
       if (link) {
         await this.doorJob(Prisma.sql`SELECT schedule_link_delete(${link.id as string}::uuid,
-          'Schedule webhook delete propagation.'::text) AS r`, 'schedule_sync').catch(() => undefined);
+          'Schedule webhook delete propagation.'::text) AS r`, 'schedule_sync').catch((err: unknown) => { console.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       }
     }
     const applied = tasks.length ? await this.importScheduleInternal({
