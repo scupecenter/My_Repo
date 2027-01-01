@@ -58074,7 +58074,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance-hub/leases/{id}/approve": {
+    "/finance-hub/leases/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58083,46 +58083,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-10/DOM-30 second-person approval generates the rent schedule */
-        post: operations["approveSiteLease"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance-hub/leases/{id}/renew": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-10/DOM-30 renew an active or expired lease */
-        post: operations["renewSiteLease"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance-hub/leases/{id}/terminate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-10/DOM-30 terminate an active lease and cancel future lines */
-        post: operations["terminateSiteLease"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        /** FEAT-10/DOM-30 lease transition by action in body (approve second-person generates the rent schedule, renew, terminate) */
+        patch: operations["transitionSiteLease"];
         trace?: never;
     };
     "/finance-hub/leases/lines/{lineId}/pay": {
@@ -189765,7 +189731,7 @@ export interface operations {
             };
         };
     };
-    approveSiteLease: {
+    transitionSiteLease: {
         parameters: {
             query?: never;
             header?: never;
@@ -189776,48 +189742,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active lease with schedule lines. */
+            /** @description Transitioned lease (active with schedule lines, renewed, or terminated). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-        };
-    };
-    renewSiteLease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Renewed lease. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    terminateSiteLease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Terminated lease. */
-            200: {
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

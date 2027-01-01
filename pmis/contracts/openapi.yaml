@@ -76741,32 +76741,14 @@ paths:
       responses:
         '200': { description: Saved draft lease. }
         '422': { description: Frequency/escalation not enabled or bank details missing. }
-  /finance-hub/leases/{id}/approve:
-    post:
-      operationId: approveSiteLease
-      summary: FEAT-10/DOM-30 second-person approval generates the rent schedule
+  /finance-hub/leases/{id}:
+    patch:
+      operationId: transitionSiteLease
+      summary: FEAT-10/DOM-30 lease transition by action in body (approve second-person generates the rent schedule, renew, terminate)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Active lease with schedule lines. }
-        '422': { description: Validation failed or the transition is not allowed in the current state. }
-  /finance-hub/leases/{id}/renew:
-    post:
-      operationId: renewSiteLease
-      summary: FEAT-10/DOM-30 renew an active or expired lease
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Renewed lease. }
-        '422': { description: Validation failed or the transition is not allowed in the current state. }
-  /finance-hub/leases/{id}/terminate:
-    post:
-      operationId: terminateSiteLease
-      summary: FEAT-10/DOM-30 terminate an active lease and cancel future lines
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Terminated lease. }
+        '200': { description: 'Transitioned lease (active with schedule lines, renewed, or terminated).' }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
   /finance-hub/leases/lines/{lineId}/pay:
     post:

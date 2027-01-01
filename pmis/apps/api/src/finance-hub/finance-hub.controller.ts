@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 import { AccessService } from '../access/access.service';
@@ -45,20 +45,15 @@ export class FinanceHubController {
     await this.access.requireRegions('property', 'edit');
     return this.hub.leaseSave(body);
   }
-  @Post('leases/:id/approve') @HttpCode(200)
-  async leaseApprove(@Param('id') id: string, @Body() body: unknown) {
-    await this.access.requireRegions('property', 'approve');
-    return this.hub.leaseApprove(id, body);
-  }
-  @Post('leases/:id/renew') @HttpCode(200)
-  async leaseRenew(@Param('id') id: string, @Body() body: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    return this.hub.leaseTransition(id, 'renew', body);
-  }
-  @Post('leases/:id/terminate') @HttpCode(200)
-  async leaseTerminate(@Param('id') id: string, @Body() body: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    return this.hub.leaseTransition(id, 'terminate', body);
+  // One merged resource door for the three lease transitions (approve,
+  // renew, terminate): the action travels in the body, so no verb segment
+  // is added to the route. Approve still requires the property approve
+  // permission; renew/terminate require edit, here and in the service.
+  @Patch('leases/:id') @HttpCode(200)
+  async leaseTransition(@Param('id') id: string, @Body() body: unknown) {
+    const action = (body as { action?: unknown } | null)?.action;
+    await this.access.requireRegions('property', action === 'approve' ? 'approve' : 'edit');
+    return this.hub.leaseTransition(id, body);
   }
   @Post('leases/lines/:lineId/pay') @HttpCode(200)
   async leaseLinePay(@Param('lineId') lineId: string, @Body() body: unknown) {

@@ -167,18 +167,18 @@ export class FinanceHubService {
     return { ...(r[0]!.j as Record<string, unknown>),
       periods_per_year: periodsPerYear(b.payment_frequency), schedule_preview: preview };
   }
-  async leaseApprove(id: string, raw: unknown) {
-    await this.access.requireRegions('property', 'approve');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT public.site_lease_approve(${id}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
-  async leaseTransition(id: string, action: string, raw: unknown) {
-    await this.access.requireRegions('property', 'edit');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT public.site_lease_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
+  // Merged transition door: approve (second person, generates the schedule),
+  // renew and terminate on the one lease record, action in the body.
+  async leaseTransition(id: string, raw: unknown) {
+    const action = (raw as { action?: unknown } | null)?.action;
+    await this.access.requireRegions('property', action === 'approve' ? 'approve' : 'edit');
+    const b = parse(z.object({ action: z.enum(['approve', 'renew', 'terminate']),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = b.action === 'approve'
+      ? await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT public.site_lease_approve(${id}::uuid, ${b.reason}::text) AS j`)
+      : await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT public.site_lease_transition(${id}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async leaseLinePay(lineId: string, raw: unknown) {
