@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // M1 (migration 8056, contract 0.15.8056): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
@@ -10,8 +10,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_COPEN as string });
+  db = await superDbFor('COPEN');
 });
 afterAll(async () => {
   await app.close();
@@ -34,7 +34,11 @@ const FEATURES_ON = {
   allowed_attachment_types: ['pdf', 'png', 'txt'], allow_record_links: true, max_record_links: 5,
   show_read_state: true, recipient_id_display: 'employee_id',
 };
-const featuresOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
+const featuresOn = async () => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
+  // Chat search (8068) has its own switch; the search case below rides it.
+  await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'connect.features.search'`);
+};
 const featuresOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
 const openThread = async (api: Api, to: TestUser, body = 'Hello, open messaging') => {
   const r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Open thread', body });
@@ -171,10 +175,10 @@ describe('open messaging behaviors (module on)', () => {
     await openThread(t.aApi, t.b, 'The zqwxv token appears here');
     const hits = await t.bApi.call('get', '/messages/search?q=zqwxv');
     expect(hits.status).toBe(200);
-    expect(hits.body.items.length).toBe(1);
-    expect(hits.body.items[0].snippet).toContain('zqwxv');
+    expect(hits.body.hits.length).toBe(1);
+    expect(hits.body.hits[0].body).toContain('zqwxv');
     const none = await t.cApi.call('get', '/messages/search?q=zqwxv');
-    expect(none.body.items).toEqual([]);
+    expect(none.body.hits).toEqual([]);
   });
 
   it('read state: opening the thread marks my messages seen for the other side', async () => {

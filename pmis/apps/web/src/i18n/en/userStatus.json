@@ -1,0 +1,8 @@
+{
+  "userStatus": {
+    "active": "Active",
+    "pending_assignment": "Pending assignment",
+    "suspended": "Suspended",
+    "disabled": "Disabled"
+  }
+}

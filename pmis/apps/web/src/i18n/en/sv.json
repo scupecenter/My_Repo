@@ -1,0 +1,13 @@
+{
+  "sv": {
+    "title": "Staff field visibility",
+    "note": "By default every signed-in employee sees phone and email. Deny wins over allow and the default.",
+    "kind": "Kind",
+    "default_visible": "Everyone signed in sees this field",
+    "allow": "Who sees it",
+    "deny": "Who never sees it",
+    "deny_wins": "Deny wins.",
+    "hide_one": "Hide fields for one employee",
+    "employee_id": "Employee ID"
+  }
+}
