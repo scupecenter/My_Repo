@@ -1,4 +1,4 @@
--- CORE-07 (202701011200): the settings save door enforces the schema, the
+-- CORE-07 (202701011300): the settings save door enforces the schema, the
 -- owner door and optimistic concurrency. Restores the 999600 door rules
 -- that 99999984 dropped, keeping its audit masking. Owner doors that call
 -- admin_save_setting internally set app.settings_owner_door to their door
@@ -37,9 +37,9 @@ UPDATE public.settings_registry SET schema = CASE
    AND default_value IS NOT NULL AND default_value <> 'null'::jsonb;
 
 
--- A schema refusal must name the field: the raw checker returns an
--- empty path for a root-level mismatch, which the API surfaced as a
--- field-less error. Wrap it once, normalising '' to '/value'.
+-- A schema refusal must name the field: reg_err_item returns an array
+-- of {path,code,message}; normalise any empty element path to '/value'
+-- so the API never surfaces a field-less error.
 DO $$ BEGIN
   IF to_regprocedure('public.settings_schema_check(text,jsonb)') IS NOT NULL
      AND to_regprocedure('public.settings_schema_check_raw(text,jsonb)') IS NULL THEN
@@ -53,7 +53,14 @@ SET search_path = pg_catalog, public AS $$
 DECLARE err jsonb;
 BEGIN
   err := public.settings_schema_check_raw(p_key, p_value);
-  IF err IS NOT NULL AND jsonb_typeof(err) = 'object'
+  IF err IS NOT NULL AND jsonb_typeof(err) = 'array' THEN
+    SELECT coalesce(jsonb_agg(
+             CASE WHEN coalesce(e ->> 'path', '') = ''
+                  THEN e || jsonb_build_object('path', '/value') ELSE e END
+             ORDER BY ord), '[]'::jsonb)
+      INTO err
+      FROM jsonb_array_elements(err) WITH ORDINALITY AS t(e, ord);
+  ELSIF err IS NOT NULL AND jsonb_typeof(err) = 'object'
      AND coalesce(err ->> 'path', '') = '' THEN
     err := err || jsonb_build_object('path', '/value');
   END IF;
@@ -94,9 +101,6 @@ BEGIN
     PERFORM public.wf_err('validation_failed',jsonb_build_object('errors',public.reg_err_item('/scope','invalid','this key may not be set at the '||p_scope||' layer; its declared scopes are '||array_to_string(reg.scopes,', ')||'.')));
   END IF;
   err := coalesce(public.settings_validate_value(key_,p_value), public.settings_schema_check(key_,p_value));
-  IF err IS NOT NULL AND coalesce(err ->> 'path', '') = '' THEN
-    err := err || jsonb_build_object('path', '/value');
-  END IF;
   IF err IS NOT NULL THEN
     PERFORM public.wf_err('validation_failed',jsonb_build_object('errors',err));
   END IF;

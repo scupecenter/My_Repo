@@ -42,7 +42,8 @@ describe('CORE-07 settings save door', () => {
         const err = (await db.query(`SELECT settings_schema_check($1::text,$2::jsonb) AS e`,
           [key, JSON.stringify(value)])).rows[0].e;
         expect(err).toBeTruthy();
-        expect(String(err.path ?? err.pointer ?? '')).toContain('/value');
+        const first = Array.isArray(err) ? err[0] : err;
+        expect(String(first.path ?? first.pointer ?? '')).toContain('/value');
         await expectSaveRefused(key, value);
       }
     });
