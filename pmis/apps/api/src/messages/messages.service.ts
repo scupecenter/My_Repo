@@ -440,7 +440,7 @@ export class MessagesService {
       : [];
     // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
     // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
-    const cth = await this.channelThreadsFeatures().catch(() => null);
+    const cth = await this.channelThreadsFeatures().catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const cthOpen = cth?.enabled === true;
     const showMarks = cthOpen && cth?.show_reply_marks_in_flow === true && head.kind === 'channel' && !head.parent_channel_id;
     const panelCap = typeof cth?.max_thread_panel_messages === 'number' ? (cth.max_thread_panel_messages as number) : 200;
@@ -670,7 +670,7 @@ export class MessagesService {
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
-    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
+    for (const k of stale) await this.storage.store.remove(k).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -679,7 +679,7 @@ export class MessagesService {
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw mapDbError(e) ?? e;
     }
   }
@@ -1010,7 +1010,7 @@ export class MessagesService {
     if (!body) return;
     const urls = extractUrls(body);
     if (!urls.length) return;
-    void this.runLinkPreviewFetches(urls, auth.user.id).catch(() => undefined);
+    void this.runLinkPreviewFetches(urls, auth.user.id).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private async runLinkPreviewFetches(urls: string[], userId: string): Promise<void> {
@@ -1522,7 +1522,7 @@ export class MessagesService {
         SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
       return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }

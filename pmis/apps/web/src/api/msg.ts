@@ -529,7 +529,7 @@ export function usePresenceHeartbeat() {
   const last = useRef(0);
   useEffect(() => {
     if (!on) return;
-    const beat = () => { void api.post('/me/presence/touch').catch(() => undefined); };
+    const beat = () => { void api.post('/me/presence/touch').catch((err: unknown) => { console.warn('[p1] msg.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); };
     const gesture = () => { const n = Date.now(); if (n - last.current < 60_000) return; last.current = n; beat(); };
     const tick = window.setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 30_000);
     const opts: AddEventListenerOptions = { passive: true };
