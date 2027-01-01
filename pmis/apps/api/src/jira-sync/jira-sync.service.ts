@@ -48,7 +48,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err: unknown) => { console.warn('[p1] jira-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
@@ -108,7 +108,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async fetchIssues(): Promise<JiraIssue[] | null> {
     const j = this.config.jira;
     if (!j?.baseUrl || !j.email || !j.token || !j.projectKey) return null;
-    const cfg = await this.jiraConfig().catch(() => null);
+    const cfg = await this.jiraConfig().catch((err: unknown) => { console.warn('[p1] jira-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
