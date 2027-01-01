@@ -326,16 +326,49 @@ export class IntegrationFrameworkService extends TickingJobService {
    * answer returns. No card data is accepted or stored.
    */
   async paymentsCheckout(raw: unknown): Promise<Json> {
+    // SEC-VIDEO14-P4: admin.settings is checked BEFORE any provider call, and
+    // the amount is derived server-side from the canonical invoice record
+    // (server_payable_amount when the payment guard stamped it, else the
+    // registered invoice amount). A client amount_minor is a claimed value
+    // only and is refused when it differs from the derived amount.
+    await this.door(Prisma.sql`SELECT public.calc_require_admin('admin.settings'::text, true) AS j`);
     const b = parse(z.object({
       provider: z.enum(['stripe', 'paypal']),
-      amount_minor: z.number().int().min(1).max(100_000_000),
-      currency: z.string().trim().regex(/^[A-Za-z]{3}$/),
+      invoice_entity_id: z.string().uuid(),
+      amount_minor: z.number().int().min(1).max(100_000_000).optional(),
+      currency: z.string().trim().regex(/^[A-Za-z]{3}$/).optional(),
       reference: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$/),
       description: z.string().trim().min(1).max(500).optional(),
       return_url: httpsUrl.optional(),
       cancel_url: httpsUrl.optional(),
       reason,
     }).strict(), raw);
+    const inv = await this.door(Prisma.sql`
+      SELECT jsonb_build_object(
+        'amount', CASE WHEN r.data ->> 'server_payable_amount' ~ '^[0-9]+([.][0-9]+)?$'
+                       THEN (r.data ->> 'server_payable_amount')::numeric
+                       WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                       THEN (r.data ->> 'amount')::numeric END,
+        'currency', coalesce(nullif(r.data ->> 'server_payable_currency', ''),
+                             nullif(r.data ->> 'currency', ''), 'LYD'),
+        'state', r.data ->> 'invoice_state') AS j
+        FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND r.entity_id = ${b.invoice_entity_id}::uuid AND r.is_current`);
+    const canonical = (inv ?? {}) as { amount?: number | string | null; currency?: string; state?: string };
+    const derivedMinor = canonical.amount == null ? null : Math.round(Number(canonical.amount) * 100);
+    if (derivedMinor === null || !(derivedMinor > 0) || canonical.state === 'Cancelled') {
+      throw problems.validation([{ path: '/invoice_entity_id', code: 'invoice_not_payable',
+        message: 'The invoice does not exist or has no server-derived payable amount.' }]);
+    }
+    if (b.amount_minor !== undefined && b.amount_minor !== derivedMinor) {
+      throw problems.validation([{ path: '/amount_minor', code: 'amount_mismatch',
+        message: `The claimed amount differs from the server-derived payable amount (${derivedMinor} minor units).` }]);
+    }
+    const currency = String(canonical.currency ?? 'LYD').toUpperCase();
+    if (b.currency !== undefined && b.currency.toUpperCase() !== currency) {
+      throw problems.validation([{ path: '/currency', code: 'currency_mismatch',
+        message: 'The claimed currency differs from the invoice currency.' }]);
+    }
     const { cfg, secret } = await this.paymentsConnection();
     if (b.provider === 'stripe' && cfg.stripe_enabled !== true) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'Stripe is switched off in the payments settings.' });
@@ -343,18 +376,19 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (b.provider === 'paypal' && cfg.paypal_enabled !== true) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'PayPal is switched off in the payments settings.' });
     }
+    const input = { ...b, amount_minor: derivedMinor, currency };
     let result;
     try {
       result = b.provider === 'stripe'
-        ? await createStripePaymentIntent(secret, b, this.paymentsEgress)
-        : await createPayPalOrder(secret, cfg, b, this.paymentsEgress);
+        ? await createStripePaymentIntent(secret, input, this.paymentsEgress)
+        : await createPayPalOrder(secret, cfg, input, this.paymentsEgress);
     } catch (e) {
       throw new ProblemException(502, 'internal_error', { detail: e instanceof Error ? e.message : 'The payment provider did not answer.' });
     }
     const recorded = await this.door(Prisma.sql`SELECT payments_record_checkout(
-      ${JSON.stringify({ ...result, amount_minor: b.amount_minor, currency: b.currency.toUpperCase(), reference: b.reference })}::jsonb,
+      ${JSON.stringify({ ...result, amount_minor: derivedMinor, currency, reference: b.reference })}::jsonb,
       ${b.reason}::text) AS j`);
-    return { ...result, amount_minor: b.amount_minor, currency: b.currency.toUpperCase(), reference: b.reference, recorded };
+    return { ...result, amount_minor: derivedMinor, currency, reference: b.reference, recorded };
   }
 
   /**
