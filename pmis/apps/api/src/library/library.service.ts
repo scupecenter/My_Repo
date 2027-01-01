@@ -250,7 +250,7 @@ export class LibraryMenuService {
     const voided = await this.one(Prisma.sql`SELECT lib_generated_void(${docId}::uuid, ${b.reason}::text) AS j`);
     await this.db.tx.$executeRaw(Prisma.sql`
       UPDATE qr_signed_labels SET status = 'revoked', revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = ${b.reason}
-      WHERE family = 'library_form' AND ref_id = ${docId} AND status = 'active'`).catch(() => 0);
+      WHERE family = 'library_form' AND ref_id = ${docId} AND status = 'active'`).catch((err: unknown) => { console.warn('[p1] swallowed error in library.service.ts:', err instanceof Error ? err.name : 'unknown'); return 0; });
     return voided;
   }
 
