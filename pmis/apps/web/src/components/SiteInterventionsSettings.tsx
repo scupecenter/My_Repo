@@ -67,6 +67,9 @@ export function SiteInterventionsSettings() {
           disabled={!valid || save.isPending}
           onClick={() => save.mutate({ key: KEY, scope: 'global', value: draft,
             reason: reason.trim(), version: item.value_version })}>{t('feat02.settings_save')}</button>
+        <button type="button" className="btn" data-testid="settings-feat02-restore-defaults"
+          disabled={save.isPending || !item.default}
+          onClick={() => setDraft({ ...(item.default as Cfg) })}>{t('feat02.settings_restore_defaults')}</button>
       </div>
       {save.isError && <p role="alert" className="text-sm">{errText(save.error, t)}</p>}
       {save.isSuccess && <p className="text-sm" data-testid="settings-feat02-saved">{t('feat02.settings_saved')}</p>}

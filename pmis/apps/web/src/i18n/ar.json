@@ -7941,7 +7941,8 @@
     "settings_max": "الحد الأقصى للمفتوح لكل تخصص",
     "settings_max_invalid": "الحد يجب أن يكون عددًا صحيحًا من 1 إلى 50.",
     "settings_save": "حفظ الإعدادات",
-    "settings_saved": "حُفظت الإعدادات."
+    "settings_saved": "حُفظت الإعدادات.",
+    "settings_restore_defaults": "استعادة القيم الافتراضية"
   },
   "ffset": {
     "type_check": "بند قائمة تحقق",
