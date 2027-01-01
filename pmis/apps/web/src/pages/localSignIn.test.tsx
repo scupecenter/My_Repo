@@ -900,7 +900,7 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/connections/templates', 'GET /settings/integrations/connections/subscriptions',
       'POST /settings/integrations/connections/expiry-check', 'POST /settings/integrations/connections/:key/apply-template',
       'GET /settings/integrations/connections/:key/health', 'POST /settings/integrations/connections/:key/smoke',
-      'POST /settings/integrations/connections/:key/smoke-test', 'POST /settings/integrations/connections/:key/activation',
+      'POST /settings/integrations/connections/:key/activation',
       'POST /settings/integrations/connections/:key/webhook/renew', 'POST /settings/integrations/external/teams/subscriptions',
       'POST /settings/integrations/external/google-meet/oauth/start', 'POST /settings/integrations/external/google-meet/sync',
       'GET /settings/integrations/external/google-meet/imported', 'GET /settings/connect-policies',

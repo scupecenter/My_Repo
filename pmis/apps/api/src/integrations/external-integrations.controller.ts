@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { SlackService } from './slack.service';
+import { IntegrationFrameworkService } from './framework/integration-framework.service';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -145,14 +146,26 @@ export class EsignController {
 /** Inbound ERP/tracker sync webhooks (FT-34/FT-42; HMAC-signed with the configured secret). */
 @Controller('integrations/sync')
 export class SyncWebhookController {
-  constructor(private readonly svc: ExternalIntegrationsService) {}
+  constructor(private readonly svc: ExternalIntegrationsService,
+    private readonly payments: IntegrationFrameworkService) {}
 
   @Public()
   @Post(':kind/webhook')
   @HttpCode(200)
   webhook(@Req() req: RawRequest, @Param('kind') kind: string,
     @Headers('x-signature') signature: string | undefined,
-    @Headers('x-delivery-id') delivery: string | undefined) {
+    @Headers('x-delivery-id') delivery: string | undefined,
+    @Headers() headers: Record<string, string>) {
+    // Payments (row 54) ride this existing public door: kind
+    // payments-stripe / payments-paypal. Stripe/PayPal cannot send the
+    // generic X-Signature HMAC, so dispatch happens before requireWebhook
+    // and the provider signature (stripe-signature / PayPal transmission
+    // headers) is verified inside paymentsWebhook exactly as before.
+    if (kind === 'payments-stripe' || kind === 'payments-paypal') {
+      const lower: Record<string, string> = {};
+      for (const [k, v] of Object.entries(headers)) lower[k.toLowerCase()] = v;
+      return this.payments.paymentsWebhook(kind.slice('payments-'.length), req.rawBody, lower);
+    }
     return this.svc.syncWebhook(kind, req.rawBody, signature, delivery,
       (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }

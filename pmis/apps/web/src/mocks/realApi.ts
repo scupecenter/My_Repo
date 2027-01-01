@@ -2105,7 +2105,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/connections/:key/apply-template'],
   ['get', '/settings/integrations/connections/:key/health'],
   ['post', '/settings/integrations/connections/:key/smoke'],
-  ['post', '/settings/integrations/connections/:key/smoke-test'],
   ['post', '/settings/integrations/connections/:key/activation'],
   ['post', '/settings/integrations/connections/:key/webhook/renew'],
   ['post', '/settings/integrations/external/teams/subscriptions'],

@@ -508,9 +508,13 @@
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
         redelivery safe.
+        Kinds payments-stripe / payments-paypal are the signed Stripe/PayPal payment webhooks (row 54): verified by the provider
+        signature over the raw body (stripe-signature HMAC, 5-minute tolerance; PayPal verify-webhook-signature API), never by
+        X-Signature. Unverified = 401, records nothing. Verified events are recorded exactly once by provider + event id; replays answer
+        duplicate: true.
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, payments-stripe, payments-paypal]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:
@@ -683,27 +687,3 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2682 blank-after: 1
-  /integrations/payments/webhook/{provider}:
-    post:
-      tags: [integrations]
-      operationId: paymentsWebhook
-      summary: Signed Stripe/PayPal payment webhook (public, signature verified)
-      description: |
-        Row 54. Public. Stripe deliveries are verified by the `stripe-signature` HMAC over the raw body (5-minute tolerance); PayPal deliveries by PayPal's verify-webhook-signature API with the transmission headers and the entered webhook id. An unverified delivery records nothing and answers 401. A verified event is recorded exactly once by provider + event id and moves the matching `payment_transactions` row; replays answer `duplicate: true`.
-      parameters:
-      - {name: provider, in: path, required: true, schema: {type: string, enum: [stripe, paypal]}}
-      - {name: stripe-signature, in: header, required: false, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: Recorded (or duplicate).
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '409': {$ref: '#/components/responses/Conflict'}

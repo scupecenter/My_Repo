@@ -782,7 +782,7 @@ describe('integration framework doors (9991, database)', () => {
     expect(saved.body.config).toMatchObject({
       template: 'connect', hosting_mode: 'embedded', smoke_gate: 'enforce',
     });
-    const smoke = await api.call('post', `/settings/integrations/connections/${akey}/smoke-test`, { reason });
+    const smoke = await api.call('post', `/settings/integrations/connections/${akey}/smoke`, { reason, gate: true });
     expect(smoke.status).toBe(200);
     expect(smoke.body.passed).toBe(true);
     expect(smoke.body.test.status).toBe('ok');

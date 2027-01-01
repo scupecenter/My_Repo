@@ -236,7 +236,7 @@ const saveBody = z.object({
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
-const reasonBody = z.object({ reason }).strict();
+const reasonBody = z.object({ reason, gate: z.boolean().optional() }).strict();
 const webhookRenewBody = z.object({ reason, force: z.boolean().default(false) }).strict();
 const previewBody = z.object({
   rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500),

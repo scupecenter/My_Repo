@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Body, Controller, Get, Header, HttpCode, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Public } from '../../auth/decorators';
 import { IntegrationFrameworkService } from './integration-framework.service';
 
@@ -29,11 +29,11 @@ export class IntegrationOAuthCallbackController {
   }
 }
 
-type RawRequest = Request & { rawBody?: Buffer };
-
 /**
- * Payments (row 54): checkout creation for the signed-in admin caller and
- * the public signed webhook. The connection itself is configured and
+ * Payments (row 54): checkout creation for the signed-in admin caller.
+ * The public signed webhook rides the existing sync door
+ * POST /integrations/sync/payments-{stripe,paypal}/webhook (engines guard 10:
+ * reuse an existing door; no new controller route). The connection itself is configured and
  * enabled in Settings > Integrations > Connections (template `payments`),
  * OFF by default; no card data is accepted here.
  */
@@ -47,16 +47,4 @@ export class PaymentsController {
     return this.svc.paymentsCheckout(body);
   }
 
-  @Public()
-  @Post('webhook/:provider')
-  @HttpCode(200)
-  webhook(
-    @Param('provider') provider: string,
-    @Req() req: RawRequest,
-    @Headers() headers: Record<string, string>,
-  ) {
-    const lower: Record<string, string> = {};
-    for (const [k, v] of Object.entries(headers)) lower[k.toLowerCase()] = v;
-    return this.svc.paymentsWebhook(provider, req.rawBody, lower);
-  }
 }
