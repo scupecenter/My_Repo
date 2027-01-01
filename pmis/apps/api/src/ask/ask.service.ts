@@ -971,9 +971,19 @@ export class AskService extends DoorService {
         && (e.getStatus() === 403 || e.getStatus() === 429)
         && !detail.startsWith('AI/Ask is internal only');
       if (!gateRefusal) throw e;
-      const text = lang === 'ar'
-        ? 'لا توجد إجابة موثقة: النموذج غير متاح حالياً (الذكاء الاصطناعي متوقف أو مقيد محلياً بلا مزود محلي أو بلغ حد التكلفة)، ولم يُستدعَ أي نموذج لهذا السؤال.'
-        : 'No sourced answer: the model is not available (AI is switched off, restricted to local-only with no local provider, or at its cost cap), and no model was called for this question.';
+      // V14-11: a prompt-injection refusal from the model door
+      // (retrievedContentRefusal over the built prompt) is named as what
+      // it is, never masked as a switched-off model: the question, a
+      // record field or the history carried injection signals, so no
+      // model was called and nothing was executed (can_execute=false).
+      const injectionRefusal = detail.startsWith('retrieved content carries injection signals');
+      const text = injectionRefusal
+        ? (lang === 'ar'
+          ? 'لا توجد إجابة موثقة: يحمل السؤال أو السجلات المقروءة إشارات حقن تعليمات، فلم يُستدعَ أي نموذج ولم يُنفَّذ أي إجراء.'
+          : 'No sourced answer: the question or the records read carry prompt-injection signals, so no model was called and nothing was executed.')
+        : lang === 'ar'
+          ? 'لا توجد إجابة موثقة: النموذج غير متاح حالياً (الذكاء الاصطناعي متوقف أو مقيد محلياً بلا مزود محلي أو بلغ حد التكلفة)، ولم يُستدعَ أي نموذج لهذا السؤال.'
+          : 'No sourced answer: the model is not available (AI is switched off, restricted to local-only with no local provider, or at its cost cap), and no model was called for this question.';
       await audit('none', 0);
       return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
     }
