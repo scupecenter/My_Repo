@@ -19,7 +19,7 @@ import { classifyConnector, classifyJob, healthWord, type JobSubject } from './s
 import { GatewayAutomationService } from '../contractors/gateway-automation.service';
 import { engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings } from '../jobs/event-coverage-registry';
 import {
-  normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
+  NON_RETRYABLE_REASONS, normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
 } from './engine-adapters';
 
@@ -143,7 +143,8 @@ export class AutomationTowerService {
         last_outcome: runsByCode.get(String(item.code))?.last_outcome ?? null,
       };
       return { ...item, ...subject, ...classifyJob(subject, settings, now),
-               retryable: retryable.has(subject.code) };
+               retryable: retryable.has(subject.code),
+               retry_reason: retryable.has(subject.code) ? null : (NON_RETRYABLE_REASONS[subject.code] ?? null) };
     });
     const connectors = (await this.door.rows<Record<string, unknown>>(Prisma.sql`
       SELECT key, kind, display_name_en, display_name_ar, state, health, error_code, last_seen_at, error_since
@@ -223,8 +224,9 @@ export class AutomationTowerService {
     const registry = await this.registry.list() as { items?: { code: string }[] };
     const allowed = retryableCodes((registry.items ?? []).map((i) => String(i.code)));
     if (!allowed.includes(b.code)) {
+      const why = NON_RETRYABLE_REASONS[b.code];
       throw problems.validation([{ path: '/code', code: 'invalid',
-        message: `Retry is available for: ${allowed.join(', ')}.` }]);
+        message: `Retry is available for: ${allowed.join(', ')}.${why ? ` ${b.code}: ${why}.` : ''}` }]);
     }
     await this.door.json(Prisma.sql`
       SELECT log_audit_write('automation_tower_retry', 'job', ${b.code}::text, NULL,

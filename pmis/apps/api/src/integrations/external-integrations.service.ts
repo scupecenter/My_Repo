@@ -20,7 +20,7 @@ import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWeb
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
-import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
 import { pushNativeErpPayload } from './erp-native-client';
@@ -881,8 +881,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       maxItemsPerRun: num(s.config.max_items_per_run, 100),
       // The saved direction/conflict/push fields, applied by the sync job and the sync doors below.
       // Unset keeps the original behaviour: inbound mirror, external wins, push to /sync.
-      direction: s.config.direction === 'two_way' || s.config.direction === 'outbound' ? s.config.direction : 'inbound',
-      conflictPolicy: s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins' ? s.config.conflict_policy : 'external_wins',
+      direction: erpDirection(s.config.direction),
+      conflictPolicy: erpConflictPolicy(s.config.conflict_policy),
       pushPath: typeof s.config.push_path === 'string' && /^\/[A-Za-z0-9/_-]{0,200}$/.test(s.config.push_path.trim()) ? s.config.push_path.trim() : '/sync',
       companyCode: typeof s.config.company_code === 'string' && s.config.company_code.trim() ? s.config.company_code.trim() : null,
       // The saved read path/method, field mapping and auth presentation, applied by every ERP

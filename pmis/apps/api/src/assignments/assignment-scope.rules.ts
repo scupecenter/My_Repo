@@ -35,11 +35,10 @@ export interface EnforcedAssignmentScope extends AssignmentScope {
 }
 
 export function assignmentScopesOverlap(a: EnforcedAssignmentScope, b: EnforcedAssignmentScope): boolean {
+  if (a.projectScopeEnforced && b.projectScopeEnforced) return scopesOverlap(a, b);
   const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
   const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
-  if (!regions || !modules) return false;
-  if (!a.projectScopeEnforced || !b.projectScopeEnforced) return true;
-  return a.allProjects || b.allProjects || a.projects.some((p) => b.projects.includes(p));
+  return regions && modules;
 }
 
 /**

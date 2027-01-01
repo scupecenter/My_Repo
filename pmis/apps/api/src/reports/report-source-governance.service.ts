@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { mapDbError } from '../common/db-errors';
-import { buildLineage, lineageProblem, type LineageDefinition } from './report-lineage.build';
+import { buildLineage, lineageProblem, lineageSources, type LineageDefinition } from './report-lineage.build';
 import {
   GOVERNANCE_DEFAULTS, definitionDiff, governanceSettingsSchema, qualitySummary,
   versionCreateSchema, versionDecisionSchema, type GovernanceSettings,
@@ -153,8 +153,13 @@ export class ReportSourceGovernanceService {
     const problem = lineageProblem(b.definition);
     if (problem) throw problems.validation([{ path: '/definition', code: 'invalid', message: problem }]);
     const snapshot = buildLineage(b.definition as LineageDefinition, b.visible_sources ?? null);
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const saved = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT report_lineage_snapshot_save(${reportKey}::text, ${b.run_id ?? null}::text, ${JSON.stringify(snapshot)}::jsonb) AS j`))[0]!.j;
+    const sources = lineageSources(b.definition as LineageDefinition)
+      .filter((s) => !b.visible_sources || b.visible_sources.includes(s));
+    return saved && typeof saved === 'object' && !Array.isArray(saved)
+      ? { ...(saved as Record<string, unknown>), sources }
+      : saved;
   }
 
   /** GET /reports/source-index/governance/settings (11711): versioning, approval and quality-monitor settings. */

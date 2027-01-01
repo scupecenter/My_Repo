@@ -177,6 +177,8 @@ export interface RegisterClassification {
   /** PMO reads the authorized portfolio; PMIS writes inside its project/site. Same door, same source. */
   perspectives: RegisterPerspectives;
   project_filtered: boolean;
+  /** True for the procurement-group registers (the PMO domain group). */
+  pmo_domain: boolean;
 }
 
 export function classifyRegister(def: RegisterDefinitionLike): RegisterClassification {
@@ -197,6 +199,7 @@ export function classifyRegister(def: RegisterDefinitionLike): RegisterClassific
     class_name_ar: REGISTER_CLASS_NAMES[cls].name_ar,
     perspectives: perspectivesOf(`/registers/${def.register_key}`),
     project_filtered: def.site_scoped,
+    pmo_domain: isPmoDomainRegister(def.register_key),
   };
 }
 

@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { DbDoorService } from "../platform/db-door";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { effectivePmoRiskSettings } from "./pmo-risk.rules";
+import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES } from "./pmo-risk.rules";
 import { ProblemException } from "../common/problem";
 import {
   assessPlcGateRisks,
@@ -65,7 +65,7 @@ export class PmoRiskService {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
     const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
-      SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top}) AS result
+      SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top === null ? null : clampTopRisks(top)}) AS result
     `);
     return result;
   }
@@ -79,7 +79,7 @@ export class PmoRiskService {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
     const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
-      SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks}) AS result
+      SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks === null ? null : clampTrendWeeks(weeks)}) AS result
     `);
     return result;
   }
@@ -106,6 +106,11 @@ export class PmoRiskService {
       site_id?: string | null;
     },
   ) {
+    if (body.status != null && !isResponseStatus(body.status)) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `status is one of: ${RESPONSE_STATUSES.join(", ")}.`,
+      });
+    }
     const regions = await this.editRegions();
     const result = await this.door.rawDoorResult<string>(Prisma.sql`
       SELECT public.pmo_risk_response_create(${riskId}, ${body.strategy}, ${body.status ?? null},
@@ -130,6 +135,11 @@ export class PmoRiskService {
     if (!Number.isInteger(body.row_version) || body.row_version < 1) {
       throw new ProblemException(428, "precondition_required", {
         detail: "row_version (If-Match) is required to update a response.",
+      });
+    }
+    if (body.status != null && !isResponseStatus(body.status)) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `status is one of: ${RESPONSE_STATUSES.join(", ")}.`,
       });
     }
     const regions = await this.editRegions();
