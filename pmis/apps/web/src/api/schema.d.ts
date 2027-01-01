@@ -16305,8 +16305,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Planned versus actual cost per site and per contractor (0.15.673)
-         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
+         * Planned versus actual cost per site and per contractor (0.15.673); ?view=fixed-assets is the FEAT-18 fixed-assets read
+         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified). FEAT-18 (Q23, no new route): `?view=fixed-assets` on this same door returns the fixed-assets register instead — books, classes, capitalisations with net book value, depreciation runs, accruals, periods and the mode (`erp_feed` by default, or `system` as book of record) — under the `finance` view permission with site/project scope; any other view value is 422.
          */
         get: operations["getFinanceBudget"];
         put?: never;
@@ -20439,7 +20439,7 @@ export interface paths {
         put?: never;
         /**
          * Add a ledger entry (reason, audited)
-         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`.
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`. FEAT-18 (Q23, no new route): a body carrying `fixed_assets_action` is a fixed-asset write on this same door instead of a ledger entry — one of `book_save`, `asset_class_save`, `capitalise`, `depreciation_run`, `depreciation_run_post` (with `id`, status `posted`), `dispose` (with `id`, status `disposed`, proceeds), `accrual_propose`, `accrual_transition` (with `id`, action approve/reverse) or `period_close` (with `code`, status `closed`), each with its reason and exactly its former door's `finance` permission (edit, approve for run post and accrual transition, administer for period close) and database scope/audit; the mode is the Settings `finance.fixed_assets` value (`erp_feed` by default, or `system` as book of record).
          */
         post: operations["addPmoLedgerEntry"];
         delete?: never;
@@ -58054,176 +58054,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/finance/assets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FEAT-18 books, classes, capitalisations with net book value, runs, accruals, periods and mode */
-        get: operations["listFixedAssets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/assets/books": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 create or update a depreciation book */
-        post: operations["saveFaBook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/assets/classes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 asset class with life, method, salvage and GL accounts */
-        post: operations["saveAssetClass"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/assets/capitalisations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 capitalise an asset from typed cost or ledger source lines (On-Air/PAC/manual) */
-        post: operations["capitaliseAsset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/assets/depreciation-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 monthly depreciation run for an open period in the Settings mode */
-        post: operations["createDepreciationRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/assets/depreciation-runs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-18 post (system mode) or export (ERP feed) a run once, by a second person (status posted in the body) */
-        patch: operations["postDepreciationRun"];
-        trace?: never;
-    };
-    "/finance/assets/capitalisations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-18 dispose a capitalised asset and book gain or loss (status disposed in the body) */
-        patch: operations["disposeAsset"];
-        trace?: never;
-    };
-    "/finance/accruals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 propose an accrual from accepted work minus invoices */
-        post: operations["proposeAccrual"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/accruals/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-18 approve or reverse an accrual in an open period (action in the body) */
-        patch: operations["transitionAccrual"];
-        trace?: never;
-    };
-    "/finance/periods/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-18 close a period; closed periods refuse changes (status closed in the body) */
-        patch: operations["closeFaPeriod"];
         trace?: never;
     };
 }
@@ -117773,7 +117603,10 @@ export interface operations {
     };
     getFinanceBudget: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Absent or `budget` is the budget report; `fixed-assets` is the FEAT-18 fixed-assets read (finance view). */
+                view?: "budget" | "fixed-assets";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -189787,201 +189620,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    listFixedAssets: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Fixed asset register and KPI. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    saveFaBook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Saved book. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    saveAssetClass: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Saved class. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    capitaliseAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Capitalisation record. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createDepreciationRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Draft run with lines and journal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Period closed or run already exists for the period. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    postDepreciationRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Posted or exported run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    disposeAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Disposed capitalisation with gain/loss. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    proposeAccrual: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Proposed accrual. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    transitionAccrual: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Transitioned accrual. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    closeFaPeriod: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Closed period. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
 }

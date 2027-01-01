@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { PmoFinanceService } from './pmo-finance.service';
+import { FinanceBudgetService } from './finance-budget.service';
 
 /** PMO finance (0.15.9613, migration 9613): external funding, multi-currency, CapEx/OpEx, ledger reconciliation. */
 @Controller()
 export class PmoFinanceController {
-  constructor(private readonly svc: PmoFinanceService) {}
+  constructor(private readonly svc: PmoFinanceService,
+    private readonly budget: FinanceBudgetService) {}
 
   @Get('pmo-finance/funding')
   funding() {
@@ -55,9 +57,17 @@ export class PmoFinanceController {
     return this.svc.ledger(status);
   }
 
+  // FEAT-18 fixed-asset writes ride this existing ledger door as one
+  // unified action (fixed_assets_action in the body, finance
+  // edit/approve/administer per action; engines guard Q23). A body
+  // without the discriminator is a ledger entry, unchanged.
   @Post('pmo-finance/ledger/entries')
   @HttpCode(200)
   addLedgerEntry(@Body() body: unknown) {
+    if (body !== null && typeof body === 'object'
+      && 'fixed_assets_action' in body) {
+      return this.budget.fixedAssetsAction(body);
+    }
     return this.svc.addLedgerEntry(body);
   }
 

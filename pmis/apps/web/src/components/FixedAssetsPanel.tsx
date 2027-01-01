@@ -18,15 +18,17 @@ export function FixedAssetsPanel() {
   const [period, setPeriod] = useState('');
   const [reason, setReason] = useState('');
   const data = useQuery({ queryKey: ['feat18Assets'], retry: false,
-    queryFn: () => api.get<FaJson>('/finance/assets') });
+    queryFn: () => api.get<FaJson>('/finance-hub/budget?view=fixed-assets') });
   const run = useMutation({
-    mutationFn: () => api.post('/finance/assets/depreciation-runs',
-      { body: { period_code: period, reason } }),
+    mutationFn: () => api.post('/pmo-finance/ledger/entries',
+      { body: { fixed_assets_action: 'depreciation_run',
+        period_code: period, reason } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const post = useMutation({
-    mutationFn: (id: string) => api.patch(`/finance/assets/depreciation-runs/${id}`,
-      { body: { status: 'posted', reason: reason || 'Post depreciation run' } }),
+    mutationFn: (id: string) => api.post('/pmo-finance/ledger/entries',
+      { body: { fixed_assets_action: 'depreciation_run_post', id,
+        status: 'posted', reason: reason || 'Post depreciation run' } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const d = data.data;

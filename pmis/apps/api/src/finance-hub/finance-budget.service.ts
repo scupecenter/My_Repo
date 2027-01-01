@@ -149,8 +149,57 @@ export class FinanceBudgetService {
   }
 
   // FEAT-18 fixed assets (erp_feed default, or system book of record).
-  // V14-02: finance permission here and in the controller; the database
+  // V14-02: finance permission here and at the door; the database
   // doors enforce the same permission with site/project scope.
+  // Q23 (engines guard, reuse an existing door): every FEAT-18 write is
+  // one unified action on the existing ledger door
+  // (POST pmo-finance/ledger/entries) discriminated by
+  // fixed_assets_action; the read is ?view=fixed-assets on
+  // GET finance-hub/budget. No new controller route, no baseline raise.
+  // The permission of each action is exactly the one its former
+  // dedicated door required, checked here and again in the action.
+  async fixedAssetsAction(raw: unknown) {
+    const b = parse(z.object({
+      fixed_assets_action: z.enum(['book_save', 'asset_class_save',
+        'capitalise', 'depreciation_run', 'depreciation_run_post',
+        'dispose', 'accrual_propose', 'accrual_transition',
+        'period_close']),
+      id: z.string().uuid().optional(),
+      code: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+    }).passthrough(), raw);
+    const { fixed_assets_action: action, id, code, ...payload } = b;
+    const needId = () => parse(z.string().uuid(), id);
+    switch (action) {
+      case 'book_save':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faBookSave(payload);
+      case 'asset_class_save':
+        await this.access.requireRegions('finance', 'edit');
+        return this.assetClassSave(payload);
+      case 'capitalise':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faCapitalise(payload);
+      case 'depreciation_run':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faDepreciationRun(payload);
+      case 'depreciation_run_post':
+        await this.access.requireRegions('finance', 'approve');
+        return this.faRunPost(needId(), payload);
+      case 'dispose':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faDispose(needId(), payload);
+      case 'accrual_propose':
+        await this.access.requireRegions('finance', 'edit');
+        return this.accrualPropose(payload);
+      case 'accrual_transition':
+        await this.access.requireRegions('finance', 'approve');
+        return this.accrualTransition(needId(), payload);
+      case 'period_close':
+        await this.access.requireRegions('finance', 'administer');
+        return this.faPeriodClose(
+          parse(z.string().regex(/^\d{4}-\d{2}$/), code), payload);
+    }
+  }
   async fixedAssets() {
     await this.access.requireRegions('finance', 'view');
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(

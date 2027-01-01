@@ -107,12 +107,18 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
   it('ordinary and contractor refused, cross-region/global refused, scoped and signed job allowed', async () => {
     const ordinary = await makeUser(db, { status: 'active' });
     const ordinaryApi = await loggedIn(app, ordinary);
-    expect((await ordinaryApi.call('get', '/finance/assets')).status).toBe(403);
-    expect((await ordinaryApi.call('patch', '/finance/periods/2027-02',
-      { reason: 'v14 ordinary close', status: 'closed' })).status).toBe(403);
+    expect((await ordinaryApi.call('get',
+      '/finance-hub/budget?view=fixed-assets')).status).toBe(403);
+    expect((await ordinaryApi.call('post', '/pmo-finance/ledger/entries',
+      { fixed_assets_action: 'period_close', code: '2027-02',
+        reason: 'v14 ordinary close', status: 'closed' })).status).toBe(403);
+    expect((await ordinaryApi.call('post', '/pmo-finance/ledger/entries',
+      { fixed_assets_action: 'depreciation_run', period_code: '2027-02',
+        reason: 'v14 ordinary run' })).status).toBe(403);
     const scoped = await actor(app, db, { regions: [1], modules: ['finance'],
       grants: [['finance', 'view'], ['finance', 'edit'], ['finance', 'approve']] });
-    expect((await scoped.api.call('get', '/finance/assets')).status).toBe(200);
+    expect((await scoped.api.call('get',
+      '/finance-hub/budget?view=fixed-assets')).status).toBe(200);
     const contractor = await makeUser(db, { status: 'active' });
     await grantProfile(db, contractor.id,
       [['finance', 'view'], ['finance', 'edit'], ['finance', 'approve'], ['finance', 'administer']]);
