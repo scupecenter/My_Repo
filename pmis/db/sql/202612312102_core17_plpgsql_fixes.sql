@@ -57,7 +57,7 @@ CREATE OR REPLACE FUNCTION public.excel_retention_purge_arc19_core() RETURNS int
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days integer; n integer;
 BEGIN
-  PERFORM public.arc19_caller_check();
+  PERFORM public.arc19_caller_check('excel_retention_purge');
   days := greatest(1, coalesce((public.excel_security_cfg() ->> 'retention_days')::integer, 30));
   DELETE FROM public.system_log
    WHERE context ->> 'excel_artefact' = 'true'
@@ -132,7 +132,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.inbound_requests%ROWTYPE; s public.inbound_sources%ROWTYPE; one jsonb; op jsonb;
   results jsonb := '[]'::jsonb; fails int := 0; first_reason text; first_record uuid; st text; why text; v_mapped jsonb;
 BEGIN
-  PERFORM public.arc19_caller_check();
+  PERFORM public.arc19_caller_check('inbound_ingest');
   SELECT * INTO r FROM public.inbound_requests WHERE id = p_request FOR UPDATE;
   IF NOT FOUND OR r.status NOT IN ('accepted', 'retry') OR r.payload IS NULL THEN RETURN coalesce(r.status, 'missing'); END IF;
   SELECT * INTO s FROM public.inbound_sources WHERE id = r.source_id;
@@ -188,7 +188,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.steering_notify_arc19_core(p_users uuid[], p_title text, p_body text, p_link text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.arc19_caller_check();
+  PERFORM public.arc19_caller_check('steering_notify');
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT DISTINCT x.id, 'in_app'::public."NotifyChannel", 'system', left(p_title, 200), left(p_body, 2000), p_link
   FROM public.users x WHERE x.id = ANY (p_users) AND x.status = 'active' AND x.deleted_at IS NULL;
