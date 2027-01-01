@@ -773,7 +773,7 @@ DO $$ BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fa_capitalisations' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.fa_capitalisations AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
+    CREATE POLICY project_isolation ON public.fa_capitalisations AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner
       USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
       WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
   END IF;
@@ -782,7 +782,7 @@ DO $$ BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'fin_accruals' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.fin_accruals AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
+    CREATE POLICY project_isolation ON public.fin_accruals AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner
       USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
       WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
   END IF;
