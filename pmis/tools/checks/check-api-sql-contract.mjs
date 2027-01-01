@@ -237,23 +237,27 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
   // the relation is absent only in the checker's static view.
   const rows = psql(url, `
     SELECT proname || '|' || message FROM (
-      SELECT p.proname, c.message, p.prosrc,
-        count(DISTINCT t.tgrelid) OVER (PARTITION BY p.oid, c.message) AS hit_tables,
-        (SELECT count(DISTINCT t2.tgrelid) FROM pg_trigger t2
-          WHERE t2.tgfoid = p.oid AND NOT t2.tgisinternal) AS total_tables
-      FROM pg_proc p
-      JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
-      JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
-      LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
-      CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
-        oldtable => t.tgoldtable, newtable => t.tgnewtable,
-        constant_tracing => false) c
-      WHERE c.level = 'error'
-        -- wf:* messages are the application's own runtime refusals raised
-        -- while the checker traces a call, not static defects in the body.
-        AND c.message NOT LIKE 'wf:%'
-        AND p.prorettype <> 'event_trigger'::regtype
-        AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)
+      SELECT proname, message, prosrc,
+        count(tgrelid) OVER (PARTITION BY oid, message) AS hit_tables,
+        total_tables
+      FROM (
+        SELECT DISTINCT p.oid, p.proname, c.message, p.prosrc, t.tgrelid,
+          (SELECT count(DISTINCT t2.tgrelid) FROM pg_trigger t2
+            WHERE t2.tgfoid = p.oid AND NOT t2.tgisinternal) AS total_tables
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+        JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
+        LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
+        CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
+          oldtable => t.tgoldtable, newtable => t.tgnewtable,
+          constant_tracing => false) c
+        WHERE c.level = 'error'
+          -- wf:* messages are the application's own runtime refusals raised
+          -- while the checker traces a call, not static defects in the body.
+          AND c.message NOT LIKE 'wf:%'
+          AND p.prorettype <> 'event_trigger'::regtype
+          AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)
+      ) d
     ) s
     WHERE (total_tables = 0 OR hit_tables = total_tables)
       AND NOT (
