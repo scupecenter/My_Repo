@@ -266,8 +266,7 @@ BEGIN
         RETURNING id INTO v_contact_row_id;
         PERFORM public.log_audit_write('report_delivery_contact_record', 'report_delivery_contact', v_contact_row_id::text, NULL,
           jsonb_build_object('delivery_id', d, 'company_name', ct.company_name, 'contact_name', ct.name, 'email', ct.email, 'status', 'failed', 'error', v_err), NULL);
-      EXCEPTION WHEN others THEN
-        NULL;
+      EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
       END;
       f := f + 1; failures := failures || jsonb_build_object('contact_id', ct.id, 'email', ct.email, 'error', v_err);
     END IF;
@@ -285,7 +284,7 @@ BEGIN
     BEGIN
       PERFORM public.pmo_communication_item_save(p_communication_plan_id, coalesce(v_first_company, 'company contacts'),
         'email', 'once', p_report_key, NULL, 'Report contact notice ' || d::text);
-    EXCEPTION WHEN others THEN NULL; END;
+    EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM; END;
   END IF;
   -- sender summary (m-12 notify_sender_summary): only when something failed, so a routine send stays quiet.
   IF summary_on AND f > 0 THEN
