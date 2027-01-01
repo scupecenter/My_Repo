@@ -306,7 +306,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private async ancillaryFingerprint(provider: MailDeliveryProvider):
     Promise<{ webhookSecretHash: string; fieldMapping: Record<string, string> }> {
     const rows = await this.db.tx.$queryRaw<{ j: { webhook_secret_enc?: string | null; mapping?: Record<string, string> } | null }[]>(
-      Prisma.sql`SELECT mail_delivery_config_for(${provider}::text) AS j`).catch(() => []);
+      Prisma.sql`SELECT mail_delivery_config_for(${provider}::text) AS j`).catch((err: unknown) => { console.warn('[p1] mail.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const enc = rows[0]?.j?.webhook_secret_enc;
     let webhookSecretHash = '';
     if (enc) {
@@ -344,13 +344,13 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
           detail: 'An enabled mail API provider needs its sealed API key; clearing the secret switches it off.',
         });
       }
-      const current = await getTransport(this.db, 'smtp').catch(() => null);
+      const current = await getTransport(this.db, 'smtp').catch((err: unknown) => { console.warn('[p1] mail.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       // The fingerprint carries the secret hash: a rotated key re-locks
       // activation. A kept secret is read back through the admin door.
       let keptHash = '';
       if (!b.secret) {
         const rows0 = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(
-          Prisma.sql`SELECT mail_transport_for_test() AS j`).catch(() => []);
+          Prisma.sql`SELECT mail_transport_for_test() AS j`).catch((err: unknown) => { console.warn('[p1] mail.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
         const enc = rows0[0]?.j?.secret_enc;
         const key = parseEncKey(this.config.totpEncKey);
         if (key && typeof enc === 'string' && enc) {
@@ -465,7 +465,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       const rows = await tx.$queryRaw<{ s: string | null }[]>(
         Prisma.sql`SELECT mail_webhook_secret_for(${provider}::text) AS s`);
       return rows[0]?.s ?? null;
-    }).catch(() => null);
+    }).catch((err: unknown) => { console.warn('[p1] mail.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     if (!enc) return { ok: true, note: 'ignored' };
     const key = parseEncKey(this.config.totpEncKey);
     if (!key) return { ok: true, note: 'ignored' };

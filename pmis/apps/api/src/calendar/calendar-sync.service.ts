@@ -258,7 +258,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       const detail = e instanceof ProblemException ? e.opts.detail ?? e.message : 'connection test failed';
       await this.ext.integrationDoor(Prisma.sql`SELECT cal_sync_run_record(${JSON.stringify({
         kind, status: 'failed', detail: { test: true }, error: detail,
-      })}::jsonb, ${b.reason}::text) AS r`).catch(() => undefined);
+      })}::jsonb, ${b.reason}::text) AS r`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }
@@ -444,7 +444,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       kind, status: dryRun ? 'dry_run' : failed > 0 ? 'failed' : 'ok',
       detail: { counts: totals, applied, failed, calendars: perCalendar.length },
       error: failed > 0 ? `${failed} calendar sync action(s) failed` : null,
-    })}::jsonb, ${reasonText}::text) AS r`).catch(() => undefined);
+    })}::jsonb, ${reasonText}::text) AS r`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     return result;
   }
 
