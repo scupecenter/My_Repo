@@ -2,7 +2,7 @@
 -- cluster) changes only through an approved Change Control proposal (p4a_apply_site_change, owner sham_definer) and is set at creation by site_create_apply. The
 -- application role cannot update those columns, not even a System Admin through it, cannot call the old region-transfer function (dropped) or the internal
 -- writers, and the proposal function refuses the Site ID, and a region or a cluster for anybody who is not a System Admin.
--- Alice: CW Team Lead in Tripoli (sites view and edit there), not a System Admin. SITE_TRI (Tripoli) and SITE_BEN (Benghazi) come from the fixtures.
+-- Alice: CW Team Lead in City A (sites view and edit there), not a System Admin. SITE_TRI (City A) and SITE_BEN (City B) come from the fixtures.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- No direct update of the identity columns (the privilege is the first wall)
@@ -204,7 +204,7 @@ SELECT site_propose_identity('{{SITE_TRI}}', '{"region_id": 5}'::jsonb, 'forged'
 -- @end
 
 -- @case SI-35
--- @title Alice cannot see the site of Benghazi: a proposal for it is not_found
+-- @title Alice cannot see the site of City B: a proposal for it is not_found
 -- @category site-identity
 -- @actor ALICE
 -- @region 1
@@ -231,7 +231,7 @@ SELECT site_propose_identity('{{SITE_TRI}}', '{"name": "Fine name", "site_code":
 -- @end
 
 -- @case SI-38
--- @title A cluster of Benghazi for a site of Tripoli is refused, also for the System Admin
+-- @title A cluster of City B for a site of City A is refused, also for the System Admin
 -- @category site-identity
 -- @actor ADMIN
 -- @region *

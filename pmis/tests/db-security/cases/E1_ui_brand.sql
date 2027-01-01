@@ -2,7 +2,7 @@
 -- may choose their own) changes only through admin_set_ui_identity (a System Admin or a delegate of settings edit for all regions, a reason, the version, audited);
 -- a direct write, a delete and a rename are refused for every session (settings_guarded_keys of 0072). users.ui_brand is written only by idm_update_own_profile
 -- (no column right for sham_app; the users backstop of 0009), which refuses a personal design while the admin does not allow one. The helpers ui_brands and
--- ui_identity_cfg are internal. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
+-- ui_identity_cfg are internal. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case UB-01
 -- @title The System Admin changes the default design by a direct update (no reason, no audit row)

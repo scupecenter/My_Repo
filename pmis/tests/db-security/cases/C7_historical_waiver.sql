@@ -1,7 +1,7 @@
 -- The one-time historical-load document waiver (migration 0073, decision on owner question Q462; contract 0.14.3). Only a System Admin (never a delegate) opens or closes
 -- the setting `load.historical_waiver`, with a step-up; only a System Admin with a step-up marks a batch "accept without documents" while the waiver is open; the
 -- flag `task_instances.historical_no_documents` and the mark of a batch are written by the definer functions and by nobody else; the setting has no other writer.
--- Alice: CW Team Lead in Tripoli, not a System Admin. DEL_ALL: a delegate of the System Admin, DEL_RD: a delegate who may re-delegate. ADMIN: the System Admin.
+-- Alice: CW Team Lead in City A, not a System Admin. DEL_ALL: a delegate of the System Admin, DEL_RD: a delegate who may re-delegate. ADMIN: the System Admin.
 -- "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for five minutes (the runner signs the context with the test key).
 
 -- ---------------------------------------------------------------------------------------------------------------------

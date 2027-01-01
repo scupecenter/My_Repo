@@ -5,7 +5,7 @@
 
 -- written only under the definer AND its definer-only marker row (guard nmw_guard_task; a GUC alone never passes); the gate column is the one of 0127 (guard
 -- hgd_guard_gate); the markers (nmw_task, nmw_restore, hist_load) are rows of hgd_marks written only through hgd_mark; the overrides are taken back only through
--- the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
+-- the existing door admin_override_revert. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case GMP-01
 -- @title The System Admin with a step-up runs the one-time backfill through the internal function

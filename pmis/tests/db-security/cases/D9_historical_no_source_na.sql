@@ -2,7 +2,7 @@
 -- a task with no date in the file is N/A only where a later task of the site is approved with a date. The rule, the restore and the catch-up are decided only by
 -- definer code: hns_* are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag task_instances.historical_no_source is written
 -- only by hns_mark_site under its marker (guard hns_guard_task); the mark is an admin_overrides row (no right for sham_app), restored only through the
--- existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
+-- existing door admin_override_revert. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HNS-01
 -- @title The System Admin with a step-up runs the one-time catch-up through the internal function

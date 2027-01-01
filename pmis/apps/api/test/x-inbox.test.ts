@@ -270,7 +270,7 @@ describe('X1 inbox: changes and their audit', () => {
     expect(await audits('notification_read_all', me.user.id)).toHaveLength(1); // nothing to do: nothing audited
   });
 
-  it('snoozes until a plain date at the start of that day in Tripoli, and refuses the past, a year ahead, junk and extra keys', async () => {
+  it('snoozes until a plain date at the start of that day in City A, and refuses the past, a year ahead, junk and extra keys', async () => {
     const me = await reader();
     const n = await notify(me.user.id, 'later');
     const day = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);

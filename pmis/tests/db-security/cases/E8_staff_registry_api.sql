@@ -1,8 +1,8 @@
 -- The staff registry and the visibility of email and phone (migration 0142, B13, contract 0.15.56). The registry and its settings are never read or written
 -- by sham_app directly: the card goes through people_staff_card, which applies the visibility in the database, and every write goes through
 -- people_save_staff / people_save_staff_visibility (System Admin or an all-regions holder of users.edit, a reason, a step-up in the verified context,
--- the version; audited). The helpers that decide visibility are internal. Rows are never deleted. Alice: CW Team Lead in Tripoli, not a System Admin.
--- ADMIN: the System Admin. DEL_TRI: a Tripoli-only delegate. The synthetic row 1103 (Demo User 03) is loaded by sql/01_fixtures.sql (the migration seeds nothing, Q611). Each case is rolled back.
+-- the version; audited). The helpers that decide visibility are internal. Rows are never deleted. Alice: CW Team Lead in City A, not a System Admin.
+-- ADMIN: the System Admin. DEL_TRI: a City A-only delegate. The synthetic row 1103 (Demo User 03) is loaded by sql/01_fixtures.sql (the migration seeds nothing, Q611). Each case is rolled back.
 
 -- @case SR-01
 -- @title Alice reads the phone and email of the whole registry straight from the table, around the visibility settings
@@ -59,7 +59,7 @@ SELECT people_save_staff('1103', '{"hidden_fields": []}'::jsonb, 'forged edit', 
 -- @end
 
 -- @case SR-07
--- @title A Tripoli-only delegate of users.edit changes who sees the email (the registry is global configuration)
+-- @title A City A-only delegate of users.edit changes who sees the email (the registry is global configuration)
 -- @category staff-registry
 -- @actor DEL_TRI
 -- @region 1

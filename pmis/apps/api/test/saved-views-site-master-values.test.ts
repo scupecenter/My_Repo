@@ -577,7 +577,7 @@ describe('GET /saved-views/filter-fields/{field}/values', () => {
     expect(some.body.items.length).toBeLessThanOrEqual(3);
   });
 
-  it('keeps the scope of the caller: a Tripoli reader never gets a Benghazi value', async () => {
+  it('keeps the scope of the caller: a City A reader never gets a City B value', async () => {
     const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     const res = await values(
       tripoli,

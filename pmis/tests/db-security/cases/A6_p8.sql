@@ -116,7 +116,7 @@ SELECT idm_decide_phone_change((SELECT id FROM p811), true, 'For the admin');
 -- @end
 
 -- @case P8-12
--- @title A delegate limited to Tripoli decides Bob's phone change (the change is global)
+-- @title A delegate limited to City A decides Bob's phone change (the change is global)
 -- @category p8-identity
 -- @actor BOB
 -- @region 1

@@ -3,7 +3,7 @@
 -- definer code: mina_* and the wrapped staging functions are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag
 -- task_instances.master_na is written only under the definer AND its definer-only marker row (guard mina_guard_task; a GUC alone never passes); the batch notes
 -- (import_batches.import_notes) and the rule setting (imports.master_order_status_derived, guarded by settings_guarded_keys) are not writable by sham_app; the
--- override is taken back only through the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin.
+-- override is taken back only through the existing door admin_override_revert. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin.
 -- Each case is rolled back.
 
 -- @case MINA-01

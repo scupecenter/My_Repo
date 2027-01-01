@@ -1,6 +1,6 @@
 -- The tasks fed by the register records of the historical Master load approved directly (migration 0123, owner report 2026-11-18). The feed of one task, the
 -- feed of one record and the one-time catch-up are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); they are reached only from
--- hda_approve_record (itself internal, 0093) and from the migration. The task flag stays unwritable by the application role. Alice: CW Team Lead in Tripoli,
+-- hda_approve_record (itself internal, 0093) and from the migration. The task flag stays unwritable by the application role. Alice: CW Team Lead in City A,
 -- not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HRT-01
@@ -21,7 +21,7 @@ SELECT hrt_feed_record(gen_random_uuid(), gen_random_uuid(), false, 'a forged fe
 -- @end
 
 -- @case HRT-03
--- @title Alice approves a task of the Benghazi site through the internal feed of one task
+-- @title Alice approves a task of the City B site through the internal feed of one task
 -- @category historical-register-tasks
 -- @actor ALICE
 -- @region 1

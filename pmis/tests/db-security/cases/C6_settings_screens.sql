@@ -2,7 +2,7 @@
 -- admin_set_calendar_confirmation (a System Admin, or a delegate of settings edit for all regions; reason, If-Match, audited); the setting mail.notification_kinds
 -- only through admin_save_mail_kinds (a System Admin only, reason, step-up, If-Match, audited; unknown and security-reserved kinds refused). The application role writes
 -- neither setting directly, cannot call the internal helpers (the ETag, the catalogue, the reserved-kind test, the lead finder and the region-move notice), and the new
--- functions have the same shape as every other writer. Alice: CW Team Lead in Tripoli, not a System Admin. DEL_ALL: a delegate of users and assignments rights for all
+-- functions have the same shape as every other writer. Alice: CW Team Lead in City A, not a System Admin. DEL_ALL: a delegate of users and assignments rights for all
 -- regions, without any settings right.
 
 -- ---------------------------------------------------------------------------------------------------------------------

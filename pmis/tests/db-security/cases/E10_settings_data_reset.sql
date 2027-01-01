@@ -2,7 +2,7 @@
 -- data_reset_core (owner sham_reset_owner, executed only by sham_definer and the superuser); the doors admin_data_reset_* (owner sham_definer) need a System
 -- Admin acting without delegation, in a live session of their own, with a step-up; four eyes are checked in the database. sham_app has no right on
 -- data_reset_requests, data_reset_request_files and data_reset_marker (the marker that lets the reset role through the delete guards). The System Log source
--- backup (the backup precondition) is never written by sham_app. Alice: CW Team Lead in Tripoli, not a System Admin. DEL_ALL: a delegate of the System Admin.
+-- backup (the backup precondition) is never written by sham_app. Alice: CW Team Lead in City A, not a System Admin. DEL_ALL: a delegate of the System Admin.
 -- ADMIN: the System Admin (the fixtures have no signed-in session for it, so every door stops at the session check). Each case is rolled back.
 
 -- @case DR-01

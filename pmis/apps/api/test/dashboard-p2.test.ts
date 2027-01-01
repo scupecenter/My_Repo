@@ -20,9 +20,9 @@ let db: PgClient;
 let fx: Fix;
 let admin: Actor;
 let pm: Actor;        // the seeded role PM on an all-regions assignment, without the historical-correction right
-let tripoli: Actor;   // views the dashboard in Tripoli
-let l1: Actor;        // L1 (entry) of B8 in Tripoli
-let reviewer: Actor;  // L2 of B8 in Tripoli
+let tripoli: Actor;   // views the dashboard in City A
+let l1: Actor;        // L1 (entry) of B8 in City A
+let reviewer: Actor;  // L2 of B8 in City A
 let exporter: Actor;
 let t1b8: string;
 let b1b8: string;
@@ -171,7 +171,7 @@ describe('Q175: a manual central value counts in the project-wide figure only', 
 
   it('leaves it out of a region, a site and the region rows, and shows it on a separate central line', async () => {
     const d = await get(tripoli);
-    // the 0039 Tripoli figure: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695
+    // the 0039 City A figure: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.central_items_hidden).toBe(14);
     expect(item(d, '8.1')).toMatchObject({ measured: false, reason: 'central_hidden', manual: null });

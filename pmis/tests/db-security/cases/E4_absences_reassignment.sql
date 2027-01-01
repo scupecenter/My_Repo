@@ -2,7 +2,7 @@
 -- doors ops_save_absence, ops_delete_absence, ops_reassign_tasks and ops_act_on_behalf (SECURITY DEFINER, owner sham_definer), which take the actor from the verified
 -- session, check the lead right (overrides.reassign + administer, B12b) per region and audit before and after; the tables have no right for sham_app. Acting on
 -- behalf rides on a marker row of hgd_marks (kind rsn_cover) that only definer code writes, so neither a session setting nor a direct insert stands in for it.
--- Alice: CW Team Lead in Tripoli at Data Entry, WITHOUT the reassign grant. Bob: active, no assignment. ADMIN: the System Admin. Each case is rolled back.
+-- Alice: CW Team Lead in City A at Data Entry, WITHOUT the reassign grant. Bob: active, no assignment. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case ABSR-01
 -- @title Alice writes an absence row directly
@@ -59,7 +59,7 @@ SELECT ops_save_absence(NULL, NULL, jsonb_build_object('kind', 'annual', 'from_d
 -- @end
 
 -- @case CVR-01
--- @title Alice reassigns a Tripoli task to Bob without the reassign grant
+-- @title Alice reassigns a City A task to Bob without the reassign grant
 -- @category absences-reassignment
 -- @actor ALICE
 -- @region 1
@@ -68,7 +68,7 @@ SELECT ops_reassign_tasks(jsonb_build_object('scope', 'task', 'task_id', '{{TASK
 -- @end
 
 -- @case CVR-02
--- @title Alice acts on behalf of the holder of a Tripoli task without the reassign grant (her profile holds no Sites view right either, so the task is not even visible)
+-- @title Alice acts on behalf of the holder of a City A task without the reassign grant (her profile holds no Sites view right either, so the task is not even visible)
 -- @category absences-reassignment
 -- @actor ALICE
 -- @region 1
@@ -77,7 +77,7 @@ SELECT ops_act_on_behalf('{{TASK_TRI}}'::uuid, NULL, 'submit', 1, 'forged cover'
 -- @end
 
 -- @case CVR-03
--- @title Alice acts on a Benghazi task with a forged all-regions setting
+-- @title Alice acts on a City B task with a forged all-regions setting
 -- @category absences-reassignment
 -- @actor ALICE
 -- @region *
@@ -142,7 +142,7 @@ SELECT count(*) FROM rsn_alerts(NULL, NULL, NULL);
 -- @end
 
 -- @case CVR-10
--- @title Control: the System Admin keeps the Tripoli task (a dry run writes nothing) and sees only absences he may see
+-- @title Control: the System Admin keeps the City A task (a dry run writes nothing) and sees only absences he may see
 -- @category absences-reassignment
 -- @actor ADMIN
 -- @region *
@@ -188,7 +188,7 @@ SELECT ops_act_on_behalf('{{TASK_TRI}}'::uuid, NULL, 'submit', 1, 'cover nobody'
 -- @end
 
 -- @case CVR-13
--- @title Alice, lead of Tripoli through a delegation of the reassign right, records sick leave for the System Admin (an all-regions person)
+-- @title Alice, lead of City A through a delegation of the reassign right, records sick leave for the System Admin (an all-regions person)
 -- @category absences-reassignment
 -- @expect error P0001 action_forbidden
 \ctx ADMIN stepup=300
@@ -200,7 +200,7 @@ SELECT ops_save_absence(NULL, NULL, jsonb_build_object('user_id', '{{ADMIN}}', '
 -- @end
 
 -- @case CVR-14
--- @title Control: Alice, lead of Tripoli, does not see the System Admin's absence, and leads nobody outside Tripoli
+-- @title Control: Alice, lead of City A, does not see the System Admin's absence, and leads nobody outside City A
 -- @category absences-reassignment
 -- @expect output 0
 \ctx ADMIN stepup=300
@@ -212,7 +212,7 @@ SELECT count(*) FROM rsn_visible_absences() WHERE user_id = '{{ADMIN}}'::uuid;
 -- @end
 
 -- @case CVR-15
--- @title Control: the same delegation makes Alice a lead of Tripoli, so she may record her own sick leave (every region of hers is hers to lead)
+-- @title Control: the same delegation makes Alice a lead of City A, so she may record her own sick leave (every region of hers is hers to lead)
 -- @category absences-reassignment
 -- @expect output ok
 \ctx ADMIN stepup=300
@@ -224,7 +224,7 @@ SELECT CASE WHEN ops_save_absence(NULL, NULL, jsonb_build_object('kind', 'sick',
 -- @end
 
 -- @case CVR-16
--- @title Alice, lead of Tripoli through a delegation, names Bob (no region, so outside her scope) as the person whose pin or all-members vote moves on a Tripoli task
+-- @title Alice, lead of City A through a delegation, names Bob (no region, so outside her scope) as the person whose pin or all-members vote moves on a City A task
 -- @category absences-reassignment
 -- @expect error P0001 action_forbidden
 \ctx ADMIN stepup=300
@@ -236,7 +236,7 @@ SELECT ops_reassign_tasks(jsonb_build_object('scope', 'task', 'task_id', '{{TASK
 -- @end
 
 -- @case CVR-17
--- @title The same Tripoli lead asks for the people eligible to receive a Tripoli task from Bob (outside her scope)
+-- @title The same City A lead asks for the people eligible to receive a City A task from Bob (outside her scope)
 -- @category absences-reassignment
 -- @expect error P0001 action_forbidden
 \ctx ADMIN stepup=300

@@ -240,7 +240,7 @@ describe('a pending person becomes usable with the first assignment (ADR 0002 se
     expect(regions.body.items.filter((r: { visible: boolean }) => r.visible).map((r: { id: number }) => r.id)).toEqual([1, 3]);
   });
 
-  it('scopes never cross: sites in Tripoli plus warehouse in Benghazi gives exactly those two', async () => {
+  it('scopes never cross: sites in City A plus warehouse in City B gives exactly those two', async () => {
     const s = await setup();
     const person = await pending();
     const personApi = await loggedIn(app, person);

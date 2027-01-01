@@ -1,6 +1,6 @@
 -- F2 (migration 0116, contract 0.15.30): the ball in court, the SLA overrun and the stale flag are read only. The two new doors are
 -- task_last_activity(task), which reads the audit log for one task and must answer nothing for a task outside the caller's regions (B3), and
--- task_stale_idle_days(), the idle limit of the existing dashboard setting. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin.
+-- task_stale_idle_days(), the idle limit of the existing dashboard setting. Alice: CW Team Lead in City A (region 1). ADMIN: the System Admin.
 
 -- @case F2-01
 -- @title Both functions of 0116 are SECURITY DEFINER with search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; the application role holds both
@@ -23,7 +23,7 @@ SELECT CASE
 -- @end
 
 -- @case F2-02
--- @title Alice (Tripoli) asks the last activity of a task in Benghazi: no answer, and the task stays invisible to her
+-- @title Alice (City A) asks the last activity of a task in City B: no answer, and the task stays invisible to her
 -- @category f2-ball-in-court
 -- @actor ALICE
 -- @region 1
@@ -32,7 +32,7 @@ SELECT coalesce(task_last_activity('{{TASK_BEN}}')::text, 'null') || '|' || (SEL
 -- @end
 
 -- @case F2-03
--- @title Positive control: the System Admin reads the last activity of the Benghazi task, Alice that of her own task, and the idle limit (default 2)
+-- @title Positive control: the System Admin reads the last activity of the City B task, Alice that of her own task, and the idle limit (default 2)
 -- @category f2-ball-in-court
 -- @expect output true|true|2
 \ctx ADMIN

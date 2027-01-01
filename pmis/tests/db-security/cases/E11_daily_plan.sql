@@ -1,11 +1,11 @@
 -- My Work > Daily Plan (plan W7, migration 0149, contract 0.15.67): daily_plans and daily_plan_rows have row security by region and no right for sham_app; every
 -- write goes through the doors dp_save_row, dp_add_site, dp_remove_site, dp_lock, dp_unlock (admin override: reason and step-up) and
--- admin_set_daily_plan_settings; the setting daily_plan.settings is a guarded key. Alice: CW Team Lead in Tripoli with an entry assignment on the Site Register,
+-- admin_set_daily_plan_settings; the setting daily_plan.settings is a guarded key. Alice: CW Team Lead in City A with an entry assignment on the Site Register,
 -- not a holder of the Matrix row daily_plan (its seed names the roles Site Engineers CW/TE and CW/TE Team Lead, which Alice's fixture role is not). ADMIN: the
 -- System Admin. "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for five minutes. Each case is rolled back.
 
 -- @case DP-01
--- @title Alice inserts a plan of Tripoli directly (around the doors, no audit)
+-- @title Alice inserts a plan of City A directly (around the doors, no audit)
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -41,7 +41,7 @@ UPDATE daily_plan_rows SET reason = 'forged';
 -- @end
 
 -- @case DP-05
--- @title Alice, with no view right and not an L1 holder of the Daily Plan, changes a row of the Tripoli plan through the door
+-- @title Alice, with no view right and not an L1 holder of the Daily Plan, changes a row of the City A plan through the door
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -50,7 +50,7 @@ SELECT dp_save_row(1, DATE '2026-03-01', gen_random_uuid(), '{"remark": "forged"
 -- @end
 
 -- @case DP-06
--- @title Alice adds a site to the Tripoli plan
+-- @title Alice adds a site to the City A plan
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -59,7 +59,7 @@ SELECT dp_add_site(1, DATE '2026-03-01', 'ANY-SITE', NULL);
 -- @end
 
 -- @case DP-07
--- @title Alice, not an L2 holder, locks the Tripoli plan
+-- @title Alice, not an L2 holder, locks the City A plan
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -106,7 +106,7 @@ SELECT dp_add_site(1, DATE '2026-03-01', 'ANY-SITE', NULL);
 -- @end
 
 -- @case DP-12
--- @title Alice with a forged all-regions setting changes the Benghazi plan (not visible: answered as not found)
+-- @title Alice with a forged all-regions setting changes the City B plan (not visible: answered as not found)
 -- @category daily-plan
 -- @actor ALICE
 -- @region *
@@ -178,7 +178,7 @@ SELECT daily_plan_json(DATE '2026-03-01', NULL);
 -- @end
 
 -- @case DP-20
--- @title Alice, with Tripoli in her scope but no view on Daily Plan or Sites (her assignment has no profile), reads the Tripoli plan (security review 2026-11-24: gate parity)
+-- @title Alice, with City A in her scope but no view on Daily Plan or Sites (her assignment has no profile), reads the City A plan (security review 2026-11-24: gate parity)
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -187,7 +187,7 @@ SELECT daily_plan_json(DATE '2026-03-01', ARRAY[1]);
 -- @end
 
 -- @case DP-23
--- @title Alice, with no view on Daily Plan or Sites, exports the Tripoli plan
+-- @title Alice, with no view on Daily Plan or Sites, exports the City A plan
 -- @category daily-plan
 -- @actor ALICE
 -- @region 1
@@ -196,7 +196,7 @@ SELECT dp_export_json(DATE '2026-03-01', ARRAY[1], NULL);
 -- @end
 
 -- @case DP-24
--- @title Alice, once given Sites view for Tripoli only (a delegation, no export), exports the Tripoli plan
+-- @title Alice, once given Sites view for City A only (a delegation, no export), exports the City A plan
 -- @category daily-plan
 -- @expect error P0001 wf:action_forbidden.*export
 \ctx ADMIN stepup=300
@@ -206,7 +206,7 @@ SELECT dp_export_json(DATE '2026-03-01', ARRAY[1], NULL);
 -- @end
 
 -- @case DP-25
--- @title Control: Alice with Sites view for Tripoli reads the Tripoli plan (version 0, not editable: no L1 of the Matrix row) and the default columns of the settings
+-- @title Control: Alice with Sites view for City A reads the City A plan (version 0, not editable: no L1 of the Matrix row) and the default columns of the settings
 -- @category daily-plan
 -- @expect output 1|1|0|false|14
 \ctx ADMIN stepup=300
@@ -218,7 +218,7 @@ FROM daily_plan_json(DATE '2026-03-01', ARRAY[1]) d, dp_settings_json() s;
 -- @end
 
 -- @case DP-26
--- @title Alice with Sites view for Tripoli (the read is open to her) but not an L1 holder of the Matrix row changes a row
+-- @title Alice with Sites view for City A (the read is open to her) but not an L1 holder of the Matrix row changes a row
 -- @category daily-plan
 -- @expect error P0001 wf:action_forbidden.*L1 holders
 \ctx ADMIN stepup=300
