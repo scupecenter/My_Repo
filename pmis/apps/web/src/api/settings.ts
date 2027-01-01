@@ -1291,7 +1291,7 @@ export const useM365ProcessQueue = (kind: string) => {
 };
 
 /** CON-05: server-provided provider redirect/webhook URLs (copy only). */
-export type ProviderUrls = { public_url: string | null; configured: boolean;
+type ProviderUrls = { public_url: string | null; configured: boolean;
   settings_route: string; urls: Record<string, Record<string, string | null>> };
 export const useProviderUrls = () => useQuery({ queryKey: ['provider-urls'], retry: false,
   queryFn: () => api.get<ProviderUrls>('/settings/integrations/external/provider-urls') });
