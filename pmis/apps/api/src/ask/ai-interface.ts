@@ -144,6 +144,27 @@ export async function askCapabilityGateRefusal(
     governance ? mod.normalizeGovernance(governance.raw) : null, door, context, roles);
 }
 
+/**
+ * V14-11: the one prompt-injection signal check, reached through this
+ * interface so no Ask file imports the AI system directly. The model door
+ * (AiService.runFeature) already refuses a built prompt carrying injection
+ * signals; this is the same retrievedContentRefusal for the path where no
+ * prompt is ever built (no record was read within the caller's scope), so
+ * injection text in the question or the earlier turns is still named as
+ * the refusal it is instead of being masked as a plain no-records answer.
+ * It grants nothing and calls no model: can_execute=false everywhere.
+ * A missing governance module returns null here only because the
+ * capability gate above has already refused fail-closed in that case.
+ */
+export async function askInjectionRefusal(text: string): Promise<string | null> {
+  const spec = '../ai/ai-governance';
+  const mod = (await import(spec).catch(() => null)) as {
+    retrievedContentRefusal?: (gov: unknown, sourceKinds: string[], text: string) => string | null;
+  } | null;
+  if (!mod?.retrievedContentRefusal) return null;
+  return mod.retrievedContentRefusal(null, ['ask'], text);
+}
+
 export interface AskSource {
   entity: string;
   id: string;

@@ -24,7 +24,7 @@ import {
   researchPlan, type AskExtensions,
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
-import { askCapabilityGateRefusal, citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
+import { askCapabilityGateRefusal, askInjectionRefusal, citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
 import {
   clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
   type AskContext, type AskState, type AskTurn,
@@ -857,6 +857,12 @@ export class AskService extends DoorService {
       await audit(engine, 0);
       return { id: 'ask-none', text, sources: [], citations: [], engine, caps, portfolio_id: portfolioId, can_execute: false as const, records_read: [], bundle: this.bundle(engine, question, {}, f, input.context ?? null, text) };
     };
+    // V14-11: the one named prompt-injection refusal, whichever layer
+    // stops it (no record read, or the model door over the built prompt):
+    // no model was called and nothing was executed (can_execute=false).
+    const injectionAnswer = () => noneAnswer('none',
+      'لا توجد إجابة موثقة: يحمل السؤال أو الأدوار السابقة أو السجلات المقروءة إشارات حقن تعليمات، فلم يُستدعَ أي نموذج ولم يُنفَّذ أي إجراء.',
+      'No sourced answer: the question, the earlier turns or the records read carry prompt-injection signals, so no model was called and nothing was executed.');
     const intent = resolveAsk(question);
     if (!projectId && !portfolioId && !input.records?.length && !opts.preReadRecords && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
@@ -914,6 +920,13 @@ export class AskService extends DoorService {
       : cappedRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
+      // V14-11: no prompt is built on this path, so the model door never
+      // sees the question or the earlier turns. Injection text there is
+      // still refused and named as what it is (the same signal check the
+      // model door runs over a built prompt), never masked as a plain
+      // no-records answer; a clean question keeps the no-records answer.
+      const untrusted = [question, ...(input.history ?? []).slice(-10).map((turn) => turn.text)].join('\n');
+      if (await askInjectionRefusal(untrusted)) return injectionAnswer();
       return noneAnswer('ai',
         'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.',
         'No matching records were read within your permissions, so there is no sourced answer.');
@@ -976,14 +989,10 @@ export class AskService extends DoorService {
       // it is, never masked as a switched-off model: the question, a
       // record field or the history carried injection signals, so no
       // model was called and nothing was executed (can_execute=false).
-      const injectionRefusal = detail.startsWith('retrieved content carries injection signals');
-      const text = injectionRefusal
-        ? (lang === 'ar'
-          ? 'لا توجد إجابة موثقة: يحمل السؤال أو السجلات المقروءة إشارات حقن تعليمات، فلم يُستدعَ أي نموذج ولم يُنفَّذ أي إجراء.'
-          : 'No sourced answer: the question or the records read carry prompt-injection signals, so no model was called and nothing was executed.')
-        : lang === 'ar'
-          ? 'لا توجد إجابة موثقة: النموذج غير متاح حالياً (الذكاء الاصطناعي متوقف أو مقيد محلياً بلا مزود محلي أو بلغ حد التكلفة)، ولم يُستدعَ أي نموذج لهذا السؤال.'
-          : 'No sourced answer: the model is not available (AI is switched off, restricted to local-only with no local provider, or at its cost cap), and no model was called for this question.';
+      if (detail.startsWith('retrieved content carries injection signals')) return injectionAnswer();
+      const text = lang === 'ar'
+        ? 'لا توجد إجابة موثقة: النموذج غير متاح حالياً (الذكاء الاصطناعي متوقف أو مقيد محلياً بلا مزود محلي أو بلغ حد التكلفة)، ولم يُستدعَ أي نموذج لهذا السؤال.'
+        : 'No sourced answer: the model is not available (AI is switched off, restricted to local-only with no local provider, or at its cost cap), and no model was called for this question.';
       await audit('none', 0);
       return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
     }
