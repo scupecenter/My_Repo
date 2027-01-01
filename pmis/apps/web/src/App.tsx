@@ -467,6 +467,8 @@ function staffRoutes(me: Me) {
         <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
+        <Route path="docs" element={<Navigate to="/knowledge-base" replace />} />
+        <Route path="connect/ask" element={<Navigate to="/ask" replace />} />
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
         <Route path="connect/chat" element={<Connect />} />
         <Route path="connect/chat/:threadId" element={<Connect />} />

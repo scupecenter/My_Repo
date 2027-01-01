@@ -12893,6 +12893,9 @@
     "select_group": "Select all in {{group}}"
   },
   "nav": {
+    "portfolios": "Portfolios",
+    "benefits_realization": "Benefits realization",
+    "benefit_reviews": "Benefit reviews",
     "group_home": "Dashboard",
     "group_steering": "Steering Committee",
     "group_connect": "Communication",
@@ -19341,6 +19344,13 @@
     "pmo_area_allocation_note": "How people and equipment are shared across projects.",
     "save_model_button": "Saves with the Save button — applies as soon as it is saved.",
     "save_model_instant": "Saves immediately — applies right away.",
+    "section_registers_state-colours": "State colours",
+    "section_registers_qr-labels": "QR labels",
+    "section_alerts_governance": "Governance",
+    "section_alerts_governance-tailoring": "Governance tailoring",
+    "section_security_trust": "Trust",
+    "section_screens_voice": "Voice",
+    "section_pmo_cycle": "PMO cycle",
     "section_data_settings-health": "Settings health",
     "section_data_external-services": "External services",
     "section_data_report-library": "Report library",

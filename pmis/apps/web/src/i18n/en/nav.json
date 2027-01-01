@@ -1,5 +1,8 @@
 {
   "nav": {
+    "portfolios": "Portfolios",
+    "benefits_realization": "Benefits realization",
+    "benefit_reviews": "Benefit reviews",
     "group_home": "Dashboard",
     "group_steering": "Steering Committee",
     "group_connect": "Communication",
