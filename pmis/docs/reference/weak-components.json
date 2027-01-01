@@ -3,7 +3,7 @@
  "summary": {
   "tables": 877,
   "staticForeignKeys": 1388,
-  "closureForeignKeys": 165,
+  "closureForeignKeys": 164,
   "static": {
    "components": 206,
    "largest": 646,
