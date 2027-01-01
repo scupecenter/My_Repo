@@ -156,7 +156,7 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('invoices', 'payment_guard_stamp_site_id', 'Payment guard stamped site (id)', 'الموقع المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 194, NULL),
   ('invoices', 'payment_guard_exception_id', 'Payment guard exception (id)', 'استثناء حارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 195, NULL),
   ('invoices', 'payment_guard_stamp_exception_status', 'Payment guard stamped exception status', 'حالة استثناء ختم حارس الدفع', 'text', false, false, true, NULL, false, 'Payment guard', 196, NULL),
-  ('invoices', 'payment_guard_previously_paid', 'Payment guard previously paid', 'دُفعت سابقًا لحارس الدفع', 'boolean', false, false, true, NULL, false, 'Payment guard', 197, NULL),
+  ('invoices', 'payment_guard_previously_paid', 'Payment guard previously paid', 'دُفعت سابقًا لحارس الدفع', 'yes_no', false, false, true, NULL, false, 'Payment guard', 197, NULL),
   ('acceptance_tests', 'contract_id', 'Contract (id)', 'العقد (المعرف)', 'text', false, false, false, NULL, false, 'Links', 160, NULL),
   ('acceptance_tests', 'procurement_record_id', 'Purchase order (id)', 'أمر الشراء (المعرف)', 'text', false, false, false, NULL, false, 'Links', 161, NULL),
   ('acceptance_tests', 'accepted_amount', 'Accepted amount', 'المبلغ المقبول', 'number', false, false, false, NULL, true, 'Result', 162, NULL),
