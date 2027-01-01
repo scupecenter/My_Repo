@@ -32,6 +32,7 @@
     "settings_currency": "العملة الافتراضية",
     "settings_numbers_invalid": "السبق 0-730، الإشعار 0-365، السماحية 0-25%، السماح 0-90، العملة 3 أحرف.",
     "settings_save": "حفظ الإعدادات",
-    "settings_saved": "حُفظت الإعدادات."
+    "settings_saved": "حُفظت الإعدادات.",
+    "settings_restore_defaults": "استعادة القيم الافتراضية"
   }
 }
