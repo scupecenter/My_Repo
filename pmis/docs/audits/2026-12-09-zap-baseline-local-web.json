@@ -1,0 +1,146 @@
+[
+ {
+  "risk": "Medium",
+  "name": "Missing Anti-clickjacking Header",
+  "url": "http://localhost:5174/login",
+  "param": "x-frame-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Missing Anti-clickjacking Header",
+  "url": "http://localhost:5174/",
+  "param": "x-frame-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Content Security Policy (CSP) Header Not Set",
+  "url": "http://localhost:5174/login",
+  "param": ""
+ },
+ {
+  "risk": "Medium",
+  "name": "Content Security Policy (CSP) Header Not Set",
+  "url": "http://localhost:5174/",
+  "param": ""
+ },
+ {
+  "risk": "Informational",
+  "name": "Modern Web Application",
+  "url": "http://localhost:5174/login",
+  "param": ""
+ },
+ {
+  "risk": "Informational",
+  "name": "Modern Web Application",
+  "url": "http://localhost:5174/",
+  "param": ""
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/login",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Missing Anti-clickjacking Header",
+  "url": "http://localhost:5174/robots.txt",
+  "param": "x-frame-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Missing Anti-clickjacking Header",
+  "url": "http://localhost:5174",
+  "param": "x-frame-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Content Security Policy (CSP) Header Not Set",
+  "url": "http://localhost:5174",
+  "param": ""
+ },
+ {
+  "risk": "Informational",
+  "name": "Modern Web Application",
+  "url": "http://localhost:5174",
+  "param": ""
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Content Security Policy (CSP) Header Not Set",
+  "url": "http://localhost:5174/robots.txt",
+  "param": ""
+ },
+ {
+  "risk": "Informational",
+  "name": "Modern Web Application",
+  "url": "http://localhost:5174/robots.txt",
+  "param": ""
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/robots.txt",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Missing Anti-clickjacking Header",
+  "url": "http://localhost:5174/sitemap.xml",
+  "param": "x-frame-options"
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/manifest.webmanifest",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Medium",
+  "name": "Content Security Policy (CSP) Header Not Set",
+  "url": "http://localhost:5174/sitemap.xml",
+  "param": ""
+ },
+ {
+  "risk": "Informational",
+  "name": "Modern Web Application",
+  "url": "http://localhost:5174/sitemap.xml",
+  "param": ""
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/sitemap.xml",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/src/main.tsx",
+  "param": "x-content-type-options"
+ },
+ {
+  "risk": "Informational",
+  "name": "Information Disclosure - Suspicious Comments",
+  "url": "http://localhost:5174/@vite/client",
+  "param": ""
+ },
+ {
+  "risk": "Low",
+  "name": "X-Content-Type-Options Header Missing",
+  "url": "http://localhost:5174/@vite/client",
+  "param": "x-content-type-options"
+ }
+]
