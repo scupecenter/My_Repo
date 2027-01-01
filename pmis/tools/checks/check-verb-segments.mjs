@@ -27,7 +27,7 @@ export const BASELINE = {
   adjust: 1,
   appeal: 1,
   apply: 10,
-  approve: 9,
+  approve: 10,
   archive: 15,
   assemble: 1,
   assess: 5,

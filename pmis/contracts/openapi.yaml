@@ -76734,6 +76734,7 @@ paths:
       summary: FEAT-10/DOM-30 leases with schedules, sharing, renewal tasks and rent KPI
       responses:
         '200': { description: Leases, sharing agreements, tasks and KPI. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
     post:
       operationId: saveSiteLease
       summary: FEAT-10/DOM-30 create or edit the one legal lease record (rent payments included)
@@ -76748,6 +76749,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Active lease with schedule lines. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /finance-hub/leases/{id}/renew:
     post:
       operationId: renewSiteLease
@@ -76756,6 +76758,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Renewed lease. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /finance-hub/leases/{id}/terminate:
     post:
       operationId: terminateSiteLease
@@ -76764,6 +76767,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Terminated lease. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /finance-hub/leases/lines/{lineId}/pay:
     post:
       operationId: payLeaseLine
@@ -76772,12 +76776,14 @@ paths:
         - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Paid line. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /finance-hub/sharing/agreements:
     post:
       operationId: saveSharingAgreement
       summary: FEAT-10/DOM-30 tower sharing agreement in or out
       responses:
         '200': { description: Saved agreement. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
 components:
   securitySchemes:
     cookieAuth:

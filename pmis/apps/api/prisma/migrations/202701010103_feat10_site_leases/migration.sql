@@ -324,18 +324,18 @@ BEGIN
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true)
      OR NOT coalesce((v_cfg ->> 'rent_payments_included')::boolean, true) THEN
     RAISE EXCEPTION 'site leases are disabled in Settings (property.leases)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF NOT (v_cfg -> 'payment_frequencies' @> to_jsonb(coalesce(nullif(p ->> 'payment_frequency',''),'quarterly')))
      OR NOT (v_cfg -> 'escalation_types' @> to_jsonb(coalesce(nullif(p ->> 'escalation_type',''),'fixed_pct'))) THEN
     RAISE EXCEPTION 'frequency or escalation type is not enabled in Settings'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF coalesce((v_cfg ->> 'require_bank_details')::boolean, true)
      AND nullif(p ->> 'owner_bank_account','') IS NULL
      AND nullif(p ->> 'owner_iban','') IS NULL THEN
     RAISE EXCEPTION 'owner bank account or IBAN is required by Settings'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO public.site_leases (id, site_id, contract_no, owner_name, owner_party_id,
       owner_contact, owner_bank_name, owner_bank_account, owner_iban, start_date, end_date,
@@ -392,10 +392,10 @@ BEGIN
   END IF;
   PERFORM public.lease_require('approve', v_site);
   IF v_status <> 'draft' THEN
-    RAISE EXCEPTION 'only a draft lease can be approved' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'only a draft lease can be approved' USING ERRCODE = 'P0001';
   END IF;
   IF v_creator IS NOT NULL AND v_creator = public.app_actor() THEN
-    RAISE EXCEPTION 'the lease must be approved by a second person' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'the lease must be approved by a second person' USING ERRCODE = 'P0001';
   END IF;
   UPDATE public.site_leases SET status = 'active', approved_by = public.app_actor(),
     approved_at = now(), updated_at = now() WHERE id = p_id;
@@ -419,7 +419,7 @@ BEGIN
     UPDATE public.site_leases SET status = 'terminated', updated_at = now()
      WHERE id = p_id AND status = 'active' RETURNING end_date INTO v_end;
     IF v_end IS NULL THEN
-      RAISE EXCEPTION 'only an active lease can be terminated' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only an active lease can be terminated' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.lease_schedule_lines SET status = 'cancelled'
      WHERE lease_id = p_id AND status IN ('due','overdue') AND due_date > current_date;
@@ -427,11 +427,11 @@ BEGIN
     UPDATE public.site_leases SET status = 'renewed', updated_at = now()
      WHERE id = p_id AND status IN ('active','expired') RETURNING end_date INTO v_end;
     IF v_end IS NULL THEN
-      RAISE EXCEPTION 'only an active or expired lease can be renewed' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only an active or expired lease can be renewed' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.lease_renewal_tasks SET status = 'done' WHERE lease_id = p_id;
   ELSE
-    RAISE EXCEPTION 'unknown lease action %', p_action USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'unknown lease action %', p_action USING ERRCODE = 'P0001';
   END IF;
   RETURN public.site_lease_json(p_id);
 END $$;
@@ -453,7 +453,7 @@ BEGIN
   UPDATE public.lease_schedule_lines SET status = 'paid', paid_amount = p_amount,
     paid_at = now() WHERE id = p_line AND status IN ('due','invoiced','overdue');
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'schedule line is not payable' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'schedule line is not payable' USING ERRCODE = 'P0001';
   END IF;
   RETURN (SELECT to_jsonb(s) FROM public.lease_schedule_lines s WHERE s.id = p_line);
 END $$;
@@ -535,7 +535,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'sharing_enabled')::boolean, true) THEN
     RAISE EXCEPTION 'tower sharing is disabled in Settings (property.leases)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO public.site_sharing_agreements (site_id, party_id, party_name, direction,
       slots, load_limit_kg, power_included, fee_amount, currency, payment_frequency,
