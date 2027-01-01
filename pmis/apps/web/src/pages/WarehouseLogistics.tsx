@@ -105,7 +105,7 @@ export function SupplierReturns() {
   // WH-10: with no earlier return, the supplier comes from the item's latest order, else from the region vendor (text).
   const pickItem = (item_id: string) => {
     setF((x) => ({ ...x, item_id, movement: '' }));
-    if (item_id) void fetchRmaPrefill(item_id).then((d) => setF((x) => (x.item_id !== item_id ? x : { ...x, qty: x.qty === '' && d.movement ? String(d.movement.qty) : x.qty, movement: d.movement?.movement_id ?? '', supplier: x.supplier === '' ? (d.supplier ?? d.order_supplier ?? d.region_vendor ?? x.supplier) : x.supplier, party: x.party === '' ? (d.supplier_party_id ?? d.order_supplier_party_id ?? x.party) : x.party }))).catch(() => undefined);
+    if (item_id) void fetchRmaPrefill(item_id).then((d) => setF((x) => (x.item_id !== item_id ? x : { ...x, qty: x.qty === '' && d.movement ? String(d.movement.qty) : x.qty, movement: d.movement?.movement_id ?? '', supplier: x.supplier === '' ? (d.supplier ?? d.order_supplier ?? d.region_vendor ?? x.supplier) : x.supplier, party: x.party === '' ? (d.supplier_party_id ?? d.order_supplier_party_id ?? x.party) : x.party }))).catch((err: unknown) => { console.warn('[p1] swallowed error in WarehouseLogistics.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   };
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
