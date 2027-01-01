@@ -73,7 +73,7 @@ export class PlansService {
       const meta = { storage_key: key, mime_type: PLAN_FORMATS[ext], ext, size_bytes: file.buffer.length, sha256, page_count: pageCount };
       return await this.call(auth, Prisma.sql`SELECT pm_plan_create(${siteId}::uuid, ${title}, ${JSON.stringify(meta)}::jsonb, ${''}) AS r`);
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] plans.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }

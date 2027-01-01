@@ -48,7 +48,7 @@ export const plansHandlers = [
   http.post(`${B}/sites/:id/plans`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!on()) return off();
-    const form = await request.formData().catch(() => null);
+    const form = await request.formData().catch((err: unknown) => { console.warn('[p1] handlers.plans.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const title = String(form?.get('title') ?? '').trim();
     if (!title) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/title', code: 'required' }] });
     const pages = Math.max(1, Math.min(200, Math.floor(Number(form?.get('page_count') ?? 1)) || 1));
@@ -72,7 +72,7 @@ export const plansHandlers = [
     if (!on()) return off();
     const sh = S().sheets.find((x) => x.id === String(params.id));
     if (!sh) return problem(404, 'not_found', 'No such plan sheet.');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.plans.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
     if (String(b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     S().sheets = S().sheets.filter((x) => x.id !== sh.id);
     return HttpResponse.json({ id: sh.id, archived: true });
@@ -82,7 +82,7 @@ export const plansHandlers = [
     if (!on()) return off();
     const sh = S().sheets.find((x) => x.id === String(params.id));
     if (!sh) return problem(404, 'not_found', 'No such plan sheet.');
-    const b = (await request.json().catch(() => ({}))) as { snag_id?: string; x?: number; y?: number; page_no?: number; note?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.plans.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { snag_id?: string; x?: number; y?: number; page_no?: number; note?: string };
     const sn = snagsOfSite(sh.site_id).find((x) => x.id === b.snag_id);
     if (!sn?.id || !sn.title || !sn.status) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/snag_id', code: 'invalid' }] });
     if (typeof b.x !== 'number' || typeof b.y !== 'number' || b.x < 0 || b.x > 1 || b.y < 0 || b.y > 1) {
@@ -97,7 +97,7 @@ export const plansHandlers = [
     if (!on()) return off();
     const pin = S().pins.find((x) => x.id === String(params.id));
     if (!pin) return problem(404, 'not_found', 'No such pin.');
-    const b = (await request.json().catch(() => ({}))) as { x?: number; y?: number; page_no?: number };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.plans.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { x?: number; y?: number; page_no?: number };
     if (typeof b.x === 'number') pin.x = b.x;
     if (typeof b.y === 'number') pin.y = b.y;
     if (typeof b.page_no === 'number') pin.page_no = b.page_no;
@@ -116,7 +116,7 @@ export const plansHandlers = [
     if (!on()) return off();
     const sh = S().sheets.find((x) => x.id === String(params.id));
     if (!sh) return problem(404, 'not_found', 'No such plan sheet.');
-    const b = (await request.json().catch(() => ({}))) as { kind?: string; points?: { x: number; y: number }[]; color?: string; page_no?: number };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.plans.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { kind?: string; points?: { x: number; y: number }[]; color?: string; page_no?: number };
     if (!b.kind || !Array.isArray(b.points) || b.points.length < 2) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/points', code: 'invalid' }] });
     const m: Markup = { id: crypto.randomUUID(), sheet_id: sh.id, page_no: b.page_no ?? 1, kind: b.kind, points: b.points, color: b.color ?? '#e11d48', created_at: now() };
     S().markups.push(m);
