@@ -6,6 +6,114 @@
 -- cost and O&M KPIs. Mirror: db/sql/202701010103_feat10_site_leases.sql (byte-identical).
 SELECT set_config('app.region_ids','*',true);
 
+-- V14-02 authorization: every lease/sharing door requires the property
+-- permission in the site's region (wf_actor_regions: NULL = all regions,
+-- empty = none). An external (contractor/supplier) identity never holds it,
+-- even if a profile was granted by mistake. The only job path is the signed
+-- lease_tick job; a user session cannot forge the signed job context.
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+  SELECT pp.id, 'property', g.action::"PermissionAction"
+    FROM public.permission_profiles pp
+    JOIN (VALUES ('approver','view'),('approver','edit'),('approver','approve'),
+                 ('team_lead','view'),('team_lead','edit'),('team_lead','approve'),('team_lead','administer'),
+                 ('project_manager','view'),('project_manager','edit'),('project_manager','approve'),('project_manager','administer'),
+                 ('management_readonly','view'),
+                 ('system_admin','view'),('system_admin','edit'),('system_admin','approve'),('system_admin','administer'))
+         AS g(code, action) ON g.code = pp.code
+ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.lease_actor_regions(p_action text) RETURNS int[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RETURN ARRAY[]::int[]; END IF;
+  IF EXISTS (SELECT 1 FROM public.external_identities e
+              WHERE e.user_id = public.app_actor() AND e.status = 'active') THEN
+    RETURN ARRAY[]::int[];
+  END IF;
+  RETURN public.wf_actor_regions('property', p_action::"PermissionAction");
+END $$;
+
+CREATE OR REPLACE FUNCTION public.lease_any_regions() RETURNS int[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v int[]; r int[] := ARRAY[]::int[]; a text;
+BEGIN
+  FOREACH a IN ARRAY ARRAY['view','edit','approve','administer'] LOOP
+    v := public.lease_actor_regions(a);
+    IF v IS NULL THEN RETURN NULL; END IF;
+    r := r || v;
+  END LOOP;
+  RETURN r;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.lease_site_visible(p_site uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT (public.app_is_system_job()
+            AND nullif(public.app_ctx_get('job_name'), '') = 'lease_tick')
+      OR EXISTS (SELECT 1 FROM public.sites st WHERE st.id = p_site
+                   AND (public.lease_any_regions() IS NULL
+                        OR st.region_id = ANY (public.lease_any_regions())))
+$$;
+
+CREATE OR REPLACE FUNCTION public.lease_require(
+  p_action text, p_site uuid, p_job boolean DEFAULT false) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_region int; v_regs int[];
+BEGIN
+  IF p_job AND public.app_is_system_job()
+     AND nullif(public.app_ctx_get('job_name'), '') = 'lease_tick' THEN
+    RETURN;
+  END IF;
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a registered job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT region_id INTO v_region FROM public.sites WHERE id = p_site;
+  IF v_region IS NULL THEN
+    RAISE EXCEPTION 'site not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  v_regs := public.lease_actor_regions(p_action);
+  IF v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs)) THEN
+    RAISE EXCEPTION 'property % permission in the site region is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.lease_require_any(p_site uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_region int; v_regs int[];
+BEGIN
+  IF public.app_is_system_job()
+     AND nullif(public.app_ctx_get('job_name'), '') = 'lease_tick' THEN
+    RETURN;
+  END IF;
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a registered job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT region_id INTO v_region FROM public.sites WHERE id = p_site;
+  v_regs := public.lease_any_regions();
+  IF v_region IS NULL OR (v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs))) THEN
+    RAISE EXCEPTION 'lease not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.lease_require_global(p_action text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_is_system_job()
+     AND nullif(public.app_ctx_get('job_name'), '') = 'lease_tick' THEN
+    RETURN;
+  END IF;
+  IF public.app_actor() IS NULL
+     OR public.lease_actor_regions(p_action) IS NOT NULL THEN
+    RAISE EXCEPTION 'property % permission in all regions (or the signed lease_tick job) is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+
 CREATE TABLE IF NOT EXISTS public.site_leases (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   site_id uuid NOT NULL REFERENCES public.sites(id) ON DELETE RESTRICT,
@@ -80,8 +188,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_leases' AND policyname = 'site_leases_definer') THEN
     CREATE POLICY site_leases_definer ON public.site_leases TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.lease_site_visible(site_id))
+      WITH CHECK (public.lease_site_visible(site_id));
   END IF;
 END $$;
 REVOKE ALL ON public.site_leases FROM PUBLIC;
@@ -93,8 +201,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'lease_schedule_lines' AND policyname = 'lease_schedule_lines_definer') THEN
     CREATE POLICY lease_schedule_lines_definer ON public.lease_schedule_lines TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (EXISTS (SELECT 1 FROM public.site_leases l WHERE l.id = lease_id AND public.lease_site_visible(l.site_id)))
+      WITH CHECK (EXISTS (SELECT 1 FROM public.site_leases l WHERE l.id = lease_id AND public.lease_site_visible(l.site_id)));
   END IF;
 END $$;
 REVOKE ALL ON public.lease_schedule_lines FROM PUBLIC;
@@ -106,8 +214,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_sharing_agreements' AND policyname = 'site_sharing_agreements_definer') THEN
     CREATE POLICY site_sharing_agreements_definer ON public.site_sharing_agreements TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.lease_site_visible(site_id))
+      WITH CHECK (public.lease_site_visible(site_id));
   END IF;
 END $$;
 REVOKE ALL ON public.site_sharing_agreements FROM PUBLIC;
@@ -119,8 +227,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'sharing_recharges' AND policyname = 'sharing_recharges_definer') THEN
     CREATE POLICY sharing_recharges_definer ON public.sharing_recharges TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (EXISTS (SELECT 1 FROM public.site_sharing_agreements a WHERE a.id = agreement_id AND public.lease_site_visible(a.site_id)))
+      WITH CHECK (EXISTS (SELECT 1 FROM public.site_sharing_agreements a WHERE a.id = agreement_id AND public.lease_site_visible(a.site_id)));
   END IF;
 END $$;
 REVOKE ALL ON public.sharing_recharges FROM PUBLIC;
@@ -132,8 +240,8 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'lease_renewal_tasks' AND policyname = 'lease_renewal_tasks_definer') THEN
     CREATE POLICY lease_renewal_tasks_definer ON public.lease_renewal_tasks TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (EXISTS (SELECT 1 FROM public.site_leases l WHERE l.id = lease_id AND public.lease_site_visible(l.site_id)))
+      WITH CHECK (EXISTS (SELECT 1 FROM public.site_leases l WHERE l.id = lease_id AND public.lease_site_visible(l.site_id)));
   END IF;
 END $$;
 REVOKE ALL ON public.lease_renewal_tasks FROM PUBLIC;
@@ -167,18 +275,19 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: actor/job; regenerates unpaid lines from the lease terms.
 DECLARE v record; v_n int := 0; v_seq int := 0; v_due date; v_amt numeric; v_years int;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT * INTO v FROM public.site_leases WHERE id = p_lease FOR UPDATE;
-  IF v IS NULL THEN RAISE EXCEPTION 'lease not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v IS NULL THEN
+    RAISE EXCEPTION 'lease not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.lease_require('edit', v.site_id, true);
   DELETE FROM public.lease_schedule_lines
    WHERE lease_id = p_lease AND status IN ('due','overdue');
   SELECT coalesce(max(seq_no),0) INTO v_seq FROM public.lease_schedule_lines WHERE lease_id = p_lease;
   v_due := v.start_date;
   WHILE v_due < v.end_date LOOP
     v_seq := v_seq + 1;
-    v_years := floor(extract(epoch FROM (v_due - v.start_date)) / (365.25 * 86400))::int;
+    v_years := floor((v_due - v.start_date) / 365.25)::int;
     v_amt := round(v.rent_amount / public.lease_periods_per_year(v.payment_frequency)
       * power(1 + CASE WHEN v.escalation_type = 'none' THEN 0
                        ELSE v.escalation_pct END / 100.0, v_years), 2);
@@ -202,9 +311,14 @@ CREATE OR REPLACE FUNCTION public.site_lease_save(p jsonb, p_reason text) RETURN
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: actor + reason; Settings frequencies/escalations/bank rule.
 DECLARE v_cfg jsonb := public.setting_property_leases(); v_id uuid := nullif(p ->> 'id','')::uuid;
+  v_existing_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  PERFORM public.lease_require('edit', nullif(p ->> 'site_id','')::uuid);
+  IF v_id IS NOT NULL THEN
+    SELECT site_id INTO v_existing_site FROM public.site_leases WHERE id = v_id;
+    IF v_existing_site IS NOT NULL THEN
+      PERFORM public.lease_require('edit', v_existing_site);
+    END IF;
   END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true)
@@ -254,10 +368,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.site_lease_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  SELECT site_id INTO v_site FROM public.site_leases WHERE id = p_id;
+  PERFORM public.lease_require_any(v_site);
   RETURN (SELECT to_jsonb(l) || jsonb_build_object('schedule', coalesce((
       SELECT jsonb_agg(to_jsonb(s) ORDER BY s.seq_no) FROM public.lease_schedule_lines s
       WHERE s.lease_id = l.id), '[]'::jsonb))
@@ -267,15 +381,16 @@ END $$;
 CREATE OR REPLACE FUNCTION public.site_lease_approve(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: second person approves; approval generates the schedule.
-DECLARE v_status text; v_creator uuid;
+DECLARE v_status text; v_creator uuid; v_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT status, created_by INTO v_status, v_creator
+  SELECT status, created_by, site_id INTO v_status, v_creator, v_site
     FROM public.site_leases WHERE id = p_id FOR UPDATE;
-  IF v_status IS NULL THEN RAISE EXCEPTION 'lease not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_status IS NULL THEN
+    RAISE EXCEPTION 'lease not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.lease_require('approve', v_site);
   IF v_status <> 'draft' THEN
     RAISE EXCEPTION 'only a draft lease can be approved' USING ERRCODE = 'validation_failed';
   END IF;
@@ -291,12 +406,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.site_lease_transition(p_id uuid, p_action text, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_end date;
+DECLARE v_end date; v_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
+  SELECT site_id INTO v_site FROM public.site_leases WHERE id = p_id;
+  IF v_site IS NULL THEN
+    RAISE EXCEPTION 'lease not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.lease_require('edit', v_site);
   IF p_action = 'terminate' THEN
     UPDATE public.site_leases SET status = 'terminated', updated_at = now()
      WHERE id = p_id AND status = 'active' RETURNING end_date INTO v_end;
@@ -321,12 +439,17 @@ END $$;
 CREATE OR REPLACE FUNCTION public.lease_line_pay(p_line uuid, p_amount numeric, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: actor + reason; payment updates the rent position/budget.
+  -- grant-gate: property edit in the lease site region + reason.
+DECLARE v_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
+  SELECT l.site_id INTO v_site FROM public.lease_schedule_lines s
+    JOIN public.site_leases l ON l.id = s.lease_id WHERE s.id = p_line;
+  IF v_site IS NULL THEN
+    RAISE EXCEPTION 'schedule line not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.lease_require('edit', v_site);
   UPDATE public.lease_schedule_lines SET status = 'paid', paid_amount = p_amount,
     paid_at = now() WHERE id = p_line AND status IN ('due','invoiced','overdue');
   IF NOT FOUND THEN
@@ -338,13 +461,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.lease_owner_invoice_check(
   p_line uuid, p_invoice_amount numeric) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_cfg jsonb := public.setting_property_leases(); v_amt numeric; v_tol numeric;
+DECLARE v_cfg jsonb := public.setting_property_leases(); v_amt numeric; v_tol numeric; v_site uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  SELECT s.amount, l.site_id INTO v_amt, v_site FROM public.lease_schedule_lines s
+    JOIN public.site_leases l ON l.id = s.lease_id WHERE s.id = p_line;
+  IF v_amt IS NULL THEN
+    RAISE EXCEPTION 'schedule line not found or not in your property scope'
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT amount INTO v_amt FROM public.lease_schedule_lines WHERE id = p_line;
-  IF v_amt IS NULL THEN RAISE EXCEPTION 'schedule line not found' USING ERRCODE = 'validation_failed'; END IF;
+  PERFORM public.lease_require_any(v_site);
   v_tol := v_amt * coalesce((v_cfg ->> 'invoice_tolerance_pct')::numeric, 1) / 100.0;
   RETURN jsonb_build_object('agreed_amount', v_amt, 'invoice_amount', p_invoice_amount,
     'difference', p_invoice_amount - v_amt, 'tolerance', v_tol,
@@ -359,9 +484,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE v_cfg jsonb := public.setting_property_leases();
   v_invoices int := 0; v_tasks int := 0; v_alerts int := 0;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.lease_require_global('edit');
   IF coalesce((v_cfg ->> 'auto_draft_invoices')::boolean, true) THEN
     UPDATE public.lease_schedule_lines s SET status = 'invoiced',
       invoice_draft = jsonb_build_object('kind','rent','lease_id',s.lease_id,
@@ -408,9 +531,7 @@ CREATE OR REPLACE FUNCTION public.sharing_agreement_save(p jsonb, p_reason text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_cfg jsonb := public.setting_property_leases(); v_id uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.lease_require('edit', nullif(p ->> 'site_id','')::uuid);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'sharing_enabled')::boolean, true) THEN
     RAISE EXCEPTION 'tower sharing is disabled in Settings (property.leases)'
@@ -431,28 +552,59 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.leases_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: authenticated actor; rent in site cost and O&M KPIs.
+  -- grant-gate: property view; rows and KPIs cover only the caller's regions
+  -- (the signed lease_tick job reads all regions).
+DECLARE v_regs int[];
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  IF public.app_is_system_job()
+     AND nullif(public.app_ctx_get('job_name'), '') = 'lease_tick' THEN
+    v_regs := NULL;
+  ELSE
+    IF public.app_actor() IS NULL THEN
+      RAISE EXCEPTION 'an authenticated actor or a registered job is required'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    v_regs := public.lease_actor_regions('view');
+    IF v_regs IS NOT NULL AND cardinality(v_regs) = 0 THEN
+      RAISE EXCEPTION 'property view permission is required'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
   END IF;
   RETURN jsonb_build_object('settings', public.setting_property_leases(),
     'leases', coalesce((SELECT jsonb_agg(public.site_lease_json(l.id) ORDER BY l.end_date)
-      FROM public.site_leases l WHERE l.status <> 'terminated'), '[]'::jsonb),
+      FROM public.site_leases l JOIN public.sites st ON st.id = l.site_id
+      WHERE l.status <> 'terminated'
+        AND (v_regs IS NULL OR st.region_id = ANY (v_regs))), '[]'::jsonb),
     'sharing', coalesce((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.end_date)
-      FROM public.site_sharing_agreements a WHERE a.status = 'active'), '[]'::jsonb),
+      FROM public.site_sharing_agreements a JOIN public.sites st ON st.id = a.site_id
+      WHERE a.status = 'active'
+        AND (v_regs IS NULL OR st.region_id = ANY (v_regs))), '[]'::jsonb),
     'renewal_tasks', coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY t.due_date)
-      FROM public.lease_renewal_tasks t WHERE t.status = 'open'), '[]'::jsonb),
+      FROM public.lease_renewal_tasks t
+      JOIN public.site_leases l ON l.id = t.lease_id
+      JOIN public.sites st ON st.id = l.site_id
+      WHERE t.status = 'open'
+        AND (v_regs IS NULL OR st.region_id = ANY (v_regs))), '[]'::jsonb),
     'kpi', jsonb_build_object(
-      'annual_rent_total', (SELECT coalesce(sum(rent_amount),0) FROM public.site_leases
-        WHERE status = 'active'),
-      'rent_due_90d', (SELECT coalesce(sum(amount),0) FROM public.lease_schedule_lines
-        WHERE status IN ('due','invoiced','overdue')
-          AND due_date <= current_date + 90),
-      'sharing_income_annual', (SELECT coalesce(sum(fee_amount),0)
-        FROM public.site_sharing_agreements WHERE status = 'active' AND direction = 'in'),
-      'leases_expired_in_use', (SELECT count(*) FROM public.site_leases
-        WHERE status = 'expired')));
+      'annual_rent_total', (SELECT coalesce(sum(l.rent_amount),0)
+        FROM public.site_leases l JOIN public.sites st ON st.id = l.site_id
+        WHERE l.status = 'active'
+          AND (v_regs IS NULL OR st.region_id = ANY (v_regs))),
+      'rent_due_90d', (SELECT coalesce(sum(s.amount),0)
+        FROM public.lease_schedule_lines s
+        JOIN public.site_leases l ON l.id = s.lease_id
+        JOIN public.sites st ON st.id = l.site_id
+        WHERE s.status IN ('due','invoiced','overdue')
+          AND s.due_date <= current_date + 90
+          AND (v_regs IS NULL OR st.region_id = ANY (v_regs))),
+      'sharing_income_annual', (SELECT coalesce(sum(a.fee_amount),0)
+        FROM public.site_sharing_agreements a JOIN public.sites st ON st.id = a.site_id
+        WHERE a.status = 'active' AND a.direction = 'in'
+          AND (v_regs IS NULL OR st.region_id = ANY (v_regs))),
+      'leases_expired_in_use', (SELECT count(*)
+        FROM public.site_leases l JOIN public.sites st ON st.id = l.site_id
+        WHERE l.status = 'expired'
+          AND (v_regs IS NULL OR st.region_id = ANY (v_regs)))));
 END $$;
 
 DO $$ BEGIN
@@ -465,13 +617,29 @@ END $$;
 
 DO $$ DECLARE f text; r text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['setting_property_leases()','lease_periods_per_year(text)','lease_generate_schedule(uuid)','site_lease_save(jsonb,text)','site_lease_json(uuid)','site_lease_approve(uuid,text)','site_lease_transition(uuid,text,text)','lease_line_pay(uuid,numeric,text)','lease_owner_invoice_check(uuid,numeric)','lease_tick()','sharing_agreement_save(jsonb,text)','leases_json()'] LOOP
+  FOREACH f IN ARRAY ARRAY['lease_periods_per_year(text)','lease_generate_schedule(uuid)','site_lease_save(jsonb,text)','site_lease_json(uuid)','site_lease_approve(uuid,text)','site_lease_transition(uuid,text,text)','lease_line_pay(uuid,numeric,text)','lease_owner_invoice_check(uuid,numeric)','lease_tick()','sharing_agreement_save(jsonb,text)','leases_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+  -- Internal only: the Settings reader and the authorization helpers are
+  -- called by the definer doors above, never directly by the app role.
+  FOREACH f IN ARRAY ARRAY['setting_property_leases()','lease_actor_regions(text)',
+      'lease_any_regions()','lease_site_visible(uuid)','lease_require(text,uuid,boolean)',
+      'lease_require_any(uuid)','lease_require_global(text)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM sham_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
   END LOOP;
 END $$;
 

@@ -132,13 +132,17 @@ export class FinanceHubService {
     return { open_count: open, by_state, aging: buckets, overdue_count: overdue };
   }
 
-  // FEAT-10/DOM-30 site leases and tower sharing (one legal lease record)
+  // FEAT-10/DOM-30 site leases and tower sharing (one legal lease record).
+  // V14-02: property permission here and in the controller; the database
+  // doors enforce the same permission in the site's region.
   async leases() {
+    await this.access.requireRegions('property', 'view');
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.leases_json() AS j`);
     return r[0]!.j;
   }
   async leaseSave(raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       id: z.string().uuid().optional(), site_id: z.string().uuid(),
       contract_no: z.string().max(120).optional(), owner_name: z.string().trim().min(1).max(200),
@@ -164,30 +168,35 @@ export class FinanceHubService {
       periods_per_year: periodsPerYear(b.payment_frequency), schedule_preview: preview };
   }
   async leaseApprove(id: string, raw: unknown) {
+    await this.access.requireRegions('property', 'approve');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_lease_approve(${id}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async leaseTransition(id: string, action: string, raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_lease_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async leaseLinePay(lineId: string, raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       amount: z.number().positive() }).strict(), raw);
-    const all = await this.leases() as { settings?: { invoice_tolerance_pct?: number };
-      leases?: { schedule?: { id: string; amount: number }[] }[] };
-    const line = (all.leases ?? []).flatMap((l) => l.schedule ?? []).find((s) => s.id === lineId);
-    const tolerance = all.settings?.invoice_tolerance_pct ?? 1;
-    const within = line ? invoiceWithinTolerance(Number(line.amount), b.amount, tolerance) : null;
+    const check = await this.db.tx.$queryRaw<{ j: { agreed_amount: number;
+      tolerance: number; within_tolerance: boolean } }[]>(
+      Prisma.sql`SELECT public.lease_owner_invoice_check(${lineId}::uuid, ${b.amount}::numeric) AS j`);
+    const within = invoiceWithinTolerance(Number(check[0]!.j.agreed_amount), b.amount,
+      Number(check[0]!.j.tolerance) * 100 / Number(check[0]!.j.agreed_amount));
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.lease_line_pay(${lineId}::uuid, ${b.amount}::numeric, ${b.reason}::text) AS j`);
-    return { ...(r[0]!.j as Record<string, unknown>), invoice_within_tolerance: within };
+    return { ...(r[0]!.j as Record<string, unknown>),
+      invoice_within_tolerance: within && check[0]!.j.within_tolerance };
   }
   async sharingSave(raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       site_id: z.string().uuid(), party_id: z.string().uuid().optional(),
       party_name: z.string().trim().min(1).max(200), direction: z.enum(['in', 'out']),

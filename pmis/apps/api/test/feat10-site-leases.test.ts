@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, startApp, superDb } from './helpers';
-import { plainAdmin, type Actor } from './wf-helpers';
+import { beginAs, grantProfile, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 import { buildSchedule, invoiceWithinTolerance } from '../src/finance-hub/site-leases';
 
 const root = join(__dirname, '..', '..', '..');
@@ -79,6 +79,81 @@ describe('FEAT-10/DOM-30 under sham_app', () => {
         'SELECT public.lease_line_pay($1, $2, $3) AS j',
         [active.schedule[0].id, 3000, 'FEAT-10 pay first quarter'])).rows[0].j;
       expect(paid.status).toBe('paid');
+      await db.query('RESET ROLE');
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
+
+describe('V14-02 FEAT-10 authorization under sham_app', () => {
+  it('ordinary and contractor refused, cross-region refused, scoped and signed job allowed', async () => {
+    const ordinary = await makeUser(db, { status: 'active' });
+    const ordinaryApi = await loggedIn(app, ordinary);
+    expect((await ordinaryApi.call('get', '/finance-hub/leases')).status).toBe(403);
+    expect((await ordinaryApi.call('post', '/finance-hub/leases',
+      { reason: 'v14 ordinary lease' })).status).toBe(403);
+    const scoped = await actor(app, db, { regions: [1], modules: ['property'],
+      grants: [['property', 'view'], ['property', 'edit'], ['property', 'approve']] });
+    expect((await scoped.api.call('get', '/finance-hub/leases')).status).toBe(200);
+    const contractor = await makeUser(db, { status: 'active' });
+    await grantProfile(db, contractor.id,
+      [['property', 'view'], ['property', 'edit'], ['property', 'approve']]);
+    const site1 = await makeSite(db, 1);
+    const site2 = await makeSite(db, 2);
+    const lease = (site: string) => JSON.stringify({ site_id: site,
+      owner_name: 'V14 Owner', owner_bank_account: 'LY00V14',
+      start_date: '2026-01-01', end_date: '2027-01-01', rent_amount: 12000,
+      currency: 'LYD', payment_frequency: 'quarterly',
+      escalation_type: 'none', escalation_pct: 0 });
+    const share = (site: string) => JSON.stringify({ site_id: site,
+      party_name: 'V14 Party', direction: 'in', fee_amount: 100,
+      start_date: '2026-01-01', end_date: '2027-01-01' });
+    await db.query('BEGIN');
+    try {
+      const party = (await db.query(
+        `INSERT INTO external_parties (name, type, is_active)
+         VALUES ('V14 Contractor Co', 'cw_contractor', true) RETURNING id`)).rows[0].id;
+      await db.query(
+        `INSERT INTO external_identities (user_id, party_id, kind, role_code, status)
+         VALUES ($1, $2, 'contractor', 'CONTRACTOR_TEAM_LEADER', 'active')`,
+        [contractor.id, party]);
+      const refused = async (sql: string, args: unknown[] = []) => {
+        await db.query('SAVEPOINT v14_refused');
+        await expect(db.query(sql, args)).rejects.toThrow(/permission|not in your property scope/);
+        await db.query('ROLLBACK TO SAVEPOINT v14_refused');
+      };
+      for (const user of [ordinary.id, contractor.id]) {
+        await db.query('RESET ROLE');
+        await beginAs(db, user);
+        await db.query('SET LOCAL ROLE sham_app');
+        await refused('SELECT public.leases_json() AS j');
+        await refused('SELECT public.site_lease_save($1::jsonb, $2) AS j',
+          [lease(site2.id), 'V14 refused lease']);
+        await refused('SELECT public.sharing_agreement_save($1::jsonb, $2) AS j',
+          [share(site2.id), 'V14 refused sharing']);
+        await refused('SELECT public.lease_tick() AS j');
+      }
+      await db.query('RESET ROLE');
+      await beginAs(db, scoped.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      await refused('SELECT public.site_lease_save($1::jsonb, $2) AS j',
+        [lease(site2.id), 'V14 cross-region lease']);
+      await refused('SELECT public.sharing_agreement_save($1::jsonb, $2) AS j',
+        [share(site2.id), 'V14 cross-region sharing']);
+      await refused('SELECT public.lease_tick() AS j');
+      const own = (await db.query('SELECT public.site_lease_save($1::jsonb, $2) AS j',
+        [lease(site1.id), 'V14 scoped lease'])).rows[0].j;
+      expect(own.status).toBe('draft');
+      const visible = (await db.query('SELECT public.leases_json() AS j')).rows[0].j;
+      expect(visible.leases.map((l: { id: string }) => l.id)).toContain(own.id);
+      await db.query('RESET ROLE');
+      await beginAs(db, null, { via: 'job', jobName: 'lease_tick' });
+      await db.query('SET LOCAL ROLE sham_app');
+      expect((await db.query('SELECT public.lease_tick() AS j')).rows[0].j)
+        .toHaveProperty('draft_invoices');
+      await db.query('RESET ROLE');
+      await beginAs(db, null, { via: 'job', jobName: 'mail_send' });
+      await db.query('SET LOCAL ROLE sham_app');
+      await refused('SELECT public.lease_tick() AS j');
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });
