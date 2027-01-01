@@ -89,7 +89,8 @@ export class PmoStageGatesService {
         ...((stored.decision_register as Record<string, unknown> | undefined) ?? {}) } };
   }
 
-  private settingsView(j: unknown, gateAssurance: Record<string, unknown> = { ...GATE_ASSURANCE_SETTINGS }) {
+  private settingsView(j: unknown, gateAssurance?: Record<string, unknown>) {
+    gateAssurance ??= { ...GATE_ASSURANCE_SETTINGS };
     const d = (j ?? {}) as Record<string, unknown>;
     return {
       type: d.type ?? null,
