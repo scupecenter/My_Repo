@@ -204,7 +204,35 @@ const movementInput = z
     procurement_order_id: z.string().trim().min(1).max(64).optional(),
     lines: z.array(line).min(1).max(500),
   })
-  .strict();
+  .strict()
+  // V14-05: the sign of a movement line is bound to the document type at the
+  // API door, not only inside wh_create_movement. Only an adjustment (adj)
+  // may carry a negative quantity (a shortage direction); every other
+  // document (DN/RN/PL/OPEN) must be above zero, and zero is refused for
+  // all types by the line schema. A negative adjustment additionally needs
+  // a stated reason (min 3 chars), which is stored on the register record
+  // and audited with the document approval like every warehouse document.
+  .superRefine((b, ctx) => {
+    b.lines.forEach((l, i) => {
+      if (b.record_type !== "adj" && l.qty < 0)
+        ctx.addIssue({
+          code: "custom",
+          path: ["lines", i, "qty"],
+          message:
+            "The quantity must be above zero (only an adjustment may be negative).",
+        });
+    });
+    if (
+      b.record_type === "adj" &&
+      b.lines.some((l) => l.qty < 0) &&
+      (b.reason ?? "").trim().length < 3
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "A negative adjustment needs a reason of at least 3 characters.",
+      });
+  });
 // Q270 (migration 0067): a quarantine exit takes quarantined stock out again. repaired = back to the available stock (ADJ), written_off = gone (ADJ),
 // returned_to_supplier = out to the vendor (DN to the vendor, record type sup_dn). A reason is required; the document is approved by L2 like any other.
 const EXIT_KINDS = ["repaired", "written_off", "returned_to_supplier"] as const;
