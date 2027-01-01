@@ -10,7 +10,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { LoadingSkeleton } from '@/components/States';
+import { QueryFallback } from '@/components/States';
 
 /**
  * One owner for the two-switch ui.features dashboard cards (jscpd
@@ -33,7 +33,7 @@ export function DashSwitchSettings<T extends Record<string, boolean>>(props: {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid={`${props.prefix}-error`}>{errText(q.error, t)}</p>;
-  if (!q.data) return <LoadingSkeleton rows={3} />;
+  if (!q.data) return <QueryFallback queries={[q]} testid={`${props.prefix}-loading`} />;
   const saved = q.data.sections as unknown as Record<string, Partial<T> | undefined>;
   const v: T = f ?? { ...props.seed, ...saved[props.section] };
   const sections = { ...UI_FEATURES_SEED, ...q.data.sections, [props.section]: v } as never;
