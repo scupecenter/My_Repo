@@ -125,7 +125,7 @@ export function MyWork() {
         </div>
         <span className="ms-auto"><ScreenSettingsLink screen="my_work" /></span>
         {timeOn && <Link to="/my-work/timesheet" data-testid="my-work-go-timesheet" className="btn">{t('tt.title')}</Link>}
-        <Button type="button" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</Button>
+        <Button type="button" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch((err: unknown) => { console.warn('[p1] swallowed error in MyWork.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }}><CalendarDays size={16} />{t('myWork.ics')}</Button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
       <MyDayStrip />
