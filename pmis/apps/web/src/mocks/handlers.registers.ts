@@ -246,7 +246,7 @@ export const registerHandlers = [
   }),
   http.post(`${B}/registers/new-counts/seen`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const body = (await request.json().catch(() => ({}))) as { register_key?: string };
+    const body = (await request.json().catch((err) => { console.warn('handlers.registers.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { register_key?: string };
     const def = REGISTER_DEFS.find((d) => d.register_key === body.register_key);
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     SEEN_REGISTERS.add(def.register_key);
