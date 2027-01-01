@@ -2332,7 +2332,7 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/map-alternative-provider/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ geocode_base_url?: string; route_base_url?: string; tile_url_template?: string }>(request).catch(() => ({}));
+    const b = await body<{ geocode_base_url?: string; route_base_url?: string; tile_url_template?: string }>(request).catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); });
     const services = [
       ...(b.geocode_base_url !== undefined ? b.geocode_base_url : altMock.cfg.geocode_base_url) ? [{ service: 'geocoding', ok: true, detail: 'Connected: the provider answered the test call.' }] : [],
       ...(b.route_base_url !== undefined ? b.route_base_url : altMock.cfg.route_base_url) ? [{ service: 'routes', ok: true, detail: 'Connected: the provider answered the test call.' }] : [],
