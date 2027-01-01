@@ -183,7 +183,7 @@ export const viewsHandlers = [
     const g = guard(); if (g) return g;
     const type = String(params.type), id = String(params.id);
     if (!noteOk(type, id)) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => null)) as { body?: unknown } | null;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.views.ts:', err instanceof Error ? err.name : 'unknown'); return null; })) as { body?: unknown } | null;
     if (typeof b?.body !== 'string' || b.body.length > 4000) return invalid('/body');
     noteStore().set(`${me().key}|${type}|${id}`, { body: b.body, updated_at: now() });
     return HttpResponse.json(noteShape(type, id));
