@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { connectorTemplate, templateMissing } from '../src/integrations/framework/connector-templates';
 import {
   buildJitsiMeeting, buildViberMessage, buildWebexMeeting, createWebexMeeting,
-  jitsiDomain, jitsiJwt, jitsiMissing, probeViber, probeWebex, sendViberMessage,
+  jitsiDomain, jitsiJwt, jitsiMissing, parseProviderJson, probeViber, probeWebex, sendViberMessage,
   verifyViberSignature, viberMissing, webexMissing, type ProviderTransport,
 } from '../src/integrations/viber-webex-jitsi';
 
@@ -18,6 +18,18 @@ function mockTransport(reply: { status: number; json: Record<string, unknown> })
   };
   return { calls, transport };
 }
+
+describe('provider response parsing', () => {
+  it('parses JSON objects, keeps empty bodies empty, surfaces non-JSON instead of dropping it', () => {
+    expect(parseProviderJson(Buffer.from('{"status":0}'))).toEqual({ status: 0 });
+    expect(parseProviderJson('')).toEqual({});
+    expect(parseProviderJson('  ')).toEqual({});
+    const html = parseProviderJson('<html><title>Jitsi Meet</title></html>');
+    expect(html.unparsed_body).toContain('Jitsi Meet');
+    expect(typeof html.parse_error).toBe('string');
+    expect(parseProviderJson('[1,2]')).toEqual({ value: [1, 2] });
+  });
+});
 
 describe('viber connector', () => {
   it('names missing activation fields and builds the Bot API body', () => {

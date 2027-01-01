@@ -23,7 +23,7 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import {
-  buildJitsiMeeting, createWebexMeeting, jitsiDomain, jitsiMissing, probeViber, probeWebex,
+  buildJitsiMeeting, createWebexMeeting, jitsiDomain, jitsiMissing, parseProviderJson, probeViber, probeWebex,
   ProviderCallError, sendViberMessage, verifyViberSignature, viberMissing, webexMissing,
   type ProviderTransport,
 } from '../viber-webex-jitsi';
@@ -886,9 +886,7 @@ export class IntegrationFrameworkService extends TickingJobService {
         method: init.method, headers: init.headers, body: init.body,
         timeoutMs: 15_000, maxResponseBytes: 1024 * 1024,
       });
-      let json: Json = {};
-      try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { json = {}; }
-      return { status: res.status, json };
+      return { status: res.status, json: parseProviderJson(res.body) };
     };
   }
 

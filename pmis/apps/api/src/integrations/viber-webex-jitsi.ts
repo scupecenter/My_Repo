@@ -30,6 +30,26 @@ export class ProviderCallError extends Error {
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
+/**
+ * Parse a provider response body. An empty body is an empty object; a
+ * non-JSON body (e.g. the Jitsi domain HTML page, or a proxy error page in
+ * front of Viber/Webex) is surfaced verbatim under unparsed_body instead of
+ * being silently dropped, so callers fail with the provider's own words.
+ */
+export function parseProviderJson(body: Buffer | string): Json {
+  const text = (typeof body === 'string' ? body : body.toString('utf8')).trim();
+  if (!text) return {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Json
+      : { value: parsed };
+  } catch (e) {
+    return { unparsed_body: text.slice(0, 500),
+      parse_error: e instanceof Error ? e.message.slice(0, 200) : 'invalid JSON' };
+  }
+}
+
 // --------------------------------------------------------------------- Viber
 export const VIBER_API = 'https://chatapi.viber.com/pa';
 
@@ -75,7 +95,7 @@ export async function sendViberMessage(
   });
   if (res.status < 200 || res.status >= 300 || res.json.status !== 0) {
     throw new ProviderCallError(
-      `Viber send_message: ${str(res.json.status_message) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
+      `Viber send_message: ${str(res.json.status_message) || str(res.json.unparsed_body) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
   }
   return { message_token: String(res.json.message_token ?? '') };
 }
@@ -89,7 +109,7 @@ export async function probeViber(transport: ProviderTransport, authToken: string
   });
   if (res.status < 200 || res.status >= 300 || res.json.status !== 0) {
     throw new ProviderCallError(
-      `Viber get_account_info: ${str(res.json.status_message) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
+      `Viber get_account_info: ${str(res.json.status_message) || str(res.json.unparsed_body) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
   }
   return { name: str(res.json.name) };
 }
@@ -149,7 +169,7 @@ export async function createWebexMeeting(
   const made = res.status >= 200 && res.status < 300 ? parseWebexMeeting(res.json) : null;
   if (!made) {
     throw new ProviderCallError(
-      `Webex meetings: ${str(res.json.message) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
+      `Webex meetings: ${str(res.json.message) || str(res.json.unparsed_body) || `HTTP ${res.status}`}`.slice(0, 200), res.status);
   }
   return made;
 }
