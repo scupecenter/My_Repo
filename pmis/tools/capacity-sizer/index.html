@@ -408,7 +408,7 @@ function writeHash(){
  if(lang==='en')p.set('lang','en');
  if(theme)p.set('theme',theme);
  var s=p.toString();
- try{history.replaceState(null,'',location.pathname+location.search+(s?'#'+s:''));}catch(e){}
+ try{history.replaceState(null,'',location.pathname+location.search+(s?'#'+s:''));}catch(e){console.warn('[p1] history replaceState failed:',e&&e.name||'unknown')}
 }
 function applyTheme(){if(theme)document.documentElement.setAttribute('data-theme',theme);else document.documentElement.removeAttribute('data-theme');}
 
@@ -461,8 +461,8 @@ function buildHdr(){
   return k==='notes'?'<div class="wide"><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><textarea id="h-'+esc(k)+'" data-h="'+esc(k)+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
    '<div><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><input id="h-'+esc(k)+'" data-h="'+esc(k)+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
 }
-function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem(OLD_SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
-function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));localStorage.removeItem(OLD_SKEY);}catch(e){}}
+function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem(OLD_SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){console.warn('[p1] loadScen failed:',e&&e.name||'unknown')}}
+function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));localStorage.removeItem(OLD_SKEY);}catch(e){console.warn('[p1] saveScen failed:',e&&e.name||'unknown');setMsg('save failed: '+(e&&e.name||'unknown'),false)}}
 function setMsg(t,ok){var m=$('msg');m.textContent=t||'';m.className=t?(ok?'okm':'err'):'';}
 function cmpHtml(){
  var cols=[{name:tx('cur'),r:R}].concat(scen.map(function(x){return {name:x.name,r:computeSizing(Object.assign({},DEFAULTS,x.inputs))};}));
@@ -564,7 +564,7 @@ function csvText(){
 function copyText(s){
  var done=function(){$('copied').textContent=tx('copied');setTimeout(function(){$('copied').textContent='';},1800);};
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(done,fallback);}else fallback();
- function fallback(){var t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){}t.remove();}
+ function fallback(){var t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){console.warn('[p1] copy fallback failed:',e&&e.name||'unknown')}t.remove();}
 }
 
 document.addEventListener('input',function(e){

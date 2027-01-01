@@ -530,6 +530,7 @@ async function prStateLive(n) {
     try {
       res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY || "scupecenter/My_Repo"}/pulls/${prNumber}`, {
         headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        signal: AbortSignal.timeout(30_000),
       });
     } catch (error) {
       lastError = error;

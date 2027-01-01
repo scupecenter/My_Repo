@@ -121,6 +121,7 @@ async function gh(method, path, body) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
+    signal: AbortSignal.timeout(30_000),
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 403 || res.status === 429) {

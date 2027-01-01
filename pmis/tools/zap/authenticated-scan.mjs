@@ -39,7 +39,8 @@ const ENDPOINTS = ['/me/notification-prefs', '/auth/session', '/dashboard', '/no
 
 async function zap(group, type, name, params = {}) {
   const q = new URLSearchParams({ ...params, apikey: KEY });
-  const r = await fetch(`${ZAP}/JSON/${group}/${type}/${name}/?${q}`);
+  const r = await fetch(`${ZAP}/JSON/${group}/${type}/${name}/?${q}`, { signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`ZAP ${group}/${name}: HTTP ${r.status}`);
   const j = await r.json();
   if (j.code || j.message) throw new Error(`ZAP ${group}/${name}: ${j.code} ${j.message}`);
   return j;
@@ -72,7 +73,7 @@ async function main() {
   const loginData = JSON.stringify({ identifier: '{%username%}', password: '{%password%}' });
   const cfg = `loginUrl=${API_BASE}/api/v1/auth/local/login&loginRequestData=${encodeURIComponent(loginData)}`;
 
-  await zap('context', 'action', 'removeContext', { contextName: CONTEXT }).catch(() => {});
+  await zap('context', 'action', 'removeContext', { contextName: CONTEXT }).catch((e) => console.warn(`[p1] removeContext (pre-clean) failed: ${e?.name ?? 'unknown'}`));
   const { contextId } = await zap('context', 'action', 'newContext', { contextName: CONTEXT });
   // The daemon stores escaped dots doubled through its form decoder; unescaped dots match fine.
   await zap('context', 'action', 'includeInContext', { contextName: CONTEXT, regex: `${API_BASE}/api/v1.*` });

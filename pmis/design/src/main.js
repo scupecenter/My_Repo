@@ -154,7 +154,7 @@ const CH={
 document.addEventListener('click',e=>{
  if(!e.target.closest('#umenu,[data-act=umenu]')){const m=$('#umenu');m&&(m.innerHTML='')}if(!e.target.closest('#bellm,[data-act=bell]')){const m=$('#bellm');m&&(m.innerHTML='')}
  const el=e.target.closest('[data-act]');if(!el)return;const f=ACT[el.dataset.act];if(f){if(el.tagName==='A'&&el.getAttribute('href')==='#')e.preventDefault();f(el,e)}});
-document.addEventListener('input',e=>{const el=e.target;const n=el.dataset&&el.dataset.in;if(!n||!INP[n])return;INP[n](el.value);const pos=el.selectionStart;render();const ne=$('[data-in="'+n+'"]');if(ne){ne.focus();try{ne.setSelectionRange(pos,pos)}catch(x){}}});
+document.addEventListener('input',e=>{const el=e.target;const n=el.dataset&&el.dataset.in;if(!n||!INP[n])return;INP[n](el.value);const pos=el.selectionStart;render();const ne=$('[data-in="'+n+'"]');if(ne){ne.focus();try{ne.setSelectionRange(pos,pos)}catch(x){console.warn('[p1] setSelectionRange failed:',x&&x.name||'unknown')}}});
 document.addEventListener('change',async e=>{const el=e.target;
  if(el.dataset.slotinput){const[sid,i,docId]=el.dataset.slotinput.split(':');handleSlotFiles(sid+':'+i,docId,el.files);el.value='';return}
  if(el.dataset.multiinput){multiDrop(el.dataset.multiinput,el.files);el.value='';return}
