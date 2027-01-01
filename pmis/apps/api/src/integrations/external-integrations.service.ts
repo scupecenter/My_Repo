@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
@@ -200,6 +200,44 @@ export class ExternalIntegrationsService {
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  private readonly log = new Logger('external-integrations');
+
+  /**
+   * One outbound provider call through the proven egress door: resolve once, validate every
+   * address, connect only to the pinned addresses, never follow redirects, cap the reply.
+   * No bare fetch: a configured URL can never steer the socket to a private address through a
+   * second DNS answer. A reply that is not a JSON object (when JSON is expected) is logged
+   * structured and reported as parseError so callers fail closed instead of reading it as {}.
+   */
+  private async providerRequest(
+    url: string,
+    init: { method?: string; headers: Record<string, string>; body?: string; timeoutMs: number; expectJson?: boolean },
+  ): Promise<{ status: number; ok: boolean; data: Json; parseError: boolean }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const reply = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers, body: init.body,
+      timeoutMs: init.timeoutMs, maxResponseBytes: 8 * 1024 * 1024,
+    });
+    let data: Json = {};
+    let parseError = false;
+    if (init.expectJson) {
+      const text = reply.body.toString('utf8').trim();
+      try {
+        const parsed: unknown = text ? JSON.parse(text) : null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('reply is not a JSON object');
+        data = parsed as Json;
+      } catch (e) {
+        parseError = true;
+        this.log.warn(JSON.stringify({
+          event: 'provider_invalid_json', host: resolved.target.host, status: reply.status,
+          error: e instanceof Error ? e.message : 'invalid JSON',
+        }));
+      }
+    }
+    return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, data, parseError };
+  }
 
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
@@ -440,17 +478,16 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(url, {
+        const res = await this.providerRequest(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
           }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000, expectJson: true,
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
+        const body = res.data;
         if (!res.ok) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
@@ -501,7 +538,7 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.providerRequest(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -509,8 +546,7 @@ export class ExternalIntegrationsService {
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000,
           });
           if (!res.ok) error = `provider answered ${res.status}`;
         } catch {
@@ -601,12 +637,11 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(webhookUrl, {
+        const res = await this.providerRequest(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.teamsCard(s.config, b)),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000,
         });
         if (!res.ok) error = `provider answered ${res.status}`;
       } catch {
@@ -697,14 +732,13 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.providerRequest(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
             body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000, expectJson: true,
           });
-          const data = (await res.json().catch(() => ({}))) as Json;
+          const data = res.data;
           if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
           else externalId = typeof data.ts === 'string' ? data.ts : null;
         } catch {
@@ -716,12 +750,11 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(webhookUrl, {
+          const res = await this.providerRequest(webhookUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(this.slackBlocks(s.config, b)),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000,
           });
           if (!res.ok) error = `provider answered ${res.status}`;
         } catch {
@@ -805,12 +838,12 @@ export class ExternalIntegrationsService {
           })).toString('base64url');
           const unsigned = `${header}.${claims}`;
           const sig = createSign('RSA-SHA256').update(unsigned).sign(key.private_key as string, 'base64url');
-          const res = await fetch('https://oauth2.googleapis.com/token', {
+          const res = await this.providerRequest('https://oauth2.googleapis.com/token', {
             method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
-            signal: AbortSignal.timeout(10_000), redirect: 'error',
+            timeoutMs: 10_000, expectJson: true,
           });
-          const data = (await res.json().catch(() => ({}))) as Json;
+          const data = res.data;
           if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
           token = data.access_token; exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
         }
@@ -822,12 +855,12 @@ export class ExternalIntegrationsService {
       const tenant = config.tenant_id as string | undefined;
       if (clientId && tenant) {
         try {
-          const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+          const res = await this.providerRequest(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
             method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: `client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(secret)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
-            signal: AbortSignal.timeout(10_000), redirect: 'error',
+            timeoutMs: 10_000, expectJson: true,
           });
-          const data = (await res.json().catch(() => ({}))) as Json;
+          const data = res.data;
           if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
           token = data.access_token; exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
         } catch {
@@ -894,12 +927,12 @@ export class ExternalIntegrationsService {
       ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`
       : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`;
     try {
-      const res = await fetch(url, {
+      const res = await this.providerRequest(url, {
         method: externalId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
+        body: JSON.stringify(body), timeoutMs: 10_000, expectJson: true,
       });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      const data = res.data;
       if (!res.ok) error = `provider answered ${res.status}`;
       else externalId = typeof data.id === 'string' ? data.id : externalId;
       if (!error && !externalId) error = 'provider returned no event id';
@@ -921,12 +954,12 @@ export class ExternalIntegrationsService {
     let items: Json[];
     if (provider === 'google') {
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
-      const res = await fetch(url, {
+      const res = await this.providerRequest(url, {
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000), redirect: 'error',
+        timeoutMs: 15_000, expectJson: true,
       });
-      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = res.data;
       items = ((data.items as Json[]) ?? []).map((e) => {
         const priv = (((e.extendedProperties as Json) ?? {}).private as Json) ?? {};
         const start = (e.start as Json) ?? {};
@@ -945,12 +978,12 @@ export class ExternalIntegrationsService {
       });
     } else {
       const url = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`;
-      const res = await fetch(url, {
+      const res = await this.providerRequest(url, {
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000), redirect: 'error',
+        timeoutMs: 15_000, expectJson: true,
       });
-      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = res.data;
       items = ((data.value as Json[]) ?? []).map((e) => {
         const start = (e.start as Json) ?? {};
         const end = (e.end as Json) ?? {};
@@ -984,19 +1017,19 @@ export class ExternalIntegrationsService {
     const min = timeMin ?? new Date().toISOString();
     const max = timeMax ?? new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
     if (provider === 'google') {
-      const res = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
+      const res = await this.providerRequest('https://www.googleapis.com/calendar/v3/freeBusy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ timeMin: min, timeMax: max, items: [{ id: calendarId }] }),
-        signal: AbortSignal.timeout(10_000), redirect: 'error',
+        timeoutMs: 10_000, expectJson: true,
       });
-      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = res.data;
       const cals = (data.calendars as Json) ?? {};
       const cal = (cals[calendarId] as Json) ?? {};
       return { provider, calendar_id: calendarId, busy: (cal.busy as unknown[]) ?? [] };
     }
-    const res = await fetch('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', {
+    const res = await this.providerRequest('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
@@ -1004,10 +1037,10 @@ export class ExternalIntegrationsService {
         startTime: { dateTime: min, timeZone: 'UTC' }, endTime: { dateTime: max, timeZone: 'UTC' },
         availabilityViewInterval: 60,
       }),
-      signal: AbortSignal.timeout(10_000), redirect: 'error',
+      timeoutMs: 10_000, expectJson: true,
     });
-    if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-    const data = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || res.parseError) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+    const data = res.data;
     const first = ((data.value as Json[]) ?? [])[0] ?? {};
     return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
   }
@@ -1130,12 +1163,11 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(url, {
+        const res = await this.providerRequest(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
           body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(30_000),
-          redirect: 'error',
+          timeoutMs: 30_000,
         });
         if (!res.ok) error = `provider answered ${res.status}`;
       } catch {
