@@ -4044,6 +4044,26 @@
     "m_avg_days_access_to_start": "Days from access to first work start",
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
+  "con10": {
+    "ack": "Dismiss",
+    "alert_connected": "Mailbox connected.",
+    "alert_revoked": "Mailbox consent was revoked. Reconnect your mailbox to resume sync.",
+    "alert_sync_failed": "Mailbox sync failed.",
+    "app_note": "Save one mail app here; each user then connects their own mailbox with the Connect button. No refresh token is ever typed by hand.",
+    "app_title": "Mailbox connect app",
+    "client_id": "Client ID",
+    "client_secret": "Client secret (write-only)",
+    "connect_google": "Connect Google mailbox",
+    "connect_microsoft": "Connect Microsoft mailbox",
+    "connect_note": "Two clicks: Connect, then approve at the provider. New mail then arrives automatically at the sync interval.",
+    "enabled": "Connect enabled",
+    "provider_google": "Google",
+    "provider_microsoft": "Microsoft 365",
+    "reason": "Reason",
+    "save_app": "Save mail app",
+    "sync_interval": "Sync interval (minutes)",
+    "tenant_id": "Tenant ID (Microsoft)"
+  },
   "configChanges": {
     "title": "Configuration changes",
     "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
@@ -18625,6 +18645,13 @@
     "bad_net": "Not a network in CIDR form:",
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
   },
+  "run02": {
+    "title": "CI gates",
+    "note": "The required set is the owner eight contexts. Docker compose and migrate-both-ways report on pull requests that can break a first install; a red gate is a repair item exactly like a red required check.",
+    "state": "Required set {{ok}} · first-install gates {{gates}}",
+    "ok": "complete",
+    "bad": "incomplete"
+  },
   "salesReadiness": {
     "title": "Sales readiness",
     "note": "One on-prem installation: the installed version and the upgrade journal, the license key, the setup wizard, the backup and restore journal, the sealed audit exports, and the support SLA. Writes need a reason and are audited.",
@@ -24275,6 +24302,5 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  },
-  "con10": {"ack": "Dismiss", "alert_connected": "Mailbox connected.", "alert_revoked": "Mailbox consent was revoked. Reconnect your mailbox to resume sync.", "alert_sync_failed": "Mailbox sync failed.", "app_note": "Save one mail app here; each user then connects their own mailbox with the Connect button. No refresh token is ever typed by hand.", "app_title": "Mailbox connect app", "client_id": "Client ID", "client_secret": "Client secret (write-only)", "connect_google": "Connect Google mailbox", "connect_microsoft": "Connect Microsoft mailbox", "connect_note": "Two clicks: Connect, then approve at the provider. New mail then arrives automatically at the sync interval.", "enabled": "Connect enabled", "provider_google": "Google", "provider_microsoft": "Microsoft 365", "reason": "Reason", "save_app": "Save mail app", "sync_interval": "Sync interval (minutes)", "tenant_id": "Tenant ID (Microsoft)"}
+  }
 }

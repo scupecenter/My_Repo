@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TickingJobService } from '../../platform/ticking-job.service';
-import { DbService } from '../../db/db.service';
 import { gated } from '../../jobs/job-gate';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
@@ -251,12 +250,11 @@ export class IntegrationFrameworkService extends TickingJobService {
     private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
-    db: DbService,
-  ) { super(db, doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
+  ) { super(doorSvc.underlyingDb(), doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
 
   /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
   protected tick(): void {
-    void gated(this.db, 'itsm_sync', () => this.itsmSyncTick())
+    void gated(this.doorSvc, 'itsm_sync', () => this.itsmSyncTick())
       .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
   }
 
@@ -438,7 +436,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (b.enabled && (config as Json).smoke_gate === 'enforce') {
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
-        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
+        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch((e: unknown) => { this.log.error(`intfw smoke-gate connection list failed for ${b.key}: ${e instanceof Error ? e.message : 'error'}`); return undefined; }))
         : undefined;
       const canonical = (v: unknown): string => (Array.isArray(v)
         ? `[${v.map(canonical).join(',')}]`
@@ -611,7 +609,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const out = await this.stopOrClear(key, b.reason, false);
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop deactivate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { ...out, loop };
   }
 
@@ -988,7 +986,7 @@ export class IntegrationFrameworkService extends TickingJobService {
   }
   async setPublicUrl(raw: unknown): Promise<Json> {
     const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
-    const origin = b.url.replace(/\/+$/, '');
+    let origin = b.url; while (origin.endsWith('/')) origin = origin.slice(0, -1);
     if (!/^https:\/\/[^/\s]+$/.test(origin)) {
       throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
     }
@@ -1044,7 +1042,7 @@ export class IntegrationFrameworkService extends TickingJobService {
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
     // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop activate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 
@@ -1180,9 +1178,10 @@ export class IntegrationFrameworkService extends TickingJobService {
   async probeOpenCircuits(limit: number): Promise<number> {
     let probed = 0;
     const keys = await this.doorJob(Prisma.sql`
-      SELECT jsonb_build_object('items', coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb)) AS j
-        FROM (SELECT key FROM intfw_connections WHERE enabled ORDER BY key
-               LIMIT ${Math.min(Math.max(limit, 1), 100)}::int) s`).catch(() => ({ items: [] }) as Json);
+      SELECT jsonb_build_object('items', coalesce(
+        (SELECT jsonb_agg(e ->> 'key') FROM jsonb_array_elements(
+           intfw_connections_job_json(true, ${Math.min(Math.max(limit, 1), 100)}::int) -> 'items') e),
+        '[]'::jsonb)) AS j`);
     const items = Array.isArray(keys.items) ? (keys.items as unknown[]) : [];
     for (const rawKey of items) {
       const key = String(rawKey);

@@ -68,7 +68,7 @@ export class MailboxService extends TickingJobService {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mailbox_sync'));
           await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${String((row.account as Record<string, unknown>).id)}::uuid, ${'error'}::text, ${detail}::text, ${null}::jsonb, ${null}::text, ${detail}::text) AS j`);
-        }).catch((recErr: unknown) => this.log.error(`mailbox_sync record failed: ${recErr instanceof Error ? recErr.message : 'error'}`));
+        }).catch((e: unknown) => { this.log.error(`mailbox_sync error record write failed: ${e instanceof Error ? e.message : 'error'}`); });
         if (isRevokedConsentError(detail)) {
           const accRow = row.account as Record<string, unknown>;
           const owner = typeof accRow.user_id === 'string' ? accRow.user_id
@@ -103,12 +103,19 @@ export class MailboxService extends TickingJobService {
     return k;
   }
 
-  module() {
-    return this.call<J>(Prisma.sql`SELECT public.mail_module_json() AS j`);
+  /** Module state + masked CON-10 mail apps (additive oauth_apps field).
+   *  mail_oauth_app_json grant-gate: any signed-in user reads the masked
+   *  app state (no secret), so the field is unconditional here. */
+  async module() {
+    const base = await this.call<J>(Prisma.sql`SELECT public.mail_module_json() AS j`);
+    const apps = await this.oauthApps();
+    return { ...base, oauth_apps: (apps as J).apps ?? apps };
   }
 
   setModule(ifMatch: string | undefined, raw: unknown) {
     const b = body(raw);
+    // CON-10 app save rides this admin door: {oauth_app: {...saveOauthApp body}}
+    if (b.oauth_app !== undefined) return this.saveOauthApp(b.oauth_app);
     if (typeof b.enabled !== 'boolean') throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'true or false.' }]);
     const reason = str(b.reason, '/reason', true);
     return this.call<J>(
@@ -116,13 +123,23 @@ export class MailboxService extends TickingJobService {
     );
   }
 
-  myAccount() {
-    return this.call<J | null>(Prisma.sql`SELECT public.mail_my_account() AS j`);
+  /** Own account + own unacknowledged CON-10 alerts (additive field;
+   *  mail_oauth_alerts_json grant-gate is the owner alone). */
+  async myAccount() {
+    const acc = await this.call<J | null>(Prisma.sql`SELECT public.mail_my_account() AS j`);
+    if (!acc) return acc;
+    const alerts = await this.oauthAlerts();
+    return { ...acc, oauth_alerts: (alerts as J).items ?? alerts };
   }
 
   /** Connect or reconnect the caller's mailbox. `secret` (token or password) is encrypted here and lands in the definer-only store. */
   async connect(raw: unknown) {
     const b = body(raw);
+    // CON-10 two-click connect rides the connect door:
+    // {connect_via: 'oauth', provider: 'microsoft'|'google', redirect_uri}
+    if (b.connect_via === 'oauth') return this.oauthStart(b);
+    // CON-10 alert acknowledgement: {ack_alert_id: number}
+    if (b.ack_alert_id !== undefined) return this.oauthAlertAck(String(b.ack_alert_id));
     const provider = oneOf(b.provider, ['graph', 'ews', 'imap', 'gmail'], '/provider');
     const address = str(b.email_address, '/email_address', true);
     const display = str(b.display_name, '/display_name', false) ?? '';
@@ -378,6 +395,15 @@ export class MailboxService extends TickingJobService {
     const from = str(b.from, '/from', false) ?? '';
     const text = str(b.body_text, '/body_text', false) ?? '';
     return this.call<string>(Prisma.sql`SELECT public.mail_shared_post(${id}::uuid, ${subject}::text, ${from}::text, ${text}::text) AS j`);
+  }
+
+  /** Shared-inbox transition door: {action: 'claim'|'done', ...done body}. */
+  sharedTransition(id: string, raw: unknown) {
+    const b = body(raw);
+    if (b.action === 'claim') return this.sharedClaim(id);
+    if (b.action === 'done') return this.sharedDone(id, b);
+    throw problems.validation([{ path: '/action', code: 'invalid',
+      message: 'action is claim or done.' }]);
   }
 
   sharedClaim(id: string) {

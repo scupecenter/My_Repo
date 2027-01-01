@@ -998,7 +998,7 @@ describe('hybrid mode list', () => {
       'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read',
       'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared',
       'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items',
-      'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done', 'GET /settings/idle-task-alert',
+      'POST /mailbox/shared/items/:id/transition', 'GET /settings/idle-task-alert',
       'PUT /settings/idle-task-alert', 'GET /settings/expiry-radar', 'PUT /settings/expiry-radar',
       'GET /settings/notification-policy/catalogue', 'GET /settings/notification-policy', 'PUT /settings/notification-policy',
       'GET /settings/notification-intelligence', 'PUT /settings/notification-intelligence', 'GET /settings/pmi-communications',
