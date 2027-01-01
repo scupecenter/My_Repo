@@ -14142,7 +14142,20 @@
     "status_pending": "Pending",
     "status_approved": "Approved",
     "status_used": "Used",
-    "status_expired": "Expired"
+    "status_expired": "Expired",
+    "deduct_advance": "Deduct contract advance",
+    "deduct_advance_hint": "On by default: the contract advance amount is deducted from the contract ceiling.",
+    "retention_pct": "Retention (%)",
+    "retention_pct_hint": "Percent deducted from the contract ceiling before payment.",
+    "restore_diff_note": "These settings return to the secure defaults:",
+    "restore_no_diff": "Already at the secure defaults.",
+    "request_exception": "Request exception",
+    "invoice_entity_id": "Invoice id",
+    "exception_amount": "Exception amount",
+    "exception_currency": "Exception currency",
+    "request_invalid": "Enter the invoice id, a positive amount and a three-letter currency.",
+    "revoke": "Revoke",
+    "status_revoked": "Revoked"
   },
   "phoneChange": {
     "tab": "Phone changes",

@@ -230,11 +230,7 @@ export class FinanceControlsService {
          AND r.data ->> 'invoice_state' = 'Paid'
          AND ((${orderId}::text IS NOT NULL AND r.data ->> 'procurement_record_id' = ${orderId})
            OR (${contractId}::text IS NOT NULL AND r.data ->> 'contract_id' = ${contractId}))), 0)
-      + coalesce((SELECT sum(n.payment_amount) FROM public.pmo_wbs_nodes n
-       WHERE n.payment_milestone AND n.payment_status IN ('paid', 'closed')
-         AND n.removed_at IS NULL AND ${orderId}::text IS NOT NULL
-         AND n.po_record_id::text = ${orderId}
-         AND coalesce(n.ipc_record_id::text, '') <> ${String(rec.entity_id ?? '')}), 0))::text AS total`))[0];
+      + public.payment_guard_paid_milestones(${orderId}::text, ${String(rec.entity_id ?? '')}))::text AS total`))[0];
     const caps = [contractCap, boqValue].filter((v): v is number => v !== null);
     return {
       ordered_value: invalid || caps.length === 0 ? null : Math.min(...caps),
