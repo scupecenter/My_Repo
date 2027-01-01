@@ -21,7 +21,7 @@ export function SiteLeasesPanel() {
     queryFn: () => api.get<LeasesJson>('/finance-hub/leases') });
   const act = useMutation({
     mutationFn: (v: { id: string; action: string }) =>
-      api.post(`/finance-hub/leases/${v.id}/${v.action}`, { reason: reason || 'Lease action' }),
+      api.post(`/finance-hub/leases/${v.id}/${v.action}`, { body: { reason: reason || 'Lease action' } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat10Leases'] }),
   });
   const d = data.data;
