@@ -311,7 +311,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       setPickFilled((p) => new Set([...p, ...codes]));
       setServer((sv) => { const n = { ...sv }; for (const c of codes) delete n[c]; return n; });
       setDirty(true);
-    }).catch(() => undefined);
+    }).catch((err: unknown) => { console.warn('[p1] RegisterDrawer.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   };
   const set = (code: string, v: unknown) => { setPickFilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
