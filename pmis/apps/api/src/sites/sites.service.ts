@@ -1,4 +1,5 @@
 import { offsetPage } from './list-page';
+import { forecastPct, gapPct, isEstimate, populationCoveredPct } from '../dashboard/coverage-obligations';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -987,7 +988,24 @@ export class SitesService {
   async coverageProgress() {
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.coverage_progress_json() AS j`);
-    return r[0]!.j;
+    const j = r[0]!.j as { enabled: boolean; method?: string;
+      settings?: { forecast_horizon_months?: number };
+      items?: { population: number; target_pct: number; reached_pct: number | null;
+        reached_population_pct: number | null; due_date: string }[];
+      kpi?: Record<string, unknown> };
+    if (!j.enabled || !j.items) return j;
+    const horizon = j.settings?.forecast_horizon_months ?? 12;
+    const items = j.items.map((o) => {
+      const reached = Number(o.reached_pct ?? 0);
+      const daysToDue = Math.round((Date.parse(o.due_date) - Date.now()) / 86400000);
+      return { ...o, gap_pct: gapPct(Number(o.target_pct), reached),
+        forecast_pct: forecastPct(reached, Number(o.target_pct), daysToDue, horizon) };
+    });
+    const coveredCheck = populationCoveredPct(items.map((o) => ({
+      population: Number(o.population),
+      covered_population: Number(o.population) * Number(o.reached_population_pct ?? 0) / 100 })));
+    return { ...j, items, is_estimate: isEstimate(j.method ?? 'radius'),
+      kpi: { ...j.kpi, population_covered_pct_check: coveredCheck } };
   }
   async coverageAreaSave(raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),

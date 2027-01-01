@@ -7940,7 +7940,23 @@
     "on_track": "On track",
     "period": "Period (e.g. 2027-Q1)",
     "reason": "Reason",
-    "generate": "Generate return"
+    "generate": "Generate return",
+    "settings_title": "Coverage obligation settings",
+    "settings_help": "Stored in settings_registry (regulatory.coverage). Optional module, off by default; radius results are estimates and stay labelled, never confirmed measurements.",
+    "settings_enabled": "Coverage obligations enabled",
+    "settings_method": "Measurement method",
+    "method_radius": "Radius estimate",
+    "method_polygons": "Imported prediction polygons",
+    "settings_radius": "Default radius (km)",
+    "settings_horizon": "Forecast horizon (months)",
+    "settings_risk_lead": "Risk lead days",
+    "settings_estimate_label": "Estimate label required",
+    "settings_return_approval": "Regulator return needs second-person approval",
+    "settings_auto_returns": "Auto-create regulator returns",
+    "settings_auto_risk": "Auto-open risk on at-risk obligations",
+    "settings_numbers_invalid": "Radius 0-200 km, horizon 1-60 months, risk lead 0-730 days.",
+    "settings_save": "Save settings",
+    "settings_saved": "Settings saved."
   },
   "ffset": {
     "type_check": "Checklist item",
@@ -18645,6 +18661,13 @@
     "networks_hint": "A sign-in from a new address inside them is still recorded and raised, one level lower. The other rules are not changed.",
     "bad_net": "Not a network in CIDR form:",
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
+  },
+  "run02": {
+    "title": "CI gates",
+    "note": "The required set is the owner eight contexts. Docker compose and migrate-both-ways report on pull requests that can break a first install; a red gate is a repair item exactly like a red required check.",
+    "state": "Required set {{ok}} · first-install gates {{gates}}",
+    "ok": "complete",
+    "bad": "incomplete"
   },
   "salesReadiness": {
     "title": "Sales readiness",

@@ -50,9 +50,11 @@ describe('FEAT-09 under sham_app', () => {
       await db.query('SET LOCAL ROLE sham_app');
       const off = (await db.query('SELECT public.coverage_progress_json() AS j')).rows[0].j;
       expect(off.enabled).toBe(false);
+      await db.query('SAVEPOINT feat09_refused');
       await expect(db.query(`SELECT public.coverage_area_save($1::jsonb, $2) AS j`,
         [JSON.stringify({ code: 'FEAT09-X', name_en: 'X', population: 1 }), 'FEAT-09 disabled test']))
         .rejects.toThrow(/disabled in Settings/);
+      await db.query('ROLLBACK TO SAVEPOINT feat09_refused');
       await db.query('RESET ROLE');
       await db.query(`UPDATE settings SET value = value || '{"enabled": true}'::jsonb
         WHERE key = 'regulatory.coverage'`);
@@ -81,9 +83,17 @@ describe('FEAT-09 under sham_app', () => {
       const ret = (await db.query(`SELECT public.regulator_return_generate($1, $2) AS j`,
         ['2027-Q1', 'FEAT-09 quarterly return'])).rows[0].j;
       expect(ret.status).toBe('generated');
+      await db.query('SAVEPOINT feat09_self');
       await expect(db.query(
         `SELECT public.regulator_return_transition($1, 'approve', $2) AS j`,
         [ret.id, 'FEAT-09 self approve'])).rejects.toThrow(/second person/);
+      await db.query('ROLLBACK TO SAVEPOINT feat09_self');
+      const row = (await db.query(
+        `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'regulatory.coverage'`)).rows[0];
+      expect(row.default_value.enabled).toBe(false);
+      expect(row.default_value.estimate_label_required).toBe(true);
+      expect(row.screen).toBe('/settings/regulatory/coverage');
+      expect(row.owner_door).toBe('admin_save_setting');
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });

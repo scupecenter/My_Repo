@@ -21,7 +21,7 @@ const canonical = (v: unknown): string => {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
   const o = v as Record<string, unknown>;
-  return `{${Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
+  return `{${Object.keys(o).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
 };
 export interface Credential { v: 1; issuer: string; subject: { family: string; ref: string; code: string }; jti: string; iat: number; status_path: string; signature: string;
   /** Set only when an imposed HSM/KMS/PKCS#11 provider signed (purpose qr_label): the key version
