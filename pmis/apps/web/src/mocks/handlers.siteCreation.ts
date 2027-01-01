@@ -125,7 +125,7 @@ export const siteCreationHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== tplCfg().version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; templates?: TplRow[] };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.siteCreation.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; templates?: TplRow[] };
     const errs: { path: string; code: string; message: string }[] = [];
     const bad = (path: string, code: string) => errs.push({ path, code, message: code });
     if ((b.reason ?? '').trim().length < 3) bad('/reason', 'required');
