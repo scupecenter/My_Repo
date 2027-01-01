@@ -358,25 +358,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON pmo_demand_projects, pmo_demand_proje
 REVOKE ALL ON pmo_contracts, pmo_contract_amendments, pmo_contract_events FROM sham_app, pmis_app;  -- 9636: reset the blanket grant; the contract service then gets back exactly its direct access under RLS
 GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments TO sham_app;  -- 9636: contract service direct access (RLS policies pmo_contracts_app / pmo_contract_amendments_app)
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
--- 202701011500 (P0 batch 1): the two audit-proven PUBLIC EXECUTE grants stay narrowed on every deployment.
-DO $$ DECLARE r text; BEGIN
-  IF to_regprocedure('public.data_reset_deleting()') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION public.data_reset_deleting() FROM PUBLIC;
-    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer','pmis_definer','sham_reset_owner','pmis_reset_owner','sham_identity_owner','pmis_identity_owner','sham_migrator','pmis_migrator'] LOOP
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-        EXECUTE format('GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO %I', r);
-      END IF;
-    END LOOP;
-  END IF;
-  IF to_regprocedure('public.system_user_id()') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION public.system_user_id() FROM PUBLIC;
-    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer','pmis_definer'] LOOP
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-        EXECUTE format('GRANT EXECUTE ON FUNCTION public.system_user_id() TO %I', r);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;
 REVOKE ALL ON asset_events, om_pm_plans, asset_meter_readings, asset_disposal_requests FROM sham_app, pmis_app;  -- 999611: asset register history, PM plans, meter readings and disposal only through the assets definer doors (owner sham_definer)  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)

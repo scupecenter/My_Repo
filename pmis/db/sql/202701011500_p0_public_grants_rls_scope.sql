@@ -1,23 +1,18 @@
--- 202701011500_p0_public_grants_rls_scope (P0 batch 1, items 1+2 of the
--- full-incomplete-code audit, main 55ec76593644): close the two PUBLIC
--- EXECUTE grants and the permissive sham_app RLS policies the audit proved.
--- Mirror: db/sql/202701011500_p0_public_grants_rls_scope.sql (byte-identical).
+-- 202701011500_p0_public_grants_rls_scope (P0 batch 1, item 2 of the
+-- full-incomplete-code audit, main 55ec76593644): replace the permissive
+-- sham_app RLS policies the audit proved on the four PMO contract/wiring
+-- tables. Mirror: db/sql/202701011500_p0_public_grants_rls_scope.sql
+-- (byte-identical).
 --
--- Item 1 (broad grants): data_reset_deleting() (0146) and system_user_id()
--- (1368) were GRANT EXECUTE ... TO PUBLIC. Neither reads or writes caller
--- data (one answers "is this transaction inside the running data reset",
--- the other returns the internal System actor id), but PUBLIC means every
--- present and future database role, so both are narrowed to the named
--- roles that actually reach them: the app roles (guard triggers evaluate
--- data_reset_deleting() in the deleting session; invoker doors resolve
--- system_user_id()), the definer owners (SECURITY DEFINER callers run as
--- them), the reset owners (the reset itself), the identity owners
--- (idm_data_reset_identity is SECURITY DEFINER and calls
--- data_reset_deleting() as sham_identity_owner/pmis_identity_owner) and
--- the migrator roles (invoker guards may run as sham_migrator/
--- pmis_migrator during migration). No applied migration is
--- edited; this follow-up migration is the only change, and app_grants.sql
--- re-asserts the same narrowing on every deployment.
+-- Item 1 of the batch (PUBLIC EXECUTE on data_reset_deleting() /
+-- system_user_id() and every SECURITY DEFINER function) is NOT carried
+-- here: #4659 is its sole carrier (migration
+-- 202701011401_p0_public_execute_closure, whose sweep revokes PUBLIC and
+-- grants every named sham_*/pmis_* system role, sham_identity_owner and
+-- sham_migrator included, empties public-execute-allowlist.txt and
+-- re-runs from app_grants.sql). This carrier is item 2 only, so the two
+-- never duplicate a grant change; merge order must land #4659 first or
+-- together, never this carrier alone as the item-1 closure.
 --
 -- Item 2 (permissive RLS): pmo_contracts / pmo_contract_amendments carried
 -- FOR ALL TO sham_app USING (true) WITH CHECK (true), pmo_contract_events
@@ -48,30 +43,6 @@
 -- append-only revokes from 9614/9636 are untouched.
 
 SELECT set_config('app.region_ids', '*', true);
-
--- ---------------------------------------------------------------------------
--- Item 1: PUBLIC EXECUTE -> named roles only.
--- ---------------------------------------------------------------------------
-DO $$
-DECLARE
-  r text;
-BEGIN
-  REVOKE ALL ON FUNCTION public.data_reset_deleting() FROM PUBLIC;
-  REVOKE ALL ON FUNCTION public.system_user_id() FROM PUBLIC;
-  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer',
-                           'sham_reset_owner', 'pmis_reset_owner',
-                           'sham_identity_owner', 'pmis_identity_owner',
-                           'sham_migrator', 'pmis_migrator'] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO %I', r);
-    END IF;
-  END LOOP;
-  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer'] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.system_user_id() TO %I', r);
-    END IF;
-  END LOOP;
-END $$;
 
 -- ---------------------------------------------------------------------------
 -- Item 2 helpers: one scope judge per shape, SECURITY DEFINER so the sites /
@@ -180,7 +151,7 @@ CREATE POLICY pmo_wiring_checks_insert ON public.pmo_wiring_checks FOR INSERT TO
                   AND checked_by = public.app_actor()::text));
 
 -- ---------------------------------------------------------------------------
--- Self-check: fail loudly if any permissive policy or PUBLIC grant survives.
+-- Self-check: fail loudly if any permissive policy survives on the four tables.
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -196,9 +167,5 @@ BEGIN
           OR coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') = 'true');
   IF bad <> 0 THEN
     RAISE EXCEPTION '202701011500: % permissive (true) policy(ies) still on the four P0 tables', bad;
-  END IF;
-  IF has_function_privilege('public', 'public.data_reset_deleting()', 'EXECUTE')
-     OR has_function_privilege('public', 'public.system_user_id()', 'EXECUTE') THEN
-    RAISE EXCEPTION '202701011500: PUBLIC still holds EXECUTE on a P0 function';
   END IF;
 END $$;

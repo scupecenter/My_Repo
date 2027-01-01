@@ -5,13 +5,14 @@ import { beginAs, startApp, superDb } from './helpers';
 import { actor, makeSite } from './wf-helpers';
 
 /**
- * P0 batch 1 (migration 202701011500): PUBLIC EXECUTE is revoked on
- * data_reset_deleting() / system_user_id(), and the permissive sham_app
+ * P0 batch 1 item 2 (migration 202701011500): the permissive sham_app
  * USING (true) policies on pmo_contracts / pmo_contract_amendments /
  * pmo_contract_events / pmo_wiring_checks are replaced by grant+region
- * scope. These are the negative proofs: a plain user, a wrong-region
- * contract holder and a forged journal row are all refused as sham_app,
- * while the in-scope holder still reads and writes.
+ * scope. Item 1 (PUBLIC EXECUTE) is solely #4659 / migration
+ * 202701011401 and is proven there, not duplicated here. These are the
+ * negative proofs: a session with no signed actor, a plain user, a
+ * wrong-region contract holder and a forged journal row are all refused
+ * as sham_app, while the in-scope holder still reads and writes.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -35,8 +36,21 @@ beforeAll(async () => {
     [REF_OUT, siteOut.id],
   );
   contractOutId = b.rows[0].id as string;
+  await db.query(
+    `INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', NULL)`,
+    [contractInId],
+  );
+  await db.query(
+    `INSERT INTO pmo_wiring_checks (kind, item_key, status, checked_by) VALUES ('module', $1, 'verified', 'p0-fixture')`,
+    [REF_IN],
+  );
 });
 afterAll(async () => {
+  await db.query('DELETE FROM pmo_wiring_checks WHERE item_key = $1', [REF_IN]);
+  await db.query(
+    'DELETE FROM pmo_contract_events WHERE contract_id IN (SELECT id FROM pmo_contracts WHERE contract_ref = ANY($1))',
+    [[REF_IN, REF_OUT]],
+  );
   await db.query('DELETE FROM pmo_contracts WHERE contract_ref = ANY($1)', [[REF_IN, REF_OUT]]);
   await db.end();
   await app.close();
@@ -65,15 +79,29 @@ async function expectRefused(fn: () => Promise<unknown>): Promise<void> {
   }
 }
 
-describe('P0 public grants and RLS scope (202701011500)', () => {
-  it('PUBLIC holds no EXECUTE on the two P0 functions, named roles do', async () => {
-    const r = await db.query(
-      `SELECT has_function_privilege('public', 'public.data_reset_deleting()', 'EXECUTE') AS pub_reset,
-              has_function_privilege('public', 'public.system_user_id()', 'EXECUTE') AS pub_system,
-              has_function_privilege('sham_app', 'public.data_reset_deleting()', 'EXECUTE') AS app_reset,
-              has_function_privilege('sham_app', 'public.system_user_id()', 'EXECUTE') AS app_system`,
-    );
-    expect(r.rows[0]).toEqual({ pub_reset: false, pub_system: false, app_reset: true, app_system: true });
+describe('P0 RLS scope, item 2 only (202701011500)', () => {
+  it('a sham_app session with no signed actor reads nothing and forges nothing', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE sham_app');
+      const contracts = await db.query('SELECT count(*)::int AS n FROM pmo_contracts WHERE id = ANY($1)', [
+        [contractInId, contractOutId],
+      ]);
+      expect(contracts.rows[0].n).toBe(0);
+      const events = await db.query('SELECT count(*)::int AS n FROM pmo_contract_events WHERE contract_id = $1', [
+        contractInId,
+      ]);
+      expect(events.rows[0].n).toBe(0);
+      const wiring = await db.query('SELECT count(*)::int AS n FROM pmo_wiring_checks WHERE item_key = $1', [REF_IN]);
+      expect(wiring.rows[0].n).toBe(0);
+      await expectRefused(() =>
+        db.query(`INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', NULL)`, [
+          contractInId,
+        ]),
+      );
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('no permissive (true) policy remains on the four P0 tables', async () => {

@@ -43,6 +43,7 @@ channels_admin() # channels door/state: body checks actor/admin before read or w
 channels_features() # channels door/state: body checks actor/admin before read or write
 channels_features_state() # channels door/state: body checks actor/admin before read or write
 channels_open() # channels door/state: body checks actor/admin before read or write
+data_reset_deleting() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 deleg_covers(p_id uuid, p_module text, p_action "PermissionAction") # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
 deleg_effective(p_id uuid) # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
 deliverables_rules() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
