@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { perfSettings } from '@/lib/perf';
+import { mobileImageLoading, pickMobileImageWidth } from '@/lib/mobilePerf';
 
 /**
  * One image, modern formats first: AVIF, then WebP, then the original as the fallback `<img>`.
@@ -41,7 +42,7 @@ export function ResponsiveImage({
   const settings = perfSettings();
   const [failed, setFailed] = useState(false);
   const shown = failed && fallbackSrc ? fallbackSrc : src;
-  const plain = shown.replaceAll('{format}', 'jpg').replaceAll('{w}', String(width ?? 960));
+  const plain = shown.replaceAll('{format}', 'jpg').replaceAll('{w}', String(pickMobileImageWidth(width ?? 960, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)));
   const avif = avifSrcSet ?? srcSetFor(src, 'avif', widths ?? settings.imageWidths);
   const webp = webpSrcSet ?? srcSetFor(src, 'webp', widths ?? settings.imageWidths);
   // Once the chosen source has failed, drop the <picture> sources: otherwise the browser keeps the
@@ -58,9 +59,9 @@ export function ResponsiveImage({
       width={width}
       height={height}
       sizes={sizes ?? settings.imageSizes}
-      loading={critical || !settings.lazyNonCriticalImages ? 'eager' : 'lazy'}
-      decoding={critical ? 'sync' : 'async'}
-      fetchPriority={critical ? 'high' : 'auto'}
+      loading={critical || !settings.lazyNonCriticalImages ? 'eager' : mobileImageLoading(critical).loading}
+      decoding={mobileImageLoading(critical).decoding}
+      fetchPriority={mobileImageLoading(critical).fetchPriority}
       data-critical={critical ? '1' : '0'}
       data-testid={testid}
       data-active={dataActive}

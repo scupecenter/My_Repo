@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useSiteHealth, useSiteHealthDetail, type SiteHealthBand } from "@/api/siteHealth";
 import { QueryFallback } from "@/components/States";
-import { RAG_TONE } from "@/lib/rag";
+import { RAG_TONE, worstOf, type RagTone } from "@/lib/rag";
 import { Card } from "./dashboardBits";
 
 const BANDS: SiteHealthBand[] = ["red", "amber", "green"];
@@ -43,6 +43,9 @@ export function SiteHealthCard({ regionId = "" }: { regionId?: string }) {
                 <b className="tnum">{list.data.counts[b]}</b>
               </button>
             ))}
+            {(() => { const worst = worstOf(list.data.items.map((r): RagTone => (r.health === "red" || r.health === "amber" || r.health === "green" ? r.health : "none"))); return worst !== "none" ? (
+              <span className={`chip ${RAG_TONE[worst]}`} data-testid="dash-site-health-worst" data-band={worst}>{t(`dash.health.band.${worst}`)}</span>
+            ) : null; })()}
             <span className="text-xs text-mute" title={t("dash.siteHealth.unscored_hint")} data-testid="dash-site-health-unscored">
               {t("dash.siteHealth.unscored", { n: list.data.counts.unscored })}
             </span>

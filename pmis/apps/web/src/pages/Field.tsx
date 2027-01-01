@@ -26,6 +26,7 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { getLocation } from '@/lib/mobile';
 import { Select } from '@/components/ui/Select';
 
 /**
@@ -73,10 +74,14 @@ function useKept<T>(store: FieldStore | null, key: string, cacheHours: number, e
   });
 }
 
-const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res) => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
-  navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 5000, maximumAge: 60_000 });
-});
+const geo = async (): Promise<{ lat: number; lon: number } | null> => {
+  try {
+    const p = await getLocation();
+    return p.supported ? { lat: p.latitude, lon: p.longitude } : null;
+  } catch {
+    return null;
+  }
+};
 
 export function Field() {
   const { t, i18n } = useTranslation();

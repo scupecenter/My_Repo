@@ -112,7 +112,7 @@ const TEXT_INPUT = (p: InputProps) => {
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
-export const fieldInputFor = (type: string) => FIELD_INPUTS[type] ?? TEXT_INPUT;
+export const fieldInputFor = (type: string) => (FIELD_TYPE_CODES.includes(type) ? FIELD_INPUTS[type]! : TEXT_INPUT);
 export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 

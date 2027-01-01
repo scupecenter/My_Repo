@@ -15,7 +15,8 @@ import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
 import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
-import { cellLevel } from '@/lib/matrixLevels';
+import { cellLevel, positionKind } from '@/lib/matrixLevels';
+import { READINESS_REGISTER_KEY } from '@/lib/navLayout';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
@@ -379,12 +380,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     onError: (e) => { setRejecting(false); setVoiding(false); fail(e); },
   });
   /** A8: the readiness handover asks for a confirmation when snags, issues or quality records are still open on the site (a warning, never a block). */
-  const handover = useHandoverOpenCounts(site?.id, key === 'readiness_handover' && (!record || record.state === 'entry'));
+  const handover = useHandoverOpenCounts(site?.id, key === READINESS_REGISTER_KEY && (!record || record.state === 'entry'));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const submit = () => {
     setTried(true);
     if (issueList.length) return;
-    if (key === 'readiness_handover' && handover.total > 0 && !confirmOpen) { setConfirmOpen(true); return; }
+    if (key === READINESS_REGISTER_KEY && handover.total > 0 && !confirmOpen) { setConfirmOpen(true); return; }
     setConfirmOpen(false);
     if (!record) {
       create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: visibleData(def, typed(data)) }, {
@@ -416,7 +417,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         <div className="flex-1">
           <Dialog.Title className="font-bold">{name} · {record ? <span className="mono">{record.site_code ?? '—'}</span> : t('registers.new')}{record?.record_type && <span className="chip ms-2 bg-card2">{typeLabel(record.record_type)}</span>}</Dialog.Title>
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
-            {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
+            {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}<span data-testid="drawer-level-kind">{t(`level.${positionKind(record.current_level ?? 1, n)}`)}</span></> : t('registers.new_hint')}
           </Dialog.Description>
         </div>
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
