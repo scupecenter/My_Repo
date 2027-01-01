@@ -181,11 +181,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.stopped = true;
     this.offHours?.();
     unifiedScheduler.unregister('notification_policy');
-    if (this.policyInflight) await this.policyInflight.catch(() => undefined);
+    if (this.policyInflight) await this.policyInflight.catch(loggedFallback('jobs:awaitPolicyInflight', undefined));
     unifiedScheduler.unregister('jira_sync_tick');
-    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
+    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(loggedFallback('jobs:awaitJiraSyncInflight', undefined));
     if (this.timer) clearTimeout(this.timer);
-    if (this.inflight) await this.inflight.catch(() => undefined);
+    if (this.inflight) await this.inflight.catch(loggedFallback('jobs:awaitInflight', undefined));
   }
 
   /** The timer's door: the registry switch `daily` (8040) pauses the scheduled pass; the audited run-now door calls runOnce directly. */

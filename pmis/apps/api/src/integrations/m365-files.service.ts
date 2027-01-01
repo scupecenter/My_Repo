@@ -214,7 +214,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = (await res.json().catch(loggedFallback('m365-files:responseJson', ({})))) as Json;
     if (!res.ok || typeof data.access_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -256,7 +256,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
     }
-    const text = await res.text().catch(() => '');
+    const text = await res.text().catch(loggedFallback('m365-files:responseText', ''));
     const data = (text ? (JSON.parse(text) as Json) : {}) as Json;
     if (!res.ok) {
       const err = (data.error as Json | undefined) ?? {};
@@ -391,7 +391,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       } catch {
         throw new ProblemException(502, 'service_unavailable', { detail: 'The upload to Microsoft Graph failed.' });
       }
-      const text = await res.text().catch(() => '');
+      const text = await res.text().catch(loggedFallback('m365-files:responseText', ''));
       last = text ? (JSON.parse(text) as Json) : {};
       if (!res.ok && res.status !== 202) {
         throw new ProblemException(502, 'service_unavailable', { detail: `Microsoft Graph refused an upload chunk (http_${res.status}).` });
@@ -678,7 +678,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = (await res.json().catch(loggedFallback('m365-files:responseJson', ({})))) as Json;
     if (!res.ok || typeof data.refresh_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {

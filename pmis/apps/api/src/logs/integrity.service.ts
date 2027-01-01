@@ -79,7 +79,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   async idle(): Promise<void> {
-    while (this.running.size > 0) await Promise.all([...this.running]).catch(() => undefined);
+    while (this.running.size > 0) await Promise.all([...this.running]).catch(loggedFallback('integrity:runningDrain', undefined));
   }
 
   private schedule(): void {

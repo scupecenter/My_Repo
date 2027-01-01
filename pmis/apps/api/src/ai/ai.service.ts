@@ -257,7 +257,7 @@ export class AiService extends TickingJobService {
   async evalScheduled(): Promise<{ ran: number; skipped: string | null }> {
     const gov = await this.governanceSettings().catch((e: unknown) => { this.log.error(`ai eval governance settings read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
     if (!gov?.evaluation.enabled) return { ran: 0, skipped: 'evaluation off' };
-    const due = await this.one<{ due: boolean }>(Prisma.sql`SELECT ai_eval_due() AS r`).catch(() => ({ due: false }));
+    const due = await this.one<{ due: boolean }>(Prisma.sql`SELECT ai_eval_due() AS r`).catch(loggedFallback('ai:ai_eval_due', ({ due: false })));
     if (!due?.due) return { ran: 0, skipped: 'not due' };
     let ran = 0;
     for (const set of gov.evaluation.golden_sets) {

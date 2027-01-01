@@ -9,8 +9,9 @@ const logger = new Logger('LoggedFallback');
  * fallback value is returned exactly as before; the failure is logged with its
  * call-site context and the error name only (never the message, which can
  * carry provider or secret material). Best-effort cleanup, response-body
- * parsing and shutdown awaits keep their plain catch: they are a different
- * class, already handled or expected to fail.
+ * parsing, optional imports, fail-closed auth verification and shutdown
+ * awaits use the same handler: the fallback is unchanged, the failure is
+ * visible.
  */
 export function loggedFallback<T>(context: string, fallback: T): (error: unknown) => T {
   return (error: unknown): T => {

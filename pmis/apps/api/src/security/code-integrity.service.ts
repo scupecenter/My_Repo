@@ -189,7 +189,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
   ): Promise<void> {
     const alert = buildIntegrityAlert(kind, findings, alertSettings);
     this.log.error(`${kind}: ${findings.length} integrity finding(s) (${reason}): ${findings.slice(0, 5).map((f) => `${f.kind}:${f.path}`).join(', ')}`);
-    await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(() => undefined);
+    await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(loggedFallback('code-integrity:syslogWrite', undefined));
     if (!alert) return;
     const detail = {
       kind,

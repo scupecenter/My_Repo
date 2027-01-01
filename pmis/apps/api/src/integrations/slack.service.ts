@@ -473,7 +473,7 @@ export class SlackService {
     } catch (e) {
       throw new SlackApiError(e instanceof Error && e.name === 'TimeoutError' ? `Slack ${method}: the provider did not answer` : `Slack ${method}: could not reach the provider`, null);
     }
-    const data = (await res.json().catch(() => ({}))) as { ok?: unknown; error?: unknown };
+    const data = (await res.json().catch(loggedFallback('slack:responseJson', ({})))) as { ok?: unknown; error?: unknown };
     if (!res.ok || data.ok !== true) throw new SlackApiError(`Slack ${method}: ${typeof data.error === 'string' ? data.error : `HTTP ${res.status}`}`.slice(0, 200), res.status);
     return data as Record<string, unknown>;
   }

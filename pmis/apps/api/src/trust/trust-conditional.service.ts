@@ -55,7 +55,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     this.sealListenerStopped = true;
     if (this.sealReconnectTimer) clearTimeout(this.sealReconnectTimer);
-    if (this.sealListener) await this.sealListener.end().catch(() => undefined);
+    if (this.sealListener) await this.sealListener.end().catch(loggedFallback('trust-conditional:sealListenerEnd', undefined));
     this.sealListener = undefined;
   }
 
@@ -139,7 +139,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   private async registryGuard(purpose: KeyPurpose, mode: 'sign' | 'verify', keyVersion: number | null) {
     const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
       SELECT purpose, kid, key_version, status, created_at, expires_at, verify_until
-      FROM trust_keys WHERE purpose = ${purpose}`).catch(() => [] as KeyRecord[]);
+      FROM trust_keys WHERE purpose = ${purpose}`).catch(loggedFallback('trust-conditional:registryGuardKeys', [] as KeyRecord[]));
     if (keys.length === 0) return null;
     const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
     if (mode === 'sign') {
@@ -216,7 +216,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
 
   async status() {
     const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
-      SELECT purpose, kid, key_version, status, provider, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, key_version, created_at`).catch(() => [] as KeyRecord[]);
+      SELECT purpose, kid, key_version, status, provider, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, key_version, created_at`).catch(loggedFallback('trust-conditional:statusKeys', [] as KeyRecord[]));
     const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
     return {
       keys,

@@ -79,7 +79,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('erp_sync');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('erp-sync:awaitBusy', undefined));
   }
 
   /** GET /integrations/erp/status */

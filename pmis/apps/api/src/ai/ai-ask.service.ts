@@ -162,7 +162,7 @@ export class AiAskService {
     if (!this.moduleRef) return null;
     try {
       const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+      const mod = (await import(spec).catch(loggedFallback('ai-ask:optionalImport', null))) as { AskService?: unknown } | null;
       if (!mod?.AskService) return null;
       const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
       return found?.answerQuestion ? (found as never) : null;

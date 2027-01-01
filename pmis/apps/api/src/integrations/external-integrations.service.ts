@@ -696,8 +696,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
       unifiedScheduler.unregister(code);
     }
-    if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
-    if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+    if (this.zoomBusy) await this.zoomBusy.catch(loggedFallback('external-integrations:awaitZoomBusy', undefined));
+    if (this.syncBusy) await this.syncBusy.catch(loggedFallback('external-integrations:awaitSyncBusy', undefined));
   }
 
   private async zoomQueueTick(): Promise<void> {
@@ -1955,7 +1955,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
     if (!res.ok || typeof body.access_token !== 'string') {
       throw new Error(`token request answered ${res.status}${typeof body.error === 'string' ? ` (${body.error})` : ''}`);
     }
@@ -1979,11 +1979,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       redirect: 'error',
     });
     if (accept !== 'application/json') {
-      const text = await res.text().catch(() => '');
+      const text = await res.text().catch(loggedFallback('external-integrations:responseText', ''));
       if (!res.ok) throw new Error(`graph answered ${res.status}`);
       return { text };
     }
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
     if (!res.ok) {
       const code = (body.error as Json | undefined)?.code;
       throw new Error(`graph answered ${res.status}${typeof code === 'string' ? ` (${code})` : ''}`);
@@ -3094,7 +3094,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: googleMeetTokenBody(config, env),
     });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
     if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) {
       throw new ProblemException(502, 'service_unavailable', { detail: `Google Meet token request failed: provider answered ${res.status}.` });
     }
@@ -3185,7 +3185,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(event),
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
       if (!res.ok) return mark({ status: 'failed', error: `provider answered ${res.status}` });
       const parsed = parseGoogleMeetEvent(body);
       if (!parsed) return mark({ status: 'failed', error: 'provider returned no Meet conference' });
@@ -3253,7 +3253,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         redirect_uri: query.redirect_uri,
       }).toString(),
     });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
     if (!res.ok || typeof body.refresh_token !== 'string' || !body.refresh_token) {
       throw new ProblemException(502, 'service_unavailable',
         { detail: `Google OAuth answered ${res.status} without a refresh token.` });
@@ -3285,7 +3285,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       + `?conferenceDataVersion=1&singleEvents=true&orderBy=startTime&maxResults=250`
       + `&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`;
     const res = await this.pinnedFetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
     if (!res.ok) throw new ProblemException(502, 'service_unavailable',
       { detail: `Google Calendar answered ${res.status}.` });
     const items = Array.isArray(body.items) ? body.items as Json[] : [];
@@ -3877,7 +3877,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       });
-      const data = (await res.json().catch(() => ({}))) as Json;
+      const data = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
       if (!res.ok || data.ok !== true) {
         return { ok: false, status: res.status, data, error: typeof data.error === 'string' ? data.error : `provider answered ${res.status}` };
       }
@@ -4159,7 +4159,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }).toString(),
         signal: AbortSignal.timeout(10_000), redirect: 'error',
       });
-      data = (await res.json().catch(() => ({}))) as Json;
+      data = (await res.json().catch(loggedFallback('external-integrations:responseJson', ({})))) as Json;
       if (!res.ok || data.ok !== true || typeof data.access_token !== 'string') {
         throw problems.validation([{ path: '/code', code: 'invalid', message: `The provider refused the OAuth code: ${typeof data.error === 'string' ? data.error : res.status}.` }]);
       }

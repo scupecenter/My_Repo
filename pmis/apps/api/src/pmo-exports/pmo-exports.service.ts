@@ -420,14 +420,14 @@ export class PmoExportsService extends ExportJobService {
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('pmo-exports:cleanupStorageRemove', undefined));
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('pmo-exports:doc_job_update', undefined));
       if (scope.export_kind === 'bulk' && notifyOnDone) {
         await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(loggedFallback('pmo-exports:notifyOwner', undefined));
       }
       await this.syslog.write('error', 'pmo export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.rm(tmp, { force: true }).catch(loggedFallback('pmo-exports:cleanupFsRm', undefined));
     }
   }
 

@@ -248,13 +248,13 @@ export class ZipService implements OnApplicationBootstrap {
       void result;
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('zip:cleanupStorageRemove', undefined));
       await this.inContext(userId, admin, async () => {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`);
       }).catch(loggedFallback('zip:doc_job_update', undefined));
       await this.syslog.write('error', 'zip export failed', { job_id: jobId, error: msg });
     } finally {
-      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
+      if (tmp) await fs.rm(tmp, { force: true }).catch(loggedFallback('zip:cleanupFsRm', undefined));
     }
   }
 

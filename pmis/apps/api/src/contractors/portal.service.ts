@@ -244,7 +244,7 @@ export class PortalService {
       attached = await this.door<Json>(
         Prisma.sql`SELECT portal_doc_attach(${slotId}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`, {});
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch(loggedFallback('portal:cleanupStorageRemove', undefined));
       throw e;
     }
     if (sn.image) await this.geo.record('document_file', String(attached.file_id), file.buffer, sn.mime);

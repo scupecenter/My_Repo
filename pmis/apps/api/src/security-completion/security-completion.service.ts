@@ -206,7 +206,7 @@ export class SecurityCompletionService {
   ): Promise<{ http: number; body: Record<string, unknown> }> {
     const refused = { http: 401, body: { code: 'unauthenticated', detail: 'Not accepted.' } };
     const cfg = await this.door.clientResult<Record<string, unknown>>(
-      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
+      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(loggedFallback('security-completion:mail_bounce_cfg', ({} as Record<string, unknown>)));
     if (cfg.enabled !== true) return refused;
     const now = Date.now();
     this.webhookHits = this.webhookHits.filter((t) => now - t < 60_000);
@@ -335,7 +335,7 @@ export class SecurityCompletionService {
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
-        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const json = (await res.json().catch(loggedFallback('security-completion:responseJson', null))) as Record<string, unknown> | null;
         return { status: res.status, json };
       } catch {
         return { status: 0, json: null };
@@ -416,6 +416,6 @@ export class SecurityCompletionService {
 
   async buildGuardCfg(): Promise<Record<string, unknown>> {
     return this.sessionless<Record<string, unknown>>(
-      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
+      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(loggedFallback('security-completion:build_guard_cfg', ({} as Record<string, unknown>)));
   }
 }

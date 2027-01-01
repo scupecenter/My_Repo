@@ -6,9 +6,8 @@ import { join } from 'node:path';
  * P1 (swallowed errors, priority slice): a button the person pressed must
  * never fail silently. The download/open/print/stop actions below used to
  * end in `.catch(() => undefined)` (or no catch at all); each now surfaces
- * the standard error toast. Background best-effort work (presence pings,
- * draft cleanup, link-preview suppression) is a different class and is not
- * covered here.
+ * the standard error toast. The link-preview suppression after a sent
+ * reply surfaces the same toast instead of swallowing its failure.
  */
 const FILES = [
   'components/DocSlots.tsx',
@@ -32,6 +31,7 @@ describe('P1 swallowed button errors', () => {
   it('the message attachment download surfaces its failure', () => {
     const s = readFileSync(join('src', 'pages/Messages.tsx'), 'utf8');
     expect(s).toContain("downloadChatAttachment(threadId, a).catch(() => toast(t('errors.generic'), 'err'))");
+    expect(s).not.toContain('.catch(() => undefined)');
   });
 
   it('document slot downloads are caught, not left as unhandled rejections', () => {

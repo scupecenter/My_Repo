@@ -96,7 +96,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('inbound_retry');
     unifiedScheduler.unregister('inbound_pull');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('inbound:awaitBusy', undefined));
   }
 
   private key(): Buffer {

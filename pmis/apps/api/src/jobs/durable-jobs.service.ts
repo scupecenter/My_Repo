@@ -381,11 +381,11 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
           // instead of using up attempts until an admin unlocks it.
           const msg = e instanceof Error ? e.message : String(e);
           if (sealVaultLocked() && /seal vault is locked|unlock it in Settings/i.test(msg)) {
-            const rel = await this.release(job, 'seal vault locked: paused until an admin unlocks it in Settings > Security > Trust').catch(() => ({ applied: false }));
+            const rel = await this.release(job, 'seal vault locked: paused until an admin unlocks it in Settings > Security > Trust').catch(loggedFallback('durable-jobs:release', ({ applied: false })));
             if (!rel.applied) out.lost += 1; else out.failed += 1;
             return;
           }
-          const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(() => ({ applied: false }));
+          const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(loggedFallback('durable-jobs:fail', ({ applied: false })));
           if (!marked.applied) out.lost += 1;
           else if (marked.status === 'dead') out.dead += 1;
           else out.failed += 1;
@@ -447,10 +447,10 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.listener) await this.listener.end().catch(() => undefined);
+    if (this.listener) await this.listener.end().catch(loggedFallback('durable-jobs:listenerEnd', undefined));
     this.listener = undefined;
     // In-flight handlers finish and mark their jobs; anything still running
     // after shutdown is recovered by its lease expiry, never lost.
-    if (this.inFlight) await this.inFlight.catch(() => undefined);
+    if (this.inFlight) await this.inFlight.catch(loggedFallback('durable-jobs:awaitInFlight', undefined));
   }
 }

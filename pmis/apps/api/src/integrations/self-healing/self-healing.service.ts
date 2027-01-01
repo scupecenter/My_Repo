@@ -83,7 +83,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('connector_self_healing');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('self-healing:awaitBusy', undefined));
   }
 
   private key(): Buffer {
@@ -297,7 +297,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private async pass(force: boolean): Promise<Json> {
-    const { healing } = await this.settings().catch(() => ({
+    const { healing } = await this.settings().catch(loggedFallback('self-healing:settings', {
       suppression: suppressionSettings(undefined), healing: selfHealingSettings(undefined),
     }));
     if (!healing.enabled) return { skipped: 'disabled' };
@@ -310,7 +310,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       if (healing.oauth_auto_refresh) {
         const due = await this.jobDoor<Json>('connector_self_healing', Prisma.sql`
           SELECT self_healing_oauth_due(${healing.oauth_lead_minutes}::int,
-            ${healing.oauth_max_per_tick}::int) AS j`).catch(() => ({ items: [] }) as Json);
+            ${healing.oauth_max_per_tick}::int) AS j`).catch(loggedFallback('self-healing:self_healing_oauth_due', ({ items: [] }) as Json));
         const items = Array.isArray(due.items) ? (due.items as Json[]) : [];
         for (const item of items) {
           const key = String(item.key ?? '');
@@ -345,7 +345,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       // the database; this reconcile is the safety net that converges any
       // row written before the triggers existed (either carrier order).
       const synced = await this.jobDoor<Json>('connector_self_healing',
-        Prisma.sql`SELECT suppression_sync_reconcile() AS j`).catch(() => ({}) as Json);
+        Prisma.sql`SELECT suppression_sync_reconcile() AS j`).catch(loggedFallback('self-healing:suppression_sync_reconcile', ({}) as Json));
       out.suppression_synced = Number(synced.mail_to_outbound ?? 0)
         + Number(synced.outbound_to_mail ?? 0);
       await this.snapshotHealth(healing.health_degraded_threshold);

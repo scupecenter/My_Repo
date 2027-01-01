@@ -99,7 +99,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('mail_send');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('mail:awaitBusy', undefined));
   }
 
   // ------------------------------------------------------------------ the interface of the other modules

@@ -1388,7 +1388,7 @@ export class ConnectMobileService {
    */
   async buildInventory(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(buildInventoryBody, raw);
-    const claims = await this.oidcVerifyImpl(b.oidc_token).catch(() => null);
+    const claims = await this.oidcVerifyImpl(b.oidc_token).catch(loggedFallback('connect-mobile:oidcVerify', null));
     if (!claims || claims.event_name !== 'workflow_dispatch') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The build token is not valid.' });
     }
@@ -1485,7 +1485,7 @@ export class ConnectMobileService {
     const data = Buffer.from(body);
     const ext = platform === 'android' ? /\.(apk|aab)$/i : /\.ipa$/i;
     if (!ext.test(fileName) || fileName.length > 200 || /[/\\]/.test(fileName)) throw refused();
-    const claims = await this.oidcVerifyImpl(oidcToken).catch(() => null);
+    const claims = await this.oidcVerifyImpl(oidcToken).catch(loggedFallback('connect-mobile:oidcVerify', null));
     if (!claims || claims.event_name !== 'workflow_dispatch') throw refused();
     const sha256 = createHash('sha256').update(data).digest('hex');
     const storageKey = `mobile/releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
@@ -1500,7 +1500,7 @@ export class ConnectMobileService {
           ${data.length}::bigint, ${sha256}::text, ${storageKey}::text, ${signed}::boolean,
           ${''}::text) AS r`);
     } catch (e) {
-      await this.storage.store.remove(storageKey).catch(() => undefined);
+      await this.storage.store.remove(storageKey).catch(loggedFallback('connect-mobile:cleanupStorageRemove', undefined));
       throw e;
     }
   }

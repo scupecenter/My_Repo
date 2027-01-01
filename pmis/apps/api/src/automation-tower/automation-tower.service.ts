@@ -148,7 +148,7 @@ export class AutomationTowerService {
     });
     const connectors = (await this.door.rows<Record<string, unknown>>(Prisma.sql`
       SELECT key, kind, display_name_en, display_name_ar, state, health, error_code, last_seen_at, error_since
-        FROM pmo_connectors ORDER BY sort_order, key`).catch(() => [] as Record<string, unknown>[]))
+        FROM pmo_connectors ORDER BY sort_order, key`).catch(loggedFallback('automation-tower:pmo_connectors', [] as Record<string, unknown>[])))
       .map((c) => ({ ...c, last_seen_at: c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : c.last_seen_at,
                       freshness: classifyConnector(
                         c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : (c.last_seen_at as string | null), settings, now) }));
@@ -156,7 +156,7 @@ export class AutomationTowerService {
       SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '[]'::jsonb) AS j`, [])
       .catch(loggedFallback('automation-tower:escalationSettings', []));
     const alerts = await this.door.json<{ open: number; items: unknown[] }>(
-      Prisma.sql`SELECT automation_silent_alerts_json() AS j`).catch(() => ({ open: 0, items: [] }));
+      Prisma.sql`SELECT automation_silent_alerts_json() AS j`).catch(loggedFallback('automation-tower:automation_silent_alerts_json', ({ open: 0, items: [] })));
     const engines = [];
     for (const a of orderedEngines(settings)) engines.push(await this.engineRules(a.key, settings));
     return {

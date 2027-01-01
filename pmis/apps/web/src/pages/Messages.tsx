@@ -963,7 +963,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           if (!suppressed.length) return;
           const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
           if (!mine) return;
-          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => undefined);
+          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => toast(t('errors.generic'), 'err'));
         },
       });
     } finally {

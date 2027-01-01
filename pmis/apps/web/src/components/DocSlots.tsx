@@ -235,6 +235,7 @@ interface Pending { file: File; slotId: string | '' }
 /** Several files dropped at once: the type of each is suggested from its name and confirmed here, then they are uploaded one by one. */
 function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string; files: File[]; slots: DocumentSlot[]; onClose: () => void; onUpload: (p: Pending[]) => void }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const [rows, setRows] = useState<Pending[] | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -242,10 +243,10 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
     const best = (items: SlotSuggestion[], i: number): string => { const top = items[i]?.suggestions[0]; return top && top.score >= 0.5 ? top.slot_id : ''; };
     void suggestSlots(task, files.map((f) => f.name))
       .then((items) => live && setRows(files.map((file, i) => ({ file, slotId: best(items, i) }))))
-      .catch(() => live && setRows(files.map((file) => ({ file, slotId: '' }))))
+      .catch(() => { if (live) { toast(t('errors.generic'), 'err'); setRows(files.map((file) => ({ file, slotId: '' }))); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [task, files]);
+  }, [task, files, t, toast]);
   const label = (s: DocumentSlot) => `${s.doc_code} · ${(i18n.language === 'ar' && s.name_ar) || s.name_en}${s.candidate_label ? ` (${s.candidate_label})` : ''}`;
   return (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide

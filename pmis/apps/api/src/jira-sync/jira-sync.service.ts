@@ -49,7 +49,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('jira_sync');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('jira-sync:awaitBusy', undefined));
   }
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
@@ -68,7 +68,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.jiraConfig();
-    const owner = await this.ext.jiraOwnerConnection().catch(() => ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null }));
+    const owner = await this.ext.jiraOwnerConnection().catch(loggedFallback('jira-sync:owner', ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null })));
     const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_sync_info_json() AS j`);
     return {
       ...cfg,

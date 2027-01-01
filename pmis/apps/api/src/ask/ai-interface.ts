@@ -74,7 +74,7 @@ export async function loadAiInterface(
   if (!moduleRef || !reader) return null;
   try {
     const aiSpec = '../ai/ai.service';
-    const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
+    const aiMod = (await import(aiSpec).catch(loggedFallback('ai-interface:optionalImport', null))) as { AiService?: unknown } | null;
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
       | {
@@ -133,7 +133,7 @@ export async function askCapabilityGateRefusal(
   governance: { raw: unknown } | null,
 ): Promise<string | null> {
   const spec = '../ai/ai-governance';
-  const mod = (await import(spec).catch(() => null)) as {
+  const mod = (await import(spec).catch(loggedFallback('ai-interface:optionalImport', null))) as {
     askCapabilityGateRefusal?: (
       gov: unknown, door: string, context: unknown, roles: readonly string[],
     ) => string | null;

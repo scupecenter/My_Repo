@@ -169,13 +169,13 @@ export class MediaExportService {
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('media-export:cleanupStorageRemove', undefined));
       await this.inContext(userId, async () => {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`);
       }).catch(loggedFallback('media-export:doc_job_update', undefined));
       await this.syslog.write('error', 'media export failed', { job_id: jobId, error: msg });
     } finally {
-      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
+      if (tmp) await fs.rm(tmp, { force: true }).catch(loggedFallback('media-export:cleanupFsRm', undefined));
     }
   }
 

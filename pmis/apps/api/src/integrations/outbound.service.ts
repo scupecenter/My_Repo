@@ -64,7 +64,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('outbound_send');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('outbound:awaitBusy', undefined));
   }
 
   useAdapters(a: AdapterRegistry): void {
