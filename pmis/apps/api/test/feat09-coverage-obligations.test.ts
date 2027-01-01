@@ -124,9 +124,23 @@ describe('V14-02 FEAT-09 authorization (IDOR differential)', () => {
       expect((await who.api.call('get', '/coverage/progress')).status).toBe(403);
       expect((await who.api.call('post', '/coverage/areas',
         { reason: 'v14 area', code: 'V1402-NO', name_en: 'No', population: 1 })).status).toBe(403);
-      expect((await who.api.call('post', '/regulatory/returns/generate',
+      expect((await who.api.call('post', '/regulatory/returns',
         { reason: 'v14 return', period_label: '2027-Q2' })).status).toBe(403);
     }
+    // The merged status door keeps approval and submission permissions
+    // distinct: an edit-only manager cannot approve, an approve-only
+    // approver cannot submit, and unauthorized actors are refused either way.
+    const dummyReturn = '00000000-0000-4000-8000-000000000001';
+    for (const who of [ordinary, regional, contractor]) {
+      expect((await who.api.call('patch', `/regulatory/returns/${dummyReturn}`,
+        { status: 'approved', reason: 'v14 approve' })).status).toBe(403);
+      expect((await who.api.call('patch', `/regulatory/returns/${dummyReturn}`,
+        { status: 'submitted', reason: 'v14 submit' })).status).toBe(403);
+    }
+    expect((await manager.api.call('patch', `/regulatory/returns/${dummyReturn}`,
+      { status: 'approved', reason: 'v14 manager approve' })).status).toBe(403);
+    expect((await approver.api.call('patch', `/regulatory/returns/${dummyReturn}`,
+      { status: 'submitted', reason: 'v14 approver submit' })).status).toBe(403);
     const mgrProgress = await manager.api.call('get', '/coverage/progress');
     expect(mgrProgress.status).toBe(200);
     expect((mgrProgress.body as { enabled: boolean }).enabled).toBe(false);

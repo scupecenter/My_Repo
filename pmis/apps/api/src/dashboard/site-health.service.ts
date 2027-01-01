@@ -82,11 +82,11 @@ export class SiteHealthService {
   coverageMeasurementSave(auth: AuthContext, raw: unknown) {
     return this.sites.coverageMeasurementSave(auth, raw);
   }
-  regulatorReturnGenerate(auth: AuthContext, raw: unknown) {
-    return this.sites.regulatorReturnGenerate(auth, raw);
+  regulatorReturnCreate(auth: AuthContext, raw: unknown) {
+    return this.sites.regulatorReturnCreate(auth, raw);
   }
-  regulatorReturnTransition(auth: AuthContext, id: string, action: string, raw: unknown) {
-    return this.sites.regulatorReturnTransition(auth, id, action, raw);
+  regulatorReturnUpdate(auth: AuthContext, id: string, raw: unknown) {
+    return this.sites.regulatorReturnUpdate(auth, id, raw);
   }
 
 }

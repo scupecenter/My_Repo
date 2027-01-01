@@ -1,28 +1,18 @@
 # arc20-order: 2685
-  /regulatory/returns/generate:
+  /regulatory/returns:
     post:
-      operationId: generateRegulatorReturn
-      summary: FEAT-09 generate the regulator return for a period from live progress
+      operationId: createRegulatorReturn
+      summary: FEAT-09 create the generated regulator return for a period from live progress
       responses:
         '200': { description: Generated return with payload snapshot. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
 # arc20-order: 2686
-  /regulatory/returns/{id}/approve:
-    post:
-      operationId: approveRegulatorReturn
-      summary: FEAT-09 approve a generated return by a second person
+  /regulatory/returns/{id}:
+    patch:
+      operationId: updateRegulatorReturn
+      summary: FEAT-09 update a regulator return status to approved (second person) or submitted (stores the receipt)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Approved return. }
-        '422': { description: Validation failed or the transition is not allowed in the current state. }
-# arc20-order: 2687
-  /regulatory/returns/{id}/submit:
-    post:
-      operationId: submitRegulatorReturn
-      summary: FEAT-09 submit an approved return and store the receipt
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Submitted return. }
+        '200': { description: Updated return. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }

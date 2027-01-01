@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { SiteHealthService } from "./site-health.service";
@@ -35,16 +35,14 @@ export class SiteHealthController {
   coverageMeasurementSave(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.coverageMeasurementSave(auth, body);
   }
-  @Post("regulatory/returns/generate") @HttpCode(200)
-  regulatorReturnGenerate(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.regulatorReturnGenerate(auth, body);
+  // Resource doors (no verb segment): creating a return generates it from
+  // live progress; updating its status approves (second person) or submits.
+  @Post("regulatory/returns") @HttpCode(200)
+  regulatorReturnCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.regulatorReturnCreate(auth, body);
   }
-  @Post("regulatory/returns/:id/approve") @HttpCode(200)
-  regulatorReturnApprove(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.regulatorReturnTransition(auth, id, 'approve', body);
-  }
-  @Post("regulatory/returns/:id/submit") @HttpCode(200)
-  regulatorReturnSubmit(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.regulatorReturnTransition(auth, id, 'submit', body);
+  @Patch("regulatory/returns/:id") @HttpCode(200)
+  regulatorReturnUpdate(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.regulatorReturnUpdate(auth, id, body);
   }
 }

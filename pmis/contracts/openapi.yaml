@@ -76733,7 +76733,7 @@ paths:
       operationId: getCoverageProgress
       summary: FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off
       responses:
-        '200': { description: Progress items, areas and KPI. }
+        '200': { description: 'Progress items, areas and KPI.' }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
   /coverage/areas:
     post:
@@ -76756,30 +76756,21 @@ paths:
       responses:
         '200': { description: Saved measurement with computed population percent. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
-  /regulatory/returns/generate:
+  /regulatory/returns:
     post:
-      operationId: generateRegulatorReturn
-      summary: FEAT-09 generate the regulator return for a period from live progress
+      operationId: createRegulatorReturn
+      summary: FEAT-09 create the generated regulator return for a period from live progress
       responses:
         '200': { description: Generated return with payload snapshot. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
-  /regulatory/returns/{id}/approve:
-    post:
-      operationId: approveRegulatorReturn
-      summary: FEAT-09 approve a generated return by a second person
+  /regulatory/returns/{id}:
+    patch:
+      operationId: updateRegulatorReturn
+      summary: FEAT-09 update a regulator return status to approved (second person) or submitted (stores the receipt)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Approved return. }
-        '422': { description: Validation failed or the transition is not allowed in the current state. }
-  /regulatory/returns/{id}/submit:
-    post:
-      operationId: submitRegulatorReturn
-      summary: FEAT-09 submit an approved return and store the receipt
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Submitted return. }
+        '200': { description: Updated return. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
 components:
   securitySchemes:

@@ -58124,7 +58124,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/regulatory/returns/generate": {
+    "/regulatory/returns": {
         parameters: {
             query?: never;
             header?: never;
@@ -58133,46 +58133,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-09 generate the regulator return for a period from live progress */
-        post: operations["generateRegulatorReturn"];
+        /** FEAT-09 create the generated regulator return for a period from live progress */
+        post: operations["createRegulatorReturn"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/regulatory/returns/{id}/approve": {
+    "/regulatory/returns/{id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** FEAT-09 approve a generated return by a second person */
-        post: operations["approveRegulatorReturn"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/regulatory/returns/{id}/submit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-09 submit an approved return and store the receipt */
-        post: operations["submitRegulatorReturn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        /** FEAT-09 update a regulator return status to approved (second person) or submitted (stores the receipt) */
+        patch: operations["updateRegulatorReturn"];
         trace?: never;
     };
 }
@@ -189817,7 +189802,7 @@ export interface operations {
             };
         };
     };
-    generateRegulatorReturn: {
+    createRegulatorReturn: {
         parameters: {
             query?: never;
             header?: never;
@@ -189835,7 +189820,7 @@ export interface operations {
             };
         };
     };
-    approveRegulatorReturn: {
+    updateRegulatorReturn: {
         parameters: {
             query?: never;
             header?: never;
@@ -189846,27 +189831,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Approved return. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    submitRegulatorReturn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Submitted return. */
+            /** @description Updated return. */
             200: {
                 headers: {
                     [name: string]: unknown;

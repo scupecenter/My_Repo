@@ -1074,7 +1074,7 @@ export class SitesService {
       Prisma.sql`SELECT public.coverage_measurement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async regulatorReturnGenerate(auth: AuthContext, raw: unknown) {
+  async regulatorReturnCreate(auth: AuthContext, raw: unknown) {
     await this.requireRegulatory(auth, ['edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       period_label: z.string().trim().min(4).max(20) }).strict(), raw);
@@ -1082,10 +1082,13 @@ export class SitesService {
       Prisma.sql`SELECT public.regulator_return_generate(${b.period_label}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
-  async regulatorReturnTransition(auth: AuthContext, id: string, action: string, raw: unknown) {
-    await this.requireRegulatory(auth, [action === 'approve' ? 'approve' : 'edit']);
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+  async regulatorReturnUpdate(auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(z.object({ status: z.enum(['approved', 'submitted']),
+      reason: z.string().trim().min(3).max(1000),
       receipt: z.string().max(200).optional() }).strict(), raw);
+    // Approval stays a distinct second-person permission; submission is edit.
+    const action = b.status === 'approved' ? 'approve' : 'submit';
+    await this.requireRegulatory(auth, [action === 'approve' ? 'approve' : 'edit']);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.regulator_return_transition(${id}::uuid, ${action}::text, ${b.reason}::text, ${b.receipt ?? null}::text) AS j`);
     return r[0]!.j;
