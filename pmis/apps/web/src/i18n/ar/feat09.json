@@ -34,6 +34,7 @@
     "settings_auto_risk": "فتح خطر تلقائيًا للالتزامات المعرضة",
     "settings_numbers_invalid": "نصف القطر 0-200 كم، الأفق 1-60 شهرًا، الإنذار 0-730 يومًا.",
     "settings_save": "حفظ الإعدادات",
-    "settings_saved": "حُفظت الإعدادات."
+    "settings_saved": "حُفظت الإعدادات.",
+    "settings_restore_defaults": "استعادة القيم الافتراضية"
   }
 }
