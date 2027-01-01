@@ -76817,7 +76817,6 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
 components:
   securitySchemes:
     cookieAuth:
