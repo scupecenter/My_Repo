@@ -135,7 +135,7 @@ export class BiSettingsService {
     void rows;
     const saved = await this.getOdata();
     // Notify the BI tool (pinned https, retry/DLQ) when a push URL is set.
-    if (saved.push_url) await this.deliver('config_changed', saved).catch(() => null);
+    if (saved.push_url) await this.deliver('config_changed', saved).catch((err: unknown) => { console.warn('[p1] bi-settings.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     return saved;
   }
 

@@ -126,7 +126,7 @@ export class BiODataService extends BiGateService {
   private async recordConflicts(dataset: string, conflicts: string[], policy: BiConflictPolicy): Promise<void> {
     if (conflicts.length === 0) return;
     await this.db.tx.$queryRaw(Prisma.sql`SELECT bi_mapping_conflict_record(
-      ${dataset}::text, ${JSON.stringify(conflicts)}::jsonb, ${policy}::text) AS r`).catch(() => null);
+      ${dataset}::text, ${JSON.stringify(conflicts)}::jsonb, ${policy}::text) AS r`).catch((err: unknown) => { console.warn('[p1] bi-odata.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   }
 
   private audit(dataset: string, rows: number, page: number): Promise<void> {

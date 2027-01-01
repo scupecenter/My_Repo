@@ -71,13 +71,13 @@ export class BiFeedService extends BiGateService {
     // Admin field mapping + conflict policy apply to the JSON feed too;
     // conflicts queue once on automation_event_outbox for manual resolution.
     const cfgRows = await this.db.tx.$queryRaw<{ r: { field_map?: Record<string, string>; conflict_policy?: BiConflictPolicy } }[]>(
-      Prisma.sql`SELECT bi_odata_read_state() AS r`).catch(() => []);
+      Prisma.sql`SELECT bi_odata_read_state() AS r`).catch((err: unknown) => { console.warn('[p1] bi-feed.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const fieldMap = cfgRows[0]?.r.field_map ?? {};
     const policy = cfgRows[0]?.r.conflict_policy ?? 'manual';
     const resolved = biResolveMapping(run.columns.map((c) => c.code), fieldMap, policy);
     if (resolved.conflicts.length > 0) {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT bi_mapping_conflict_record(
-        ${key}::text, ${JSON.stringify(resolved.conflicts)}::jsonb, ${policy}::text) AS r`).catch(() => null);
+        ${key}::text, ${JSON.stringify(resolved.conflicts)}::jsonb, ${policy}::text) AS r`).catch((err: unknown) => { console.warn('[p1] bi-feed.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     }
     const shadowed = new Set(resolved.shadowed);
     const columns = run.columns.filter((c) => !shadowed.has(c.code))
