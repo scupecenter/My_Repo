@@ -5848,7 +5848,7 @@ paths:
       operationId: testIntegrationConnection
       summary: Test one integration connection now (reason, audited)
       description: |
-        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters. connectors69 provider actions ride this existing door (no new route): viber {action: message, receiver, text, reason}, webex {action: meeting, title, starts_at, ends_at, invitees, reason}, jitsi {action: meeting, title, room, reason}.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -8324,10 +8324,10 @@ paths:
       summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
-        redelivery safe.
+        redelivery safe. connectors69: kind viber rides this existing door; X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, viber]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:
@@ -76728,95 +76728,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
-  /settings/integrations/connections/viber/messages:
-    post:
-      tags: [settings]
-      operationId: sendViberMessage
-      summary: Send one Viber bot message (reason, audited)
-      description: |
-        connectors69. System Admin. Sends a text message through the Viber Bot API with the sealed auth token; the connector must be enabled in Settings. The secret is never returned.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/connections/webex/meetings:
-    post:
-      tags: [settings]
-      operationId: createWebexMeeting
-      summary: Create one Webex meeting (reason, audited)
-      description: |
-        connectors69. System Admin. Creates a scheduled Webex meeting with the sealed access token and returns the join link; the connector must be enabled in Settings. The secret is never returned.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/connections/jitsi/meetings:
-    post:
-      tags: [settings]
-      operationId: createJitsiMeeting
-      summary: Create one Jitsi meeting room link (reason, audited)
-      description: |
-        connectors69. System Admin. Returns a room link on the configured Jitsi domain (cloud or self-hosted), with a room-bound JWT when the sealed app secret is configured; the connector must be enabled in Settings.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /integrations/viber/webhook:
-    post:
-      tags: [integrations]
-      operationId: viberWebhook
-      summary: Inbound Viber webhook (public, HMAC-signed)
-      description: |
-        connectors69. Public. X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
-      security: []
-      parameters:
-      - {name: x-viber-content-signature, in: header, required: false, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

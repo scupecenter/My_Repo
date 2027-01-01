@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Body, Controller, Get, Header, HttpCode, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Public } from '../../auth/decorators';
 import { IntegrationFrameworkService } from './integration-framework.service';
 
@@ -29,18 +29,3 @@ export class IntegrationOAuthCallbackController {
   }
 }
 
-/** Viber webhook (connectors69): public, X-Viber-Content-Signature verified. */
-@Controller('integrations/viber')
-export class ViberWebhookController {
-  constructor(private readonly svc: IntegrationFrameworkService) {}
-
-  @Public()
-  @Post('webhook')
-  @HttpCode(200)
-  webhook(@Req() req: Request & { rawBody?: Buffer },
-    @Headers('x-viber-content-signature') signature: string | undefined,
-    @Body() body: unknown) {
-    return this.svc.viberWebhook(req.rawBody, signature,
-      (body ?? {}) as Record<string, unknown>);
-  }
-}

@@ -173,3 +173,22 @@ describe('viber webhook connection read failure is explicit, never swallowed', (
     expect(body).not.toMatch(/connectionFor\('viber', true\)\.catch/);
   });
 });
+
+describe('connectors69 doors reuse existing routes (engines guard 10)', () => {
+  it('dispatches provider actions through the test door and viber webhook through sync webhook', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'integrations', 'framework',
+      'integration-framework.service.ts'), 'utf8');
+    expect(svc).toContain("key === 'viber' && action === 'message'");
+    expect(svc).toContain("key === 'webex' && action === 'meeting'");
+    expect(svc).toContain("key === 'jitsi' && action === 'meeting'");
+    const ext = readFileSync(join(__dirname, '..', 'src', 'integrations',
+      'external-integrations.controller.ts'), 'utf8');
+    expect(ext).toContain("kind === 'viber'");
+    expect(ext).toContain('x-viber-content-signature');
+    const settings = readFileSync(join(__dirname, '..', 'src', 'settings',
+      'integration-framework.controller.ts'), 'utf8');
+    expect(settings).not.toContain("viber/messages");
+    expect(settings).not.toContain("webex/meetings");
+    expect(settings).not.toContain("jitsi/meetings");
+  });
+});

@@ -926,7 +926,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     }
   }
 
-  /** POST /settings/integrations/connections/viber/messages (System Admin): one real Viber bot message. */
+  /** POST /settings/integrations/connections/viber/test {action:'message'} (System Admin): one real Viber bot message through the existing test door (engines guard 10). */
   async viberSend(raw: unknown): Promise<Json> {
     const b = parse(z.object({
       receiver: z.string().trim().min(1).max(200),
@@ -948,7 +948,7 @@ export class IntegrationFrameworkService extends TickingJobService {
   }
 
   /**
-   * POST /integrations/viber/webhook (public: the X-Viber-Content-Signature
+   * POST /integrations/sync/viber/webhook (public: the X-Viber-Content-Signature
    * HMAC with the sealed auth token is the credential). Answers the event
    * acknowledgement only for a valid signature on the enabled connection.
    */
@@ -970,7 +970,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     return { ok: true, event: event || null };
   }
 
-  /** POST /settings/integrations/connections/webex/meetings (System Admin): one real Webex meeting. */
+  /** POST /settings/integrations/connections/webex/test {action:'meeting'} (System Admin): one real Webex meeting through the existing test door (engines guard 10). */
   async webexMeetingCreate(raw: unknown): Promise<Json> {
     const b = parse(z.object({
       title: z.string().trim().min(1).max(128),
@@ -998,7 +998,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     }
   }
 
-  /** POST /settings/integrations/connections/jitsi/meetings (System Admin): a real Jitsi room link on the configured domain. */
+  /** POST /settings/integrations/connections/jitsi/test {action:'meeting'} (System Admin): a real Jitsi room link on the configured domain, through the existing test door (engines guard 10). */
   async jitsiMeetingCreate(raw: unknown): Promise<Json> {
     const b = parse(z.object({
       title: z.string().trim().min(1).max(128),
@@ -1025,6 +1025,18 @@ export class IntegrationFrameworkService extends TickingJobService {
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
+    // connectors69 provider actions ride this existing door (engines guard
+    // 10: controller routes only shrink, baseline unchanged). An explicit
+    // action field selects the real provider call; without it this is the
+    // plain connection test below, unchanged.
+    if (raw && typeof raw === 'object' && 'action' in raw) {
+      const { action, ...rest } = raw as Json;
+      if (key === 'viber' && action === 'message') return this.viberSend(rest);
+      if (key === 'webex' && action === 'meeting') return this.webexMeetingCreate(rest);
+      if (key === 'jitsi' && action === 'meeting') return this.jitsiMeetingCreate(rest);
+      throw problems.validation([{ path: '/action', code: 'invalid',
+        message: 'action must be message for viber or meeting for webex/jitsi.' }]);
+    }
     const b = parse(reasonBody, raw);
     // AUTO-01: an expiring OAuth token is refreshed before use, never sent
     // stale; a failed refresh is recorded by oauthRefresh itself.

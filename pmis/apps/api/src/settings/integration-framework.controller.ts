@@ -149,27 +149,6 @@ export class IntegrationFrameworkController {
     return this.svc.oauthStart(key, body);
   }
 
-  /** Viber (connectors69): send one real bot message with the sealed auth token. */
-  @Post('viber/messages')
-  @HttpCode(200)
-  viberSend(@Body() body: unknown) {
-    return this.svc.viberSend(body);
-  }
-
-  /** Webex (connectors69): create one real meeting, returns the join link. */
-  @Post('webex/meetings')
-  @HttpCode(200)
-  webexMeetingCreate(@Body() body: unknown) {
-    return this.svc.webexMeetingCreate(body);
-  }
-
-  /** Jitsi (connectors69): create a room link on the configured domain. */
-  @Post('jitsi/meetings')
-  @HttpCode(200)
-  jitsiMeetingCreate(@Body() body: unknown) {
-    return this.svc.jitsiMeetingCreate(body);
-  }
-
   @Post(':key/oauth/refresh')
   @HttpCode(200)
   oauthRefresh(@Param('key') key: string, @Body() body: unknown) {

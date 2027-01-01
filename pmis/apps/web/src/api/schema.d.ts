@@ -4265,7 +4265,7 @@ export interface paths {
         put?: never;
         /**
          * Test one integration connection now (reason, audited)
-         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters. connectors69 provider actions ride this existing door (no new route): viber {action: message, receiver, text, reason}, webex {action: meeting, title, starts_at, ends_at, invitees, reason}, jitsi {action: meeting, title, room, reason}.
          */
         post: operations["testIntegrationConnection"];
         delete?: never;
@@ -58056,86 +58056,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/connections/viber/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send one Viber bot message (reason, audited)
-         * @description connectors69. System Admin. Sends a text message through the Viber Bot API with the sealed auth token; the connector must be enabled in Settings. The secret is never returned.
-         */
-        post: operations["sendViberMessage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/connections/webex/meetings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create one Webex meeting (reason, audited)
-         * @description connectors69. System Admin. Creates a scheduled Webex meeting with the sealed access token and returns the join link; the connector must be enabled in Settings. The secret is never returned.
-         */
-        post: operations["createWebexMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/connections/jitsi/meetings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create one Jitsi meeting room link (reason, audited)
-         * @description connectors69. System Admin. Returns a room link on the configured Jitsi domain (cloud or self-hosted), with a room-bound JWT when the sealed app secret is configured; the connector must be enabled in Settings.
-         */
-        post: operations["createJitsiMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/integrations/viber/webhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Inbound Viber webhook (public, HMAC-signed)
-         * @description connectors69. Public. X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
-         */
-        post: operations["viberWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -100193,7 +100113,7 @@ export interface operations {
                 "X-Delivery-Id"?: string;
             };
             path: {
-                kind: "erp" | "jira";
+                kind: "erp" | "jira" | "viber";
             };
             cookie?: never;
         };
@@ -189697,134 +189617,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    sendViberMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createWebexMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createJitsiMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    viberWebhook: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-viber-content-signature"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
         };
     };
 }
