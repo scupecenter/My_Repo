@@ -82,6 +82,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_record_templates%ROWTYPE;
   scope text; old_id uuid; old_name text; was_scope text;
 BEGIN
+  PERFORM public.arc19_caller_check('record_tpl_set_default');
   SELECT * INTO t FROM public.user_record_templates WHERE id = p_id AND user_id = a AND is_active;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The template does not exist.'); END IF;
   scope := CASE WHEN p_has_scope THEN p_record_type ELSE t.record_type END;
@@ -122,6 +123,7 @@ CREATE OR REPLACE FUNCTION public.record_tpl_clear_default(p_register text, p_re
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_record_templates%ROWTYPE; scope text;
 BEGIN
+  PERFORM public.arc19_caller_check('record_tpl_clear_default');
   scope := CASE WHEN p_has_scope THEN p_record_type ELSE NULL END;
   IF scope IS NOT NULL AND scope !~ '^[a-z][a-z0-9_-]{0,80}$' THEN
     PERFORM public.sv_fail('validation_failed', 'Give the record type.');
@@ -196,6 +198,7 @@ CREATE OR REPLACE FUNCTION public.record_tpl_mark_applied(p_register text, p_rec
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_record_templates%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('record_tpl_mark_applied');
   IF p_register IS NULL OR p_register !~ '^[a-z][a-z0-9_-]{0,80}$' THEN
     PERFORM public.sv_fail('validation_failed', 'Give the register.');
   END IF;
@@ -431,21 +434,8 @@ END $$;
 
 -- Data reset coverage (0152): the portfolio defaults are configuration, KEPT with the
 -- project defaults and the personal templates. Patch idempotently (0361 pattern).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''portfolio_record_defaults''' IN def) = 0 THEN
-    IF position('''project_record_defaults''' IN def) > 0 THEN
-      def := replace(def, '''project_record_defaults''', '''project_record_defaults'', ''portfolio_record_defaults''');
-    ELSIF position('''user_record_templates''' IN def) > 0 THEN
-      def := replace(def, '''user_record_templates''', '''user_record_templates'', ''portfolio_record_defaults''');
-    ELSE
-      RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found';
-    END IF;
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021205_field_defaults_per_type_portfolio).
+SELECT public.cat_reset_table_upsert('portfolio_record_defaults', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021205_field_defaults_per_type_portfolio)');
 
 GRANT SELECT, UPDATE ON public.portfolio_record_defaults TO sham_reset_owner;
 
