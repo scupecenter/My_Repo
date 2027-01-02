@@ -1,0 +1,21 @@
+{
+  "newUser": {
+    "open": "New user",
+    "title": "New user",
+    "submit": "Create user",
+    "created_title": "User created",
+    "name": "Display name",
+    "email": "Email",
+    "employee_id": "Employee ID (optional)",
+    "employee_id_hint": "4 digits. Leave empty if the person has none yet.",
+    "phone": "Phone (optional)",
+    "phone_hint": "International format, for example +218911234567.",
+    "err_display_name": "Enter a name.",
+    "err_email": "Enter a valid email.",
+    "err_employee_id": "The employee ID is 4 digits.",
+    "err_phone": "Use the international format, for example +218911234567.",
+    "dup_email": "This email is already used by another account.",
+    "dup_employee_id": "This employee ID is already used by another account.",
+    "dup_phone": "This phone is already used by another account."
+  }
+}

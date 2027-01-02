@@ -1,0 +1,8 @@
+{
+  "dkb": {
+    "title": "Dashboard keyboard and motion",
+    "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
+    "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
+  }
+}

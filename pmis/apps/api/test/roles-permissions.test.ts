@@ -248,7 +248,7 @@ describe('permission catalogue and profiles', () => {
     expect(res.status).toBe(200);
     const keys = res.body.modules.map((m: { key: string }) => m.key);
     expect(keys).toEqual(expect.arrayContaining(['sites', 'warehouse', 'admin', 'audit']));
-    expect(res.body.modules.find((m: { key: string }) => m.key === 'sites').screens).toEqual([{ key: 'sites.documents', name_en: 'Site documents' }]);
+    expect(res.body.modules.find((m: { key: string }) => m.key === 'sites').screens).toEqual([{ key: 'sites.documents', name_en: 'Site documents' }, { key: 'sites.gis', name_en: 'GIS network layer' }]);
     expect(res.body.actions).toEqual(expect.arrayContaining(['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer']));
     expect(res.body.delegable_rights).toEqual(expect.arrayContaining(['unlock', 'users.edit', 'assignments.edit', 'warehouse.items.edit', 'workflow.publish']));
     expect((await new Api(app).call('get', '/permissions/catalogue')).status).toBe(401);

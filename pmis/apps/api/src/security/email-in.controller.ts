@@ -1,11 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
-import type { Request, Response } from 'express';
-import type { AuthContext } from '../auth/auth.types';
-import { Auth, Public } from '../auth/decorators';
+import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
-import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
-import { EmailInService, EmailInSettingsDto } from './email-in.service';
+import { EmailInService } from './email-in.service';
 
 const PER_MINUTE = 30;
 
@@ -28,28 +26,4 @@ export class EmailInController {
     return this.svc.receive(body);
   }
 
-  @Get('settings/email-in-settings')
-  async getSettings(@Res({ passthrough: true }) res: Response): Promise<EmailInSettingsDto> {
-    const r = await this.svc.getSettings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/email-in-settings')
-  async setSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<EmailInSettingsDto> {
-    const r = await this.svc.setSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Get('settings/email-in-drafts')
-  drafts(@Query('status') status: string | undefined, @Query('limit') limit?: string) {
-    const n = limit === undefined ? undefined : Number.parseInt(limit, 10);
-    return this.svc.drafts(status, Number.isFinite(n) ? n : undefined);
-  }
-
-  @Post('settings/email-in-drafts/:id/review')
-  review(@Param('id') id: string, @Body() body: unknown) {
-    return this.svc.review(id, body);
-  }
 }

@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: Restore R3-9: duplicate a register record with options, duplicate a site (closed #1150)
 - Base branch: `main`
-- Migration: 4154_record_duplicate 
+- Migration: 202701021252_record_duplicate 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

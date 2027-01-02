@@ -1,0 +1,18 @@
+{
+  "taskSrc": {
+    "title": "Task source rules",
+    "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
+    "register": "Register",
+    "task": "Task",
+    "when": "When",
+    "date_field": "Date taken from",
+    "always": "Always",
+    "add_title": "Add a rule",
+    "add": "Add",
+    "active": "Active",
+    "pick": "Choose",
+    "cond_field": "Only when this field",
+    "no_condition": "No condition",
+    "values": "Is one of (comma separated)"
+  }
+}

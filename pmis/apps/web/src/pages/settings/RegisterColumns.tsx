@@ -14,12 +14,16 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
+import { LinkDerivePanel } from './LinkDerivePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { RecordDuplicateCard } from './RecordDuplicateCard';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { SiteMasterColumns } from './SiteMasterColumns';
+import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -66,7 +70,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
   const defs = useRegisterDefs();
   const lang = i18n.language;
   return (
-    <select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
       <optgroup label={t('regcols.group_streams')}>
         {STREAM_MENUS.map((m) => <option key={m} value={STREAM_PREFIX + m}>{t(`studio.columns.menu_${m}`)}</option>)}
       </optgroup>
@@ -76,7 +80,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
       <optgroup label={t('regcols.group_registers')}>
         {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(lang === 'ar' && d.name_ar) || d.name_en}</option>)}
       </optgroup>
-    </select>
+    </Select>
   );
 }
 
@@ -89,6 +93,7 @@ function ItemsPage() {
       <RegisterRulesPanel />
       <RecordDuplicateCard />
       <RegisterLinksPanel />
+      <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
@@ -109,6 +114,10 @@ function StreamPage({ menu }: { menu: StreamMenu }) {
         <h2 className="font-bold">{t('regcols.title')}</h2>
         <ColumnsPicker value={STREAM_PREFIX + menu} onChange={(k) => setSp({ register: k }, { replace: true })} />
         <StreamColumns menu={menu} />
+      </div>
+      {/* The Master column menus (formerly Workflow > Columns) live in this one register editor. */}
+      <div className="card space-y-3 p-4">
+        <SiteMasterColumns />
       </div>
     </section>
   );
@@ -185,7 +194,7 @@ function RegisterColumnsOf() {
           <button type="button" className="btn" data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</button>
           <button type="button" className="btn btn-accent ms-auto" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</button>
         </div>
-        {scr.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+        {scr.isLoading && <LoadingSkeleton rows={3} />}
         {scr.isError && <p role="alert" className="text-lateInk">{t('errors.generic')}</p>}
 
         {sections.length > 0 && <ul className="flex flex-wrap gap-2" data-testid="regcols-sections">
@@ -204,6 +213,7 @@ function RegisterColumnsOf() {
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
+            <caption className="sr-only">{t('regcols.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
@@ -280,7 +290,7 @@ function RegisterColumnsOf() {
       <FormDialog inline open={dlg?.k === 'delete'} onClose={close} testid="column-delete" title={dlg?.k === 'delete' ? t('regcols.delete_title', { code: dlg.c.code }) : ''} error={err} busy={del.isPending}
         submitLabel={impact.data?.delete_mode === 'hard' ? t('regcols.delete') : t('regcols.deactivate')}
         onSubmit={(reason) => dlg?.k === 'delete' && void run(async () => { const r = await del.mutateAsync({ code: dlg.c.code, reason }); toast(r.mode === 'deleted' ? t('regcols.deleted') : t('regcols.deactivated')); }, '')}>
-        {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+        {impact.isLoading && <LoadingSkeleton rows={3} />}
         {impact.data && <p data-testid="column-delete-mode">{impact.data.delete_mode === 'hard' ? t('regcols.delete_hard') : t('regcols.delete_deactivate', { count: impact.data.usage.records_with_value ?? 0 })}</p>}
         {(() => { const d = impact.data?.dependencies; return d && ((d.computed_columns?.length ?? 0) > 0 || (d.derive_rules?.length ?? 0) > 0 || (d.link_triggers?.length ?? 0) > 0 || d.in_template) ? (
           <div className="space-y-1" data-testid="column-delete-deps">

@@ -1,0 +1,16 @@
+{
+  "metset": {
+    "title": "Meetings",
+    "note": "Meetings in Connect. Off by default: while off, no meeting can be created or changed. Changes are audited with your reason.",
+    "enabled": "Meetings on",
+    "enabled_note": "People can create meetings and invite others from the Meetings tab.",
+    "join": "Join links",
+    "join_note": "Meetings can carry an online join link.",
+    "maybe": "Maybe answers",
+    "maybe_note": "Invitees may answer maybe, not only yes or no.",
+    "minutes_edit": "Who may edit the minutes",
+    "minutes_organizer": "Only the organizer",
+    "minutes_participants": "Every participant",
+    "confirm": "Save the meetings switches? The change is audited with your reason."
+  }
+}
