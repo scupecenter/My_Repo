@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -52291,26 +52270,16 @@ paths:
   /reports/library:
     get:
       tags: [reports]
-      operationId: listReportLibrary
-      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
-      description: |
-        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
-        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
-        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
-        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
-        from the caller's home pins. A report the caller may not read never appears, in any count or list.
-      parameters:
-      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.598)
+      description: 0.15.598. Groups and the reports whose register the caller can view in at least one region.
       responses:
         '200':
-          description: Folders, tags and reports.
+          description: The library.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportLibrary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/library/suggest:
     get:
       tags: [reports]
@@ -57487,7 +57456,6 @@ paths:
                 type: object
         '404':
           description: No such metric.
-
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -73649,7 +73617,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76620,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76682,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76692,250 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.9859)
+      description: 0.15.9859. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.9859)
+      description: 0.15.9859. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: getReportPdf
+      summary: A ready report as an A4 PDF (0.15.599)
+      description: 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host.}
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.598)
+      description: 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.9859)
+      description: 0.15.9859. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a text notice of a report to saved company contacts (0.15.9731)
+      description: 0.15.9731. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports:
+    get:
+      tags: [reports]
+      operationId: getReportsSettings
+      summary: Report Center settings (0.15.603)
+      description: 0.15.603. Any signed-in user reads it. The response carries an ETag.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsSettings
+      summary: Change the Report Center settings (0.15.603)
+      description: 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsSettingsInput'}
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/company-contacts:
+    get:
+      tags: [reports]
+      operationId: getReportsCompanyContacts
+      summary: The switch "send to company contacts" (0.15.9731)
+      description: 0.15.9731. Any signed-in user reads it. OFF by default. The response carries an ETag.
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsCompanyContacts
+      summary: Switch sending to company contacts ON or OFF (0.15.9731)
+      description: 0.15.9731. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -78643,7 +78851,7 @@ components:
         title_en: {type: string}
         title_ar: {type: string}
         as_of: {type: string, format: date-time}
-        freshness: {type: string, enum: [live, cached]}
+        freshness: {type: string, enum: [live]}
         params:
           type: object
           required: [region_id, from, to, company_id, group_by]
@@ -78700,13 +78908,6 @@ components:
                 required: [label, value]
                 additionalProperties: false
                 properties: {label: {type: string}, value: {type: number}}
-        definition_version: {type: [integer, 'null']}
-        layout: {type: object, additionalProperties: true}
-        consistency: {type: object, additionalProperties: {type: string}}
-        cache: {type: object, additionalProperties: true}
-        quality: {type: object, additionalProperties: true}
-        board_pack: {type: object, additionalProperties: true, description: 'Board pack sections, missing required sections and completeness.'}
-        warnings: {type: array, items: {type: string}}
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -78716,10 +78917,6 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
-        join: {$ref: '#/components/schemas/ReportJoin'}
-        definition_version: {type: integer, minimum: 1, description: 'The real current definition version; any other pin is 422.'}
-        use_cache: {type: boolean}
-        narratives: {type: object, additionalProperties: {type: string, maxLength: 4000}, description: 'Board pack narrative slots by section key.'}
     SiteEsgAssessment:
       type: object
       required: [id, code, site_ref, period, title_en, status, version]
@@ -101657,11 +101854,29 @@ components:
         updated_at: {type: string, format: date-time}
     ReportLibrary:
       type: object
-      required: [folders, tags, reports]
+      required: [groups, items]
+      additionalProperties: false
       properties:
-        folders: {type: array, items: {$ref: '#/components/schemas/ReportFolder'}}
-        tags: {type: array, items: {$ref: '#/components/schemas/ReportTag'}}
-        reports: {type: array, items: {$ref: '#/components/schemas/ReportLibraryItem'}}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
     ReportTemplate:
       type: object
       required: [id, name, scope_type, scope_key, status, version, owner_id, row_version, definition]
@@ -112352,3 +112567,200 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ReportDeliveries:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, recipients]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              report_key: {type: string}
+              params: {type: object, additionalProperties: true}
+              as_of: {type: string, format: date-time}
+              row_count: {type: integer}
+              note: {type: string, nullable: true}
+              created_by: {type: string, format: uuid}
+              created_by_name: {type: string}
+              created_at: {type: string, format: date-time}
+              recipients:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, name, status]
+                  additionalProperties: false
+                  properties:
+                    user_id: {type: string, format: uuid}
+                    name: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: string, nullable: true}
+              contacts:
+                type: array
+                description: '0.15.9731. The company contacts that got a notice.'
+                items:
+                  type: object
+                  required: [contact_id, name, company, status]
+                  additionalProperties: false
+                  properties:
+                    contact_id: {type: string, format: uuid}
+                    name: {type: string}
+                    company: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: string, nullable: true}
+    ReportSchedule:
+      type: object
+      required: [id, name, report_key, recipients, cadence, enabled, owner_id, next_due_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        report_key: {type: string}
+        params: {type: object, additionalProperties: true}
+        recipients: {type: array, items: {type: string, format: uuid}}
+        contact_ids: {type: array, items: {type: string, format: uuid}}
+        note: {type: string, nullable: true}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, nullable: true}
+        day_of_month: {type: integer, nullable: true}
+        enabled: {type: boolean}
+        owner_id: {type: string, format: uuid}
+        last_run_at: {type: string, format: date-time, nullable: true}
+        last_error: {type: string, nullable: true}
+        last_delivery_id: {type: string, format: uuid, nullable: true}
+        next_due_at: {type: string, format: date-time}
+    ReportScheduleInput:
+      type: object
+      required: [name, report_key, recipients, cadence]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 80}
+        report_key: {type: string, maxLength: 60}
+        params: {$ref: '#/components/schemas/ReportRunInput'}
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.9731. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
+        note: {type: string, maxLength: 500}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        enabled: {type: boolean}
+    ReportSchedules:
+      type: object
+      required: [unattended, items]
+      additionalProperties: false
+      properties:
+        unattended: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
+    ReportSendContactsInput:
+      type: object
+      required: [contact_ids]
+      additionalProperties: false
+      properties:
+        contact_ids: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendContactsResult:
+      type: object
+      required: [id, as_of, contacts]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        contacts: {type: integer}
+    ReportSendInput:
+      type: object
+      required: [recipients]
+      additionalProperties: false
+      properties:
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendResult:
+      type: object
+      required: [id, as_of, recipients]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        recipients: {type: integer}
+    ReportsCompanyContacts:
+      type: object
+      required: [enabled, version, can_edit]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: string, format: uuid, nullable: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ReportsSettings:
+      type: object
+      required: [logo, header_en, header_ar, formats, row_limit, hidden, retention_days, roles, reports, allowed_formats, version, can_edit]
+      additionalProperties: false
+      properties:
+        logo: {type: boolean}
+        header_en: {type: string}
+        header_ar: {type: string}
+        formats:
+          type: object
+          additionalProperties: {type: array, items: {type: string, enum: [csv, pdf, email]}}
+        row_limit: {type: integer}
+        hidden: {type: array, items: {type: string}}
+        retention_days: {type: integer}
+        roles:
+          type: array
+          items:
+            type: object
+            required: [code, name_en]
+            properties:
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: string, nullable: true}
+        reports:
+          type: array
+          items:
+            type: object
+            required: [key, title_en, title_ar]
+            properties:
+              key: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+        allowed_formats: {type: array, items: {type: string, enum: [csv, pdf, email]}}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by:
+          type: object
+          nullable: true
+          properties:
+            id: {type: string, format: uuid}
+            display_name: {type: string}
+            employee_id: {type: string, nullable: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ReportsSettingsInput:
+      type: object
+      required: [reason, logo, header_en, header_ar, formats, row_limit, hidden, retention_days]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        logo: {type: boolean}
+        header_en: {type: string, maxLength: 120}
+        header_ar: {type: string, maxLength: 120}
+        formats:
+          type: object
+          additionalProperties: {type: array, maxItems: 3, items: {type: string, enum: [csv, pdf, email]}}
+        row_limit: {type: integer, minimum: 100, maximum: 5000}
+        hidden: {type: array, maxItems: 50, items: {type: string}}
+        retention_days: {type: integer, minimum: 30, maximum: 3650}

@@ -703,6 +703,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
 | slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
 | slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
+| report_schedules | KEEP | Report Center schedules (0815): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
 
 ### Logs (KEEP, append-only)
 
@@ -747,6 +748,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| report_deliveries | KEEP | The Report Center delivery log (0813): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (0813); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (0854), with the address as it was when sent; part of the same evidence. |
 
 ### MIXED
 

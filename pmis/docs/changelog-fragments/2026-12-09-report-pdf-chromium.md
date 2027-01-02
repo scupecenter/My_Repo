@@ -1,0 +1,1 @@
+- محرّك PDF (Chromium)، اختياري: يثبّت `install-chromium.sh` متصفح Chromium والخطوط حتى يستطيع مركز التقارير إنشاء ملفات PDF على الخادم (`POST /reports/:key/pdf`). بدونه يجيب زر PDF بخطأ واضح، وتبقى طباعة المتصفح (حفظ بصيغة PDF) تعمل. يحدد `PDF_CHROMIUM_PATH` مكان الثنائي إن كان في غير موضعه، ولا يُستخدم `PDF_CHROMIUM_NO_SANDBOX=1` إلا إذا كانت الواجهة تعمل بصلاحية root.
