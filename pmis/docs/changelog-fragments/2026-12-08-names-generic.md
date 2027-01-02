@@ -1,0 +1,3 @@
+## 2026-12-08: Removing tool and vendor names from the repository
+**Documentation**
+- Every mention of tool, vendor or agent names in identifiers, comments, documents, seeds and fixtures was replaced with generic wording: the old decisions file became "the decisions file", and branch prefixes, session links and tool paths became generic. The two documents `docs/spec/project-decisions-preserved.md` and `docs/spec/project-decisions-line-map.csv` and one changelog fragment were renamed. The comments of 21 migrations and their mirrors in `db/sql` were edited with the same wording. No change to any behavior, table, grant, permission or setting.

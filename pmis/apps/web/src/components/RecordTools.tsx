@@ -22,7 +22,7 @@ type CsvOption = ComponentProps<typeof ExportCsvButton>;
 type PackOption = ComponentProps<typeof SitePackButton>;
 
 /** A page-specific export that is not a view export, a CSV or a site pack (for example the security-log download). */
-export type ExportExtraItem = { testid: string; label: string; onSelect: () => void; pending?: boolean; disabled?: boolean };
+type ExportExtraItem = { testid: string; label: string; onSelect: () => void; pending?: boolean; disabled?: boolean };
 
 /** The one Export button. A single applicable option renders that option's button unchanged; more than one opens this one menu. */
 export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: string; view?: ViewOption; csv?: CsvOption; sitePack?: PackOption; extra?: ExportExtraItem[] }) {
@@ -52,7 +52,7 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
         <Download size={16} />{t('export.open')}
       </button>
       {open && (
-        <div role="menu" data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
+        <div role="menu" tabIndex={-1} data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
           {options}
         </div>
       )}
@@ -63,7 +63,7 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
 /** The one History panel: who changed which field from what to what, newest first, with Restore going through the normal writer. */
 export const HistoryPanel = HistoryDialog;
 
-export type DocumentsTarget = { kind: 'record'; record: RegisterRecord } | { kind: 'site'; siteId: string; stages: ComponentProps<typeof SiteDocuments>['stages'] };
+type DocumentsTarget = { kind: 'record'; record: RegisterRecord } | { kind: 'site'; siteId: string; stages: ComponentProps<typeof SiteDocuments>['stages'] };
 
 /** The one Documents panel: the target's own slots with the same upload, versions, withdraw, download and audit everywhere. */
 export function DocumentsPanel({ target, highlightId }: { target: DocumentsTarget; highlightId?: string | null }) {
@@ -71,7 +71,7 @@ export function DocumentsPanel({ target, highlightId }: { target: DocumentsTarge
   return <SiteDocuments siteId={target.siteId} stages={target.stages} highlightId={highlightId} />;
 }
 
-export type LinkedRecordsTarget = { kind: 'site'; siteId: string };
+type LinkedRecordsTarget = { kind: 'site'; siteId: string };
 
 /** The one Linked-records panel: the records at the target and the records they point to through the declared links, read only. */
 export function LinkedRecordsPanel({ target }: { target: LinkedRecordsTarget }) {

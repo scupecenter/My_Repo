@@ -4,6 +4,8 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
+import { usePendingDecisions } from "@/api/pendingDecisions";
 
 type Ops = DashboardOps | undefined;
 type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
@@ -16,11 +18,11 @@ type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
  */
 export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const { t, i18n } = useTranslation();
+  const requests = usePendingDecisions();
+  const requestsTotal = Object.values(requests.data?.counts ?? {}).reduce((a, b) => a + b, 0);
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-approvals-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />
     );
   const a: Approvals = ops.approvals;
   return (
@@ -50,6 +52,11 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
             <span className="chip border border-line" data-testid="dash-approvals-approve">
               {t("dash.ops.approvals_approve")} <b className="ms-1 tnum">{a.approve ?? 0}</b>
             </span>
+            {requestsTotal > 0 && (
+              <Link to="/approvals/requests" className="chip border border-line" data-testid="dash-approvals-requests">
+                {t("dash.ops.approvals_requests")} <b className="ms-1 tnum text-waitInk">{requestsTotal}</b>
+              </Link>
+            )}
             {(a.unassigned ?? 0) > 0 && (
               <span className="chip border border-line" data-testid="dash-approvals-unassigned">
                 {t("dash.ops.approvals_unassigned")}{" "}

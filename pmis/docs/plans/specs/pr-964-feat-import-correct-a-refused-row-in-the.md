@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: feat(import): correct a refused row in the upload preview (DI-11, 1060)
 - Base branch: `main`
-- Migration: 1060_fix_batch_row 
+- Migration: 202701021408_fix_batch_row 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

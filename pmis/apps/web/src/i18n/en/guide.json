@@ -1,0 +1,34 @@
+{
+  "guide": {
+    "title": "Short guide",
+    "note": "What each part of the Workspace is for and where to find it.",
+    "start": {
+      "title": "Signing in",
+      "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
+    },
+    "work": {
+      "title": "My work",
+      "text": "The inbox and the dashboard show what waits for you: tasks to enter, review or approve, with the site and the date. Open an item, fill the fields, attach the required documents and send it on."
+    },
+    "registers": {
+      "title": "Registers",
+      "text": "A register is a list of records of one kind, such as orders, permits or issues. Add a record, open it for its details and history, change a status on the board, and filter or save a view. A record that was approved is locked: ask the person with the right to open it again."
+    },
+    "templates": {
+      "title": "Templates and import",
+      "text": "Download the blank template of a screen, fill it in a spreadsheet and upload it. One refused row refuses the whole file and tells you which row and why. A blank cell changes nothing."
+    },
+    "alerts": {
+      "title": "Notifications and alerts",
+      "text": "The bell lists what needs your attention. Alert rules in Settings decide who is told, and when, about dates that are close and records that stand still."
+    },
+    "settings": {
+      "title": "Settings",
+      "text": "Administrators set the lists, the rules, the people and the permissions in Settings. Every change needs a reason and is recorded in the audit log. Nothing is deleted: an item that is no longer needed is hidden."
+    },
+    "help": {
+      "title": "Help",
+      "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
+    }
+  }
+}
