@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -204,6 +206,16 @@ import { SectionImpacts } from './SettingImpact';
 import { formatGroupValue, useGroupValues } from '@/api/settingsLiveValues';
 import { CopySettingLinkButton, SettingNoAccess, useSettingDeepLink } from './SettingDeepLink';
 import { buildSettingDeepLink, parseSettingHash, sectionSettingKey } from './settingsDeepLink';
+import { SettingsSidebar } from './SettingsSidebar';
+import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
+import { createRecorder } from '@/lib/controlChanges';
+import { useDirtyKey } from '@/lib/unsavedGuard';
+import { SettingsHome } from './SettingsHome';
+import { SettingsGroupPage } from './SettingsGroupPage';
+import { useSettingsStars } from '@/lib/settingsStars';
+import { Star, PanelLeft } from 'lucide-react';
+import { usePinList } from '@/api/pins';
+import { setPinKey } from '@/lib/pinKeys';
 import { SettingsBundle } from './SettingsBundle';
 import { SettingsSystem } from './SettingsSystem';
 import { RowWhereUsed } from './RowWhereUsed';
@@ -336,7 +348,6 @@ function Layout() {
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
   const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
   // "/" jumps to the search, unless the person is typing somewhere.
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -347,6 +358,8 @@ function Layout() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
@@ -364,10 +377,8 @@ function Layout() {
             <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={sysPrefs.showChangedDots ? changedTabs : new Set<string>()} />
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
               {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-            </button>
             <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid="settings-home-toggle" disabled={!prefs.data || save.isPending} aria-pressed={homeOn} onClick={() => savePrefs({ ...sidebar, home: homeOn ? 'default' : 'last_section' })}>
               {t('settingsSidebar.home_last_section')}
-            </button>
           </div>
           <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
         </aside>
@@ -377,6 +388,34 @@ function Layout() {
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
+        <aside className="w-full shrink-0 space-y-3 md:w-56" data-testid="settings-aside">
+          <SettingsSidebar tabs={tabs} countOf={countOf} />
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+            {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+          </button>
+          <ChangePreviewSwitch />
+        <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+    </div>
+  );
+}
+
+/** Star or unstar the open section: starred sections are listed on the start page. Personal, kept on the server. */
+function StarSection({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [stars, toggle] = useSettingsStars();
+  const on = stars.includes(id);
+  // pin item 5: a Settings page pinned into the menu is a set.<slug> key of the profile pin list (the same 20-pin list the favourites use)
+  const navPins = usePinList();
+  const pinKey = setPinKey(`/admin/settings/${id}`);
+  const pinned = navPins.pins.includes(pinKey);
+  return (
+    <div className="mb-3 flex items-center gap-1">
+      <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
+        <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
+      </button>
+      <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={pinned} data-testid="settings-navpin" disabled={!navPins.ready || (!pinned && navPins.full)}
+        onClick={() => navPins.setPins(pinned ? navPins.pins.filter((k) => k !== pinKey) : [...navPins.pins, pinKey])}>
+        <PanelLeft size={12} aria-hidden className={`me-1 inline ${pinned ? 'text-accentText' : ''}`} />{t(pinned ? 'settings.unpin_nav' : 'settings.pin_nav')}
     </div>
   );
 }
@@ -443,8 +482,12 @@ function TabFrame({ tab }: { tab: string }) {
           );
         })}
         {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
+    <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
+      <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       {section && <span className="mb-3 flex flex-wrap items-start gap-2"><StarSection id={`${tab}/${section}`} /><CopySettingLinkButton group={tab} section={section} /></span>}
+      {section && <StarSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
       <SectionImpacts tab={tab} section={section} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -604,6 +647,8 @@ export function SettingsRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<SettingsHomeRedirect />} />
+        <Route index element={<SettingsHome />} />
+        <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="integration" element={<TabFrame tab="integration" />}>
           <Route index element={<Navigate to="global" replace />} />
