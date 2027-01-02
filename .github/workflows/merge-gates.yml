@@ -11,10 +11,9 @@
 name: Merge gates
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  pull_request:
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
@@ -28,7 +27,8 @@ permissions:
 # exact head of main. Superseded carrier runs may cancel.
 concurrency:
   group: merge-gates-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Superseded runs cancel; the newest head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   merge-gate:
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2 # diff range only (HEAD^1..HEAD hot-file check)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
@@ -61,6 +61,39 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+          node tools/checks/check-definer-table-grants.mjs
+          node --test tools/checks/check-definer-table-grants.test.mjs
+          node --test tools/checks/codemod-alias-roles.test.mjs
+          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql
+          node tools/checks/check-no-direct-audit-writes.mjs
+          node tools/checks/check-api-sql-contract.mjs
+          node --test tools/checks/check-api-sql-contract.test.mjs
+          node tools/checks/check-settings-audit-secrets.mjs
+          node --test tools/checks/check-settings-audit-secrets.test.mjs
+      # ARC-03/09 catalogue-patch, ARC-05 migration-number and ARC-20 generated-module
+      # guards, same commands as CI so a stacked carrier cannot skip them.
+      - name: Conflict-prevention guards (catalogue patches, migration numbers, generated modules)
+        working-directory: pmis
+        run: |
+          node tools/checks/check-catalogue-patches.mjs
+          node --test tools/checks/check-catalogue-patches.test.mjs
+          bash tools/checks/check-migration-numbers.sh apps/api/prisma/migrations
+          node tools/checks/gen-modules.mjs --check
+          node --test tools/checks/gen-modules.test.mjs
+          node tools/checks/check-module-mounting.mjs
+          node --test tools/checks/check-module-mounting.test.mjs
+          node tools/checks/check-definer-owner.mjs
+          node --test tools/checks/check-definer-owner.test.mjs
+          node tools/checks/check-rls-signed-in-read.mjs
+          node --test tools/checks/check-rls-signed-in-read.test.mjs
+          node tools/checks/gen-manifests.mjs --check
+          node --test tools/checks/gen-manifests.test.mjs
+          node tools/checks/check-import-cycles.mjs
+          node --test tools/checks/check-import-cycles.test.mjs
+          node tools/checks/make-baseline.mjs --check
+          node --test tools/checks/make-baseline.test.mjs
+          node tools/checks/check-arc-tail.mjs
+          node --test tools/checks/check-arc-tail.test.mjs
       - name: Generated architecture files match their source (drift blocks)
         run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
       - name: Ancestor chain has green exact-head CI (no building on unchecked work)

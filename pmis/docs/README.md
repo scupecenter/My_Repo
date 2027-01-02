@@ -1,14 +1,14 @@
 # Documentation index
 
-The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is the on-premise Telecom Asset Lifecycle Management (ALM) Platform. Its hierarchy is Steering Committee, Portfolio Management, direct projects or optional Programs, PMO & Governance, Project Delivery (PMIS), Asset Handover & Custody, and Operations & Maintenance (O&M), with Decommission / Refresh proposals returning from O&M to Portfolio Management and the Steering Committee. Shared Data Platform and Shared Intelligence sit beneath every layer. Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
-| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
-| [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
-| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
+| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model and diagrams. |
+| [`../HANDOVER.md`](../HANDOVER.md) | Implementation guidance and the reading order for implementers. |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first. The record of what exists. |
+| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing). |
 
 ## Folders
 
@@ -48,7 +48,9 @@ Outside this folder:
 
 ## Keeping the docs current
 
-Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the architecture description in `ARCHITECTURE.md`, the feature list in the root `README.md`, and the ADR list above.
+
+Generated architecture files are not hand-edited in pull requests. On every push to `main`, the `architecture-diagrams` workflow regenerates the merged-system and full-system diagrams and the relations-map foreign-key appendix from the code and migrations on `main`, verifies OpenAPI route and generated-client parity, regenerates the web API types from the contract, and commits only when a generated file changed. The OpenAPI contract itself remains contract-first source, not a generated file: an endpoint or field is added there before the code that uses it.
 
 ## Status lines in plans, specs and ADRs
 

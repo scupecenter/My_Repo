@@ -114,8 +114,24 @@ function i18nCore(): Plugin {
 export default defineConfig({
   plugins: [react(), securityHeadersMeta(), i18nCore()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  build: {
+    rollupOptions: {
+      output: {
+        // ARC-20: the catalogue source is per-area files (src/i18n/<lang>/<area>.json,
+        // 566 areas per language), but shipping each area as its own lazy chunk made
+        // every signed-in page load fire 566 chunk requests before the full catalogue
+        // landed (e2e shards timed out waiting for screens). Bundle the areas of one
+        // language into ONE lazy chunk: same area source, same loader, one request.
+        manualChunks(id: string) {
+          if (id.includes('/src/i18n/ar/')) return 'i18n-ar';
+          if (id.includes('/src/i18n/en/')) return 'i18n-en';
+          return undefined;
+        },
+      },
+    },
+  },
   // Hybrid / real mode in `npm run dev`: set VITE_PROXY_TARGET (for example https://pmis.example.internal) to forward /api to that server.
-  server: { fs: { allow: ['.', '../api/src/reports', '../api/src/messages/link-url.ts', '../api/src/settings/ui-pref-options.ts', '../api/src/ask/plc-draft-ask.rules.ts', '../api/src/registers/quality-capa.rules.ts'] }, port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined, headers: { ...FRAME_HEADERS, 'Content-Security-Policy': DEV_CSP } },
+  server: { fs: { allow: ['.', '../api/src/reports', '../api/src/messages/link-url.ts', '../api/src/platform/ui-pref-options.ts', '../api/src/ask/plc-draft-ask.rules.ts', '../api/src/registers/quality-capa.rules.ts'] }, port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined, headers: { ...FRAME_HEADERS, 'Content-Security-Policy': DEV_CSP } },
   preview: { headers: { ...FRAME_HEADERS, 'Content-Security-Policy': PROD_CSP } },
   test: {
     environment: 'jsdom',

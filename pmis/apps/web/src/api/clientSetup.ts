@@ -3,9 +3,12 @@ import { api, ApiError } from './client';
 import type { UiAsset } from './types';
 import type { SystemIdentifier } from '@/lib/engines';
 
-/** 0.15.10860 (migration 10860): Settings > Client Setup. Footer: 0.15.12230 (migration 12230). */
+/** 0.15.10860 (migration 10860): Settings > Client Setup. Client font + default theme: 0.15.12612 (migration 12612). Footer: 0.15.12230 (migration 12230). */
+export type ClientFontFamily = 'default' | 'arabic_first' | 'system' | 'serif';
+export type ClientDefaultTheme = 'user' | 'light' | 'dark' | 'system';
 interface ClientBranding {
   enabled: boolean; client_name: string; short_name: string; primary_color: string; accent_color: string;
+  font_family: ClientFontFamily; default_theme: ClientDefaultTheme;
   show_on_login: boolean; show_in_app: boolean; show_in_reports: boolean; show_in_emails: boolean;
   footer_text: string; support_email: string; website: string;
   logo: UiAsset | null; updated_at: string | null;
@@ -23,6 +26,7 @@ interface ClientTrial {
 export interface ClientSetup { branding: ClientBranding; trial: ClientTrial; can_edit: boolean }
 export interface ClientBrandingPublic {
   enabled: boolean; client_name?: string; short_name?: string; primary_color?: string; accent_color?: string;
+  font_family?: ClientFontFamily; default_theme?: ClientDefaultTheme;
   show_on_login?: boolean; show_in_app?: boolean; show_in_reports?: boolean; show_in_emails?: boolean;
   footer_text?: string; support_email?: string; website?: string;
   logo?: { version: number; mime: string } | null; version: number;

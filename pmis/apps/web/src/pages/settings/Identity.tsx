@@ -14,6 +14,7 @@ import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
 import { DEFAULT_PRODUCT_NAME } from '@/lib/useProductName';
+import { Select } from '@/components/ui/Select';
 
 /** 0920: the product name of the browser tab title and the app manifest: one organization label, edited with a reason (audited). */
 function ProductNameCard({ canEdit }: { canEdit: boolean }) {
@@ -160,11 +161,11 @@ export function Identity() {
         <div className="sui-menu-list" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="sui-menu-row text-sm font-semibold" data-dimension={k}><span>{t(`appearance.dim.${k}`)}</span>
-              <select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+              <Select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ))}
         </div>

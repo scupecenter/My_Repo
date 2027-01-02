@@ -61,7 +61,7 @@ export function pageLabelKey(pathname: string): string | null {
   return null;
 }
 
-export interface TitleRoute { kind: 'register' | 'record' | 'site' | 'none'; key?: string; id?: string }
+interface TitleRoute { kind: 'register' | 'record' | 'site' | 'none'; key?: string; id?: string }
 
 /** A register list, a record (page or ?record= drawer) or a site page; everything else is a plain route. */
 export function titleRoute(pathname: string, search: string): TitleRoute {

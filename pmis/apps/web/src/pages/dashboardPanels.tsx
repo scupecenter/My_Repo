@@ -419,7 +419,7 @@ export function F13Panel({
           <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
+            <div className="overflow-x-auto" role="region" aria-label={t("dash.f13.sw_title")}>
             <Table className="w-full text-sm" data-testid="dash-swap-table">
               <caption className="sr-only">{t("dash.f13.sw_title")}</caption>
               <thead>

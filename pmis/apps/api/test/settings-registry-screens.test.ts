@@ -63,15 +63,15 @@ describe('settings registry screens (9642)', () => {
     expect(r.status).toBe(200);
     const byKey = new Map<string, RegItem>(r.body.items.map((i: RegItem) => [i.key, i]));
     expect(byKey.get('require_mfa')).toMatchObject({
-      screen: '/settings/passkeys', default: false, scopes: ['global'],
+      screen: '/admin/settings/passkeys', default: false, scopes: ['global'],
       editor: { section: 'security/passkeys' }, audit_policy: { reason_required: true, step_up: true, confirm: true },
     });
     expect(byKey.get('notify_admins.cooldown_minutes')).toMatchObject({
-      group: 'notifications', screen: '/settings/notification-policy', default: 60, scopes: ['global'],
+      group: 'notifications', screen: '/admin/settings/notification-policy', default: 60, scopes: ['global'],
       validation: { min: 1, max: 1440 }, editor: { section: 'alerts/policy' },
     });
     expect(byKey.get('imports.master_order_status_derived')).toMatchObject({
-      screen: '/settings/imports', scopes: ['global'],
+      screen: '/admin/settings/imports', scopes: ['global'],
       default: { open: 'Active', completed: 'Completed', completion_field: null },
       validation: { required_keys: ['open', 'completed', 'completion_field'] },
       editor: { section: 'data/imports' },

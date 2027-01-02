@@ -29,7 +29,7 @@ export const C = () => db().cfg;
 export const flowConfig = (): FlowSettings => { const c = C() as ReturnType<typeof C> & { flow?: FlowSettings }; return c.flow ??= { enabled: true, weeks: 12, task_series: true, version: 0 }; };
 
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
-export const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, select_all_max: 2000, rangeedit: true }, version: 0 } as TableDisplaySetting);
+export const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, select_all_max: 2000, rangeedit: true, pastemax: 500 }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 /** One saved ui.features section (for the handlers of other screens that read a setting). */
 export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
@@ -60,18 +60,23 @@ export const ALERT_RULES: AlertRuleRow[] = [
 /** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
 export interface AutomationFlowRow {
   id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
-  actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
+  actions: Record<string, unknown>[]; enabled: boolean; is_starter: boolean; armed_at: string | null; version: number; created_at: string; updated_at: string;
 }
 export const AUTOMATION_FLOWS: AutomationFlowRow[] = [
   {
     id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
     trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
     actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
-    enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
+    enabled: false, is_starter: false, armed_at: null, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
   },
+  // 99982 starter rules, all OFF (cross-register; entry_holders on the idle draft)
+  { id: '00000000-0000-4000-8000-000000000082', code: 'starter-late-approval', name_en: 'Late approval reminder to the ball holder', name_ar: 'تذكير باعتماد متأخر لمن عليه الدور', trigger: { kind: 'record_idle', state: 'in_approval', days: 3 }, conditions: null, actions: [{ type: 'notify', audience: { type: 'ball_holder' }, title_en: 'Waiting for your approval: {{record}}', title_ar: 'بانتظار اعتمادك: {{record}}', body_en: '{{record}} ({{register}}) has waited in approval for at least {{days}} days.', body_ar: '{{record}} ({{register}}) ينتظر الاعتماد منذ {{days}} أيام على الأقل.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000083', code: 'starter-idle-entry', name_en: 'Idle draft reminder to the people who enter', name_ar: 'تذكير بمسودة بلا حركة لمن يدخل البيانات', trigger: { kind: 'record_idle', state: 'entry', days: 14 }, conditions: null, actions: [{ type: 'notify', audience: { type: 'entry_holders' }, title_en: 'Draft idle for {{days}} days: {{record}}', title_ar: 'مسودة بلا حركة منذ {{days}} يوما: {{record}}', body_en: '{{record}} ({{register}}) has been a draft for at least {{days}} days. Submit it or void it.', body_ar: '{{record}} ({{register}}) مسودة منذ {{days}} يوما على الأقل. قدّمها أو ألغها.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000084', code: 'starter-returned', name_en: 'Tell the people who enter when a record is returned', name_ar: 'إبلاغ من يدخل البيانات عند إعادة سجل', trigger: { kind: 'state_changed', to: ['returned'] }, conditions: null, actions: [{ type: 'notify', audience: { type: 'ball_holder' }, title_en: 'Returned to you: {{record}}', title_ar: 'أُعيد إليك: {{record}}', body_en: '{{record}} ({{register}}) is back in {{state}}.', body_ar: '{{record}} ({{register}}) عاد إلى حالة {{state}}.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000085', code: 'starter-weekly-status', name_en: 'Weekly status missing', name_ar: 'التحديث الأسبوعي غير مسلّم', trigger: { kind: 'weekly_status_missing' }, conditions: null, actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Weekly status missing: {{region}}', title_ar: 'التحديث الأسبوعي غير مسلّم: {{region}}', body_en: 'No weekly status update for {{region}} for the week of {{week}}.', body_ar: 'لا يوجد تحديث أسبوعي للمنطقة {{region}} لأسبوع {{week}}.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
 ];
-export let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, outbox: false, outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0 };
-export let GOVERNANCE = {
+let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, outbox: false, outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0 };
+let GOVERNANCE = {
   enabled: false, notify_admins: true, max_actions_per_run: 100, version: 0,
   approval: { enabled: false, escalate_after_days: 3, auto_approve_after_days: 0, allow_final: false, registers: [] as string[], max_level: 9, exclude_returned: true, notify_ball_holder: true, max_per_run: 50 },
   duplicate: { enabled: false, min_confidence: 100, party_types: [] as string[], max_per_run: 20 },
@@ -81,13 +86,13 @@ export let GOVERNANCE = {
   recent_runs: [] as unknown[], doors: { contractor_merge: false, attachment_status: false, attachments_table: false },
 };
 export const AUTOMATION_CATALOGUE = {
-  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'version_created', params: ['register_key'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
   pmo_events: ['gate_decided', 'demand_accepted'],
   record_events: ['created', 'updated', 'field_changed'],
   engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
   states: ['submitted', 'in_review', 'approved', 'returned'],
   record_states: ['entry', 'in_review', 'in_approval', 'approved'],
-  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
   action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
   registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
   date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
@@ -99,15 +104,15 @@ export const AUTOMATION_CATALOGUE = {
   modules: [{ key: 'sites', name_en: 'Sites' }],
 };
 /** PMO-07 (0.15.9613, migration 9613): PMO finance — funding, FX rates, cost classes, ledger (in-memory; disbursement sums are same-currency only; the mock entry status ignores the tolerance). */
-export let pmfSettings: { base_currency: string; match_tolerance_pct: number; require_invoice_match: boolean; version: number } = { base_currency: 'LYD', match_tolerance_pct: 5, require_invoice_match: true, version: 1 };
+let pmfSettings: { base_currency: string; match_tolerance_pct: number; require_invoice_match: boolean; version: number } = { base_currency: 'LYD', match_tolerance_pct: 5, require_invoice_match: true, version: 1 };
 export const pmfSettingsView = () => ({ base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, pmo_type: 'controlling', updated_at: null, updated_by: null, version: pmfSettings.version, can_edit: isAdmin() });
 export type PmfSource = { id: string; name: string; funder_party_id: string | null; funder_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; contract_ref: string | null; currency: string; committed_amount: number; committed_base: number | null; disbursed: number | null; disbursed_base: number | null; remaining: number | null; remaining_base: number | null; rates_missing: boolean; disbursements: number; status: 'active' | 'closed'; notes: string | null; created_at: string; updated_at: string };
-export let pmfSources: PmfSource[] = [];
-export let pmfRates: { id: string; from_currency: string; to_currency: string; rate: number; effective_date: string; source: string | null; created_at: string }[] = [];
-export let pmfClasses: { scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex'; updated_at: string; updated_by: null }[] = [];
+let pmfSources: PmfSource[] = [];
+let pmfRates: { id: string; from_currency: string; to_currency: string; rate: number; effective_date: string; source: string | null; created_at: string }[] = [];
+let pmfClasses: { scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex'; updated_at: string; updated_by: null }[] = [];
 type PmfMatch = { id: string; invoice_entity_id: string; matched_amount: number; currency: string; note: string | null; created_at: string };
 export type PmfEntry = { id: string; source: 'invoice' | 'advance' | 'manual'; entry_ref: string; entry_date: string; amount: number; currency: string; description: string | null; matched_total: number; matched_count: number; status: 'matched' | 'partial' | 'unmatched'; matches: PmfMatch[]; created_at: string };
-export let pmfEntries: PmfEntry[] = [];
+let pmfEntries: PmfEntry[] = [];
 export const pmfEntryStatus = (e: PmfEntry): PmfEntry['status'] => (e.matched_total === 0 ? 'unmatched' : Math.abs(e.matched_total) >= Math.abs(e.amount) ? 'matched' : 'partial');
 export const pmfRecon = () => {
   const by: Record<string, { currency: string; entries: number; matched: number; partial: number; unmatched: number; total_amount: number; matched_amount: number; unmatched_amount: number }> = {};
@@ -118,20 +123,20 @@ export const pmfRecon = () => {
   const totals = { entries: pmfEntries.length, matched: pmfEntries.filter((e) => e.status === 'matched').length, partial: pmfEntries.filter((e) => e.status === 'partial').length, unmatched: pmfEntries.filter((e) => e.status === 'unmatched').length };
   return { available: true, as_of: null, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, by_currency: Object.values(by), totals, unmatched_entries: pmfEntries.filter((e) => e.status === 'unmatched').slice(0, 50).map((e) => ({ id: e.id, entry_ref: e.entry_ref, entry_date: e.entry_date, amount: e.amount, currency: e.currency })) };
 };
-export let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
-export let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
+let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 /** 0.15.9635 (migration 9635): whether a Google Maps API key is stored (the key itself is never kept here, only the flag). */
-export let mapGoogleKey = false;
-export let mapGoogleKeyVersion = 0;
+let mapGoogleKey = false;
+let mapGoogleKeyVersion = 0;
 export const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
-export let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
-export let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
+let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
 // K8 custom factors and K7 frozen months (migrations 1180, 1181)
 export interface CF { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
 export const MEASURES = ['snags_overdue_pct', 'snags_returned_pct', 'quality_fail_pct', 'orders_open_pct', 'tasks_late_pct', 'late_days', 'issue_delay_days', 'sites_started_in_time_pct', 'avg_days_access_to_start', 'avg_days_assigned_to_access'];
-export let customF: { factors: CF[]; version: number } = { factors: [], version: 1 };
-export let frozen: { period: string; total: number; rank: number; rank_of: number }[] = [{ period: '2026-10', total: 70, rank: 1, rank_of: 1 }];
+let customF: { factors: CF[]; version: number } = { factors: [], version: 1 };
+let frozen: { period: string; total: number; rank: number; rank_of: number }[] = [{ period: '2026-10', total: 70, rank: 1, rank_of: 1 }];
 export const scoreOf = () => {
   const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
   const used = Object.entries(values).filter(([, x]) => x !== null);
@@ -145,17 +150,17 @@ export const scoreOf = () => {
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 export const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
-export let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
-export let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
-export let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
-export let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
-export let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
-export const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
+let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
+let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
+let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.workspace.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
+let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
+export const flEnv = [{ key: 'WORKSPACE_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'WORKSPACE_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'WORKSPACE_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 export const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
 export const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
-export let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
+let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
 export const scOut = () => ({ ...scState, defaults: SC_DEFAULTS, run_now: SC_RUN, enabled: true });
 
 export const PERF_ROWS = [
@@ -336,6 +341,8 @@ const regSeed = (): RegItem[] => [
   { key: 'require_mfa', group: 'security', kind: 'bool', default: false, value: 'false', current_value: false, is_set: false, value_version: 0, owner_door: 'auth_mfa_required', screen: '/settings/passkeys', description: 'MFA is required at sign-in and step-up. Off until IT enables MFA.', scopes: ['global'], validation: {}, editor: { control: 'switch', section: 'security/passkeys', label_en: 'Require MFA at sign-in', label_ar: 'اشتراط التحقق بخطوتين عند تسجيل الدخول', order: 90 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Sign-in MFA requirement', ar: 'اشتراط التحقق بخطوتين عند الدخول' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
   { key: 'notify_admins.cooldown_minutes', group: 'notifications', kind: 'int', default: 60, value: '60', current_value: 60, is_set: false, value_version: 0, owner_door: 'me_notify_admins', screen: '/settings/notification-policy', description: 'Minutes between two notify-admins requests of one user (1 to 1440).', scopes: ['global'], validation: { min: 1, max: 1440 }, editor: { control: 'number', section: 'alerts/policy', label_en: 'Notify-admins cooldown (minutes)', label_ar: 'فترة انتظار إشعار المسؤولين (دقائق)', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: false }, consumers: [{ surface: 'web', route: '/admin/settings/alerts/policy', en: 'Notify-admins cooldown', ar: 'فترة انتظار إشعار المسؤولين' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
   { key: 'imports.master_order_status_derived', group: 'imports', kind: 'object', default: { open: 'Active', completed: 'Completed', completion_field: null }, value: '{"open":"Active","completed":"Completed","completion_field":null}', current_value: { open: 'Active', completed: 'Completed', completion_field: null }, is_set: false, value_version: 0, owner_door: 'settings_guarded_keys', screen: '/settings/imports', description: 'The derived order status of a master import (open/completed).', scopes: ['global'], validation: { required_keys: ['open', 'completed', 'completion_field'] }, editor: { control: 'json', section: 'data/imports', label_en: 'Master import derived order status', label_ar: 'حالة الطلب المشتقة في استيراد الماستر', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/data/imports', en: 'Master import derivation', ar: 'اشتقاق استيراد الماستر' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+  { key: 'document_engine', group: 'data', kind: 'object', default: { enabled: true, template_generation: true, import_enabled: true, master_import_enabled: true, export_enabled: true, scheduled_exports_enabled: true, unattended_schedules: true, require_preview_before_apply: true, require_approval: true, allow_rollback: true, rollback_window_hours: 720, mapping_wizard_enabled: true, mapping_min_score_percent: 72, cleanup_whitespace: true, cleanup_dates: true, cleanup_lists: true, max_preview_rows: 200, max_schedules_per_user: 50, schedule_min_interval_hours: 1, audit_retention_days: 365, job_retention_days: 180, notify_on_done: true, notify_on_failure: true }, value: '{}', current_value: { enabled: true, template_generation: true, import_enabled: true, master_import_enabled: true, export_enabled: true, scheduled_exports_enabled: true, unattended_schedules: true, require_preview_before_apply: true, require_approval: true, allow_rollback: true, rollback_window_hours: 720, mapping_wizard_enabled: true, mapping_min_score_percent: 72, cleanup_whitespace: true, cleanup_dates: true, cleanup_lists: true, max_preview_rows: 200, max_schedules_per_user: 50, schedule_min_interval_hours: 1, audit_retention_days: 365, job_retention_days: 180, notify_on_done: true, notify_on_failure: true }, is_set: true, value_version: 1, owner_door: 'admin_save_setting', screen: '/admin/settings/data/document-engine', description: 'Unified Document & Template Engine switches (12703).', scopes: ['global'], validation: { required_keys: ['enabled'] }, editor: { control: 'json', section: 'data/document-engine', label_en: 'Document & template engine', label_ar: 'محرك المستندات والقوالب', order: 102 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/data/document-engine', en: 'Document engine settings screen', ar: 'شاشة إعدادات محرك المستندات' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+  { key: 'contractors_portal', group: 'contractors', kind: 'object', default: { enabled: false, tasks_enabled: false, date_proposals_enabled: false, documents_enabled: false, related_enabled: false, offline_enabled: false, signed_links_enabled: false, notify_enabled: false, require_gps_for_photos: false, ipc_enabled: false, rfi_enabled: false, submittal_enabled: false, signed_link_ttl_minutes: 15, max_tasks: 500 }, value: '{}', current_value: { enabled: false, tasks_enabled: false, date_proposals_enabled: false, documents_enabled: false, related_enabled: false, offline_enabled: false, signed_links_enabled: false, notify_enabled: false, require_gps_for_photos: false, ipc_enabled: false, rfi_enabled: false, submittal_enabled: false, signed_link_ttl_minutes: 15, max_tasks: 500 }, is_set: false, value_version: 0, owner_door: 'admin_save_setting', screen: '/admin/settings/registers/contractors', description: 'Contractors/vendors portal workspace switches, signed-link TTL and task cap; all off until a System Admin activates the portal and each feature (12730).', scopes: ['global'], validation: { required_keys: ['enabled', 'tasks_enabled', 'date_proposals_enabled', 'documents_enabled', 'related_enabled', 'offline_enabled', 'signed_links_enabled', 'notify_enabled', 'require_gps_for_photos', 'ipc_enabled', 'rfi_enabled', 'submittal_enabled', 'signed_link_ttl_minutes', 'max_tasks'] }, editor: { control: 'json', section: 'contractors/portal', label_en: 'Contractors/vendors portal workspace', label_ar: 'مساحة عمل بوابة المقاولين والمورّدين', order: 120 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/registers/contractors', en: 'Contractors/vendors portal workspace settings', ar: 'إعدادات مساحة عمل بوابة المقاولين والمورّدين' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
 ];
 export const regItems: RegItem[] = regSeed();
 export const resetRegItems = () => { regItems.splice(0, regItems.length, ...regSeed()); };
@@ -350,8 +357,8 @@ export const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: st
   directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
   strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
 };
-export let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
-export let pmoLimitsState = { version: 0, enabled: false,
+let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
+let pmoLimitsState = { version: 0, enabled: false,
   financial_delegation: { enabled: false, currency: 'LYD', bands: { project_manager: 0, programme_manager: 0, pmo: 0, portfolio_board: 0 }, require_second_approver_above: null as number | null },
   tolerances: { enabled: false, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
   risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
@@ -379,7 +386,7 @@ export function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: 
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
-export let reminderDays = 14;
+let reminderDays = 14;
 export const calEngine = { enabled: false, version: 1 };
 const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 export type Cat = TeamSpecialization & { is_active?: boolean };
@@ -544,6 +551,17 @@ export const locks: { block_public_sharing: boolean; disable_export: boolean; ve
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 export const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
   { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
+  { key: 'session.max_concurrent', group: 'security', unit: 'sessions', default: 0, min: 0, max: 50 },
+  { key: 'session.trusted_device_days', group: 'security', unit: 'days', default: 0, min: 0, max: 365 },
+  { key: 'password.min_length', group: 'security', unit: 'characters', default: 12, min: 8, max: 64 },
+  { key: 'password.max_length', group: 'security', unit: 'characters', default: 128, min: 32, max: 128 },
+  { key: 'password.require_upper', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_lower', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_digit', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_symbol', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'login.lock_attempts', group: 'security', unit: 'attempts', default: 5, min: 0, max: 20 },
+  { key: 'login.lock_minutes', group: 'security', unit: 'minutes', default: 15, min: 1, max: 1440 },
+  { key: 'invitations.enabled', group: 'security', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
@@ -565,6 +583,8 @@ export const OPS_CATALOGUE: { key: string; group: string; unit: string; default:
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
+  { key: 'rate.global_per_minute', group: 'rates', unit: 'per_minute', default: 1200, min: 0, max: 60000 },
+  { key: 'rate.global_ip_per_minute', group: 'rates', unit: 'per_minute', default: 6000, min: 0, max: 300000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
 ];
@@ -630,6 +650,10 @@ export type GuestRow = { user_id: string; display_name: string; email: string; n
 export const guestRows: GuestRow[] = [];
 export const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
 export const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true });
+/** 12708: contractors/vendors external gateway (off by default, MFA always required), kept in memory. */
+export const extGatewayCfg: { enabled: boolean; invite_ttl_hours: number; default_assignment_days: number; max_assignment_days: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, invite_ttl_hours: 48, default_assignment_days: 90, max_assignment_days: 365, version: 1, updated_at: null, updated_by: null };
+export const extGatewayView = () => ({ ...extGatewayCfg, require_mfa: true, can_edit: true });
 export const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
 export const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
 export const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true });
@@ -652,7 +676,7 @@ export const productName: { name: string; version: number } = { name: DEFAULT_PR
 export const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 export const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 // 10860: Client Setup (client branding + trial period), off by default, in-memory like the product name above.
-export const clientBranding = { enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '', show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true, footer_text: '', support_email: '', website: '', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+export const clientBranding = { enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '', font_family: 'default', default_theme: 'user', show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true, footer_text: '', support_email: '', website: '', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 export const clientTrial = { enabled: false, duration_days: 30, started_at: null as string | null, demo_data: 'none', demo_seeded_at: null as string | null, show_banner: true, banner_text: '', warn_days: 7, expiry_behaviour: 'notify_only', visible_to: 'all', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 export const trialDerived = () => {
   if (!clientTrial.enabled) return { status: 'disabled', ends_at: null, days_remaining: null };
@@ -752,7 +776,7 @@ export const mergeView = () => ({ templates_owner: MERGE.templates_owner, defaul
 export const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 // 10910: Excel security settings (defaults mirror imports/excel-security.ts)
 export const EXCEL_SEC = {
-  enabled: true, require_signed_template: false, allow_legacy_unsigned: true,
+  enabled: true, require_signed_template: true, allow_legacy_unsigned: false,
   accept_compatible_versions: true, compatible_version_lag: 5,
   max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
   max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
@@ -864,7 +888,7 @@ const DASH_CATALOGUE = {
   ],
 };
 const dashSeedThresholds = Object.fromEntries(DASH_CATALOGUE.kpis.map((k) => [k.code, { green: k.default_green, amber: k.default_amber }]));
-export let dashState = {
+let dashState = {
   version: 0,
   targets: { sites_per_batch: null as number | null, monthly_on_air: null as number | null },
   thresholds: dashSeedThresholds as Record<string, { green: number; amber: number }>,
@@ -874,33 +898,33 @@ export let dashState = {
 };
 /** Custom metric widgets (contract 0.15.594): the setting dashboard.custom_widgets, version 0 until the first save. Each one is also a card of the catalogue. */
 export type CwItem = { code: string; name_en: string; name_ar?: string; register_key: string; filter?: unknown; measure: string; date_from?: string | null; date_to?: string | null; chart?: string };
-export let cwState = { version: 0, items: [] as CwItem[], updated_at: null as string | null, updated_by: null as null };
+let cwState = { version: 0, items: [] as CwItem[], updated_at: null as string | null, updated_by: null as null };
 export const customWidgetItems = (): CwItem[] => cwState.items;
 export const dashView = () => ({
   ...dashState,
   catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
-export let fileSources: { source: string; name_en: string; name_ar: string | null; owner_kind: string; module_key: string; is_active: boolean; sort_order: number; version: number }[] = [
+let fileSources: { source: string; name_en: string; name_ar: string | null; owner_kind: string; module_key: string; is_active: boolean; sort_order: number; version: number }[] = [
   { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
   { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
   { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
 ];
-export let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
+let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
   { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
 ];
-export let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
+let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
   { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
   { kind: 'company', name_en: 'Company', name_ar: 'شركة', module_key: 'contractors', has_related: true, is_active: true, sort_order: 20, version: 1, href_template: '/companies/{id}' },
   { kind: 'task', name_en: 'Task', name_ar: 'مهمة', module_key: 'sites', has_related: true, is_active: true, sort_order: 30, version: 1, href_template: '/sites/{site_id}?task={id}' },
   { kind: 'register_record', name_en: 'Register record', name_ar: 'سجل في سجل', module_key: 'registers', has_related: false, is_active: true, sort_order: 70, version: 1, href_template: '/registers/{register_key}?record={id}' },
 ];
-export let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
+let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
 export const snapView = () => ({ ...snapState });
-export let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
+let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 export const tabView = () => ({ ...tabState });
 /** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
-export let cxState = { version: 0, enabled: true, min_coefficient: 0.25, max_coefficient: 4, updated_at: null as string | null, updated_by: null as null };
+let cxState = { version: 0, enabled: true, min_coefficient: 0.25, max_coefficient: 4, updated_at: null as string | null, updated_by: null as null };
 export const cxView = () => ({ ...cxState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 export const RAG_CAT = [
@@ -908,9 +932,9 @@ export const RAG_CAT = [
   { code: 'progress_gap', label_en: 'Progress against plan (points)', label_ar: 'التقدم مقابل الخطة (نقاط)', unit: 'points', min: -100, max: 100, default_green: -2, default_amber: -5 },
   { code: 'velocity', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, default_green: 1.5, default_amber: 0.75 },
 ];
-export let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
+let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
 // Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
-export let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
+let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
 export const mpProjects = [
   { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
   { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
@@ -922,7 +946,7 @@ export const mpDirectory = () => ({
   projects: mpProjects.map((p) => ({ ...p, is_default: p.code === multiProject.default_project_code })),
 });
 // N-133 (0.15.2003): the portfolio rollup switch and its figures.
-export let portfolioState: { enabled: boolean; version: number; updated_at: string | null; updated_by: null } = { enabled: false, version: 0, updated_at: null, updated_by: null };
+let portfolioState: { enabled: boolean; version: number; updated_at: string | null; updated_by: null } = { enabled: false, version: 0, updated_at: null, updated_by: null };
 export const ragView = () => ({
   items: RAG_CAT.map((c) => ({ ...c, enabled: ragState.saved[c.code]?.enabled ?? false, green: ragState.saved[c.code]?.green ?? c.default_green, amber: ragState.saved[c.code]?.amber ?? c.default_amber })),
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
@@ -949,20 +973,20 @@ export const RAG2_CAT = [
   { code: 'health_score', grp: 'site', label_en: 'Health score bands', label_ar: 'نطاقات درجة الصحة', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 85, default_amber: 70 },
   { code: 'contractor_ranking', grp: 'contractors', label_en: 'Contractor ranking bands', label_ar: 'نطاقات ترتيب المقاولين', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 80, default_amber: 60 },
 ];
-export let rag2State: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
+let rag2State: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
 export const rag2View = () => ({
   items: RAG2_CAT.map((c) => ({ ...c, enabled: rag2State.saved[c.code]?.enabled ?? false, green: rag2State.saved[c.code]?.green ?? c.default_green, amber: rag2State.saved[c.code]?.amber ?? c.default_amber })),
   version: rag2State.version, updated_at: rag2State.updated_at, updated_by: null,
 });
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
-export let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
+let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 export const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 export type WdmRow = { contractor: string | null; scope: string | null; months: number };
-export let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 /** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
 export type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
-export let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
+let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
 /** A forecast for the mock sites: every seventh site has a rainy and windy second day, every eleventh a hot first day, the rest is fair. */
 export const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
   const d = new Date(`${tripoliToday()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + k);
@@ -971,21 +995,21 @@ export const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k)
 });
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
-export let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
+let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 export const csView = () => ({ ...csState });
 /** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
-export let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true, visibility: { show: true, position: 'header_end' as const, size: 'md' as const, shortcut: 'ctrl+shift+k' as const, excluded_surfaces: [] as string[] } }, updated_at: null as string | null };
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true, visibility: { show: true, position: 'header_end' as const, size: 'md' as const, shortcut: 'ctrl+shift+k' as const, excluded_surfaces: [] as string[] } }, updated_at: null as string | null };
 export const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions, experience: askState.experience });
 export const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
-export let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
+let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 export const fmView = () => ({ ...fmState });
 /** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
 export const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
-export let exceptionState = { enabled: false, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
+let exceptionState = { enabled: false, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
 export const exceptionSettingsView = () => ({ ...exceptionState });
 // Portfolio insight (10947): off by default; data doors answer 404 not_found while off, like the database gate.
-export let insightState = { settings: { enabled: false, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true }, version: 0, updated_at: null as string | null };
+let insightState = { settings: { enabled: false, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true }, version: 0, updated_at: null as string | null };
 export const insightView = () => ({ settings: { ...insightState.settings }, version: insightState.version, updated_at: insightState.updated_at });
 export const insightGate = () => (insightState.settings.enabled ? null : problem(404, 'not_found', 'Portfolio insight is off.'));
 export const PMO_ROLLUP = {
@@ -1007,19 +1031,19 @@ export const PMO_PORTFOLIOS_ROLLUP = {
   ],
   unassigned: { sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, projects: [PMO_ROLLUP.projects[1]] },
 };
-export let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
+let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 export const bandsView = () => ({ ...bandsState });
-export let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
+let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
-export let inState = { sources: [] as InSrc[] };
+let inState = { sources: [{ id: 'src-1', code: 'incoming-invoices', label: 'Incoming invoices', register_key: 'issues', record_type: null, site_id: null, field_map: [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, link_id: null, match_mode: 'create', match_key: null, ops_enabled: false, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] as InSrc[] };
 export const inView = () => ({ sources: inState.sources });
-export type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
-export let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
+export type ObDest = { id: string; kind: string; format: 'signed' | 'slack' | 'teams'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 export const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed', 'attendance_punched'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 type ObChannel = { channel: string; enabled: boolean; provider: 'default' | 'custom'; definition?: Record<string, unknown>; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
 const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
-export let chState = chInit();
+let chState = chInit();
 /** The channels the organisation sends to the recipient on (the person's own phone): on, with the switch on. Read by the personal notification mock. */
 export const outboundRecipientChannels = (): ('whatsapp' | 'sms')[] => chState.filter((c) => c.enabled && c.to_recipient && (c.channel === 'whatsapp' || c.channel === 'sms')).map((c) => c.channel as 'whatsapp' | 'sms');
 export const chView = () => ({ master_enabled: obState.enabled, locked: false, channels: chState });
@@ -1031,7 +1055,7 @@ const GOALS_CATALOGUE = {
   periods: ['month', 'quarter', 'year'],
 };
 export type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target: number; active?: boolean };
-export let goalsState = { version: 0, goals: [] as MockGoal[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
+let goalsState = { version: 0, goals: [] as MockGoal[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 export const goalsView = () => ({ ...goalsState, catalogue: GOALS_CATALOGUE });
 export const goalsProgress = () => goalsState.goals.filter((g) => g.active !== false).map((g) => {
   const actual = Math.min(g.target, 3), percent = Math.round((1000 * actual) / g.target) / 10;
@@ -1076,7 +1100,7 @@ export const MATRIX_COVERAGE = {
 
 /** Preventive-maintenance schedules (contract 0.15.161): the list in memory; "Create draft" only moves the next due date (the mock saves no record). */
 export type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
-export let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
+let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
 export const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
 
@@ -1109,6 +1133,9 @@ const MASK_SEED: MaskedField[] = [
 export const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
 export const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
 
+interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+export const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
+export const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
 export const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
@@ -1134,9 +1161,9 @@ export const coverageView = () => ({
 export type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
 export type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
 const MPA_SYSTEM_CONTRACT = 5072;
-export let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
-export let mpaReqs: MpaReq[] = [];
-export let mpaRels: MpaRel[] = [];
+let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
+let mpaReqs: MpaReq[] = [];
+let mpaRels: MpaRel[] = [];
 export const resetMarketplaceApprovalsMock = () => {
   mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
   const iso = '2026-12-06T06:00:00.000Z';
@@ -1541,3 +1568,61 @@ export const setPmState = (v: typeof pmState) => { pmState = v; };
 export const setMpaSettings = (v: typeof mpaSettings) => { mpaSettings = v; };
 export const setCmState = (v: typeof cmState) => { cmState = v; };
 export const setAskState = (v: typeof askState) => { askState = v; };
+
+/** Live read access to the mutable settings state (S6861: no exported let). */
+export const settingsState = {
+  get ORCHESTRATION() { return ORCHESTRATION; },
+  get GOVERNANCE() { return GOVERNANCE; },
+  get pmfSettings() { return pmfSettings; },
+  get pmfSources() { return pmfSources; },
+  get pmfRates() { return pmfRates; },
+  get pmfClasses() { return pmfClasses; },
+  get pmfEntries() { return pmfEntries; },
+  get fbud() { return fbud; },
+  get perf() { return perf; },
+  get mapGoogleKey() { return mapGoogleKey; },
+  get mapGoogleKeyVersion() { return mapGoogleKeyVersion; },
+  get PC() { return PC; },
+  get scoreCfg() { return scoreCfg; },
+  get customF() { return customF; },
+  get frozen() { return frozen; },
+  get enginesState() { return enginesState; },
+  get flState() { return flState; },
+  get cmPushKeys() { return cmPushKeys; },
+  get cmState() { return cmState; },
+  get mcState() { return mcState; },
+  get scState() { return scState; },
+  get pmoTypeState() { return pmoTypeState; },
+  get pmoLimitsState() { return pmoLimitsState; },
+  get reminderDays() { return reminderDays; },
+  get dashState() { return dashState; },
+  get cwState() { return cwState; },
+  get fileSources() { return fileSources; },
+  get linkTypes() { return linkTypes; },
+  get entityKinds() { return entityKinds; },
+  get snapState() { return snapState; },
+  get tabState() { return tabState; },
+  get cxState() { return cxState; },
+  get ragState() { return ragState; },
+  get multiProject() { return multiProject; },
+  get portfolioState() { return portfolioState; },
+  get rag2State() { return rag2State; },
+  get fcState() { return fcState; },
+  get wdmState() { return wdmState; },
+  get wxState() { return wxState; },
+  get csState() { return csState; },
+  get askState() { return askState; },
+  get fmState() { return fmState; },
+  get exceptionState() { return exceptionState; },
+  get insightState() { return insightState; },
+  get bandsState() { return bandsState; },
+  get shwState() { return shwState; },
+  get inState() { return inState; },
+  get obState() { return obState; },
+  get chState() { return chState; },
+  get goalsState() { return goalsState; },
+  get pmState() { return pmState; },
+  get mpaSettings() { return mpaSettings; },
+  get mpaReqs() { return mpaReqs; },
+  get mpaRels() { return mpaRels; },
+};

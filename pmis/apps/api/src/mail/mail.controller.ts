@@ -63,7 +63,7 @@ export class MailController {
 
 /**
  * The external monitoring path (owner answer Q167): `GET /health`, no session, words only (no counts, no names, no addresses), so a monitor outside the
- * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Sham EPM or its mail is down. 200 when the database answers, 503 otherwise.
+ * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Workspace or its mail is down. 200 when the database answers, 503 otherwise.
  */
 @Controller('health')
 export class HealthController {
@@ -100,13 +100,16 @@ export class HealthController {
         on('check_migrations') ? this.checks.migrations().catch(() => 'unmanaged' as const) : Promise.resolve('disabled' as const),
       ]);
       const pdf = on('check_pdf') ? await this.checks.pdf() : 'disabled' as const;
+      // ARC-06: seal vault word (ok/locked), never detail; a locked vault degrades.
+      const seal = this.checks.seal();
+      const trust = this.checks.trust();
       const degraded = mail === 'failing' || integrity === 'broken'
         || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
-        || jobs === 'failing' || storage === 'failing' || migrations === 'behind';
-      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf } };
+        || jobs === 'failing' || storage === 'failing' || migrations === 'behind' || seal === 'locked' || trust === 'missing';
+      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf, seal, trust } };
     } catch {
       res.status(503);
-      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown' } };
+      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown', seal: 'unknown', trust: 'unknown' } };
     }
   }
 }

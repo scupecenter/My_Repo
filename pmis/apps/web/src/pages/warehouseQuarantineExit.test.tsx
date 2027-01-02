@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { applyTheme } from '@/i18n';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions, selectHasOption } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
 /** Follow-up B (contract 0.13.1, migration 0067), Q270: three movements take quarantined stock out again, each a document with a reason that L2 approves. */
@@ -27,9 +27,9 @@ describe('Q270: quarantine exit controls in the stock list', () => {
     await u.click(screen.getByTestId('wh-qx-open-ANT-900'));
     const dlg = await screen.findByTestId('wh-qx');
     expect(within(dlg).getByTestId('wh-qx-free')).toHaveTextContent(locale === 'ar' ? /٢|2/ : '2');
-    const kinds = within(dlg).getAllByRole('option').map((o) => o.getAttribute('value'));
+    const kinds = (await readSelectOptions(u, within(dlg).getByTestId('wh-qx-kind'))).map((o) => o.value);
     expect(kinds).toEqual(['repaired', 'written_off', 'returned_to_supplier']);
-    expect(within(dlg).getByRole('option', { name: locale === 'ar' ? /أُعيد إلى المورّد/ : /Returned to supplier/ })).toBeInTheDocument();
+    expect(await selectHasOption(u, within(dlg).getByTestId('wh-qx-kind'), locale === 'ar' ? /أُعيد إلى المورّد/ : /Returned to supplier/)).toBe(true);
     expect(document.documentElement.dir).toBe(locale === 'ar' ? 'rtl' : 'ltr');
   });
 
@@ -39,7 +39,7 @@ describe('Q270: quarantine exit controls in the stock list', () => {
     const u = userEvent.setup();
     await openStock(u);
     await u.click(screen.getByTestId('wh-qx-open-ANT-900'));
-    await u.selectOptions(screen.getByTestId('wh-qx-kind'), 'written_off');
+    await pickSelect(u, screen.getByTestId('wh-qx-kind'), 'written_off');
     await u.clear(screen.getByTestId('wh-qx-qty'));
     await u.type(screen.getByTestId('wh-qx-qty'), '2');
     await u.type(screen.getByTestId('wh-qx-reason'), 'Beyond repair');

@@ -5,8 +5,8 @@
  *
  * Fails when:
  *  - web source imports from the API source tree (shared code lives in
- *    pmis/packages/contracts; the shared twins there must stay byte-identical
- *    to their API sources until the API build can import the package directly);
+ *    pmis/packages/contracts as the single source; api copies are generated
+ *    at install/build time and gitignored, never a second committed source);
  *  - ARCHITECTURE.md snapshot numbers drift from a recount, or it claims
  *    Redis/BullMQ while no such dependency exists;
  *  - app.module.ts grows past its import ceiling (baseline, shrink-only);
@@ -16,13 +16,17 @@
  *    engines/ imports a pmo* folder (layer direction PMO -> engines -> DB);
  *  - a relative import in api/src or web/src does not resolve (generated
  *    Prisma client and the generated OpenAPI schema are exempt);
- *  - OpenAPI paths and the generated web schema.d.ts paths differ.
+ *  - OpenAPI paths/operations and the generated web schema.d.ts differ
+ *    (item 15: the contract is the source, schema.d.ts its mirror);
+ *  - a Prisma model maps to a table no SQL migration creates, or maps
+ *    twice / not at all (item 15: Prisma views the SQL source).
  * Baseline entries that no longer violate are reported as warnings so the
  * baseline is shrunk in the same change that removes a violation.
  */
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries } from './module-boundaries.mjs';
 import { CONFORMANCE_ITEMS, validateConformance } from './architecture-conformance.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -50,7 +54,10 @@ const webSrc = join(root, 'pmis/apps/web/src');
 const apiFiles = walk(apiSrc, ['.ts']);
 const webFiles = walk(webSrc, ['.ts', '.tsx']);
 
-// 07: web must not import from the API tree; shared twins stay identical.
+// 07: web must not import from the API tree; shared contracts are single-sourced
+// in packages/contracts (item 333): the api copies are generated at install/build
+// time and gitignored, so the gate checks the canonical module exists, any
+// generated copy present matches it byte for byte, and .gitignore covers it.
 for (const f of webFiles) {
   for (const line of read(f).split('\n')) {
     if (/^\s*(import|export)\b/.test(line) && line.includes('api/src/')) {
@@ -58,12 +65,17 @@ for (const f of webFiles) {
     }
   }
 }
-for (const [source, twin] of Object.entries(baseline.sharedTwins)) {
-  const a = join(root, source);
-  const b = join(root, twin);
-  if (!existsSync(b)) failures.push(`shared twin missing: ${twin} (source ${source})`);
-  else if (!readFileSync(a).equals(readFileSync(b))) {
-    failures.push(`shared twin drift: ${twin} differs from ${source}; regenerate the twin byte-identical`);
+const gitignoreLines = existsSync(join(root, '.gitignore'))
+  ? readFileSync(join(root, '.gitignore'), 'utf8').split('\n') : [];
+for (const [generated, canonical] of Object.entries(baseline.sharedTwins)) {
+  const a = join(root, generated);
+  const b = join(root, canonical);
+  if (!existsSync(b)) failures.push(`canonical shared contract missing: ${canonical}`);
+  else if (existsSync(a) && !readFileSync(a).equals(readFileSync(b))) {
+    failures.push(`generated shared contract drift: ${generated} differs from its single source ${canonical}; regenerate with sync-contracts-shared.mjs, never edit the copy`);
+  }
+  if (!gitignoreLines.includes(generated)) {
+    failures.push(`generated shared contract not gitignored (second source would be committed): ${generated}`);
   }
 }
 
@@ -147,8 +159,10 @@ for (const r of baseline.rawSqlOutsideDbEngines) {
 }
 
 // 08: relative imports resolve (generated code exempt).
+const generatedShared = new Set(Object.keys(baseline.sharedTwins).map((p) => join(root, p)));
 function resolves(fromFile, spec) {
   const base = resolve(dirname(fromFile), spec);
+  if (generatedShared.has(`${base}.ts`)) return true; // generated from packages/contracts at install/build (item 333)
   const cands = [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, join(base, 'index.ts'), join(base, 'index.tsx')];
   if (base.endsWith('.js')) cands.push(`${base.slice(0, -3)}.ts`);
   return cands.some((c) => existsSync(c) && statSync(c).isFile());
@@ -162,12 +176,62 @@ for (const f of [...apiFiles, ...webFiles]) {
   }
 }
 
-// 09: OpenAPI paths == generated schema.d.ts paths.
+// 12/13: declared module boundaries, one engine owner per concern, cycle
+// ratchet (module-boundaries.mjs). 15: Prisma model <-> table mapping is
+// exact (one @@map per model, no duplicated table). 16: no direct write
+// to the settings table from api/src (one registry/read/write door).
+{
+  const modules = readdirSync(apiSrc).filter((n) => statSync(join(apiSrc, n)).isDirectory() && n !== 'generated');
+  const edges = new Map(modules.map((m) => [m, new Set()]));
+  for (const f of apiFiles) {
+    const r = rel(f);
+    const dir = r.split('/')[4] || '';
+    if (!edges.has(dir)) continue;
+    for (const m of read(f).matchAll(/from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]/g)) {
+      const spec = m[1] || m[2];
+      const target = resolve(dirname(f), spec);
+      const tRel = relative(apiSrc, target).split('\\').join('/');
+      const tDir = tRel.split('/')[0];
+      if (tDir && tDir !== dir && edges.has(tDir)) edges.get(dir).add(tDir);
+    }
+    if (/\b(INSERT INTO|UPDATE|DELETE FROM)\s+(public\.)?settings\b/.test(read(f))) {
+      failures.push(`direct settings table write: ${r}; use admin_save_setting (one write door, item 16)`);
+    }
+  }
+  const bounds = validateModuleBoundaries(modules, edges, baseline.moduleCycleCeilings);
+  failures.push(...bounds.failures);
+  warnings.push(...bounds.warnings);
+  const modelBlocks = [...schemaPrisma.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
+  const mappedTables = [];
+  for (const [, name, body] of modelBlocks) {
+    const maps = [...body.matchAll(/@@map\("([^"]+)"\)/g)];
+    if (maps.length !== 1) failures.push(`prisma model ${name} has ${maps.length} @@map (exactly one table, item 15)`);
+    else mappedTables.push(maps[0][1]);
+  }
+  for (const table of mappedTables) {
+    if (mappedTables.indexOf(table) !== mappedTables.lastIndexOf(table)) {
+      failures.push(`prisma @@map table duplicated: ${table} (one source per table, item 15)`);
+      break;
+    }
+  }
+}
+
+// 09/15: OpenAPI paths AND operations == generated schema.d.ts (a method
+// missing from the generated client is contract drift, not parity).
 const oaPaths = new Set([...openapi.matchAll(/^ {2}(\/\S+):/gm)].map((m) => m[1]));
 const schemaDts = read(join(webSrc, 'api/schema.d.ts'));
 const sdPaths = new Set([...schemaDts.matchAll(/^ {4}"(\/[^"]+)":/gm)].map((m) => m[1]));
 for (const p of oaPaths) if (!sdPaths.has(p)) failures.push(`schema.d.ts missing OpenAPI path ${p}; run gen:api`);
 for (const p of sdPaths) if (!oaPaths.has(p)) failures.push(`schema.d.ts has path not in OpenAPI ${p}; run gen:api`);
+failures.push(...contractOperationDrift(openapi, schemaDts));
+// 15: every Prisma @@map table is created by the SQL migration source.
+{
+  const migrationsDir = join(root, 'pmis/apps/api/prisma/migrations');
+  const sqlTexts = readdirSync(migrationsDir)
+    .filter((n) => /^[0-9]/.test(n) && existsSync(join(migrationsDir, n, 'migration.sql')))
+    .map((n) => read(join(migrationsDir, n, 'migration.sql')));
+  failures.push(...prismaSqlDrift(schemaPrisma, sqlTexts));
+}
 
 // 12-21: architecture conformance registry (one owner per item, PMO registers).
 for (const f of validateConformance(CONFORMANCE_ITEMS)) failures.push(`conformance 12-21: ${f}`);

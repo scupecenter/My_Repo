@@ -10,11 +10,11 @@ export type RecycleBinItem = RecycleBin['items'][number];
 export const useRecycleBin = () => useQuery({ queryKey: ['recycleBin'], queryFn: () => api.get<RecycleBin>('/recycle-bin') });
 
 /** 0.15.1451: the withdrawn document files in the bin (read only; a restore door is a later step). */
-export type RecycleBinDocuments = S['RecycleBinDocuments'];
+type RecycleBinDocuments = S['RecycleBinDocuments'];
 export const useRecycleBinDocuments = () => useQuery({ queryKey: ['recycleBin', 'documents'], queryFn: () => api.get<RecycleBinDocuments>('/recycle-bin/documents') });
 
 /** 0.15.1454: the sites hidden by a merge (read only) and the restore of a withdrawn file. */
-export type RecycleBinSites = S['RecycleBinSites'];
+type RecycleBinSites = S['RecycleBinSites'];
 export const useRecycleBinSites = () => useQuery({ queryKey: ['recycleBin', 'sites'], queryFn: () => api.get<RecycleBinSites>('/recycle-bin/sites') });
 
 const refresh = (qc: ReturnType<typeof useQueryClient>) => { void qc.invalidateQueries({ queryKey: ['recycleBin'] }); void qc.invalidateQueries({ queryKey: ['registers'] }); };

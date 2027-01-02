@@ -25,6 +25,7 @@ beforeAll(async () => {
   await fake.listen();
   mailCfg = {
     enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
+    fromHeader: 'Workspace <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
     fromHeader: 'Sham EPM <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test', allowPlainAuth: true,
   };
   // mailCfg stays in the app configuration on purpose: runtime SMTP must ignore server-environment
@@ -96,6 +97,17 @@ const BASE_ENV = {
   NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
+describe('SMTP settings from the environment', () => {
+  it('is off when SMTP_HOST is empty', () => {
+    const c = loadConfig({ ...BASE_ENV });
+    expect(c.mail?.enabled).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: '  ' }).mail?.enabled).toBe(false);
+  });
+
+  it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
+    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Workspace <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
+    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.sham.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
+      fromHeader: 'Workspace <pmis@example.test>', rejectUnauthorized: true });
 describe('SMTP settings: Settings only, no server-environment fallback (12412)', () => {
   it('environment SMTP values are ignored: mail stays off (fail-closed)', () => {
     const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
@@ -113,9 +125,24 @@ describe('the SMTP client', () => {
     expect(enc).toMatch(/^=\?UTF-8\?B\?/);
     expect(() => encodeHeader('a\r\nBcc: someone@example.test')).toThrow(SmtpError);
     const { data } = buildMessage(mailCfg, { to: 'a@example.test', subject: 'Hello', text: 'line 1\n.line 2' });
-    expect(data).toMatch(/^From: "Sham EPM" <pmis@sham\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
+    expect(data).toMatch(/^From: "Workspace" <pmis@sham\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
     expect(data).toContain('Content-Transfer-Encoding: base64');
     expect(() => buildMessage(mailCfg, { to: 'a@example.test\r\nBcc: b@example.test', subject: 'x', text: 'y' })).toThrow(SmtpError);
+  });
+
+  it('builds a multipart/mixed message whose attachment part carries the exact bytes', () => {
+    const contentBase64 = Buffer.from('attachment-bytes').toString('base64');
+    const { data } = buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'Ticket', text: 'see attached',
+      attachments: [{ name: 'shot.txt', contentType: 'text/plain', contentBase64 }],
+    });
+    expect(data).toContain('Content-Type: multipart/mixed; boundary=');
+    expect(data).toContain('Content-Disposition: attachment; filename="shot.txt"');
+    expect(data).toContain(contentBase64);
+    expect(() => buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'x', text: 'y',
+      attachments: [{ name: 'a\r\nBcc: b@example.test', contentType: 'text/plain', contentBase64 }],
+    })).toThrow(SmtpError);
   });
 
   it('sends one mail with AUTH PLAIN; the fake reads the body back', async () => {
@@ -126,7 +153,7 @@ describe('the SMTP client', () => {
     expect(got.from).toBe('pmis@sham.test');
     expect(got.subject).toBe('رسالة اختبار');
     expect(got.text).toBe('سطر أول\r\n.dot line');
-    expect(got.headers['x-sham-kind']).toBe('mail.test');
+    expect(got.headers['x-workspace-kind']).toBe('mail.test');
     expect(got.headers['auto-submitted']).toBe('auto-generated');
   });
 
@@ -355,6 +382,7 @@ describe('the admin endpoints and the health check', () => {
     const { admin, api } = await adminApi(app, db);
     let st = await api.call('get', '/admin/mail/status');
     expect(st.status).toBe(200);
+    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'Workspace <pmis@sham.test>', auth: true } });
     expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', auth: true } });
     expect(JSON.stringify(st.body)).not.toContain('relay-secret');
     expect(['unverified', 'verified', 'failing']).toContain(st.body.state);

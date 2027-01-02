@@ -1,0 +1,998 @@
+# arc20-order: 415
+  /connect/advanced/features:
+    get:
+      tags: [messages]
+      operationId: getConnectAdvancedFeatures
+      summary: The advanced switches and options
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_advanced
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 416
+  /connect/advanced/messages/{id}/report:
+    post:
+      tags: [messages]
+      operationId: reportMessage
+      summary: Report a message for moderation
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: msg_report
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [category]
+              properties:
+                category: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 417
+  /connect/advanced/reports:
+    get:
+      tags: [messages]
+      operationId: listMessageReports
+      summary: Moderation queue
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: msg_reports_list
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 418
+  /connect/advanced/reports/{id}/resolve:
+    post:
+      tags: [messages]
+      operationId: resolveMessageReport
+      summary: Resolve a report (hide/restore/dismiss)
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: msg_report_resolve
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [action]
+              properties:
+                action: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 419
+  /connect/advanced/ediscovery/export:
+    post:
+      tags: [messages]
+      operationId: exportEdiscovery
+      summary: eDiscovery export consuming legal hold
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_ediscovery_export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 420
+  /connect/advanced/messages/{id}/dlp-scan:
+    post:
+      tags: [messages]
+      operationId: dlpScanMessage
+      summary: Scan a message and its attachments (DLP)
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_dlp_scan
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 421
+  /connect/advanced/meetings/{id}/artifacts:
+    post:
+      tags: [messages]
+      operationId: addMeetingArtifact
+      summary: Add a recording/transcript/notes artifact
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: meeting_artifact_add
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [kind]
+              properties:
+                kind: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [messages]
+      operationId: listMeetingArtifacts
+      summary: Meeting artifacts
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: meeting_artifacts_list
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 422
+  /connect/advanced/meetings/{id}/actions:
+    post:
+      tags: [messages]
+      operationId: addMeetingAction
+      summary: Add a meeting action item
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: meeting_action_add
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [title]
+              properties:
+                title: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [messages]
+      operationId: listMeetingActions
+      summary: Meeting action items
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: meeting_actions_list
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 423
+  /connect/advanced/actions/{id}:
+    patch:
+      tags: [messages]
+      operationId: updateMeetingAction
+      summary: Update/link a meeting action item
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: meeting_action_update
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 424
+  /connect/advanced/project-channels/ensure:
+    post:
+      tags: [messages]
+      operationId: ensureProjectChannel
+      summary: Create or reuse the project channel of a site
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_project_channel_ensure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [site_id]
+              properties:
+                site_id: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 425
+  /connect/advanced/threads/{id}/context:
+    post:
+      tags: [messages]
+      operationId: attachThreadContext
+      summary: Attach a context link to a thread
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_context_attach
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [context_kind]
+              properties:
+                context_kind: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [messages]
+      operationId: listThreadContext
+      summary: Thread context links
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_context_list
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 426
+  /connect/advanced/threads/{id}/analytics:
+    get:
+      tags: [messages]
+      operationId: channelAnalytics
+      summary: Channel analytics
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_channel_analytics
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 427
+  /connect/advanced/messages/{id}/edit-history:
+    get:
+      tags: [messages]
+      operationId: messageEditHistory
+      summary: Message edit history
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: msg_edit_history
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 428
+  /connect/advanced/e2e/keys:
+    post:
+      tags: [messages]
+      operationId: registerE2eKey
+      summary: Register a device public-key fingerprint
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_e2e_key_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [device_id, fingerprint]
+              properties:
+                device_id: { type: string }
+                fingerprint: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [messages]
+      operationId: listE2eKeys
+      summary: My device keys
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_e2e_keys_list
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 429
+  /connect/advanced/e2e/keys/{id}:
+    delete:
+      tags: [messages]
+      operationId: revokeE2eKey
+      summary: Revoke a device key
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_e2e_key_revoke
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 430
+  /connect/advanced/threads/{id}/encryption:
+    post:
+      tags: [messages]
+      operationId: setThreadEncryption
+      summary: Set the thread encryption boundary
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_thread_encryption_set
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [mode]
+              properties:
+                mode: { type: string }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 431
+  /connect/advanced/threads/{id}/boundary:
+    get:
+      tags: [messages]
+      operationId: threadBoundary
+      summary: The E2E boundary of a thread
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      x-db-path: connect_e2e_boundary
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 432
+  /connect/advanced/threads/{id}/report:
+    post:
+      tags: [messages]
+      operationId: reportThread
+      summary: Report a channel/thread
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: msg_report_thread
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 433
+  /connect/advanced/reports/{id}/appeal:
+    post:
+      tags: [messages]
+      operationId: appealReport
+      summary: Appeal a moderation action
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: msg_report_appeal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 434
+  /connect/advanced/reports/{id}/appeal-decide:
+    post:
+      tags: [messages]
+      operationId: decideAppeal
+      summary: Decide a moderation appeal
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: msg_appeal_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 435
+  /connect/advanced/moderation/repeat-offenders:
+    get:
+      tags: [messages]
+      operationId: repeatOffenders
+      summary: Repeat-offender view (moderator)
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: msg_repeat_offenders
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 436
+  /connect/advanced/ediscovery/search:
+    post:
+      tags: [messages]
+      operationId: ediscoverySearch
+      summary: Permissioned eDiscovery search counts
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: connect_ediscovery_search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 437
+  /connect/advanced/meetings/{id}/transcript:
+    post:
+      tags: [messages]
+      operationId: addTranscript
+      summary: Add a transcript with speaker/timestamp segments
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_transcript_add
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 438
+  /connect/advanced/meetings/artifacts/search:
+    get:
+      tags: [messages]
+      operationId: searchArtifacts
+      summary: Search meeting artifacts (participant-scoped)
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_artifact_search
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 439
+  /connect/advanced/meetings/artifacts/{id}/redact:
+    post:
+      tags: [messages]
+      operationId: redactArtifact
+      summary: Redact terms from a meeting artifact
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_artifact_redact
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 440
+  /connect/advanced/meetings/artifacts/retention-sweep:
+    post:
+      tags: [messages]
+      operationId: artifactRetentionSweep
+      summary: Run the meeting-artifact retention sweep
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_artifacts_retention_sweep
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 441
+  /connect/advanced/meetings/{id}/summary:
+    post:
+      tags: [messages]
+      operationId: meetingSummary
+      summary: Store summary/decisions from a transcript or notes artifact
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_artifact_add
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 442
+  /connect/advanced/meetings/{id}/actions/extract:
+    post:
+      tags: [messages]
+      operationId: extractActions
+      summary: Extract proposed actions/decisions from an artifact
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_actions_extract
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 443
+  /connect/advanced/actions/{id}/confirm:
+    post:
+      tags: [messages]
+      operationId: confirmAction
+      summary: Confirm/edit a proposed meeting action
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_action_confirm
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 444
+  /connect/advanced/actions/{id}/reject:
+    post:
+      tags: [messages]
+      operationId: rejectAction
+      summary: Reject a proposed meeting action
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: meeting_action_reject
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 445
+  /connect/advanced/project-channels/lifecycle:
+    post:
+      tags: [messages]
+      operationId: projectChannelLifecycle
+      summary: Project channel membership sync/rename/archive/reopen
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: connect_project_channel_lifecycle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 446
+  /connect/advanced/context/open:
+    post:
+      tags: [messages]
+      operationId: openContextThread
+      summary: Open a thread from a record/site/task/report context
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: connect_context_open
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 447
+  /connect/advanced/context/threads:
+    get:
+      tags: [messages]
+      operationId: contextThreads
+      summary: Timeline lookup of threads by context
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: connect_context_threads
+      parameters:
+        - { name: context_kind, in: query, required: false, schema: { type: string } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: register_key, in: query, required: false, schema: { type: string } }
+        - { name: entity_id, in: query, required: false, schema: { type: string } }
+        - { name: meeting_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: task_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 448
+  /connect/advanced/analytics/overview:
+    get:
+      tags: [messages]
+      operationId: analyticsOverview
+      summary: Channel analytics overview (moderator)
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: connect_channel_analytics_overview
+      parameters:
+        - { name: days, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 449
+  /connect/advanced/messages/edit-history/sweep:
+    post:
+      tags: [messages]
+      operationId: editHistorySweep
+      summary: Run the edit-history retention sweep
+      description: '0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.'
+      x-db-path: msg_edit_history_sweep
+      responses:
+        '200':
+          description: The door result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAdvancedResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 450
+  /connect/ask/features:
+    get:
+      tags: [messages]
+      operationId: getAskFeatures
+      summary: The Ask switch, the caps and the module scope
+      description: '0.15.9881. Any signed-in user reads it; while `enabled` is false no Ask entry shows and no question is processed.'
+      x-db-path: connect_ask
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectAsk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 451
+  /connect/ask/questions:
+    post:
+      tags: [messages]
+      operationId: askQuestion
+      summary: Ask a question
+      description: '0.15.9881. Queues the question in a new conversation (`thread_id` missing) or the caller''s own one, then hands it to the one AI engine through its bridge (POST /ai/ask/connect-thread) guarded: answer.written is false with a reason until the engine carrier merges and a cited answer is written through the answer-writer door; a bridge failure never fails the queued question. Off 403; past the caller''s View scope the plain no-access sentence 403; over the daily cap 422; a stranger''s thread 403. Audited `ask_question`.'
+      x-db-path: ask_ask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                thread_id: { type: [string, 'null'], format: uuid }
+                question: { type: string, minLength: 1, maxLength: 4000 }
+                project_id: { type: string, format: uuid, description: 'PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.' }
+                portfolio_id: { type: string, format: uuid, description: 'Portfolio scope, as on POST /ask: membership checked before queueing (403 for a non-member), the answer reads only that portfolio projects records, and the audit rows carry portfolio_id.' }
+      responses:
+        '200':
+          description: The queued question.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskQuestionResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 452
+  /connect/ask/threads:
+    get:
+      tags: [messages]
+      operationId: listAskThreads
+      summary: My Ask conversations
+      description: '0.15.9881. Per-person and private: only the caller''s own conversations, newest activity first.'
+      x-db-path: ask_thread_list
+      responses:
+        '200':
+          description: The conversations.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AskThreadSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 453
+  /connect/ask/threads/{id}/messages:
+    get:
+      tags: [messages]
+      operationId: listAskMessages
+      summary: The messages of one of my Ask conversations
+      description: '0.15.9881. Row-security direct (per-person private); a stranger''s id is a 404.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The messages, oldest first.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AskMessage' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 454
+  /connect/ask/threads/{id}:
+    delete:
+      tags: [messages]
+      operationId: dropAskThread
+      summary: Delete one of my Ask conversations
+      description: '0.15.9881. Deletes the conversation and its messages; a stranger''s id is a 404.'
+      x-db-path: ask_thread_drop
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 455
+  /connect/ask/threads/{id}/share:
+    post:
+      tags: [messages]
+      operationId: shareAskAnswer
+      summary: Share an answer into a Connect thread
+      description: '0.15.9881. The answer text plus its citations as links, through the ordinary reply door into a thread the caller is in (participant checks, archived/muted refusals and E2E handling included). Needs `enabled` and `allow_share_to_thread` (403 otherwise); a stranger''s conversation or a question instead of an answer is a 404.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message_id, target_thread_id]
+              properties:
+                message_id: { type: string, format: uuid }
+                target_thread_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The shared message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskShareResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

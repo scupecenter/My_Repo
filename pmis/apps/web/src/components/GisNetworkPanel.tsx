@@ -8,6 +8,7 @@ import { API_BASE } from '@/api/client';
 import { visibleLayers } from '@/lib/gis';
 import { safeHref } from '@/lib/markdown';
 import { EmptyState, LoadingSkeleton } from './States';
+import { Select } from '@/components/ui/Select';
 
 /**
  * ISDP-08: the GIS network layer under the site map — project, then network, then site,
@@ -66,10 +67,10 @@ export function GisNetworkPanel() {
         <span className="text-sm text-mute">{t('gis.provider')}: {cfg.gis_provider === 'google' ? t('gis.provider_google') : t('gis.provider_osm')}</span>
         <label className="ms-auto flex items-center gap-2 text-sm">
           {t('gis.project')}
-          <select className="input" data-testid="gis-project" value={project} onChange={(e) => setProject(e.target.value)}>
+          <Select className="input" data-testid="gis-project" value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">{t('gis.all_projects')}</option>
             {d.projects.map((p) => <option key={p.code} value={p.code}>{(ar && p.name_ar) || p.name_en} ({p.code})</option>)}
-          </select>
+          </Select>
         </label>
         <a className="btn px-2 py-1 text-xs" data-testid="gis-report-csv"
           href={`${API_BASE}/gis/report?format=csv${project ? `&project_code=${encodeURIComponent(project)}` : ''}`}>{t('gis.report_csv')}</a>
@@ -149,10 +150,10 @@ export function GisNetworkPanel() {
 
       <div className="flex flex-wrap items-end gap-2" data-testid="gis-assign">
         <label className="text-sm">{t('gis.assign_network')}
-          <select className="input mt-1 block" value={assignNetwork} onChange={(e) => setAssignNetwork(e.target.value)} data-testid="gis-assign-network">
+          <Select className="input mt-1 block" value={assignNetwork} onChange={(e) => setAssignNetwork(e.target.value)} data-testid="gis-assign-network">
             <option value="">{t('gis.choose_network')}</option>
             {d.networks.map((n) => <option key={n.id} value={n.id}>{n.code}</option>)}
-          </select></label>
+          </Select></label>
         <label className="text-sm">{t('gis.assign_site')}
           <input className="input mt-1 block" value={siteQ} onChange={(e) => setSiteQ(e.target.value)} data-testid="gis-assign-site-q" /></label>
         <div className="flex flex-wrap gap-1">

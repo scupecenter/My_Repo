@@ -12,7 +12,7 @@ import {
   siteHubRetryDecision,
   siteHubSourceIdentityDecision,
 } from '../src/pmo-path/site-hub-automation.rules';
-import { beginAs, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
+import { beginAs, releaseUiFeaturesLock, restoreAutomationOrchestrationOff, startApp, superDb, uiFeaturesLock } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -45,7 +45,13 @@ beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(7704297)');
 });
 afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(7704297)');
+  // Restore OFF before releasing the lock, even when the test failed above
+  // its own restore: a leaked ON queues every parallel suite's core writes.
+  try {
+    await restoreAutomationOrchestrationOff(db);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock(7704297)');
+  }
 });
 afterAll(async () => {
   await db.end();
@@ -789,7 +795,8 @@ describe('site hub automation guard (doors and database)', () => {
       await db.query(
         `CREATE OR REPLACE FUNCTION public.automation_settings_changed_emit(
            p_key text, p_before jsonb, p_after jsonb,
-           p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL)
+           p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL,
+           p_scope text DEFAULT 'global', p_op text DEFAULT NULL)
          RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
            RAISE EXCEPTION 'site hub settings emit probe failure';
          END $$`);
@@ -822,7 +829,9 @@ describe('site hub automation guard (doors and database)', () => {
       const done = await db.query(
         `SELECT status FROM automation_event_outbox
           WHERE source = 'settings' AND subject ->> 'setting_key' = $1`, [probeKey]);
-      expect(done.rows[0].status).toBe('done');
+      // No flow listens to the probe key: queue taxonomy (12734) terminates
+      // it as auditable no_listener rather than silently done.
+      expect(['done', 'no_listener']).toContain(done.rows[0].status);
     } finally {
       await db.query(def.rows[0].def).catch(() => undefined);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);

@@ -25,10 +25,10 @@ describe('Sidebar tree (N1-N12)', () => {
     await u.click(screen.getByTestId('nav-collapse-all'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-expanded', 'false');
-    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toContain('registers');
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toContain('registers');
     await u.click(screen.getByTestId('nav-expand-all'));
     expect(await screen.findByTestId('nav-warehouse')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toEqual([]);
   });
 
   it('collapses a group and remembers it after a reload', async () => {
@@ -37,7 +37,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-warehouse');
     await u.click(screen.getByTestId('nav-group-toggle-registers'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toEqual(['registers']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toEqual(['registers']);
     cleanup();
     app();
     await screen.findByTestId('nav-my_work');
@@ -57,7 +57,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(side).toHaveAttribute('data-auto', 'true');
     expect(side).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('sidebar-pin')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('sham.nav.auto') ?? 'false')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.auto') ?? 'false')).toBe(true);
     await u.hover(side);
     expect(await screen.findByTestId('sidebar-pin')).toHaveAttribute('aria-pressed', 'false');
     expect(side).not.toHaveStyle({ width: '56px' });
@@ -74,7 +74,7 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('sham.nav.auto', 'true');
+    localStorage.setItem('workspace.nav.auto', 'true');
     app();
     await screen.findByTestId('nav-my_work');
     const side = screen.getByTestId('sidebar');
@@ -129,7 +129,7 @@ describe('Sidebar tree (N1-N12)', () => {
     const first = await screen.findByTestId('nav-dashboard');
     // Dashboard is its own first row (above Favourites, Recent and every group); the Home heading no longer draws it a second time
     expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-pmo')); // the PMO entry sits under the PMO heading of the hierarchy
-    expect(screen.getByTestId('nav-group-steering')).toContainElement(screen.getByTestId('nav-steering_committee')); // 12340: its own heading above PMO
+    expect(screen.getByTestId('nav-group-home')).toContainElement(screen.getByTestId('nav-steering_committee')); // 144: prominent in Dashboard, above PMO
     const committee = screen.getByTestId('nav-steering_committee');
     expect(committee).toHaveAttribute('href', '/steering-committee');
     expect(committee).toHaveTextContent('Steering Committee');
@@ -158,7 +158,7 @@ describe('Sidebar tree (N1-N12)', () => {
   it('keeps working when localStorage is blocked', async () => {
     const u = userEvent.setup();
     const real = { get: Storage.prototype.getItem, set: Storage.prototype.setItem };
-    const deny = (k: string) => { if (k.startsWith('sham.nav')) throw new Error('denied'); };
+    const deny = (k: string) => { if (k.startsWith('workspace.nav')) throw new Error('denied'); };
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k: string) { deny(k); return real.get.call(this, k); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) { deny(k); real.set.call(this, k, v); });
     try {
@@ -179,7 +179,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(order()).toEqual(['nav-fav-approvals', 'nav-fav-messages']);
     await u.click(screen.getByTestId('fav-up-messages'));
     expect(order()).toEqual(['nav-fav-messages', 'nav-fav-approvals']);
-    expect(JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
     cleanup();
     app();
     await screen.findByTestId('nav-fav-messages');
@@ -189,7 +189,7 @@ describe('Sidebar tree (N1-N12)', () => {
   });
 
   it('never shows a favourite the server nav does not allow', async () => {
-    localStorage.setItem('sham.nav.favs', JSON.stringify(['warehouse', 'nope']));
+    localStorage.setItem('workspace.nav.favs', JSON.stringify(['warehouse', 'nope']));
     cleanup();
     await signIn('engineer');
     app();
@@ -224,12 +224,12 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('dedupes Recent by path and cleans doubled keys out of storage', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('sham.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
+    localStorage.setItem('workspace.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
     app();
     await screen.findByTestId('nav-recent-dashboard');
     expect(screen.getAllByTestId('nav-recent-dashboard')).toHaveLength(1);
     await u.click(screen.getByTestId('nav-approvals'));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('sham.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('workspace.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
   });
 
   it('lists recent items without the current page', async () => {
@@ -252,7 +252,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(expect.arrayContaining(['inbox', 'approvals', 'workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO
+    expect(regs).toEqual(expect.arrayContaining(['workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO, folded by category (144)
     expect(regs).not.toContain('nav-dismantle');
     expect(regs).not.toContain('nav-site-master-dismantle'); // never under PMO
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
@@ -325,7 +325,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-site-master-cw')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-registers')).toBeInTheDocument(); // PMO heading stays for the requests the engineer may use
+    expect(screen.getByTestId('nav-group-work')).toBeInTheDocument(); // My Work holds the requests the engineer may use (144)
     cleanup();
     await signIn('reviewer');
     app();
@@ -343,7 +343,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-site-master-menus');
     await u.click(screen.getByTestId('nav-sites-toggle'));
     expect(screen.queryByTestId('nav-site-master-menus')).not.toBeInTheDocument();
-    expect(localStorage.getItem('sham.nav.sites_open')).toBe('false');
+    expect(localStorage.getItem('workspace.nav.sites_open')).toBe('false');
   });
 
   it('resizes with the keyboard inside min and max, and saves the width', async () => {
@@ -359,7 +359,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(sep).toHaveAttribute('aria-valuenow', '400');
     fireEvent.keyDown(sep, { key: 'Home' });
     expect(sep).toHaveAttribute('aria-valuenow', '200');
-    expect(localStorage.getItem('sham.nav.width')).toBe('200');
+    expect(localStorage.getItem('workspace.nav.width')).toBe('200');
   });
 
   it('goes icon-only with accessible names, and back', async () => {
@@ -399,10 +399,10 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('مكتب إدارة المشاريع (PMO)');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات التشغيلية (PMO)');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');
   });
 });
 
@@ -436,7 +436,7 @@ describe('the personal sidebar (0197)', () => {
     expect(ids.indexOf('nav-inbox')).toBeLessThan(ids.indexOf('nav-my_work'));
     expect(await screen.findByTestId('nav-fav-approvals')).toBeInTheDocument();
     // the server list won over the browser cache
-    expect(JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]')).toEqual(['approvals']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]')).toEqual(['approvals']);
   });
 
   it('badge style dot: a dot instead of the number', async () => {
@@ -449,7 +449,7 @@ describe('the personal sidebar (0197)', () => {
   });
 
   it('the browser-only favourites move into the profile once', async () => {
-    localStorage.setItem('sham.nav.favs', JSON.stringify(['warehouse']));
+    localStorage.setItem('workspace.nav.favs', JSON.stringify(['warehouse']));
     app();
     await screen.findByTestId('nav-fav-warehouse');
     await waitFor(() => {
