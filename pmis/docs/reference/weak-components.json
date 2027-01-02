@@ -1,18 +1,18 @@
 {
  "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
  "summary": {
-  "tables": 872,
+  "tables": 874,
   "staticForeignKeys": 1383,
   "closureForeignKeys": 164,
   "static": {
-   "components": 206,
+   "components": 208,
    "largest": 641,
-   "singletons": 186
+   "singletons": 188
   },
   "runtime": {
-   "components": 176,
+   "components": 178,
    "largest": 683,
-   "singletons": 163
+   "singletons": 165
   }
  },
  "mergedByClosure": [
@@ -1583,6 +1583,20 @@
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "integration_audit_findings"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "integration execution auditor findings (INT-EXEC-AUDITOR); deduplicated by fingerprint, subject is polymorphic (subject_type/subject_id ids and counts only), written only by the SECURITY DEFINER auditor doors, no typed FK parent"
+  },
+  {
+   "tables": [
+    "integration_audit_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "integration execution auditor run journal (INT-EXEC-AUDITOR); append-only scan journal written only by the SECURITY DEFINER auditor doors, no FK parent"
   }
  ]
 }

@@ -67,10 +67,10 @@ ALTER TABLE public.integration_audit_findings FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.integration_audit_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.integration_audit_runs FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.integration_audit_findings, public.integration_audit_runs FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.integration_audit_findings, public.integration_audit_runs TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.integration_audit_findings, public.integration_audit_runs TO sham_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, UPDATE ON public.integration_audit_findings, public.integration_audit_runs TO pmis_reset_owner';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.integration_audit_findings, public.integration_audit_runs TO sham_reset_owner';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN
     EXECUTE format('REVOKE ALL ON public.integration_audit_findings, public.integration_audit_runs FROM %s',
