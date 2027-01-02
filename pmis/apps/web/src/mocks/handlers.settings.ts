@@ -395,6 +395,7 @@ import {
   setAskState,
 } from './handlers.settings.state';
 export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
+import { relTypesState, setRelTypesState, type MockRelType } from './relationTypesState';
 
 /** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
 const ssoView = () => ({ ...sso, saml_available: true,

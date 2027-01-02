@@ -259,6 +259,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
           }
           // derive_rules evaluates at write time in the database: it holds
           // its priority slot in the plan but has no daily step to run.
+        }
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
@@ -909,8 +910,13 @@ Open the app or reply to this email to answer.
   private async pmoTicks(): Promise<number> {
     if (!(await this.jobEnabled('pmo_ticks'))) return 0;
     const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
       this.log.warn('pmo ticks failed');
       await this.syslog.write('error', 'pmo ticks failed', {});
+      return 0;
+    }
+    return n;
+  }
 
   /** 4209 (I-3 stage 3): relation scheduling proposes moving a blocked date, never writes (the setting is OFF until an admin turns it on). */
   private async relationShifts(): Promise<number> {
@@ -918,8 +924,13 @@ Open the app or reply to this email to answer.
       await this.runs.context(tx, 'relation_shifts_run'); // 4209: relation_shifts_run needs the signed relation_shifts_run job name
       return Number((await tx.$queryRaw<{ n: number }[]>`SELECT relation_shifts_run() AS n`)[0]?.n ?? 0);
     });
+    if (n === null) {
       this.log.warn('relation shifts failed');
       await this.syslog.write('error', 'relation shifts failed', {});
+      return 0;
+    }
+    return n;
+  }
 
   /** 0702 (L8): one in-app notice per System Admin and module, the first time a module with registers has no permission grant. Notify only; grants nothing. A failure is logged and leaves the other steps alone. */
   private async noGrantNotices(): Promise<number> {

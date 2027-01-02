@@ -56,6 +56,7 @@ const relSchedJson = () => {
   const c = relSchedCfg();
   return { enabled: c.enabled, pairs: c.pairs, version: c.version, updated_at: null, updated_by: null,
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, name_en: d.name_en, name_ar: d.name_ar ?? null, fields: d.fields.filter((f) => f.type === 'date').map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
 
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {

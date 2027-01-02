@@ -27,7 +27,8 @@ ALTER TABLE record_relations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE record_relations FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'record_relations' AND policyname = 'rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON record_relations FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+    CREATE POLICY rls_seed_write ON record_relations FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
   END IF;
 END $$;
 
@@ -111,7 +112,7 @@ REVOKE ALL ON record_relations FROM PUBLIC;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON record_relations FROM sham_app; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, DELETE ON record_relations TO pmis_reset_owner; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN GRANT SELECT, DELETE ON record_relations TO sham_reset_owner; END IF;
 END $$;
 
 -- Data reset coverage: a relation is record data and goes with its from record (the reset plan is patched in place, once, and raises when the anchor is gone).

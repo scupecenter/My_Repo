@@ -39,7 +39,8 @@ ALTER TABLE relation_shift_proposals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relation_shift_proposals FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'relation_shift_proposals' AND policyname = 'rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON relation_shift_proposals FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+    CREATE POLICY rls_seed_write ON relation_shift_proposals FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
   END IF;
 END $$;
 
@@ -115,6 +116,7 @@ CREATE OR REPLACE FUNCTION relation_shifts_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb; pr jsonb; x record; n integer; total integer := 0; h record; blocking text[];
 BEGIN
+  PERFORM public.arc19_caller_check('relation_shifts_run');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'relation_shifts_run' THEN RAISE EXCEPTION 'relation_shifts_run runs only as the signed relation_shifts_run job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'registers.relation_scheduling';
   IF cfg IS NULL OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE OR jsonb_typeof(cfg -> 'pairs') <> 'array' THEN RETURN 0; END IF;
@@ -231,16 +233,9 @@ BEGIN
 END $$;
 
 -- data reset (0152): the proposals are a journal (LOG), patched in place; the table is owned by the definer and closed to sham_app
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''relation_shift_proposals''' IN def) = 0 THEN
-    IF position('''job_runs''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
-    EXECUTE replace(def, '''job_runs''', '''job_runs'', ''relation_shift_proposals''');
-  END IF;
-END $$;
-GRANT SELECT, UPDATE ON public.relation_shift_proposals TO pmis_reset_owner;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021236_relation_shifts).
+SELECT public.cat_reset_table_upsert('relation_shift_proposals', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021236_relation_shifts)');
+GRANT SELECT, UPDATE ON public.relation_shift_proposals TO sham_reset_owner;
 ALTER TABLE public.relation_shift_proposals OWNER TO sham_definer;
 REVOKE ALL ON public.relation_shift_proposals FROM PUBLIC;
 REVOKE ALL ON public.relation_shift_proposals FROM sham_app;

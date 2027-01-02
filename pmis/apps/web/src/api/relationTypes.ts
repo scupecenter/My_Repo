@@ -4,7 +4,7 @@ import type { components } from "./schema";
 
 /** The catalogue of record relation types (contract 0.15.4996): blocks, duplicates, relates and the ones added in Settings. */
 type S = components["schemas"];
-export type RelationTypes = S["RelationTypes"];
+type RelationTypes = S["RelationTypes"];
 export type RelationTypeDef = S["RelationType"];
 
 export const useRelationTypes = () =>
