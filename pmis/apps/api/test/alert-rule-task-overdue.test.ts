@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { beginAs, makeAdmin, makeUser, superDbAlertRules } from './helpers';
 import { addAssignment, makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
@@ -14,7 +14,7 @@ let db: PgClient;
 let adminId: string;
 
 beforeAll(async () => {
-  db = await superDb();
+  db = await superDbAlertRules();
   adminId = (await makeAdmin(db)).id;
 });
 afterAll(async () => {
@@ -26,32 +26,38 @@ const rule = (code: string, params: Record<string, unknown> = {}, over: Record<s
   code, kind: 'task_overdue', params, audience: { type: 'system_admin' },
   title_en: 'Late task: {{task}}', title_ar: 'مهمة متأخرة: {{task}}', body_en: '{{days}} days late in {{region}}.', body_ar: 'متأخرة {{days}} يوما في {{region}}.', ...over,
 });
+// RUN-02: bounded reads; the repeated full-row scans were the shard-1 timeout.
 const notes = async (userId: string, taskId: string) =>
-  (await db.query(`SELECT title, body, link FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND link = '/tasks/' || $2::text ORDER BY created_at`, [userId, taskId])).rows;
+  (await db.query(`SELECT title, link FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND link = '/tasks/' || $2::text ORDER BY created_at LIMIT 3`, [userId, taskId])).rows;
 
 describe('task_overdue alert rule (8202)', () => {
   it('checks its params with field errors', async () => {
     for (const [params, re] of [[{ days_late: 400 }, /days_late/], [{ repeat_days: 0 }, /repeat_days/], [{ holders: 'yes' }, /holders/], [{ days: 3 }, /params/]] as const) {
       await db.query('BEGIN');
-      await beginAs(db, adminId);
-      await expect(save(rule(`${PREFIX}-bad`, params), 'try bad params')).rejects.toThrow(re);
-      await db.query('ROLLBACK');
+      try {
+        await beginAs(db, adminId);
+        await expect(save(rule(`${PREFIX}-bad`, params), 'try bad params')).rejects.toThrow(re);
+      } finally {
+        await db.query('ROLLBACK');
+      }
     }
   });
 
   it('reminds the entry holder of a late task, repeats every repeat_days, skips tasks that are not late or no longer waiting for entry', async () => {
+    await db.query('BEGIN');
+    try {
+    await beginAs(db, adminId);
     const holder = await makeUser(db, { status: 'active' });
     await addAssignment(db, holder.id, { regions: [REGION], level: 'entry' });
     const site = await makeSite(db, REGION);
     await setCell(db, 'A1', REGION, 'entry', { user: [holder.id] });
-    await db.query('BEGIN');
-    await beginAs(db, adminId);
     const late = await makeTask(db, site, 'A1', 'entry');
     const early = await makeTask(db, site, 'A2', 'entry');
     const reviewing = await makeTask(db, site, 'A3', 'in_review');
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-01' WHERE id = $1`, [late]);
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-20' WHERE id = $1`, [early]);
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-01' WHERE id = $1`, [reviewing]);
+    await beginAs(db, adminId);
     await save(rule(`${PREFIX}-od`, { days_late: 2, repeat_days: 7 }), 'late task reminder');
     await db.query(`UPDATE alert_rules SET enabled = false WHERE code <> $1`, [`${PREFIX}-od`]);
 
@@ -76,11 +82,14 @@ describe('task_overdue alert rule (8202)', () => {
     expect(await notes(holder.id, late)).toHaveLength(2);
     // the task itself is untouched
     expect((await db.query('SELECT planned_date::text AS p FROM task_instances WHERE id = $1', [late])).rows[0].p).toBe('2031-03-01');
-    await db.query('ROLLBACK');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('holders false reminds the audience only, and the ball in court person is the holder when set', async () => {
     await db.query('BEGIN');
+    try {
     await beginAs(db, adminId);
     const owner = await makeUser(db, { status: 'active' });
     const site = await makeSite(db, REGION);
@@ -94,6 +103,8 @@ describe('task_overdue alert rule (8202)', () => {
     await db.query(`UPDATE alert_rules SET params = '{}'::jsonb WHERE id = $1`, [r.rows[0].j.id]);
     await db.query(`SELECT alert_rules_run('2031-04-06'::date)`);
     expect(await notes(owner.id, t)).toHaveLength(1);
-    await db.query('ROLLBACK');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

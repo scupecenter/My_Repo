@@ -479,7 +479,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
     ]) {
       const seen: string[] = [];
       const svc = new AiService(
-        callerOnlyDb(seen) as never, {} as never, {} as never, {} as never, {} as never,
+        callerOnlyDb(seen) as never, {} as never, {} as never, {} as never, {} as never, {} as never,
       );
       await expect403(run(svc));
       expect(seen).toHaveLength(2); // caller context only

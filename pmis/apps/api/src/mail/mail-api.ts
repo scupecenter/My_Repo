@@ -145,6 +145,7 @@ export function mailApiSendCall(cfg: MailApiConfig, m: MailApiMessage): MailApiC
       body: new URLSearchParams(fields).toString() };
   }
   // Mailgun takes file parts: one multipart/form-data body, attachment bytes raw.
+  const boundary = `workspace-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
   const boundary = `mail-${Buffer.from(`${m.to}:${m.subject}:${m.idempotencyKey ?? ''}`).toString('hex').slice(0, 32)}-${attachments.length}`;
   const chunks: Buffer[] = [];
   for (const [k, v] of fields) {
@@ -291,6 +292,4 @@ export async function mailApiList(
       const cur = /^\d+$/.test(page.cursor ?? '') ? Number(page.cursor) : 0;
       next = String(cur + items.length);
     }
-  }
   return { provider: cfg.provider, items, next_cursor: next };
-}

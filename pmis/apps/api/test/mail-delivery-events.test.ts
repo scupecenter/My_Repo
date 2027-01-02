@@ -169,7 +169,7 @@ describe("package 7 audit completion", () => {
     }
   });
   it("migration: settings_registry tab 2, one automation_event_outbox queue, complete delete", () => {
-    const sql = readFileSync(new URL("../prisma/migrations/9999894_mail_audit_completion/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../prisma/migrations/202701021531_mail_audit_completion/migration.sql", import.meta.url), "utf8");
     expect(sql).toContain("settings_registry");
     expect(sql).toContain('"tab": 2');
     expect(sql).toContain("mail_transport");

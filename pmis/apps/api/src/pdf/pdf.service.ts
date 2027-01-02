@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
 
+/** Fixed child PATH: the browser subprocess never inherits the operator environment. */
+const CHILD_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+
 export interface PdfOptions {
   orientation?: 'portrait' | 'landscape';
   /** Shown in the footer next to the page number. */
@@ -125,7 +128,7 @@ export class PdfService {
         `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(this.noSandboxArgs(config)), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
-        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: CHILD_PATH, HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The PDF engine could not render this report.' });
       });
@@ -156,7 +159,7 @@ export class PdfService {
         `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs(config)), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
-        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: CHILD_PATH, HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       });

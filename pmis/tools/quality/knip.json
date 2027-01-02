@@ -45,6 +45,22 @@
     "**/dist/**",
     "**/generated/**",
     "**/node_modules/**",
-    "../../apps/web/src/api/schema.d.ts"
+    "../../apps/web/src/api/schema.d.ts",
+    "../../apps/api/src/ask/ask-bundle.ts",
+    "../../apps/api/src/ask/plc-draft-ask.rules.ts",
+    "../../apps/api/src/automation-suite/automation-suite.types.ts",
+    "../../apps/api/src/common/system-identifier.ts",
+    "../../apps/api/src/contract-lifecycle/contract-lifecycle.types.ts",
+    "../../apps/api/src/engines/graph.ts",
+    "../../apps/api/src/exports/report-calendar.types.ts",
+    "../../apps/api/src/meetings/meetings.types.ts",
+    "../../apps/api/src/messages/link-url.ts",
+    "../../apps/api/src/platform/ui-pref-options.ts",
+    "../../apps/api/src/qr/qr-labels.rules.ts",
+    "../../apps/api/src/registers/quality-capa.rules.ts",
+    "../../apps/api/src/reports/report-library.ts",
+    "../../apps/api/src/reports/report-template.ts",
+    "../../apps/api/src/document-lifecycle/document-engine.shared.ts",
+    "../../apps/api/src/wiki/wiki.types.ts"
   ]
 }

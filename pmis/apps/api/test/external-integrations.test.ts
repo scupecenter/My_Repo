@@ -8,7 +8,8 @@ import {
   releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
   ssoSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
 } from './helpers';
-import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys } from '../src/config/enc-keys';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
@@ -77,6 +78,9 @@ describe('external integrations and releases (4296)', () => {
     expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'google_calendar', 'outlook_calendar']);
     for (const i of items.filter((x) => x.kind !== 'release')) expect(i.enabled).toBe(false);
     expect(items.find((i) => i.kind === 'release')?.enabled).toBe(true);
+    // INT-01: EXT_KINDS equals ext_integration_kinds, jira is the stored kind.
+    const kinds = await db.query('SELECT kind FROM ext_integration_kinds ORDER BY sort_order');
+    expect(kinds.rows.map((r: { kind: string }) => r.kind)).toEqual(items.map((i) => i.kind));
 
     const v = await viewer();
     expect((await v.call('get', '/settings/integrations/external')).status).toBe(403);
@@ -156,7 +160,7 @@ describe('external integrations and releases (4296)', () => {
       { external_id: `missing-${TAG}`, status: 'completed' })).status).toBe(404);
   });
 
-  it('Jira and ERP two-way sync: links, signed inbound, duplicate, conflict, failed push is recorded', async () => {
+  it('Tracker and ERP two-way sync: links, signed inbound, duplicate, conflict, failed push is recorded', async () => {
     const { api } = await adminApi(app, db);
     // Activation needs the proof a successful connection test leaves for this exact connection.
     const proofKey = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
@@ -171,7 +175,7 @@ describe('external integrations and releases (4296)', () => {
     } finally {
       await db.query('SET session_replication_role = origin');
     }
-    expect((await api.call('put', '/settings/integrations/external/jira', {
+    expect((await api.call('put', '/settings/integrations/external/tracker', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },
       secret: JSON.stringify({ api_token: SECRET }), reason,
@@ -182,32 +186,59 @@ describe('external integrations and releases (4296)', () => {
       secret: SECRET, reason,
     })).status).toBe(200);
 
-    const jiraLink = await api.call('post', '/settings/integrations/external/jira/sync/links', {
+    const trackerLink = await api.call('post', '/settings/integrations/external/tracker/sync/links', {
       entity_type: 'task', local_id: `task-${TAG}`, external_id: `10001-${TAG}`,
       external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
     });
-    expect(jiraLink.status).toBe(201);
+    expect(trackerLink.status).toBe(201);
 
     const inbound = {
       event_type: 'issue_updated', external_id: `10001-${TAG}`,
       external_version: '2', base_version: '1', payload: { status: 'In Progress' },
     };
-    const applied = await signedPost('/integrations/sync/jira/webhook', inbound, SECRET, `del-${TAG}-1`);
+    const applied = await signedPost('/integrations/sync/tracker/webhook', inbound, SECRET, `del-${TAG}-1`);
     expect(applied.status).toBe(200);
     expect(applied.body.status).toBe('processed');
-    const duplicate = await signedPost('/integrations/sync/jira/webhook', inbound, SECRET, `del-${TAG}-1`);
+    const duplicate = await signedPost('/integrations/sync/tracker/webhook', inbound, SECRET, `del-${TAG}-1`);
     expect(duplicate.body.duplicate).toBe(true);
-    const stale = await signedPost('/integrations/sync/jira/webhook',
+    const stale = await signedPost('/integrations/sync/tracker/webhook',
       { ...inbound, external_version: '3', base_version: '1' }, SECRET, `del-${TAG}-2`);
     expect(stale.body.status).toBe('conflict');
-    expect((await signedPost('/integrations/sync/jira/webhook', inbound,
+    expect((await signedPost('/integrations/sync/tracker/webhook', inbound,
       'wrong-secret-0123456789', `del-${TAG}-3`)).status).toBe(401);
 
     const push = await api.call('post',
-      `/settings/integrations/external/jira/sync/links/${jiraLink.body.id}/push`,
+      `/settings/integrations/external/tracker/sync/links/${trackerLink.body.id}/push`,
       { payload: { status: 'Done' }, reason });
     expect(push.status).toBe(201);
     expect(push.body.status).toBe('failed');
+
+    // Legacy alias (9612): the old `jira` paths still work and normalize to `tracker`.
+    // The first save consumed the activation proof; seed a fresh one for the
+    // same connection before the legacy save.
+    await db.query('SET session_replication_role = replica');
+    try {
+      await db.query(
+        `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('jira', false, $1::jsonb)
+         ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+        [JSON.stringify({ [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(proofKey,
+          'https://127.0.0.1', 'OPS', SECRET, Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) })]);
+    } finally {
+      await db.query('SET session_replication_role = origin');
+    }
+    const legacySaved = await api.call('put', '/settings/integrations/external/jira', {
+      enabled: true,
+      config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },
+      secret: SECRET, reason,
+    });
+    expect(legacySaved.status).toBe(200);
+    expect(legacySaved.body.kind).toBe('jira');
+    // New delivery id alone is not enough: dedup is on the signed bytes, so the legacy call
+    // must carry a different body or it is (correctly) a duplicate of the tracker call above.
+    const legacy = await signedPost('/integrations/sync/jira/webhook',
+      { ...inbound, external_version: '3', base_version: '2' }, SECRET, `del-${TAG}-legacy`);
+    expect(legacy.status).toBe(200);
+    expect(legacy.body.status).toBe('processed');
 
     const erpLink = await api.call('post', '/settings/integrations/external/erp/sync/links', {
       entity_type: 'invoice', local_id: `inv-${TAG}`, external_id: `erp-${TAG}`, reason,
@@ -338,3 +369,4 @@ describe('external integrations and releases (4296)', () => {
     })).status).toBe(409);
   });
 });
+

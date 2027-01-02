@@ -83,8 +83,8 @@ describe('Calendar sync helpers (migration 999672, point 25)', () => {
 
 describe('Calendar sync wiring (migration 999672)', () => {
   it('migration and mirror match; kinds, doors, RLS, job and KEEP are wired', () => {
-    const migration = read('apps/api/prisma/migrations/999672_calendar_sync_google_outlook/migration.sql');
-    expect(read('db/sql/999672_calendar_sync_google_outlook.sql')).toBe(migration);
+    const migration = read('apps/api/prisma/migrations/202701021528_calendar_sync_google_outlook/migration.sql');
+    expect(read('db/sql/202701021528_calendar_sync_google_outlook.sql')).toBe(migration);
     for (const needle of [
       "'google_calendar'", "'outlook_calendar'", 'calendar_sync_links',
       'calendar_sync_runs', 'calendar_oauth_states', 'cal_sync_job_setting',

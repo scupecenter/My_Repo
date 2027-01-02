@@ -19,28 +19,28 @@ const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9653_set
 const mirror = readFileSync(join(root, 'db', 'sql', '9653_settings_registry_keys.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
-  'calc.baseline_include_d1': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
+  'calc.baseline_include_d1': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
   'calc.gate_lock_exempt_tasks': {
-    group: 'calc', kind: 'array', owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'],
+    group: 'calc', kind: 'array', owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'],
     default: ['C1', 'C2', 'C3', 'C4', 'D1', 'B14', 'B15', 'D18', 'E2', 'E3'],
   },
-  'calc.milestone_ge_gate': { group: 'calc', kind: 'array', default: [], owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
+  'calc.milestone_ge_gate': { group: 'calc', kind: 'array', default: [], owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
   'calendar.holiday_import_existing': {
-    group: 'calendar', kind: 'text', default: 'reject', owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'calendar', kind: 'text', default: 'reject', owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { enum: ['reject', 'skip'] },
   },
   'dashboard.pipeline_variant': {
-    group: 'dashboard', kind: 'text', default: 'A', owner_door: 'dash_set_pipeline_variant', screen: '/settings/registry',
+    group: 'dashboard', kind: 'text', default: 'A', owner_door: 'dash_set_pipeline_variant', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { enum: ['A', 'B'] },
   },
-  'integrations.gate_passed_enabled': { group: 'integrations', kind: 'bool', default: false, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
-  'logs.audit.full_reader_roles': { group: 'logs', kind: 'array', default: ['PM'], owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
+  'integrations.gate_passed_enabled': { group: 'integrations', kind: 'bool', default: false, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
+  'logs.audit.full_reader_roles': { group: 'logs', kind: 'array', default: ['PM'], owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
   'logs.audit.team_lead_roles': {
     group: 'logs', kind: 'array', default: ['RFD_ACQ_TL', 'CW_TL', 'TE_TL'],
-    owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'],
+    owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'],
   },
   'logs.retention': {
-    group: 'logs', kind: 'object', owner_door: 'log_set_retention', screen: '/settings/log-retention', scopes: ['global'],
+    group: 'logs', kind: 'object', owner_door: 'log_set_retention', screen: '/admin/settings/log-retention', scopes: ['global'],
     default: { system_log_days: 365, security_log_days: 730, version: 1 },
     validation: { required_keys: ['system_log_days', 'security_log_days', 'version'] },
   },
@@ -49,10 +49,10 @@ const LIVE: Record<string, Record<string, unknown>> = {
     scopes: ['global'], validation: { min: 1 },
   },
   'two_factor.enrol_code_hours': {
-    group: 'two_factor', kind: 'int', default: 72, owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'two_factor', kind: 'int', default: 72, owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { min: 1, max: 720 },
   },
-  'warehouse.central_name': { group: 'warehouse', kind: 'text', default: 'Central Warehouse', owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
+  'warehouse.central_name': { group: 'warehouse', kind: 'text', default: 'Central Warehouse', owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
 };
 const DEAD = ['calc.ptw_hse_check_keys', 'dashboard.snapshot_every_days'];
 const FLAGGED = [...Object.keys(LIVE), ...DEAD];

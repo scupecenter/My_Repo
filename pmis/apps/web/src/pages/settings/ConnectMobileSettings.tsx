@@ -944,7 +944,7 @@ const testidOf = (path: string) => `cmset-f-${path.replaceAll('.', '-')}`;
  * Off by default; external channels (WhatsApp/SMS/Telegram), location
  * tracking and the bearer-token write scope stay off until an admin enables
  * them. Capacitor is the one native wrapper (Android APK/AAB, iOS IPA,
- * bundle id app.sham.connect). A change takes a reason and a step-up and is
+ * bundle id app.workspace.connect). A change takes a reason and a step-up and is
  * audited (who, when, old and new value); read-only without the
  * admin.settings right. Notification topics/methods stay in the central
  * notifications unit and release records in Marketplace approvals — linked

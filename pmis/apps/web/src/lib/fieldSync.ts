@@ -22,7 +22,7 @@ export type SendOutcome =
 
 export type Sender = (a: FieldAction) => Promise<SendOutcome>;
 
-export interface SyncResult { sent: number; attention: number; stopped: 'offline' | 'auth' | null }
+interface SyncResult { sent: number; attention: number; stopped: 'offline' | 'auth' | null }
 
 /** A person takes an action that needed attention back into the queue: waiting, no tries spent, the old reason cleared. */
 export async function requeue(store: FieldStore, a: FieldAction): Promise<void> {

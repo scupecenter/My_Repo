@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -72,11 +73,11 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
   private readonly log = new Logger('Mail');
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
+    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'workspace.localdomain' };
     // Package 7: Resend/SendGrid/Mailgun live only in the sealed Settings
     // store (zero env); the stored transport wins over the SMTP config the
     // process was started with, which stays the fallback channel.
@@ -110,13 +111,11 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'mail_send', () => this.processQueue()), MAIL_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('mail_send', MAIL_EVERY_MS, () => gated(this.db, 'mail_send', () => this.processQueue()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('mail_send');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -245,7 +244,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
           attachments, idempotencyKey: m.id, tags: [m.kind] });
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
-      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'workspace'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
@@ -548,6 +547,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const { smtp: cfg, api } = await this.effectiveMail();
     if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or mail API provider settings in Settings and switch the channel on, run Test Connection, and switch the channel on.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
+    const text = `This is a test mail of Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Workspace.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
+    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`

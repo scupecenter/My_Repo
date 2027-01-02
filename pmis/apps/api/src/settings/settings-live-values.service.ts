@@ -99,7 +99,8 @@ export class SettingsLiveValuesService {
       case 'data': {
         if (!canViewSettings) return null;
         const global = await this.count(Prisma.sql`SELECT count(*) AS n FROM settings`);
-        const scoped = await this.count(Prisma.sql`SELECT count(*) AS n FROM settings_scoped`);
+        const scopedJ = asObj(await this.one<Json>(Prisma.sql`SELECT settings_scoped_summary_json(NULL::text, 0, 0) AS j`));
+        const scoped = asNum(scopedJ.count);
         return global === null || scoped === null ? null : { kind: 'settings_keys', global, scoped };
       }
       case 'mail': {
@@ -147,10 +148,10 @@ export class SettingsLiveValuesService {
     const resolved = await this.one<{ found: boolean; value: unknown; scope: string | null }>(
       Prisma.sql`SELECT settings_resolve(${key}::text, NULL::text, ${auth.user.id}::uuid, NULL::text) AS j`,
     );
-    const projects = await this.db.rows<{ project: string; value: unknown; scope: string }>(
-      Prisma.sql`SELECT scope_project AS project FROM settings_scoped WHERE key = ${key} AND scope = 'project' ORDER BY scope_project LIMIT ${q.limit}::int OFFSET ${q.offset}::int`,
-    );
-    const total = await this.count(Prisma.sql`SELECT count(*) AS n FROM settings_scoped WHERE key = ${key} AND scope = 'project'`);
+    const scopedJ = asObj(await this.one<Json>(
+      Prisma.sql`SELECT settings_scoped_summary_json(${key}::text, ${q.limit}::int, ${q.offset}::int) AS j`));
+    const projects = asArr(scopedJ.projects).map((project) => ({ project: String(project) }));
+    const total = asNum(scopedJ.total) ?? 0;
     const items: Record<string, unknown>[] = [];
     for (const p of projects) {
       const r = await this.one<{ found: boolean; value: unknown; scope: string | null }>(

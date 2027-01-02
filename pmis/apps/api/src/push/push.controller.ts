@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
+import { parseLimit } from '../common/cursor';
 
 /** Web Push (contract 0.15.156, tag notifications). A person manages only their own browsers; the admin status is System Admin only. */
 @Controller()
@@ -54,7 +55,7 @@ export class PushController {
 
   @Get('admin/web-push/subscriptions')
   subscriptions(@Auth() auth: AuthContext, @Query('limit') limit?: string) {
-    return this.push.adminSubscriptions(auth, Math.min(Math.max(Number(limit) || 200, 1), 500));
+    return this.push.adminSubscriptions(auth, parseLimit(limit ?? '200', 500));
   }
 
   @Delete('admin/web-push/subscriptions/:id')
