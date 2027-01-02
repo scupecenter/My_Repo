@@ -1,0 +1,26 @@
+{
+  "tis": {
+    "tab": "Time",
+    "title": "Time in each level",
+    "hint": "Counted from the audit log of this task. Time before the first recorded change is not counted.",
+    "level": "Level",
+    "visits": "Visits",
+    "total": "Total",
+    "longest": "Longest",
+    "working_days": "Working days",
+    "now_at": "Now at: {{level}}",
+    "none": "No recorded change yet.",
+    "open": "now",
+    "by": "handled by",
+    "unit_d": "d",
+    "unit_h": "h",
+    "unit_min": "min",
+    "under_a_minute": "< 1 min",
+    "report_title": "Time in each level",
+    "report_empty": "No finished visits in your scope yet.",
+    "group_by": "Group by",
+    "group_holder": "Person",
+    "group_team": "Team",
+    "average": "average"
+  }
+}

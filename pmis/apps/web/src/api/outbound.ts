@@ -24,7 +24,7 @@ export interface OutboundDestination {
   queued: number;
   dead: number;
 }
-export interface OutboundOverview {
+interface OutboundOverview {
   enabled: boolean;
   locked: boolean;
   version: number;
@@ -69,12 +69,12 @@ export interface OutboundChannel {
   dead_24h: number;
   last_error: string | null;
 }
-export interface OutboundChannels {
+interface OutboundChannels {
   master_enabled: boolean;
   locked: boolean;
   channels: OutboundChannel[];
 }
-export interface OutboundChannelInput {
+interface OutboundChannelInput {
   reason: string;
   enabled: boolean;
   provider?: "default" | "custom";
@@ -87,7 +87,7 @@ export interface OutboundChannelInput {
   backoff_minutes: number[];
   version?: number;
 }
-export interface OutboundDestinationInput {
+interface OutboundDestinationInput {
   kind: OutboundKind;
   format?: "signed" | "slack" | "teams";
   label: string;

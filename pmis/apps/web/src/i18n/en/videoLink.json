@@ -1,0 +1,10 @@
+{
+  "videoLink": {
+    "title": "Video meeting link",
+    "note": "One https link (Teams, Meet, Zoom or any video service) shown as Join video meeting on meeting records. Use {id} in the link to put the meeting record id in it. Off by default. Only a System Admin changes it; every change needs a reason and is audited.",
+    "enabled": "Show the video link on meetings",
+    "url": "Video meeting link (https)",
+    "invalid": "An https link without spaces is required to turn this on.",
+    "join": "Join video meeting"
+  }
+}

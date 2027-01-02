@@ -41,7 +41,7 @@ export interface PmoExportJob {
   error?: string;
 }
 
-export type PmoExportSettingsInput = {
+type PmoExportSettingsInput = {
   reason: string;
   default_format: PmoExportFormat;
   pdf_orientation: 'portrait' | 'landscape';

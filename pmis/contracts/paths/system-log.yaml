@@ -1,0 +1,49 @@
+# arc20-order: 1806
+  /system-log:
+    get:
+      tags: [system-log]
+      operationId: listSystemLog
+      summary: System/Error Log (12 months, then purged)
+      description: 'A System Admin or `view` on `admin.system_log` (403 `action_forbidden` otherwise). Separate from the Audit Log. Template rejections appear here (`source = template-check`, message `template upload rejected: <reason>`). Newest first (0.15.2: documented).'
+      parameters:
+      - name: level
+        in: query
+        schema:
+          type: string
+          enum: [info, warn, error]
+      - name: source
+        in: query
+        schema: {type: string}
+        description: Exact source, for example `template-check`, `master-import`, `mail` or `api`.
+      - name: request_id
+        in: query
+        schema: {type: string}
+      - name: q
+        in: query
+        schema: {type: string}
+        description: Text in the message (case-insensitive), or a request ID matched exactly.
+      - name: from
+        in: query
+        schema: {type: string, format: date-time}
+        description: Inclusive.
+      - name: to
+        in: query
+        schema: {type: string, format: date-time}
+        description: Exclusive.
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/SystemLogEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

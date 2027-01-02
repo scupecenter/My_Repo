@@ -218,7 +218,7 @@ describe('the retention sweep', () => {
   });
 
   it('the tables carry their data-reset KEEP rows', async () => {
-    const r = await db.query(`SELECT pg_get_functiondef('data_reset_plan()'::regprocedure) AS def`);
+    const r = await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS def FROM data_reset_plan()`);
     expect(r.rows[0].def).toContain(`'ask_threads'`);
     expect(r.rows[0].def).toContain(`'ask_messages'`);
   });

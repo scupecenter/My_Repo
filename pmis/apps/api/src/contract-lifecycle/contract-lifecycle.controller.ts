@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { parseLimit, parseOffset } from '../common/cursor';
 import { ContractLifecycleService } from './contract-lifecycle.service';
 
 /** PMO-12 (migration 9636): the contract lifecycle (draft -> award -> active -> amendments -> renewal -> closure). */
@@ -34,8 +35,8 @@ export class ContractLifecycleController {
     return this.svc.list(auth, {
       state, site_id: siteId, contractor_record_id: contractorRecordId, search,
       expiring: expiring === 'true',
-      limit: limit === undefined ? undefined : Number(limit),
-      offset: offset === undefined ? undefined : Number(offset),
+      limit: limit === undefined ? undefined : parseLimit(limit),
+      offset: offset === undefined ? undefined : parseOffset(offset),
     });
   }
 

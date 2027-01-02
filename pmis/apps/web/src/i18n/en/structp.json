@@ -1,0 +1,21 @@
+{
+  "structp": {
+    "policy_title": "Rules for structure changes",
+    "policy_note": "Who proposes, who approves, when a second person is required, the size limit and the notices.",
+    "policy_confirm": "Save the rules? The change is audited.",
+    "who_proposes": "Who can propose",
+    "who_proposes_fields_editors": "Holders of the columns edit right",
+    "who_proposes_admins": "System Admins only",
+    "who_approves": "Who can approve",
+    "who_approves_admins": "System Admins (with step-up)",
+    "who_approves_fields_editors": "Holders of the columns edit right (with step-up)",
+    "two_person": "Second person",
+    "two_person_risky_only": "Only for a type change or a hide",
+    "two_person_always": "Always",
+    "max_items": "Maximum items per proposal",
+    "notify_approvers": "Notify the approvers of a new proposal",
+    "notify_proposer": "Notify the proposer of the decision",
+    "always_note": "A type change or a hide always needs a second person, whatever is chosen here. The notices are in the app; mailing them is chosen in Settings, Alerts, Mail.",
+    "readonly": "Only a System Admin, or a holder of the Settings edit right for all regions, changes these rules."
+  }
+}

@@ -13,7 +13,6 @@ security_log_chain # hash chain of security_log; REVOKE ALL from sham_app (0045_
 log_chain_heads # chain head state; REVOKE ALL from sham_app (0045_logs_core)
 log_integrity_runs # integrity-check runs; definer only (0055_p9_logs_mail)
 system_log # append-only system log; INSERT only through definer, REVOKEd from sham_app (0001, 0045)
-mail_outbox # outbound mail queue; definer only (0055_p9_logs_mail)
 security_alerts # alert rows; definer only (0045_logs_core)
 security_alert_state # alert acknowledgement state; definer only (0045_logs_core)
 alert_rules # alert rule configuration; definer and reset owner only (0342_alert_rules)

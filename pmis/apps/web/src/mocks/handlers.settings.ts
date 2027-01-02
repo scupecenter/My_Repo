@@ -1,6 +1,9 @@
 import { threadCfg } from './commentThreads';
+import { customRegistersList } from './handlers.customRegisters';
+import { ocrEnabledNow, ocrVersionNow } from './handlers.documents';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
+import { PERF_DEFAULTS } from '@/lib/perf';
 /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
 export const sso: {
   enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
@@ -432,6 +435,12 @@ const supportTicketMock = (b: Record<string, unknown>) => {
     created_at: now, updated_at: now, sent_at: null, attachments: [] as Record<string, unknown>[], deliveries: [] as Record<string, unknown>[] };
 };
 
+let mpPackages: { key: string; kind: string; name_en: string; name_ar: string | null; version: string; enabled: boolean; register_key: string | null; installed_at: string }[] = [];
+let mpPackagesVersion = 0;
+let mpReadOnly = false;
+export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
+let mpExternalSuspended = { suspended: false, version: 0 };
+let updFeedSecretConfigured = false;
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -441,6 +450,10 @@ export const settingsHandlers = [
   http.get(`${B}/engines/labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [], missing_arabic: 0 }); }),
   http.get(`${B}/engines/attachments/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/settings/api-perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
+  // Safe-performance settings (PERF-20261213): the screen reads its stored
+  // settings from /perf/settings; without this handler the read never
+  // answers in tests and the screen stays on its loading skeleton.
+  http.get(`${B}/perf/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], settingsKey: 'perf.settings', settings: PERF_DEFAULTS, defaults: PERF_DEFAULTS, layers: [], scopes: ['global', 'tenant', 'project', 'role', 'user'], operations: [], outOfScope: [] }); }),
   http.put(`${B}/settings/api-perf`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
@@ -602,6 +615,116 @@ export const settingsHandlers = [
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
     return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap, daily_budget: BI().daily_calls, daily_used: 0 });
   }),
+  http.get(`${B}/settings/updater/mobile-summary`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ surface: 'mobile', connector: 'updater_support', read_only: true, enabled: false, host_configured: false, feed_configured: false, support_centre_configured: false, cases_total: 0, cases_open: 0, cases_breached: 0, cases_resolved: 0, last_case_at: null }); }),
+  http.get(`${B}/settings/updater/report-center`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ surface: 'report_center', connector: 'updater_support', read_only: true, enabled: false, host_configured: false, feed_configured: false, support_centre_configured: false, totals: { cases: 0, open: 0, breached: 0, resolved: 0 }, by_status: [], by_severity: [], recent: [] }); }),
+  http.get(`${B}/settings/marketplace/packages`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: mpPackages, version: mpPackagesVersion }); }),
+  http.post(`${B}/settings/marketplace/packages/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Valid package; ready to install.' }); }),
+  http.post(`${B}/settings/marketplace/packages/install`, () => { const g = needAdmin(); if (g) return g;
+    mpPackages = [{ key: 'demo-pack', kind: 'language_pack', name_en: 'Demo pack', name_ar: null, version: '1.0.0',
+      enabled: true, register_key: null, installed_at: new Date().toISOString() }];
+    mpPackagesVersion += 1;
+    return HttpResponse.json({ installed: mpPackages[0], version: mpPackagesVersion }); }),
+  http.put(`${B}/settings/marketplace/packages/:key/enabled`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: boolean };
+    mpPackages = mpPackages.map((x) => x.key === params.key ? { ...x, enabled: b.enabled === true } : x);
+    mpPackagesVersion += 1;
+    return HttpResponse.json({ key: String(params.key), enabled: b.enabled === true, version: mpPackagesVersion }); }),
+  http.delete(`${B}/settings/marketplace/packages/:key`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    mpPackages = mpPackages.filter((x) => x.key !== params.key); mpPackagesVersion += 1;
+    return HttpResponse.json({ key: String(params.key), wiped: true, version: mpPackagesVersion }); }),
+  http.get(`${B}/settings/marketplace/packages/:key/translations`, ({ params }) => { const g = guard(); if (g) return g;
+    const pkg = mpPackages.find((x) => x.key === params.key && x.kind === 'language_pack' && x.enabled);
+    if (!pkg) return problem(404, 'not_found', 'This language pack is not installed or is off.');
+    return HttpResponse.json({ code: 'fr', name: pkg.name_en, dir: 'ltr', translations: { 'nav.home': 'Accueil' } }); }),
+  // 0.15.5070 (FT-32, slice 1): the app marketplace catalogue, read only. The mock mirrors the merge of the API over the mock world.
+  http.get(`${B}/settings/marketplace`, () => {
+    const g = needAdmin(); if (g) return g;
+    const op = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+    const mods: { key: string; name_en: string; screens?: { key: string; name_en: string }[]; actions: string[] }[] = [
+      { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }], actions: op },
+      { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+      { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+      { key: 'dashboard', name_en: 'Dashboard', actions: ['view', 'export'] },
+      { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: op },
+      { key: 'warehouse', name_en: 'Warehouse', actions: op },
+      { key: 'quality', name_en: 'Quality', actions: op },
+      { key: 'issues', name_en: 'Issue Log', actions: op },
+      { key: 'risks', name_en: 'Risk Register', actions: op },
+      { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+      { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
+    ];
+    type MpCard = { external: boolean; suspended: boolean; permissions_en: string; permissions_ar: string; data_policy_en: string; data_policy_ar: string; depends_on: string[]; approval_en: string; approval_ar: string; security_en: string; security_ar: string; rollback_en: string; rollback_ar: string; release_en: string; release_ar: string; key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; summary_ar: string | null; state: 'on' | 'off' | 'restricted'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; owner_right: 'admin.settings:edit' | 'fields:edit' | 'system_admin' | null; audience_en: string | null; audience_ar: string | null; version: number | null; compat_en: string | null; compat_ar: string | null; last_change: { at: string; by: string; action: string } | null; actions: string[] | null };
+    const cards: MpCard[] = [];
+    const mpExtras = (external: boolean, depends_on: string[], suspended = false) => ({ external, suspended, permissions_en: 'Permission needed to change it: its owner right.', permissions_ar: 'الصلاحية اللازمة لتغييره هي حق مالكه.', data_policy_en: 'Uninstall = disable/hide through the owner; all data is kept, never deleted.', data_policy_ar: 'إلغاء التثبيت = تعطيل/إخفاء عبر المالك؛ كل البيانات محفوظة ولا تحذف أبدًا.', depends_on, approval_en: 'Approval: the owner right installs or removes it with reason and audit; a System Admin separately controls the external kill switch.', approval_ar: 'الموافقة: حق المالك يثبت أو يزيل مع السبب والتدقيق؛ ومدير النظام يتحكم منفصلا في مفتاح إيقاف الخارجي.', security_en: 'Built-in part; SAST, secrets and dependency vulnerability scans gate every release. External options are OFF by default.', security_ar: 'جزء مدمج؛ فحوص SAST والأسرار وثغرات الاعتماديات بوابة لكل إصدار. الخيارات الخارجية موقوفة افتراضيًا.', rollback_en: 'Rollback is the reverse switch through the same owning route, with reason, If-Match and audit.', rollback_ar: 'التراجع هو عكس المفتاح عبر المسار المالك نفسه، مع السبب وIf-Match والتدقيق.', release_en: 'Built-in release; changes are recorded in the CHANGELOG.', release_ar: 'إصدار مدمج؛ التغييرات مسجلة في سجل التغييرات.' });
+    const BUILTIN = { compat_en: 'Built into this system; nothing to install.', compat_ar: 'مدمج في هذا النظام؛ لا يحتاج تثبيتًا.' };
+    const modsAr: Record<string, string> = { sites: 'ماستر المواقع', approvals: 'الموافقات', my_work: 'عملي', dashboard: 'لوحة المؤشرات', procurement: 'المشتريات', warehouse: 'المخزن', quality: 'ضبط الجودة', issues: 'سجل المشاكل', risks: 'سجل المخاطر', admin: 'الإدارة' };
+    for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: modsAr[m.key] ?? null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'A built-in module.', summary_ar: m.screens?.length ? `الشاشات: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'وحدة مدمجة.', state: 'restricted', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, owner_right: null, audience_en: `People with a ${m.name_en} grant.`, audience_ar: `من لديهم صلاحية «${modsAr[m.key] ?? m.name_en}».`, version: null, ...BUILTIN, last_change: null, actions: m.actions, ...mpExtras(false, []) });
+    for (const r of customRegistersList()) {
+      const live = r.enabled && r.is_active;
+      cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', summary_ar: 'سجل مخصص.', state: live ? 'restricted' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: !mpReadOnly, owner_right: 'fields:edit', audience_en: 'People with a grant on its module.', audience_ar: 'من لديهم صلاحية على وحدته.', version: r.version, ...BUILTIN, last_change: { at: r.created_at ?? new Date().toISOString(), by: 'System Admin', action: r.enabled ? 'register_enable' : 'register_create' }, actions: null, ...mpExtras(false, []) });
+    }
+    const uiNames: Record<string, [string, string]> = { avatars: ['Avatars', 'الصور الرمزية'], new_badge: ['New badge', 'شارة «جديد»'] };
+    for (const [section, v] of Object.entries(UF().sections as unknown as Record<string, Record<string, unknown>>)) {
+      const enabled = typeof v?.enabled === 'boolean' ? v.enabled : true;
+      const known = uiNames[section];
+      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: known?.[0] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: known?.[1] ?? null, summary_en: null, summary_ar: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: !mpReadOnly, owner_right: 'admin.settings:edit', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: UF().version, ...BUILTIN, last_change: UF().version > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action: 'ui_features_update' } : null, actions: null, ...mpExtras(false, []) });
+    }
+    const switches: [string, string, string, string, string, string, string, string, boolean, number, 'admin.settings:edit' | 'system_admin', string][] = [
+      ['weather', 'Weather overlay', 'تراكب الطقس', 'A weather forecast per site on the map and the site page.', 'توقّع الطقس لكل موقع على الخريطة وصفحة الموقع.', 'Everyone signed in.', 'كل من سجّل دخوله.', '/admin/settings/screens/weather', settingsState.wxState.enabled, settingsState.wxState.version, 'admin.settings:edit', 'weather_config_update'],
+      ['ocr', 'Scanned-document text (OCR)', 'قراءة نص المستندات الممسوحة (OCR)', 'Reads the text of scanned documents so search finds them.', 'تقرأ نص المستندات الممسوحة ضوئيًّا ليجدها البحث.', 'Everyone who searches documents.', 'كل من يبحث في المستندات.', '/admin/settings/documents/search', ocrEnabledNow(), ocrVersionNow(), 'system_admin', 'document_ocr_update'],
+      ['outbound', 'Outbound integrations', 'التكاملات الصادرة', 'Sends notices to outside systems (webhooks, Slack or Teams).', 'ترسل التنبيهات إلى الأنظمة الخارجية (webhooks وSlack وTeams).', 'The connected outside systems.', 'الأنظمة الخارجية الموصولة.', '/admin/settings/alerts/outbound', settingsState.obState.enabled, settingsState.obState.version, 'admin.settings:edit', 'outbound_enabled_update'],
+    ];
+    for (const [key, name, nameAr, sumEn, sumAr, audEn, audAr, link, onState, ver, right, action] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: nameAr, summary_en: sumEn, summary_ar: sumAr, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, owner_right: right, audience_en: audEn, audience_ar: audAr, version: ver, ...BUILTIN, last_change: ver > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action } : null, actions: null, ...mpExtras(key !== 'ocr', key === 'weather' ? ['module:sites'] : key === 'ocr' ? ['module:library'] : [], mpExternalSuspended.suspended) });
+    cards.push({ key: 'switch:external', kind: 'module_switch', name_en: 'External access', name_ar: 'الوصول الخارجي', summary_en: 'Suspends every external-facing part at once (the weather overlay and the outbound integrations).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة).', state: mpExternalSuspended.suspended ? 'off' : 'on', gated: false, switchable: false, settings_link: null, can_edit: !mpReadOnly, owner_right: 'system_admin', audience_en: 'System Admin only.', audience_ar: 'مشرف النظام فقط.', version: mpExternalSuspended.version, ...BUILTIN, last_change: null, actions: null, ...mpExtras(false, [], false) });
+    for (const pkg of mpPackages) cards.push({ key: `package:${pkg.key}`, kind: 'package', name_en: pkg.name_en, name_ar: pkg.name_ar, summary_en: `Installed from file, version ${pkg.version} (${pkg.kind}).`, summary_ar: `مثبت من ملف، الإصدار ${pkg.version} (${pkg.kind}).`, state: pkg.enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/marketplace', can_edit: !mpReadOnly, owner_right: 'system_admin', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: null, compat_en: 'Installed package; no code runs from the file.', compat_ar: 'حزمة مثبتة؛ لا كود يعمل من الملف.', last_change: null, actions: null, ...mpExtras(false, []) } as MpCard);
+    const onCount = cards.filter((c) => c.state === 'on').length;
+    const restrictedCount = cards.filter((c) => c.state === 'restricted').length;
+    return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount - restrictedCount, restricted: restrictedCount }, external_suspended: { ...mpExternalSuspended, can_edit: !mpReadOnly } });
+  }),
+  http.get(`${B}/settings/marketplace/external-suspended`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...mpExternalSuspended, can_edit: !mpReadOnly }, tag(mpExternalSuspended.version)); }),
+  http.put(`${B}/settings/marketplace/external-suspended`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, mpExternalSuspended.version); if (p) return p;
+    const b = await body<{ suspended?: boolean; reason?: string }>(request);
+    if (typeof b.suspended !== 'boolean' || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'suspended and a reason are required');
+    mpExternalSuspended = { suspended: b.suspended, version: mpExternalSuspended.version + 1 };
+    return HttpResponse.json({ ...mpExternalSuspended, can_edit: !mpReadOnly }, tag(mpExternalSuspended.version));
+  }),
+  http.get(`${B}/settings/updater/config`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', support_link: { usable: false, url: null }, secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' } }); }),
+  http.put(`${B}/settings/updater/config`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ updater_feed?: { secret?: string; clear_secret?: boolean }; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.updater_feed?.secret) updFeedSecretConfigured = true;
+    if (b.updater_feed?.clear_secret) updFeedSecretConfigured = false;
+    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', support_link: { usable: false, url: null }, secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' } }); }),
+  http.post(`${B}/settings/updater/feed/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'feed host/url not configured in Settings', fingerprint: 'mockfingerprint0' }); }),
+  http.post(`${B}/settings/updater/feed/check`, () => { const g = needAdmin(); if (g) return g;
+    return problem(422, 'validation_failed', 'updater.feed is off in Settings.'); }),
+  http.post(`${B}/settings/updater/feed/apply`, () => { const g = needAdmin(); if (g) return g;
+    return problem(422, 'validation_failed', 'updater.feed is off in Settings.'); }),
+  http.get(`${B}/settings/updater/support-link`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ enabled: false, usable: false, url: null }); }),
+  http.post(`${B}/settings/updater/wipe`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string }>(request); updFeedSecretConfigured = false;
+    return HttpResponse.json({ key: b.key ?? 'updater.feed', deleted: true, enabled: false }); }),
+  http.get(`${B}/settings/marketplace/remote`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ enabled: false, catalog_url: '', version: 0, config_fingerprint: 'mockfingerprint0' }); }),
+  http.put(`${B}/settings/marketplace/remote`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ enabled: false, catalog_url: '', version: 1, config_fingerprint: 'mockfingerprint0' }); }),
+  http.post(`${B}/settings/marketplace/remote/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'not configured', fingerprint: 'mockfingerprint0' }); }),
+  http.post(`${B}/settings/marketplace/remote/browse`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [] }); }),
+  http.delete(`${B}/settings/marketplace/remote`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ deleted: true, row_deleted: false }); }),
+  http.post(`${B}/settings/marketplace/remote/install`, () => { const g = needAdmin(); if (g) return g;
+    return problem(422, 'validation_failed', 'remote catalog is off'); }),
   http.get(`${B}/settings/masked-fields`, () => { const g = needAdmin(); if (g) return g; const j = maskView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/masked-fields`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -3497,7 +3620,12 @@ export const settingsHandlers = [
   http.get(`${B}/settings/group-values`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ tabs: {}, impacts: [] }); }),
   http.get(`${B}/settings/where-used/:key`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ key: String(params.key), scope: 'portfolio', effective: null, impact: null, projects: { total: 0, limit: 50, offset: 0, items: [] }, gates: [], projects_note: null }); }),
   http.get(`${B}/settings/engine/defaults`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved and is not declared in the registry does not appear here; a declared key appears with its registry default.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis; the declared registry default is the fallback basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.' } }); }),
-  http.get(`${B}/settings/engine/search`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/settings/engine/search`, ({ request }) => { const g = needAdmin(); if (g) return g; const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase(); return HttpResponse.json({ items: regItems.filter((i) => !q || i.key.toLowerCase().includes(q) || i.group.toLowerCase().includes(q)).map((i) => ({ key: i.key, group: i.group, kind: i.kind, section: i.editor.section ?? null, screen: i.screen })) }); }),
+  http.get(`${B}/settings/engine/constants`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: regItems.filter((i) => i.group === 'constants').map((i) => ({ key: i.key, label_en: i.editor.label_en ?? null, label_ar: i.editor.label_ar ?? null, override: false })) }); }),
+  http.get(`${B}/settings/engine/matrix`, () => { const g = needAdmin(); if (g) return g; const domains = [...new Set(regItems.map((i) => i.group))]; return HttpResponse.json({ domains: domains.map((d) => ({ domain: d, keys: regItems.filter((i) => i.group === d).length, missing_owner: regItems.filter((i) => i.group === d && !i.owner_door).length, missing_consumers: regItems.filter((i) => i.group === d && !(i.consumers ?? []).length).length, missing_screen: regItems.filter((i) => i.group === d && !i.screen).length })), items: regItems.map((i) => ({ key: i.key, domain: i.group, definitions: 1, owner_door: i.owner_door, complete: Boolean(i.owner_door && (i.consumers ?? []).length && i.screen) })), summary: { total: regItems.length, domains: domains.length, missing_owner: regItems.filter((i) => !i.owner_door).map((i) => i.key) } }); }),
+  http.post(`${B}/settings/engine/rollback`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = (await request.json()) as { key?: string; scope?: string; reason?: string }; if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' }); const item = regItems.find((i) => i.key === b.key); if (item && b.scope === 'global') { item.current_value = item.default; item.is_set = false; item.value_version = 0; } return HttpResponse.json({ key: b.key, scope: b.scope, rolled_back: true, falls_back_to: 'next_layer_then_registry_default' }); }),
+  http.get(`${B}/settings/engine/keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: regItems.map((i) => ({ key: i.key, group: i.group, kind: i.kind, guarded: false, label_en: i.editor.label_en ?? null, label_ar: i.editor.label_ar ?? null, section: i.editor.section ?? null, screen: i.screen, owner_door: i.owner_door, scopes: i.scopes, sensitive: i.sensitive })) }); }),
+  http.get(`${B}/settings/engine/coverage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ total_keys: regItems.length, labelled_keys: regItems.length, screened_keys: regItems.filter((i) => i.screen && i.screen !== 'no screen').length, guarded_keys: 0, owned_keys: regItems.filter((i) => i.owner_door).length, central_guard_triggers: 1, domain_settings_rows: 0, settings_history_rows: 0 }); }),
   http.get(`${B}/settings/engine/value`, () => problem(404, 'not_found', 'Not found')),
   http.put(`${B}/settings/engine/value`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -5906,6 +6034,33 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
     s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
     return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
+  // Trust / KMS-HSM (migration 12524): mock doors mirror the controller; secrets are never echoed.
+  http.get(`${B}/trust/status`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ keys: [], rotation_alerts: [],
+      key_rotation: { alert_days: [90, 30, 7], overlap_days: 30, freeze_new_on_expiry: true },
+      key_provider: { imposed: false, by_purpose: {} },
+      verifiable_credential: { external_consumer_enabled: false, issuer_did: '', status_path: '/trust/vc/verify' },
+      oauth_service: { enabled: false, token_ttl_seconds: 3600, default_quota_per_minute: 60 },
+      activation_secrets: { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false, seal_vault: false },
+      seal_vault: { configured: false, unlocked: false, fingerprint: null, file_key_source: 'none' } }); }),
+  http.post(`${B}/trust/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/key-provider/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/keys/rotate`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/keys/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/clients`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/clients/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/oauth/token`, () => problem(422, 'oauth_disabled', 'OAuth service is disabled')),
+  http.post(`${B}/trust/seal/setup`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: true, fingerprint: 'mock' }); }),
+  http.post(`${B}/trust/seal/unlock`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: true, fingerprint: 'mock' }); }),
+  http.post(`${B}/trust/seal/lock`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: false }); }),
+  http.post(`${B}/trust/secrets/wipe`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/vc/issue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/vc/verify`, () => HttpResponse.json({ valid: false, reason: 'mock' })),
+  http.post(`${B}/trust/vc/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/devices/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/devices/wipe-report`, () => HttpResponse.json({ ok: true })),
 
   http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };

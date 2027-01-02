@@ -1,13 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { TickingJobService } from '../../platform/ticking-job.service';
+import { gated } from '../../jobs/job-gate';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
-import { parseEncKey } from '../../common/totp';
 import { ProblemException, problems } from '../../common/problem';
 import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { makeVault, Vault } from './secret-vault';
+import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
@@ -18,7 +20,7 @@ import {
 import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
-import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
@@ -32,13 +34,13 @@ const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
  * config preserved verbatim by adoption round-trips through both schemas.
  */
 export const adoptedConfigShape = {
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic', 'local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -56,6 +58,9 @@ const fieldMapEntry = z.object({
   target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/)
     .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
   required: z.boolean().default(false),
+  transform: z.enum(['trim', 'lower', 'upper', 'number', 'boolean', 'iso_date']).optional(),
+  fk_entity: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  default_value: z.unknown().optional(),
 }).strict();
 export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
 
@@ -80,7 +85,8 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
   const items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[] = [];
   let previewed = 0; let rejected = 0;
   rows.forEach((row, i) => {
-    const foreign = Object.keys(row).filter((k) => !sources.has(k));
+    const sourceRoots = new Set([...sources].map((s) => s.split('.')[0]));
+    const foreign = Object.keys(row).filter((k) => !sourceRoots.has(k));
     if (foreign.length > 0) {
       rejected += 1;
       items.push({ row: i + 1, status: 'rejected', error: `Foreign field(s) not in the field map: ${foreign.join(', ')}` });
@@ -88,7 +94,22 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
     }
     const entries = new Map<string, unknown>(); let missing = '';
     for (const e of fieldMap) {
-      const v = row[e.source];
+      // Dot-path source (fields.status.name), prototype-safe; transform and
+      // default apply exactly as the central inbound engine applies them.
+      let v: unknown = row;
+      for (const part of e.source.split('.')) {
+        if (forbiddenPropertyNames.has(part) || v === null || typeof v !== 'object') { v = undefined; break; }
+        v = (v as Record<string, unknown>)[part];
+      }
+      if ((v === undefined || v === null || v === '') && e.default_value !== undefined) v = e.default_value;
+      if (v !== undefined && v !== null && e.transform) {
+        if (e.transform === 'trim' && typeof v === 'string') v = v.trim();
+        else if (e.transform === 'lower' && typeof v === 'string') v = v.trim().toLowerCase();
+        else if (e.transform === 'upper' && typeof v === 'string') v = v.trim().toUpperCase();
+        else if (e.transform === 'number') { const n = Number(v); v = Number.isFinite(n) ? n : undefined; }
+        else if (e.transform === 'boolean') v = v === true || v === 'true' || v === 1 ? true : v === false || v === 'false' || v === 0 ? false : undefined;
+        else if (e.transform === 'iso_date') { const d = new Date(String(v)); v = Number.isNaN(d.getTime()) ? undefined : d.toISOString(); }
+      }
       if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
       // Allowlist: write only a target literally present in the saved map and
       // never a prototype-chain name; the Map keeps the write off any object.
@@ -170,6 +191,26 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  // Central connector contract (package 1) + KMS/HSM template fields: the
+  // template defaults must round-trip through this strict schema on save.
+  imposed: z.boolean().optional(),
+  pkcs11_mode: z.enum(['network_https', 'local_library']).optional(),
+  key_id: z.string().trim().min(1).max(500).optional(),
+  endpoint: z.string().trim().min(1).max(500).optional(),
+  pagination: z.object({
+    style: z.enum(['cursor', 'next_link', 'offset', 'page']).optional(),
+    page_size: z.number().int().min(1).max(1000).optional(),
+    cursor_field: z.string().trim().max(120).optional(),
+    items_path: z.string().trim().max(200).optional(),
+    next_link_path: z.string().trim().max(200).optional(),
+  }).strict().optional(),
+  retry: z.object({
+    max_attempts: z.number().int().min(1).max(20),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(10),
+  }).strict().optional(),
+  dead_letter: z.boolean().optional(),
+  outbox: z.literal('automation_event_outbox').optional(),
+  delivery_log: z.literal('intfw_events').optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -203,15 +244,73 @@ const callbackBody = z.object({
  * database (admin.settings permission + forced RLS there).
  */
 @Injectable()
-export class IntegrationFrameworkService {
+export class IntegrationFrameworkService extends TickingJobService {
+  private readonly itsmLog = new Logger('ItsmSync');
   constructor(
     private readonly doorSvc: DbDoorService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
-  ) {}
+  ) { super(doorSvc.underlyingDb(), doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
 
-  private vault(): Vault {
-    return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
+  /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
+  protected tick(): void {
+    void gated(this.doorSvc, 'itsm_sync', () => this.itsmSyncTick())
+      .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+  }
+
+  /** Claim consumer='itsm' deliveries exactly once and push each to its provider. */
+  async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0 };
+    const claimed = await this.door(Prisma.sql`SELECT itsm_claim(${20}::int) AS j`).catch(() => ({} as Json));
+    const rows = Array.isArray(claimed.items) ? claimed.items as Json[] : [];
+    for (const row of rows) {
+      out.claimed += 1;
+      const key = String(row.connection_key ?? 'servicenow');
+      try {
+        const c = await this.connectionFor(key, true);
+        const cfg = (c.config as Json | null) ?? {};
+        const base = String(cfg.base_url ?? '').replace(/\/$/, '');
+        if (!base || c.enabled !== true) throw new Error('ITSM connection is not enabled/configured');
+        const path = typeof cfg.push_path === 'string' ? cfg.push_path
+          : key === 'zendesk' ? '/api/v2/tickets.json' : '/api/now/table/incident';
+        const resolved = await resolveWebhookUrl(`${base}${path}`);
+        if ('error' in resolved) throw new Error('ITSM endpoint refused');
+        const secret = this.decrypt(key, c.secret_enc);
+        const r = await requestPinnedHttpsBody(resolved.target, {
+          method: 'POST', timeoutMs: 15_000, maxResponseBytes: 65_536,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json',
+            ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
+          body: JSON.stringify(row.payload ?? {}),
+        });
+        if (r.status < 200 || r.status >= 300) throw new Error(`provider answered ${r.status}`);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${true}::boolean, ${null}::text) AS j`);
+        out.sent += 1;
+      } catch (e) {
+        out.failed += 1;
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text) AS j`).catch(() => undefined);
+      }
+    }
+    return out;
+  }
+
+  /** INT-06 signed inbound webhook: HMAC over nonce+body with the sealed secret; replay refused in DB. */
+  async itsmWebhook(rawKey: string, body: unknown, signature: string, nonce: string): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const c = await this.connectionFor(key, true);
+    const secret = this.decrypt(key, c.secret_enc);
+    if (!secret || !nonce || !signature) throw problems.validation([{ path: '/', code: 'invalid', message: 'Signed webhook required.' }]);
+    const expected = createHmac('sha256', secret).update(`${nonce}.${JSON.stringify(body ?? {})}`).digest('hex');
+    const a = Buffer.from(expected); const b = Buffer.from(signature.replace(/^sha256=/, ''));
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Webhook signature refused.' }]);
+    return this.door(Prisma.sql`SELECT itsm_webhook_record(${key}::text, ${nonce}::text, ${JSON.stringify(body ?? {})}::jsonb) AS j`);
+  }
+
+  private vault(): KmsProvider {
+    // ARC-12: the KMS provider is the one vault door (envelope encryption
+    // plus encrypted Shamir 2-of-3 KEK recovery export/restore), built on
+    // the one vault construction (FILE_ENC ring + legacy key family).
+    return kmsProviderForConfig(this.config);
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
@@ -252,7 +351,7 @@ export class IntegrationFrameworkService {
   /** Ready-made connection templates for the fourteen connectors (points 11-12),
    *  with the 99999 deployment/scope/smoke template for each connector kind. */
   templates(): Json {
-    return { items: CONNECTOR_TEMPLATES, activation_templates: templateCatalogue() } as unknown as Json;
+    return { items: visibleConnectorTemplates(), activation_templates: templateCatalogue() } as unknown as Json;
   }
 
   private async listedConnection(key: string): Promise<Json> {
@@ -337,7 +436,7 @@ export class IntegrationFrameworkService {
     if (b.enabled) { // enforced unconditionally; config cannot switch it off
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
-        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
+        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch((e: unknown) => { this.log.error(`intfw smoke-gate connection list failed for ${b.key}: ${e instanceof Error ? e.message : 'error'}`); return undefined; }))
         : undefined;
       const canonical = (v: unknown): string => (Array.isArray(v)
         ? `[${v.map(canonical).join(',')}]`
@@ -509,7 +608,9 @@ export class IntegrationFrameworkService {
   async disable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
-    return this.stopOrClear(key, b.reason, false);
+    const out = await this.stopOrClear(key, b.reason, false);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop deactivate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
+    return { ...out, loop };
   }
 
   private async stopOrClear(key: string, reasonText: string, clear: boolean, auth?: AuthContext): Promise<Json> {
@@ -879,6 +980,37 @@ export class IntegrationFrameworkService {
     };
   }
 
+  /** INT-13: public address from Settings (env is fallback only); lists provider redirect/webhook URLs. */
+  async publicUrl(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT system_public_url_json() AS j`);
+  }
+  async setPublicUrl(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
+    let origin = b.url; while (origin.endsWith('/')) origin = origin.slice(0, -1);
+    if (!/^https:\/\/[^/\s]+$/.test(origin)) {
+      throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
+    }
+    // INT-13: declared in settings_registry (202612311106) and written through
+    // the one settings engine door, never a per-key admin_set_* door.
+    await this.door(Prisma.sql`SELECT admin_save_setting('system.public_url'::text, 'global'::text,
+      NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(origin)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    return this.publicUrl();
+  }
+
+  /** INT-11: run acceptance proofs and record them as system state (stale on config change). */
+  async acceptanceRun(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const test = await this.test(key, { reason: b.reason });
+    const health = await this.health(key);
+    const proofs = [
+      { proof: 'wrong_key_rejected', ok: false, detail: 'requires a live wrong-key run against the provider; not claimed' },
+      { proof: 'right_key_accepted', ok: test.status === 'ok', detail: String(test.detail ?? test.status ?? '') },
+      { proof: 'heartbeat', ok: health != null, detail: String((health as Json).status ?? 'seen') },
+    ];
+    return this.door(Prisma.sql`SELECT connector_acceptance_record(${key}::text, ${JSON.stringify(proofs)}::jsonb, ${b.reason}::text) AS j`);
+  }
+
   /**
    * Enable door (points 11-12): runs the Smoke Test Gate and, only on a
    * pass, enables immediately from the database — no restart, no .env edit,
@@ -909,7 +1041,9 @@ export class IntegrationFrameworkService {
       })}::jsonb,
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
-    return { key, enabled: true, effective: 'immediate', connection: saved, health };
+    // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop activate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
+    return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 
   /**
@@ -1044,9 +1178,10 @@ export class IntegrationFrameworkService {
   async probeOpenCircuits(limit: number): Promise<number> {
     let probed = 0;
     const keys = await this.doorJob(Prisma.sql`
-      SELECT jsonb_build_object('items', coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb)) AS j
-        FROM (SELECT key FROM intfw_connections WHERE enabled ORDER BY key
-               LIMIT ${Math.min(Math.max(limit, 1), 100)}::int) s`).catch(() => ({ items: [] }) as Json);
+      SELECT jsonb_build_object('items', coalesce(
+        (SELECT jsonb_agg(e ->> 'key') FROM jsonb_array_elements(
+           intfw_connections_job_json(true, ${Math.min(Math.max(limit, 1), 100)}::int) -> 'items') e),
+        '[]'::jsonb)) AS j`);
     const items = Array.isArray(keys.items) ? (keys.items as unknown[]) : [];
     for (const rawKey of items) {
       const key = String(rawKey);

@@ -7,6 +7,7 @@ import { ProblemException } from '../src/common/problem';
 import { resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { resetExcelRateLimit } from '../src/imports/excel-upload-gate';
 import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
+import { configureScanConfig } from '../src/common/scan-config';
 import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 
 /**
@@ -20,21 +21,17 @@ import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 describe('virus scan before the Excel parser (item 3)', () => {
   let clamd: FakeClamd;
   let sockDir: string;
-  const savedEnv = { MALWARE_SCAN: process.env.MALWARE_SCAN, CLAMD_SOCKET: process.env.CLAMD_SOCKET };
+  const scanOff = { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' } as const;
 
   beforeAll(async () => {
     resetExcelSecuritySettings(); // defaults: virus_scan_required, fail_closed, worker on
     sockDir = mkdtempSync(join(tmpdir(), 'sham-item3-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
-    process.env.MALWARE_SCAN = 'clamd';
-    process.env.CLAMD_SOCKET = clamd.socketPath;
+    configureScanConfig({ mode: 'clamd', socket: clamd.socketPath, host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' });
   });
 
   afterAll(async () => {
-    if (savedEnv.MALWARE_SCAN === undefined) delete process.env.MALWARE_SCAN;
-    else process.env.MALWARE_SCAN = savedEnv.MALWARE_SCAN;
-    if (savedEnv.CLAMD_SOCKET === undefined) delete process.env.CLAMD_SOCKET;
-    else process.env.CLAMD_SOCKET = savedEnv.CLAMD_SOCKET;
+    configureScanConfig({ ...scanOff });
     await clamd.close();
     rmSync(sockDir, { recursive: true, force: true });
   });

@@ -119,11 +119,16 @@ import { FileSourcesSettingsController } from './file-sources-settings.controlle
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
 import { UpdaterController } from './updater.controller';
+import { ArchitectureOpsController } from './architecture-ops.controller';
+import { ArchitectureOpsService } from './architecture-ops.service';
 import { SupportCentreController } from './support-centre.controller';
 import { UpdaterService } from './updater.service';
 import { SupportCentreService } from './support-centre.service';
 
 import { ContractorsPortalSettingsController } from './contractors-portal.controller';
+import { GovernanceTailoringSettingsController } from './governance-tailoring.controller';
+import { MethodologySettingsController } from './methodology.controller';
+import { MethodologyLinkageController } from './methodology-linkage.controller';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
@@ -161,6 +166,12 @@ export const SETTINGS_CONTROLLERS = [
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
   SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController,
+  // Governance/methodology settings doors register with the settings
+  // bundle (their own files live in settings/); registering them from
+  // the governance/methodology bundles pulled settings back into the
+  // module import cycle. Appended last, as they mounted after every
+  // other settings controller before.
+  GovernanceTailoringSettingsController, MethodologySettingsController, MethodologyLinkageController,
 ];
 
 /**
@@ -169,5 +180,5 @@ export const SETTINGS_CONTROLLERS = [
  * exact positions their direct registrations held, so the app.module
  * import ceiling holds without changing route or provider order.
  */
-export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
-export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController, ArchitectureOpsController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService, ArchitectureOpsService];

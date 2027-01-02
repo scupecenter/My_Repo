@@ -1,0 +1,21 @@
+{
+  "settingsLive": {
+    "expiry_registers": "{{on}} من {{total}} مصادر انتهاء مفعّلة",
+    "retention_days": "سجل الأمان محفوظ {{days}} يومًا",
+    "ui_sections": "{{count}} أقسام واجهة",
+    "registers_enabled": "{{count}} سجلات مفعّلة",
+    "active_users": "{{count}} مستخدمين نشطين",
+    "settings_keys": "{{global}} إعدادات، {{scoped}} قيم نطاقية",
+    "identity_brand": "التصميم: {{brand}}",
+    "mail_kinds_on": "البريد مفعّل: {{on}} من {{total}} أنواع",
+    "mail_kinds_off": "البريد متوقف",
+    "sla_rule_sets": "{{total}} مجموعات قواعد SLA ({{published}} منشورة)",
+    "workflow_versions": "{{count}} إصدارات سير عمل",
+    "document_types": "{{total}} أنواع مستندات ({{review}} تحتاج مراجعة)",
+    "inherited": "موروث",
+    "overridden": "متجاوَز",
+    "no_project_overrides": "لا مشروع يتجاوز هذا الإعداد؛ كل مشروع يرث قيمة المحفظة.",
+    "more_projects": "{{count}} مشاريع أخرى",
+    "gates": "البوابات"
+  }
+}

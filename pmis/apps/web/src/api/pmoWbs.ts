@@ -4,14 +4,14 @@ import type { components } from './schema';
 
 /** PMO-06 (migration 9648, contract 0.15.9648): the hierarchical WBS with what-if and resource-levelled scheduling. */
 type S = components['schemas'];
-export type PmoWbsTree = S['PmoWbsTree'];
+type PmoWbsTree = S['PmoWbsTree'];
 export type PmoWbsNode = S['PmoWbsNode'];
 export type PmoWbsCpm = S['PmoWbsCpm'];
 export type PmoWbsSimulateResult = S['PmoWbsSimulateResult'];
 export type PmoWbsLevel = S['PmoWbsLevel'];
 export type PmoWbsAdjustment = S['PmoWbsAdjustment'];
-export type PmoWbsNodeWrite = S['PmoWbsNodeWrite'];
-export type PmoWbsDependencyWrite = S['PmoWbsDependencyWrite'];
+type PmoWbsNodeWrite = S['PmoWbsNodeWrite'];
+type PmoWbsDependencyWrite = S['PmoWbsDependencyWrite'];
 
 export const usePmoWbsTree = (siteId: string) =>
   useQuery({ queryKey: ['pmo-wbs-tree', siteId], enabled: !!siteId, queryFn: () => api.get<PmoWbsTree>(`/pmo-wbs/${siteId}/wbs`) });

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
@@ -61,7 +62,6 @@ interface ErpApplyResult {
 @Injectable()
 export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("erp-sync");
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<ErpRunResult> | null = null;
 
@@ -73,13 +73,11 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => void this.runs.gatedPass("erp_sync", () => this.tick()), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('erp_sync', TICK_MS, () => this.runs.gatedPass("erp_sync", () => this.tick()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('erp_sync');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -249,7 +247,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           accept: "application/json",
           ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
           ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-          "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)",
+          "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)",
         },
         ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun }) } : {}),
       });
@@ -285,7 +283,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         method: "POST",
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
-        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
+        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)" },
         body: JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping)),
       });
       const ok = res.status >= 200 && res.status < 300;

@@ -12,7 +12,7 @@ echo 2.0.0 > "$T/api/VERSION"; echo 1.0.0 > "$T/api.old/VERSION"; echo 2.0.0 > "
 run() { ROLLBACK_TEST=1 API_ROOT="$T/api" WEB_ROOT="$T/web" SYSTEMCTL="$T/fakectl" BACKUP_DIR="$T/none" CONF="$T/none.conf" HEALTH_GATE="${HEALTH_GATE:-$T/health-ok}" ROLLBACK_LOG="$T/rollback.log" ROLLBACK_ALERT_CMD="${ROLLBACK_ALERT_CMD:-}" bash "$HERE/rollback.sh" "$@"; }
 run >/dev/null
 [[ $(cat "$T/api/v") == old && $(cat "$T/api.old/v") == new && $(cat "$T/web/v") == old && $(cat "$T/web.old/v") == new ]] && ok "API and web app go back to the previous release" || bad "swap"
-grep -q '^stop sham-api$' "$T/calls" && grep -q '^start sham-api$' "$T/calls" && ok "API stopped and started" || bad "service calls"
+grep -q '^stop sham-api sham-worker$' "$T/calls" && grep -q '^start sham-api sham-worker$' "$T/calls" && ok "API and worker stopped and started" || bad "service calls"
 grep -q 'result=ok .*api=2.0.0->1.0.0 web=2.0.0->1.0.0' "$T/rollback.log" && ok "audit line records versions and result" || bad "audit line"
 run >/dev/null
 [[ $(cat "$T/api/v") == new && $(cat "$T/web/v") == new ]] && ok "a second run returns to the newer release" || bad "swap back"
