@@ -26304,12 +26304,12 @@ export interface paths {
         };
         /**
          * Health check settings (9373)
-         * @description Health check settings (9373)
+         * @description Health check settings (9373). External monitoring heartbeat (12433, off by default): ?view=external-monitor returns its settings (https URL without credentials, interval and timeout bounds; payload is status/version/uptime only).
          */
         get: operations["getHealthCheckSettings"];
         /**
          * Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
-         * @description Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+         * @description Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants). External monitoring heartbeat (12433): {external_monitor: {enabled, url, interval_minutes, timeout_ms}, reason} saves it; {external_monitor_ping: true, reason} sends one test ping to the saved monitor URL, recorded like a scheduled heartbeat; the URL is never returned.
          */
         put: operations["putHealthCheckSettings"];
         post?: never;
@@ -77487,7 +77487,7 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "session.max_concurrent" | "session.trusted_device_days" | "password.min_length" | "password.max_length" | "password.require_upper" | "password.require_lower" | "password.require_digit" | "password.require_symbol" | "login.lock_attempts" | "login.lock_minutes" | "invitations.enabled" | "rate.export_per_minute" | "rate.import_per_minute" | "rate.search_per_minute" | "registers.custom_max";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "session.max_concurrent" | "session.trusted_device_days" | "password.min_length" | "password.max_length" | "password.require_upper" | "password.require_lower" | "password.require_digit" | "password.require_symbol" | "login.lock_attempts" | "login.lock_minutes" | "invitations.enabled" | "rate.export_per_minute" | "rate.import_per_minute" | "rate.search_per_minute" | "registers.custom_max" | "reset.request_per_ip" | "reset.request_per_identifier" | "reset.confirm_per_ip" | "reset.window_minutes" | "self.password_change_per_minute" | "self.email_change_per_minute" | "self.phone_change_per_minute" | "self.email_verify_resend_per_minute" | "self.email_verify_per_minute" | "self.two_factor_per_minute" | "reset.link_minutes" | "reset.cooldown_minutes" | "outbound.lease_minutes" | "outbound.retry_first_minutes" | "outbound.retry_later_minutes" | "backup.alert_hours";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media" | "system" | "security" | "registers" | "rates";
             /** @enum {string} */
@@ -135387,7 +135387,9 @@ export interface operations {
     };
     getHealthCheckSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "external-monitor";
+            };
             header?: never;
             path?: never;
             cookie?: never;

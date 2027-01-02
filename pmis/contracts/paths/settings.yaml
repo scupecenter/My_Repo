@@ -13027,7 +13027,9 @@
       tags: [settings]
       operationId: getHealthCheckSettings
       summary: Health check settings (9373)
-      description: Health check settings (9373)
+      description: 'Health check settings (9373). External monitoring heartbeat (12433, off by default): ?view=external-monitor returns its settings (https URL without credentials, interval and timeout bounds; payload is status/version/uptime only).'
+      parameters:
+        - { name: view, in: query, schema: { type: string, enum: [external-monitor] } }
       responses:
         '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -13035,7 +13037,7 @@
       tags: [settings]
       operationId: putHealthCheckSettings
       summary: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
-      description: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+      description: 'Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants). External monitoring heartbeat (12433): {external_monitor: {enabled, url, interval_minutes, timeout_ms}, reason} saves it; {external_monitor_ping: true, reason} sends one test ping to the saved monitor URL, recorded like a scheduled heartbeat; the URL is never returned.'
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {check_storage: {type: boolean}, check_migrations: {type: boolean}, check_pdf: {type: boolean}, check_mail: {type: boolean}, check_integrity: {type: boolean}, check_jobs: {type: boolean}, storage_timeout_ms: {type: integer, minimum: 100, maximum: 30000}, jobs_failed_window_hours: {type: integer, minimum: 1, maximum: 168}, jobs_failed_threshold: {type: integer, minimum: 1, maximum: 1000}, integrity_unknown_degraded: {type: boolean}, alert_cadence_minutes: {type: integer, minimum: 1, maximum: 60}, backup_check_hours: {type: integer, minimum: 1, maximum: 72}, purge_interval_hours: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}

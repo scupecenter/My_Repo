@@ -70,6 +70,16 @@
     "rs_rotation": "Rotation days",
     "rs_fingerprint": "Public key SHA-256 fingerprint",
     "rs_saved": "Release signing saved",
-    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty."
+    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty.",
+    "monitor_timeout": "Request timeout (ms)",
+    "monitor_ping": "Send test ping",
+    "monitor_ping_ok": "The monitor accepted the test ping.",
+    "monitor_ping_failed": "The test ping failed; the outcome is in the System Log.",
+    "monitor_saved": "External monitoring heartbeat settings saved.",
+    "monitor_url": "Monitor URL (https, no credentials)",
+    "monitor_title": "External monitoring heartbeat",
+    "monitor_note": "Off by default. When enabled, the worker sends status, version and uptime only to the https URL you enter — no secrets, no record data.",
+    "monitor_enabled": "Enable heartbeat",
+    "monitor_interval": "Interval (minutes)"
   }
 }
