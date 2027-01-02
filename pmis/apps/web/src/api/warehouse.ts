@@ -12,9 +12,9 @@ export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], que
 /** 0.15.3822: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
 /** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
-export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
-export type ReceiptLine = { item_id: string; qty: number; lots?: ReceiptLot[] };
-export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; lines: ReceiptLine[] };
+type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
+type ReceiptLine = { item_id: string; qty: number; lots?: ReceiptLot[] };
+type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; lines: ReceiptLine[] };
 export function useReceive() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReceiptBody>({
@@ -26,7 +26,7 @@ export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
 import type { components } from './schema';
-export type MaterialsFlow = components['schemas']['MaterialsFlow'];
+type MaterialsFlow = components['schemas']['MaterialsFlow'];
 export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
@@ -43,7 +43,7 @@ export function useQuarantineExit() {
   });
 }
 /** A reversal of a posted DN or RN: a new document of the counterpart type with the same lines, through the existing POST /warehouse/movements; it waits for the normal approval. */
-export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
 export function useReverseMovement() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReversalBody>({
@@ -93,8 +93,8 @@ export function useDeleteItem() {
 }
 
 /** 0.15.851 (N-101): the material gate log and the demand of the plan. */
-export type GateLogEntry = { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type?: string; doc_no?: string | null; site_code?: string };
-export type DemandGroup = { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean };
+type GateLogEntry = { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type?: string; doc_no?: string | null; site_code?: string };
+type DemandGroup = { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean };
 export const useGateLog = (siteId: string) =>
   useQuery({ queryKey: ['wh-gate-log', siteId], queryFn: () => api.get<Page<GateLogEntry>>('/warehouse/gate-log', { query: { ...(siteId ? { site_id: siteId } : {}), limit: 100 } }) });
 export const useAddGateLog = () => {
@@ -105,7 +105,7 @@ export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
 
 /** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
-export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
+type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
 export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
 export function useSavePacSettings() {
   const qc = useQueryClient();

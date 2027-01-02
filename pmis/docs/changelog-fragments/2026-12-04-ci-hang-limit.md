@@ -1,3 +1,3 @@
-## 2026-12-04 (إضافة): الإبقاء على حد التعليق 60 دقيقة في CI
-**إضافة**
-- يبقى حد 60 دقيقة لمهام CI التي تتوقف عن الاستجابة، دون تغيير.
+## 2026-12-04 (Added): Keeping the 60-minute hang limit in CI
+**Added**
+- The 60-minute limit for CI jobs that stop responding stays, unchanged.

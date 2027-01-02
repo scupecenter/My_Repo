@@ -11,7 +11,6 @@ export const SITE_MASTER_COLUMN_TYPES = [
   'list',
   'yes_no',
 ] as const;
-export type SiteMasterColumnType = (typeof SITE_MASTER_COLUMN_TYPES)[number];
 
 const reason = z.string().trim().min(3).max(1000);
 const type = z.enum(SITE_MASTER_COLUMN_TYPES);

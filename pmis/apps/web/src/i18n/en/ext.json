@@ -1,0 +1,14 @@
+{
+  "ext.badge": "External",
+  "ext.banner": "External channel: guests from outside the organization can read everything written here. Not end-to-end encrypted.",
+  "ext.create": "External channel (guests by email)",
+  "ext.create_note": "Guests join by email invitation and read everything in this channel. External channels are not end-to-end encrypted.",
+  "ext.guest_left": "Removed",
+  "ext.guest_remove": "Remove",
+  "ext.guests_empty": "No guests and no pending invites yet.",
+  "ext.guests_title": "Guests",
+  "ext.invite_email": "Guest email",
+  "ext.invite_pending": "Invite pending",
+  "ext.invite_revoke": "Revoke",
+  "ext.invite_send": "Send invite"
+}

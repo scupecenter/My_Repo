@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EChart, type Palette } from '@/components/EChart';
 import type { MeasureSlice } from '@/lib/viewAnalytics';
 
-const FONT = 'Cairo, system-ui, sans-serif';
+const FONT = 'IBM Plex Sans, IBM Plex Sans Arabic, system-ui, sans-serif';
 
 export type ChartKind = 'bar' | 'pie';
 
@@ -49,7 +49,7 @@ export function ChartView({ testid, slices, kind, label, head, fmt }: {
       {head}
       {slices.length === 0 ? <p className="p-3 text-sm text-mute" data-testid={`${testid}-empty`}>{t('chartv.empty')}</p> : (
         <>
-          <EChart build={build} height={260} label={label} testid={`${testid}-chart`} />
+          <EChart build={build} kind={kind} height={260} label={label} testid={`${testid}-chart`} />
           <ul className="mt-2 space-y-1 px-3 pb-3 text-sm" data-testid={`${testid}-slices`}>
             {slices.map((s) => (
               <li key={s.key} className="flex items-baseline justify-between gap-2" data-testid={`${testid}-slice-${s.key}`}>

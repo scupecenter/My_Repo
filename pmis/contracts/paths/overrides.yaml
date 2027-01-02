@@ -1,0 +1,32 @@
+# arc20-order: 672
+  /overrides/{override_id}/revert:
+    post:
+      tags: [tasks]
+      operationId: revertOverride
+      summary: Revert an admin override
+      description: 409 `override_not_revertible` if the task (or, for a site edit, the site) has moved on since, or the override was reverted already. Works for task date overrides and direct site edits (0.15.7).
+      x-step-up: true
+      parameters:
+        - name: override_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Reverted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Override' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
