@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,224 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/whiteboard:
+    get:
+      tags: [whiteboard]
+      operationId: getWhiteboardSettings
+      summary: The whiteboard settings (0.15.8043)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only; `can_write` for whoever may change boards (documents.edit or System Admin).
+      x-db-path: whiteboard_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [whiteboard]
+      operationId: setWhiteboardSettings
+      summary: Change the whiteboard settings (System Admin, reason, step-up, If-Match, audited) (0.15.8043)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `whiteboard_update`.
+      x-step-up: true
+      x-db-path: admin_set_whiteboard
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards:
+    get:
+      tags: [whiteboard]
+      operationId: listWhiteboards
+      summary: The active boards, newest change first (0.15.8043)
+      x-db-path: wb_list
+      responses:
+        '200':
+          description: Boards without notes (at most 200).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Whiteboard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [whiteboard]
+      operationId: createWhiteboard
+      summary: Make a board (documents.edit) (0.15.8043)
+      description: 403 without the right. 409 `invalid_transition` while the whiteboard is off.
+      x-db-path: wb_board_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardInput'}
+      responses:
+        '201':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/{id}:
+    get:
+      tags: [whiteboard]
+      operationId: getWhiteboard
+      summary: One board with its notes (0.15.8043)
+      x-db-path: wb_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [whiteboard]
+      operationId: renameWhiteboard
+      summary: Rename a board (documents.edit) (0.15.8043)
+      description: Carries the `version` read; a different one is 412. Nothing changed is 409.
+      x-db-path: wb_board_save
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardUpdate'}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/{id}/hide:
+    post:
+      tags: [whiteboard]
+      operationId: hideWhiteboard
+      summary: Hide a board (never deleted) (0.15.8043)
+      x-db-path: wb_board_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /whiteboards/{id}/notes:
+    post:
+      tags: [whiteboard]
+      operationId: addWhiteboardNote
+      summary: Put a note on a board (documents.edit) (0.15.8043)
+      description: 422 for a place off the canvas (0 to 5000), a colour outside the list, a note over 300 characters, a parent that is not an active note of this board, or a board over the setting `max_notes`.
+      x-db-path: wb_note_add
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardNoteInput'}
+      responses:
+        '201':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboard-notes/{id}:
+    patch:
+      tags: [whiteboard]
+      operationId: updateWhiteboardNote
+      summary: Change, move or re-branch a note (documents.edit) (0.15.8043)
+      description: Carries the `version` read; a different one is 412. Nothing changed is 409. 422 for a branch that loops.
+      x-db-path: wb_note_update
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardNoteUpdate'}
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboard-notes/{id}/hide:
+    post:
+      tags: [whiteboard]
+      operationId: hideWhiteboardNote
+      summary: Hide a note (never deleted) (0.15.8043)
+      description: The notes that branch from it become top-level notes.
+      x-db-path: wb_note_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112545,84 @@ components:
         recipe:
           type: array
           items: {type: string}
+    WhiteboardNote:
+      type: object
+      description: '0.15.8043. A sticky note on a board.'
+      required: [id, board_id, parent_id, body, color, x, y, version, updated_at, updated_by]
+      properties:
+        id: {type: string, format: uuid}
+        board_id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid, description: The note it branches from (mind map).}
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    Whiteboard:
+      type: object
+      description: '0.15.8043. A board. The list omits `notes`.'
+      required: [id, title, version, updated_at, updated_by, note_count]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 120}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        note_count: {type: integer}
+        notes: {type: array, items: {$ref: '#/components/schemas/WhiteboardNote'}}
+    WhiteboardInput:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+    WhiteboardUpdate:
+      allOf:
+        - $ref: '#/components/schemas/WhiteboardInput'
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer, minimum: 1}
+    WhiteboardNoteInput:
+      type: object
+      required: [body, x, y]
+      additionalProperties: false
+      properties:
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        parent_id: {type: [string, 'null'], format: uuid}
+    WhiteboardNoteUpdate:
+      type: object
+      required: [body, color, x, y, version]
+      additionalProperties: false
+      properties:
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        parent_id: {type: [string, 'null'], format: uuid}
+        version: {type: integer, minimum: 1}
+    WhiteboardSettings:
+      type: object
+      description: '0.15.8043. The setting `whiteboard.canvas` (migration 8043).'
+      required: [enabled, max_notes, version, can_edit, can_write]
+      properties:
+        enabled: {type: boolean}
+        max_notes: {type: integer, minimum: 10, maximum: 1000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+        can_write: {type: boolean, description: Whoever may change boards.}
+    WhiteboardSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, max_notes]
+          properties:
+            enabled: {type: boolean}
+            max_notes: {type: integer, minimum: 10, maximum: 1000}

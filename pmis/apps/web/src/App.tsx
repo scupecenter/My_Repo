@@ -184,6 +184,7 @@ const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) =
 const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
 const SettingsRoutes = lazy(() => import('@/pages/settings/Settings').then((m) => ({ default: m.SettingsRoutes })));
 const SystemFooterPage = lazy(() => import('@/pages/SystemFooterPage').then((m) => ({ default: m.SystemFooterPage })));
+import { Whiteboards } from '@/pages/Whiteboards';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -458,6 +459,8 @@ function staffRoutes(me: Me) {
         {/* W5: Library (Forms and Archive) */}
         <Route path="library" element={<Navigate to="/library/forms" replace />} />
         <Route path="library/forms" element={<LibraryForms />} />
+        <Route path="library/whiteboards" element={<Whiteboards />} />
+        <Route path="library/whiteboards/:id" element={<Whiteboards />} />
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />

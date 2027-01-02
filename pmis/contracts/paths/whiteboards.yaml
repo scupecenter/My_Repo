@@ -1,0 +1,130 @@
+# arc20-order: 2682
+  /whiteboards:
+    get:
+      tags: [whiteboard]
+      operationId: listWhiteboards
+      summary: The active boards, newest change first (0.15.8043)
+      x-db-path: wb_list
+      responses:
+        '200':
+          description: Boards without notes (at most 200).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Whiteboard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [whiteboard]
+      operationId: createWhiteboard
+      summary: Make a board (documents.edit) (0.15.8043)
+      description: 403 without the right. 409 `invalid_transition` while the whiteboard is off.
+      x-db-path: wb_board_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardInput'}
+      responses:
+        '201':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /whiteboards/{id}:
+    get:
+      tags: [whiteboard]
+      operationId: getWhiteboard
+      summary: One board with its notes (0.15.8043)
+      x-db-path: wb_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [whiteboard]
+      operationId: renameWhiteboard
+      summary: Rename a board (documents.edit) (0.15.8043)
+      description: Carries the `version` read; a different one is 412. Nothing changed is 409.
+      x-db-path: wb_board_save
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardUpdate'}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /whiteboards/{id}/hide:
+    post:
+      tags: [whiteboard]
+      operationId: hideWhiteboard
+      summary: Hide a board (never deleted) (0.15.8043)
+      x-db-path: wb_board_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2685
+  /whiteboards/{id}/notes:
+    post:
+      tags: [whiteboard]
+      operationId: addWhiteboardNote
+      summary: Put a note on a board (documents.edit) (0.15.8043)
+      description: 422 for a place off the canvas (0 to 5000), a colour outside the list, a note over 300 characters, a parent that is not an active note of this board, or a board over the setting `max_notes`.
+      x-db-path: wb_note_add
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardNoteInput'}
+      responses:
+        '201':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
