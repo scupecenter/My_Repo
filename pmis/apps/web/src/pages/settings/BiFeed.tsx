@@ -36,7 +36,7 @@ export function BiFeed() {
   const [odataConfirm, setOdataConfirm] = useState(false);
   const [tombDraft, setTombDraft] = useState<{ enabled: boolean; retention_days: number } | null>(null);
   const [tombConfirm, setTombConfirm] = useState(false);
-  if (!setting.data || !odata.data || !tomb.data) return <QueryFallback queries={[setting, odata, tomb]} testid="bi-loading" />;
+  if (!setting.data || !odata.data || !tomb.data || (!tombList.data && !tombList.isError)) return <QueryFallback queries={[setting, odata, tomb, tombList]} testid="bi-loading" />;
   const cur = setting.data;
   const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, daily_calls: cur.daily_calls, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
   const sameOwners = (a: string[], b: string[]) => [...a].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',') === [...b].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',');
