@@ -755,6 +755,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = fmtOf(r, id);
     if (builtIn && isClosedRisk(r.data.status)) return undefined;
     return cellRule(liveRules, id, x.v, fmtNow, x.shown, ragResolve);
+    return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow, ragResolve);
   const cell = (id: string, r: (typeof items)[number]) => {

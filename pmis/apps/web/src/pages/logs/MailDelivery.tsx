@@ -56,6 +56,7 @@ export function MailDelivery() {
       case 'error': return <td key="error" className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>;
     }
   };
+      case 'subject': return <td key="subject" className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</td>;
   return (
     <div data-testid="page-mail" className="space-y-3">
       <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} settings="mail_delivery" />

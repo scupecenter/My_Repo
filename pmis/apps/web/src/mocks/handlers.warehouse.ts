@@ -409,6 +409,10 @@ export const warehouseHandlers = [
     W().movements.push(mvt);
     return HttpResponse.json(mvt, { status: 201 });
   }),
+    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] };
+    if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
+      if ((l.lots ?? []).reduce((a2, x) => a2 + x.qty, 0) > l.qty) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/lots`, code: 'out_of_range' }] });
+    const mvt = { id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1, doc_no_locked: false, sequence_key: null, doc_date: '2026-11-04',
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams, status = u.get('status'), kind = u.get('kind');

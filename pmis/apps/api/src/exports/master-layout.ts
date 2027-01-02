@@ -12,6 +12,7 @@ export const PART_KEYS = [
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
   'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders',
+  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
@@ -37,6 +38,7 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
   car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance & Commissioning', warranty_dlp: 'Warranty & DLP Tracker', hse_indicators: 'HSE Indicators', tenders: 'Bids & Tenders',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', tenders: 'Bids & Tenders',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {

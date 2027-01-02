@@ -64,6 +64,7 @@ interface Form {
 
 const EMPTY: Form = {
   id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', overdue_days: '0', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
+  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
   kpi: '', op: 'above', value: '', locked: false, od_late: '1', od_repeat: '7', od_holders: true,
 };
@@ -71,6 +72,7 @@ const EMPTY: Form = {
 const toForm = (r: AlertRule): Form => ({
   id: r.id, version: r.version, code: r.code, kind: r.kind,
   register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? '1'), overdue_days: String(r.params.overdue_days ?? '0'),
+  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
   fail_values: Array.isArray(r.params.fail_values) ? (r.params.fail_values as unknown[]).map(String).join(', ') : '', snag_field: String(r.params.snag_field ?? ''),
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
@@ -90,6 +92,7 @@ const toBody = (f: Form): AlertRuleInput => ({
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
     : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}), ...(f.repeat_weekly ? { repeat_weekly: true } : {}) }
+    : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days), ...(Number(f.overdue_days) > 0 ? { overdue_days: Number(f.overdue_days) } : {}) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
@@ -168,6 +171,7 @@ export function AlertRules() {
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || Number.isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
     || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
+    || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0 || (v.auto_snag && (v.as_type.trim() === '' || v.as_severity.trim() === ''))))
     || (v.kind === 'task_overdue' && (!/^[0-9]+$/.test(v.od_late) || Number(v.od_late) > 365 || !/^[0-9]+$/.test(v.od_repeat) || Number(v.od_repeat) < 1 || Number(v.od_repeat) > 60))

@@ -55,4 +55,6 @@ describe('generated copy inside the task document', () => {
     expect(fake.opener).toBeNull();
     open.mockRestore();
   });
+
+    render(<SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} />);
 });

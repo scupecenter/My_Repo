@@ -227,6 +227,12 @@ export class AuthService {
       }
     }
 
+        const b = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
+        return b[0]?.b === true;
+        await this.syslog.write('warn', 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sign_in_paused' } });
+        throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+
     // One transaction: the lockout bookkeeping and, on success, the session. The signed context (app_begin) names the user so the audit rows know them.
     const created = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, { ...ctx, userId: row.user_id });

@@ -416,7 +416,6 @@ export interface AiConfig {
   memory?: { session_ttl_hours: number; max_turns: number; max_sessions: number; context_turns: number; context_chars: number; emergency_stop: boolean; context_max_selection?: number; clarification_enabled?: boolean; proposals_enabled?: boolean };
   ask: AiAskSettings;
   governance: AiGovernance;
-}
 /** 0.15.9735: the semantic settings (per-source doors, each off on its own; chunking knobs). */
 export interface AiSemanticSettings { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number; min_score?: number; emergency_stop?: boolean }
 /** 0.15.9735: one source kind's ingestion state. */
@@ -438,7 +437,6 @@ export interface AiAskSettings {
   scope_kinds: string[];
   temperature: number;
   system_prompt_extra: string;
-}
 export const AI_ASK_DEFAULTS: AiAskSettings = {
   max_records: 0, max_answer_chars: 8000,
   allow_unanchored: true, scope_kinds: [],
@@ -461,7 +459,6 @@ export interface AiGovernance {
   routing: { enabled: boolean; strategy: 'configured' | 'local_first' | 'external_first'; fallback_chain: AiProviderKind[]; max_attempts: number; sensitive_local_only: boolean; rules: AiRoutingRule[] };
   capabilities: { enabled: boolean; enforced: boolean; switches: Record<string, { enabled: boolean; approval: 'human' | 'maker_checker'; allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean }> };
   automation: { enabled: boolean; mode: 'simulate' | 'approve_each' | 'auto_limited'; max_actions_per_hour: number; require_approval_high_impact: boolean; idempotency_required: boolean };
-}
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
   registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
@@ -473,7 +470,6 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   routing: { enabled: false, strategy: 'configured', fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
   capabilities: { enabled: false, enforced: false, switches: { qc: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, automation: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, operations_manager: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, contracts: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, meetings: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, images: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, scheduling: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, finance: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, training: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, monitoring: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, writing: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } },
   automation: { enabled: false, mode: 'simulate', max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
-};
 export interface AiState extends AiConfig {
   enabled: boolean;
   updated_at: string | null;
@@ -484,7 +480,6 @@ export interface AiState extends AiConfig {
   usage: { today: number; mine_today: number };
   semantic?: AiSemanticState | null;
   visual?: AiVisualState | null;
-}
 export interface AiCallRow {
   id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;
   request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
@@ -493,12 +488,12 @@ export interface AiCallRow {
   duration_ms?: number | null; user_id?: string; trace_id?: string | null;
   prompt_version?: string | null; agent_version?: string | null; routing_reason?: string | null;
   language?: string | null; sensitivity?: string | null;
-}
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
 
 /** Dynamic reprioritization (migration 11621): stored settings + decision register. */

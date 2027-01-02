@@ -124,6 +124,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
   // 10860: the client fingerprint (Settings > Client Setup) on the sign-in pages while branding is on.
   const clientBranding = useClientBrandingPublic();
   useEffect(() => { applyClientBranding(clientBranding.data, 'login'); }, [clientBranding.data]);
+  const product = useProductNameText();
   const { t, i18n } = useTranslation();
   const cfg = { data: useLoginCfg() };
   const preview = useLoginPreview();

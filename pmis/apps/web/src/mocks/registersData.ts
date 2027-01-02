@@ -245,19 +245,14 @@ const smsConnectors: RegisterDefinition = {
     F('sender_id', 'Sender ID', 'هوية المرسل', 'text', 'Gateway'),
     F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
     F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Gateway', { in_list: true }),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
 // N-094 (migration 3830): Google/Outlook calendar connectors.
 const calendarConnectors: RegisterDefinition = {
   register_key: 'calendar_connectors', name_en: 'Calendar Connectors', name_ar: 'موصلات التقويم', module_key: 'calendar_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
-  fields: [
     F('provider', 'Provider', 'المزود', 'list', 'Calendar', { required: true, in_list: true, options: ['google', 'outlook'] }),
     F('account_email', 'Account Email', 'بريد الحساب', 'text', 'Calendar', { required: true }),
     F('calendar_id', 'Calendar ID', 'معرف التقويم', 'text', 'Calendar', { required: true, in_list: true }),
     F('direction', 'Direction', 'الاتجاه', 'list', 'Calendar', { required: true, options: ['export', 'import', 'two_way'] }),
     F('content', 'Content', 'المحتوى', 'list', 'Calendar', { options: ['planned_work', 'leave', 'milestones'] }),
-    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
     F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Calendar', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
@@ -305,6 +300,8 @@ const tenders: RegisterDefinition = {
   ],
 };
 
+export const tenders: RegisterDefinition = {
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -340,13 +337,10 @@ const hseIndicators: RegisterDefinition = {
     F('ptw_count', 'Permits to Work', 'تصاريح العمل', 'number', 'Indicators'),
     F('ncr_record_id', 'NCR Record', 'سجل عدم المطابقة', 'text', 'Links'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
 
 // G-2 (migration 1131): Acceptance Tests & Commissioning.
 const acceptanceTests: RegisterDefinition = {
   register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
-  fields: [
     F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
     F('test_type', 'Test Type', 'نوع الاختبار', 'list', 'Test', { required: true, in_list: true, options: ['RF', 'VSWR', 'Throughput', 'MwLink', 'PowerDc', 'Earthing', 'Other'] }),
     F('test_date', 'Test Date', 'تاريخ الاختبار', 'date', 'Test', { required: true, in_list: true }),
@@ -359,15 +353,9 @@ const acceptanceTests: RegisterDefinition = {
     F('retest_of_id', 'Retest Of', 'إعادة اختبار لـ', 'text', 'Result'),
     F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
     F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
-    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
-    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
 // GR-1 (migration 1770): Site Daily Report.
 const siteDailyReports: RegisterDefinition = {
   register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
-  fields: [
     F('report_date', 'Report Date', 'تاريخ التقرير', 'date', 'Report', { required: true, in_list: true }),
     F('prepared_by', 'Prepared By', 'أعدّه', 'user', 'Report', { in_list: true }),
     F('crew_count', 'Crew On Site', 'عدد الطاقم', 'number', 'Report', { in_list: true }),
@@ -379,7 +367,8 @@ const siteDailyReports: RegisterDefinition = {
     F('delay_note', 'Delay Note', 'ملاحظة التأخير', 'text', 'Conditions'),
     F('materials_received', 'Materials Received', 'المواد المستلمة', 'text', 'Materials'),
     F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
-    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+
+export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -580,6 +569,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)

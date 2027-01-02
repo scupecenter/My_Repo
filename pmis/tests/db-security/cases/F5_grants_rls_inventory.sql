@@ -75,6 +75,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('workflow_version_archive'),
     ('secsuite_ids'),
   -- global reference, identity and log tables: read-only for sham_app (SELECT only), no regional scope to enforce
+  -- global reference, identity and log tables: read-only for pmis_app (SELECT only), no regional scope to enforce
     ('audit_log'),
     ('contractor_rules'),
     ('delegation_grants'),

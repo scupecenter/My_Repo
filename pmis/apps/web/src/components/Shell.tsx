@@ -270,6 +270,7 @@ function ShellFrame() {
     <div className="carbon-shell-brand flex items-center gap-2 px-4 py-3 font-bold"
       style={appBranding && clientBranding?.accent_color ? { boxShadow: 'inset 0 -3px 0 var(--client-accent)' } : undefined}>
       {brandMark}{!rail && product}
+    <div className="flex items-center gap-2 px-4 py-4 font-bold">
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
   );
@@ -318,6 +319,7 @@ function ShellFrame() {
           <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="carbon-drawer side-scope absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col">
             <div className="flex items-center justify-between pe-2">
               <div className="carbon-shell-brand flex flex-1 items-center gap-2 px-4 py-3 font-bold">{brandMark}{product}</div>
+              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{product}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />

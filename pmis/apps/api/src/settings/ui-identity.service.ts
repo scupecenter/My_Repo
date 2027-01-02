@@ -95,7 +95,10 @@ export function manifestOf(name: string): Record<string, unknown> {
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     ],
   };
-}
+
+
+export function manifestShortName(name: string): string {
+
 
 export interface UiIdentityDto {
   default_brand: UiBrand;

@@ -56,12 +56,12 @@ export function snagText(data: Record<string, unknown>): { title: string; descri
   return { title, description: parts.join('. ').slice(0, 2000) };
 }
 
-export type PassLevel = 'green' | 'amber' | 'red' | 'none';
+export type PassLevel = 'ok' | 'amber' | 'red' | 'insufficient';
 
-/** First-time pass rate: the share of first attempts (tests that are not a retest) that passed. Below the least sample it is "none", like the other measures. */
+/** First-time pass rate: the share of first attempts (tests that are not a retest) that passed. Below the least sample it is "insufficient", like the other measures. */
 export function passRateLevel(passed: number, total: number, amber: number, red: number, minSample: number): { pct: number | null; level: PassLevel } {
-  if (total <= 0) return { pct: null, level: 'none' };
+  if (total <= 0) return { pct: null, level: 'insufficient' };
   const pct = Math.round((passed * 1000) / total) / 10;
-  if (total < minSample) return { pct, level: 'none' };
-  return { pct, level: pct < red ? 'red' : pct < amber ? 'amber' : 'green' };
+  if (total < minSample) return { pct, level: 'insufficient' };
+  return { pct, level: pct < red ? 'red' : pct < amber ? 'amber' : 'ok' };
 }

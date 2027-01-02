@@ -19,6 +19,7 @@ export function PrintSheet({ title, filters, orientation = 'portrait', children,
   const product = useProductNameText('reports');
   const branding = useClientSetup().data?.branding;
   const reportsBranding = brandingOn(branding, 'reports');
+  const product = useProductNameText();
   const me = useMe(true).data?.user;
   const when = new Date().toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB');
   return (
@@ -27,12 +28,14 @@ export function PrintSheet({ title, filters, orientation = 'portrait', children,
         <div className="print-brand" style={reportsBranding && branding?.primary_color
           ? { color: branding.primary_color, borderBottom: `3px solid ${branding.accent_color || branding.primary_color}` } : undefined}>
           {product}{reportsBranding && branding?.short_name ? ` (${branding.short_name})` : ''}</div>
+        <div className="print-brand">{product}</div>
         <h1 className="print-title">{title}</h1>
         {filters && filters.length > 0 && <p className="print-filters" data-testid={`${testId}-filters`}>{t('print.filters')}: {filters.join(' | ')}</p>}
         <p className="print-meta">{t('print.printed_by', { name: me?.display_name ?? '', when })}</p>
       </header>
       {children}
       <footer className="print-only print-foot" data-testid={`${testId}-foot`}><div>{product} | {title}</div><ClientBrandingLine branding={branding} surface="reports" compact /><SystemFooter surface="reports" compact /></footer>
+      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{product} | {title}</footer>
     </section>
   );
 }

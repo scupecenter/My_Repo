@@ -89,11 +89,9 @@ function parseIpv6(addr: string): number[] | null {
   } else {
     if (left.length !== 8) return null;
     all = left;
-  }
   const bytes: number[] = [];
   for (const g of all) bytes.push(g >> 8, g & 0xff);
   return bytes;
-}
 
 /**
  * True for an address a webhook must never reach. IPv6 forms that embed an IPv4 address are judged by that
@@ -121,26 +119,27 @@ export function isBlockedAddress(addr: string): boolean {
   if (is([0x3f, 0xff]) && (b[2]! & 0xf0) === 0x00) return true; // documentation 3fff::/20
   if (is([0x20, 0x02])) return isBlockedIpv4(b.slice(2, 6) as [number, number, number, number]); // 6to4 embeds its IPv4 relay/host
   return false;
-}
 
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;
-}
 
 /** A webhook URL resolved once: the connection is pinned to these validated addresses, so a second DNS answer can never steer it elsewhere. */
 export interface ResolvedWebhookUrl {
   url: URL;
   host: string;
   addresses: PinnedAddress[];
-}
 
-/**
  * The URL is https and every address its host resolves to is public. Resolution happens exactly once here;
  * the caller must connect through requestPinnedHttps with the returned addresses (never re-resolve by name),
  * which is what closes the DNS-rebinding window between checking and connecting.
- */
 export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+
+      out.push(parseInt(g, 16));
+
+
+
+
   let u: URL;
   try {
     u = new URL(raw);
@@ -159,6 +158,16 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
   }
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
   let timer: NodeJS.Timeout | undefined;
+  if (u.protocol !== "https:") return { error: "https only" };
+  if (u.username || u.password) return { error: "no credentials in the URL" };
+  const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host.includes("%")) return { error: "address not allowed" };
+  const literal = isIP(host);
+  if (literal === 4 || literal === 6) {
+    return isBlockedAddress(host)
+      ? { error: "address not allowed" }
+      : { target: { url: u, host, addresses: [{ address: host, family: literal }] } };
+  }
   try {
     const all = await Promise.race([
       lookup(host, { all: true, verbatim: true }),
@@ -186,7 +195,6 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
 export async function checkWebhookUrl(raw: string): Promise<string | null> {
   const r = await resolveWebhookUrl(raw);
   return "error" in r ? r.error : null;
-}
 
 /**
  * A DNS lookup that answers only with the already-validated addresses, whatever name it is asked about.
@@ -209,40 +217,29 @@ export function pinnedLookup(addresses: readonly PinnedAddress[]) {
     if (options?.all) callback(null, usable);
     else callback(null, usable[0]!.address, usable[0]!.family);
   };
-}
 
-/**
  * One https request to a resolved webhook URL, connected only to its pinned addresses. The original
  * hostname is preserved for the Host header, TLS SNI and certificate hostname verification; redirects
  * are never followed (a 3xx is returned as the status); no pooled socket is reused (agent: false), so
  * every attempt connects through its own pinned lookup. Resolves with the HTTP status; the response
  * body is discarded. Rejects on connection, TLS or timeout failure.
- */
 export function requestPinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
 ): Promise<number> {
   return pinnedHttps(target, opts, null).then((r) => r.status);
-}
 
-/**
  * The same pinned request, returning the response body instead of discarding it. The body is read
  * as a stream and rejected as soon as it grows past maxResponseBytes (counted after decompression,
  * so a compressed body cannot expand past the cap in memory); nothing is buffered beyond the cap.
  * Redirects are never followed: a 3xx comes back as the status, with its body, for the caller to refuse.
- */
 export function requestPinnedHttpsBody(
-  target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
 ): Promise<{ status: number; body: Buffer }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
-}
 
 function pinnedHttps(
-  target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
   maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
@@ -281,7 +278,6 @@ function pinnedHttps(
           return;
         }
         const fail = (e: Error) => {
-          res.destroy();
           req.destroy();
           done(() => reject(e));
         };
@@ -292,33 +288,34 @@ function pinnedHttps(
             fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
             return;
           }
-        }
         let stream: Readable = res;
         if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(createGunzip());
         else if (encoding === "deflate") stream = res.pipe(createInflate());
         else if (encoding === "br") stream = res.pipe(createBrotliDecompress());
         else if (encoding !== "identity" && encoding !== "") {
           fail(new Error(`unsupported content-encoding: ${encoding}`));
-          return;
-        }
         const chunks: Buffer[] = [];
         let total = 0;
         res.on("error", (e) => done(() => reject(e)));
         stream.on("data", (chunk: Buffer) => {
           total += chunk.length;
           if (total > maxResponseBytes) {
-            fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
-            return;
-          }
           chunks.push(chunk);
         });
         stream.on("error", (e: Error) => done(() => reject(e)));
         stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
-      },
     );
     req.on("error", (e) => done(() => reject(e)));
     req.end(body);
   });
+
+
+
+  return new Promise<number>((resolve, reject) => {
+          "user-agent": "gsdn-pmis-outbound/1.0",
+          "content-length": String(Buffer.byteLength(body)),
+        res.destroy();
+        done(() => resolve(status));
 }
 
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
@@ -651,6 +648,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
         headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
+        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
         body,
       });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };

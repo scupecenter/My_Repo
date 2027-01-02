@@ -36,6 +36,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
   await db.query(`UPDATE settings SET value = '{"name": "Sham EPM"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
+  await db.query(`UPDATE settings SET value = '{"name": "Telecom Site Delivery Workspace"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
     await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
@@ -549,7 +550,6 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect(JSON.parse((await anon().call('get', '/ui/public/manifest')).text)).toMatchObject({ name: 'Acme Delivery', short_name: 'AD' });
     const a = await q<{ before: any; after: any; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'ui_product_name_update' AND entity_id = 'ui.product_name' ORDER BY id DESC LIMIT 1`);
     expect(a[0]).toMatchObject({ before: { name: NAME }, after: { name: 'Acme Delivery' }, reason: 'Rename for the pilot' });
-  });
 
   it('refuses a stale version, a repeat, a bad name, a missing reason, a missing step-up and a user without the right', async () => {
     const cur = await pub();
@@ -565,13 +565,10 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await putName(plain, { name: 'Acme Two', reason: 'Not mine to change' }, tag)).status).toBe(403);
     expect((await putName(regDelegate, { name: 'Acme Two', reason: 'One region only' }, tag)).status).toBe(403);
     expect((await pub()).body.name).toBe('Acme Delivery');
-  });
 
   it('an all-regions delegate of settings edit may change it', async () => {
-    const tag = String((await pub()).body.version);
     expect((await putName(allDelegate, { name: NAME, reason: 'Back to the default' }, tag)).status).toBe(200);
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
-  });
 
   it('migration 9730 ends the registry default at Sham EPM from either old seed and keeps a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
@@ -595,5 +592,11 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     } finally {
       await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
     }
-  });
 });
+
+  const NAME = 'Telecom Site Delivery Workspace';
+
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'TSDW', start_url: '/field', display: 'standalone' });
+
+
+

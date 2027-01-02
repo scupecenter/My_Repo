@@ -74,6 +74,8 @@ const scripty = (text: string): boolean => {
   const decoded = decodeEntities(text);
   return SCRIPTY.test(decoded) || SCRIPTY.test(decoded.replace(/[\t\r\n]/g, ''));
 };
+export function decodeEntities(text: string): string {
+      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
 
 function sniffZip(data: Buffer): SniffResult {
   let names: string[] = [];

@@ -64,19 +64,17 @@ export const CARBON_PREVIEW_SWATCH: BrandSwatch = {
 /** The preview swatch of a profile, with the Carbon preview as the safe fallback for a profile whose own swatch has not landed yet. */
 export function brandSwatch(brand: Brand): BrandSwatch {
   return (BRAND_SWATCHES as Partial<Record<Brand, BrandSwatch>>)[brand] ?? CARBON_PREVIEW_SWATCH;
-}
 
 /** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Carbon keeps its own name). */
 function brandLabel(t: TFunction, brand: Brand): string {
   return t(`brand.${brand}`, { defaultValue: (brand as string) === 'carbon' ? 'Carbon' : brand });
-}
 function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
   const fallback = (brand as string) === 'carbon'
     ? (ar ? 'Carbon للبيانات المؤسسية الكثيفة: جداول وقوائم وحقول واضحة بخط IBM Plex، وألوان الحالات تبقى كما هي.'
       : 'Carbon for dense enterprise data: clear tables, menus and fields in IBM Plex. Status colours stay as they are.')
     : '';
   return t(`brand.${brand}_desc`, { defaultValue: fallback });
-}
+
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {

@@ -5,6 +5,7 @@ import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import type {
   NotificationsModule,
   ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogLegalHold, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
+  ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
   StaffVisibility, TaskDefinition, TeamScopeMatch, TeamScopeMismatchReport, WeightSet, WorkflowGate, WorkflowMilestone,
 } from '@/api/types';
 import { HOLIDAYS } from './holidaysSeed';
@@ -157,6 +158,7 @@ export function initCfg() {
     legalHold: { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null } as LogLegalHold,
     // ENG-24 (0.15.3030): the unified notifications switch, off by default.
     notificationsModule: { enabled: false, version: 0, updated_at: null, updated_by: null } as NotificationsModule,
+    retention: { system_log_days: 365, security_log_days: 730, audit_log_years: 10, version: 1 } as LogRetention,
     visibility: { fields: { email: { default_visible: true, allow: [], deny: [] }, phone: { default_visible: true, allow: [], deny: [] } }, version: 1 } as StaffVisibility,
     hidden: {} as Record<string, string[]>,
     sessions: [

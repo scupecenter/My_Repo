@@ -1,5 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { DashboardOps } from '@/api/dashboard';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
@@ -37,6 +39,13 @@ describe('HubCardsCard (FINAL-D1)', () => {
   });
   it('says so when no tile is available', async () => {
     await signIn('pm');
+  it('shows the warranty and DLP tile from the alerts strip when that register has dates to watch', () => {
+    strip.v = { expiries: [{ register_key: 'warranty_dlp', name_en: 'Warranty', name_ar: null, field: 'end_date', expired: 2, soon: 5, lead_days: 90 }], failed_jobs: null, link_health: null };
+    show(ops({}));
+    expect(screen.getByTestId('dash-hub-warranty')).toHaveTextContent('7');
+    strip.v = undefined;
+  });
+  it('says so when no tile is available', () => {
     show(ops({}));
     expect(screen.getByTestId('dash-hub-none')).toBeTruthy();
   });
