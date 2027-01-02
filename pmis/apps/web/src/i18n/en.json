@@ -5446,7 +5446,14 @@
       "unpin_card": "Unpin card",
       "cards_title": "Pinned cards",
       "cards_hint": "Your pinned dashboard cards; order and unpin them here.",
-      "cards_empty": "No pinned cards yet. Pin a card with its star button."
+      "cards_empty": "No pinned cards yet. Pin a card with its star button.",
+      "watch": "Alert me at N rows",
+      "watch_title": "Alert me when this view has at least this many rows",
+      "min_rows": "At least (rows)",
+      "save": "Save alert",
+      "remove": "Remove alert",
+      "watching": "Alert at {{n}} rows or more",
+      "hint_alert": "One notification a day at most, shown when you open the home page."
     },
     "region_health": {
       "style": "Style",
@@ -9783,7 +9790,8 @@
     "t_approval_waiting": "Approval waiting",
     "p_expiry_approaching": "Expiry approaching: {{x}}",
     "t_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to ",
-    "t_service_class_sla_breached": "Service-class SLA breached"
+    "t_service_class_sla_breached": "Service-class SLA breached",
+    "p_saved_view_alert": "Saved view alert: {{x}}"
   },
   "indexTexts": {
     "title": "SPI and CPI wording",

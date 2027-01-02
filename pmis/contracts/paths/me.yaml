@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1591,3 +1591,21 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/view-watches:
+    get:
+      tags: [saved-views]
+      operationId: getViewWatches
+      summary: The caller's watched saved views (0.15.8016)
+      description: 0.15.8016 (migration 8016). The views the caller watches with a row limit, by name; a view that was deactivated or became unreadable drops out.
+      responses:
+        '200':
+          description: The caller's watches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewWatch'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}

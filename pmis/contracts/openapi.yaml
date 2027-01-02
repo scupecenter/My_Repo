@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -76728,6 +76727,155 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /me/view-watches:
+    get:
+      tags: [saved-views]
+      operationId: getViewWatches
+      summary: The caller's watched saved views (0.15.8016)
+      description: 0.15.8016 (migration 8016). The views the caller watches with a row limit, by name; a view that was deactivated or became unreadable drops out.
+      responses:
+        '200':
+          description: The caller's watches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewWatch'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /saved-views/{view_id}/watch:
+    post:
+      tags: [saved-views]
+      operationId: watchSavedView
+      summary: Alert me when a saved view has at least N rows (0.15.8016)
+      description: >-
+        0.15.8016 (migration 8016). Personal: the watch is the caller's own. A view the caller may not read answers 404. At most 20 watches per
+        caller (422 `validation_failed`, `/view` `too_many`). Setting it again changes the limit and allows a new notification today.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [min_rows]
+              additionalProperties: false
+              properties:
+                min_rows: {type: integer, minimum: 1, maximum: 100000}
+      responses:
+        '200':
+          description: Watching.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, min_rows]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  min_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /saved-views/{view_id}/unwatch:
+    post:
+      tags: [saved-views]
+      operationId: unwatchSavedView
+      summary: Stop watching a saved view (0.15.8016)
+      description: 0.15.8016 (migration 8016). Removes the caller's watch; a missing watch is a no-op.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Not watching.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, min_rows]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  min_rows: {type: [integer, 'null'], description: Always null.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /saved-views/{view_id}/watch-report:
+    post:
+      tags: [saved-views]
+      operationId: reportSavedViewWatch
+      summary: Report the row count of a watched view (0.15.8016)
+      description: >-
+        0.15.8016 (migration 8016). The home pin card sends the count the screen's own list endpoint gave the caller. When the caller watches the
+        view, the count is at or above the limit and no notification was written today, one in-app notification (kind `alert_rule`) goes to the
+        caller. Nothing else changes; a missing watch answers `notified: false`.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              additionalProperties: false
+              properties:
+                count: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Whether a notification was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [view_id, notified]
+                properties:
+                  view_id: {type: string, format: uuid}
+                  notified: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [notifications]
+      operationId: setMyNotificationPrefs
+      summary: Save the caller's type choices and do-not-disturb
+      description: 0.15.531. Send `If-Match`. `types` replaces the whole set of choices (a type left out is on). A mandatory type is ignored. `dnd.start` and `dnd.end` are minutes of the day; a window that ends before it starts crosses midnight. 403 when the administrator switched personal settings off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                digest_frequency: { type: string, enum: [default, daily, weekly, off] }
+                types:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      in_app: { type: boolean }
+                      email: { type: boolean }
+                dnd:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    enabled: { type: boolean }
+                    start: { type: integer, minimum: 0, maximum: 1439 }
+                    end: { type: integer, minimum: 0, maximum: 1439 }
+                    days: { type: array, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 } }
+                    timezone: { type: [string, 'null'], maxLength: 64 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPrefs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112500,13 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ViewWatch:
+      type: object
+      description: '0.15.8016: one watched saved view (migration 8016).'
+      required: [view_id, name, screen_key, min_rows]
+      additionalProperties: false
+      properties:
+        view_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 120}
+        screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+        min_rows: {type: integer, minimum: 1, maximum: 100000}
