@@ -2738,3 +2738,91 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /registers/{register_key}/{entity_id}/relations:
+    parameters:
+    - {name: register_key, in: path, required: true, schema: {type: string}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [registers]
+      operationId: listRecordRelations
+      summary: Typed relations of a register record, both directions (I-3 stage 1)
+      description: |
+        0.15.4996. Read only. The relations (`blocks`, `duplicates`, `relates`) this record has with other records, both directions (`direction` `to`: this record is the source; `from`: the
+        other record names this one). The other end is listed only when the caller holds the view right of its register in its region. Needs the view right of `register_key`.
+      responses:
+        '200':
+          description: The relations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RecordRelation' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [registers]
+      operationId: addRecordRelation
+      summary: Relate this record to another one (needs edit on this record)
+      description: |
+        0.15.4996. Needs the edit right on this record (register, region) and the view right on the other. Both records must belong to the same site. A relation changes no record.
+        Field errors at `/to_entity_id`: `not_found`, `other_site`, `self_relation`, `duplicate`, `cycle` (`blocks` may not form a loop); `/relation_type`: `invalid`. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordRelationInput'}
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /registers/{register_key}/{entity_id}/relations/{relation_id}:
+    parameters:
+    - {name: register_key, in: path, required: true, schema: {type: string}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: relation_id, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [registers]
+      operationId: removeRecordRelation
+      summary: Remove a relation (needs edit on the source record)
+      description: '0.15.4996. Only from the source record of the relation. Needs the edit right on it. Audited.'
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema: { type: object, required: [id, removed], properties: { id: { type: string, format: uuid }, removed: { type: boolean } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2687
+  /registers/{register_key}/{entity_id}/blocker-chain:
+    get:
+      tags: [registers]
+      operationId: getRecordBlockerChain
+      summary: The records that must finish first, up to 10 steps (0.15.5000)
+      description: '0.15.5000. Read only. Blockers of a record through relations of a blocking type, nearest first; records the caller cannot view are left out.'
+      parameters:
+      - {name: register_key, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The chain.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RelationChainItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}

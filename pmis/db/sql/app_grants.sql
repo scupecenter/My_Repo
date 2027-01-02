@@ -299,7 +299,6 @@ REVOKE ALL ON report_templates, report_template_versions, report_template_uses, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
 REVOKE ALL ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: the AI foundation tables are reached only through its SECURITY DEFINER functions (admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish, owner pmis_definer)
 REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: ask sessions only through the ai_ask_session_* / ai_ask_turn_append / ai_ask_memory_tick definer doors (owner pmis_definer); RLS forced with a definer-only policy, so the app role holds nothing on the tables
-REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: ask sessions only through the ai_ask_session_* / ai_ask_turn_append / ai_ask_memory_tick definer doors (owner pmis_definer); RLS forced with a definer-only policy, so the app role holds nothing on the tables
 REVOKE ALL ON ai_saved_answers FROM sham_app, pmis_app;  -- 9589: saved AI answers only through ai_answer_save / ai_answer_list / ai_answer_get / ai_answer_delete
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
@@ -319,7 +318,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_moderation_actions FROM sham_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: writes only through the definer doors (owner pmis_definer); SELECT stays for the invoker readers (entity_ref, record_links_of, files_of run as the caller) under row-level security: the catalogues are global, a record_links row shows only when both ends are readable
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON attendance_entries, attendance_adjustments FROM sham_app, pmis_app;  -- 9416: punches and adjustments are written only through attendance_clock_in / attendance_clock_out / attendance_approvals / attendance_decide / attendance_adjust (owner pmis_definer) ; reads stay row-scoped
 
--- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources FROM sham_app, pmis_app; -- 0019: register records and their approved projections only through reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_mobile_devices, connect_mobile_sync_actions FROM sham_app, pmis_app; -- 9732: Connect Mobile devices and the sync ledger only through the mobile_* definer doors; SELECT stays (RLS own rows)
 REVOKE ALL ON connect_mobile_push_secrets FROM sham_app, pmis_app; -- 9732: the sealed APNs/FCM provider keys only through mobile_push_key_set / mobile_push_keys_state / mobile_push_secrets_for_sender (owner pmis_definer)
@@ -377,7 +375,6 @@ BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
   END LOOP;
-END $$;
 -- 12083: explicit function grants for the plc22 initiation AI draft door (not left on the
 -- PostgreSQL PUBLIC default); the caller check inside the body (plc22_initiation_actor) is the gate.
 REVOKE ALL ON FUNCTION public.plc22_initiation_ai_draft_save(uuid, jsonb, jsonb, integer, text) FROM PUBLIC;
@@ -397,6 +394,8 @@ REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages F
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
 REVOKE ALL ON slack_workspaces, slack_user_links, slack_created_records FROM sham_app, pmis_app;  -- 4268: Slack secrets/links only through slack_* definer functions
+REVOKE ALL ON record_relations FROM sham_app, pmis_app;  -- 4207: typed record relations only through record_relations_of, record_relation_add and record_relation_remove (owner pmis_definer)
+REVOKE ALL ON relation_shift_proposals FROM sham_app, pmis_app;  -- 4209: proposals only through the relation_shift_* functions (owner pmis_definer)
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE ALL ON jira_issues FROM sham_app, pmis_app;  -- 7230: the mirrored Jira issues are read and written only through the jira_* definer functions
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate

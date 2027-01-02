@@ -1,0 +1,1 @@
+Relation scheduling (I-3 stage 3, migration 4209, contract 0.15.5000): a daily job proposes a new date for a blocked record when the record that blocks it ends later. Seeded off. It writes no record; a person saves the new version. Settings > Registers > Relation scheduling.
