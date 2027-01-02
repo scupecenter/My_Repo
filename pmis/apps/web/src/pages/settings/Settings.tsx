@@ -212,7 +212,6 @@ import { useDirtyKey } from '@/lib/unsavedGuard';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { useSettingsStars } from '@/lib/settingsStars';
-import { Star } from 'lucide-react';
 import { SettingsBundle } from './SettingsBundle';
 import { SettingsSystem } from './SettingsSystem';
 import { RowWhereUsed } from './RowWhereUsed';
@@ -226,8 +225,6 @@ import { CollapsibleGroupCard, MobileNavDrawer, ReadMark, SettingsSidebar } from
 import { RecentChanges } from './RecentChanges';
 import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCollapsed, useSaveSettingsSidebar, useSettingsSidebar } from '@/api/settingsSidebar';
 import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
-import { SettingsHome } from './SettingsHome';
-import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
@@ -235,9 +232,6 @@ import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsT
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsUnsavedBanner } from './SettingsSaveBar';
-import { createRecorder } from '@/lib/controlChanges';
-import { useDirtyKey } from '@/lib/unsavedGuard';
-import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
 import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
