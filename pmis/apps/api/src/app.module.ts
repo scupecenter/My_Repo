@@ -251,6 +251,7 @@ import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
+import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
 import { CurveSourceService } from './dashboard/curve-source.service';
@@ -645,6 +646,9 @@ GuestAccessController,
       ErpFeedController, // 0.15.9569 (own line)
       ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
       ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
+      GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
+      InboundAdminController, // 0.15.4084 (own line)
+      ErpAdminController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)

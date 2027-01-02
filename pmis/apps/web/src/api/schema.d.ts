@@ -44590,7 +44590,7 @@ export interface paths {
         get?: never;
         /**
          * Bind an inbound source to a link (match mode, match key, ops)
-         * @description 0.15.9573, If-Match revision 0.15.12318. `admin.integrations` edit, reason, If-Match on the source rev, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
+         * @description 0.15.9573. `admin.integrations` edit, reason, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
          */
         put: operations["putInboundSourceLink"];
         post?: never;
@@ -44854,7 +44854,7 @@ export interface paths {
         get: operations["integrationLinkPolicies"];
         /**
          * Save the operating policies of a link (0.15.9926)
-         * @description 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy (schedule, dlq, idempotency_required, provenance_enabled, conflict_policy, mask_list, mask_mode drop|hash); omitted keys stay.
+         * @description 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy; omitted keys stay.
          */
         put: operations["integrationSaveLinkPolicies"];
         post?: never;
@@ -44977,7 +44977,7 @@ export interface paths {
         };
         /**
          * The health of every live link, with the credential-expiry radar (0.15.9575)
-         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
+         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
          */
         get: operations["integrationHealth"];
         put?: never;
@@ -44997,7 +44997,7 @@ export interface paths {
         };
         /**
          * The health of one link
-         * @description 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
+         * @description 0.15.9575. `admin.integrations` view.
          */
         get: operations["integrationLinkHealth"];
         put?: never;
@@ -167150,9 +167150,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["IntegrationHealthOverview"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -167169,14 +167167,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response. */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["IntegrationLinkHealth"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

@@ -181,7 +181,7 @@
       tags: [integration]
       operationId: integrationSaveLinkPolicies
       summary: Save the operating policies of a link (0.15.9926)
-      description: 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy (schedule, dlq, idempotency_required, provenance_enabled, conflict_policy, mask_list, mask_mode drop|hash); omitted keys stay.
+      description: 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy; omitted keys stay.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: If-Match, in: header, required: true, schema: { type: string } }
@@ -276,13 +276,9 @@
       tags: [integration]
       operationId: integrationHealth
       summary: The health of every live link, with the credential-expiry radar (0.15.9575)
-      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
+      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
       responses:
-        '200':
-          description: OK.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/IntegrationHealthOverview'}
+        '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 2056
@@ -291,15 +287,11 @@
       tags: [integration]
       operationId: integrationLinkHealth
       summary: The health of one link
-      description: 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
+      description: 0.15.9575. `admin.integrations` view.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200':
-          description: Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 2057
@@ -399,7 +391,7 @@
       responses:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 2064 blank-after: 1
+# arc20-order: 2064
   /integration/feeds/tombstones:
     get:
       tags: [integration]
