@@ -33,6 +33,7 @@ const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').th
 const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
 const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
+const ViewLink = lazy(() => import('@/pages/ViewLink').then((m) => ({ default: m.ViewLink })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
 const ContractorPortal = lazy(() => import('@/pages/ContractorPortal').then((m) => ({ default: m.ContractorPortal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
@@ -418,6 +419,7 @@ function staffRoutes(me: Me) {
         <Route path="pmo/plc-foundation" element={spec('/pmo', <PlcFoundation28 />)} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
+        <Route path="views/:id" element={<ViewLink />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />

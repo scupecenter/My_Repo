@@ -1,0 +1,1 @@
+- Saved views can be shared through a `/views/<id>` link: opening it signs in first, the server decides whether the caller may read the view, and it lands on the view's screen with the view applied. A private, deactivated or unshared view answers as unavailable and leaks no filters.
