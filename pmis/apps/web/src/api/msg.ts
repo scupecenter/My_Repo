@@ -6,6 +6,14 @@ import { useEffect, useRef } from 'react';
 import type { AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary, MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef } from './types';
 
 const LIVE = { 'X-Workspace-Live': '1' };
+import type {
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ConnectSearch, ConnectSearchState, MessageSearchPage, MessageThread, MessageThreadSummary,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
+} from './types';
+
+const LIVE = { 'X-Sham-Live': '1' };
+/** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
+export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -207,7 +215,7 @@ export function useForwardMessage() {
   });
 }
 
-// ------------------------------------------------------------------ channels (M2, contract 0.15.2110)
+// ------------------------------------------------------------------ channels (M2, contract 0.15.8057)
 
 export const useChannelsFeatures = (enabled = true) => useQuery({ queryKey: ['channels-features'], enabled, queryFn: () => api.get<ChannelFeatures>('/messages/channels/features') });
 

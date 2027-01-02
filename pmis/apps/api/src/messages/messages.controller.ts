@@ -9,6 +9,8 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
+import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
+import type { Query as SearchQuery } from '../common/query';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
 const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
@@ -84,6 +86,7 @@ export class MessagesController {
   @Get('search')
   search(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.messages.searchMessages(auth, query as QueryParams);
+    return this.messages.searchMessages(auth, query as SearchQuery);
   }
 
   /** Connect chat search (8068): the switch and the paging options for the search boxes. */
@@ -270,7 +273,7 @@ export class MessagesController {
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
     return r.file;
   }
-  // ---------------------------------------------------------------- M2 (2110): channels
+  // ---------------------------------------------------------------- M2 (8057): channels
 
   /** A channel's thread roots: All / Started by me / Following (8071). */
   @Get('channels/:id/threads')

@@ -49,7 +49,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   thread_mark: cthMarkOf(t, x),
   system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
-/** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
@@ -661,7 +661,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M2 (0.15.2110): channels
+  // ---- M2 (0.15.8057): channels
   http.get(`${B}/messages/channels/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(channelsFeaturesState());
@@ -682,7 +682,7 @@ export const orgHandlers = [
     O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(channelsFeaturesState());
   }),
-  // ---- M3 (0.15.2120): meetings
+  // ---- M3 (0.15.8059): meetings
   http.get(`${B}/meetings/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(meetingsFeaturesState());
@@ -729,14 +729,10 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${B}/messages/presence/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, away_after_minutes, offline_grace_seconds, default_visibility, show_last_seen } = presenceFeaturesState();
     return HttpResponse.json({ enabled, away_after_minutes, offline_grace_seconds, default_visibility, show_last_seen });
-  }),
   http.get(`${B}/settings/connect-presence`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(presenceFeaturesState());
-  }),
   http.put(`${B}/settings/connect-presence`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -747,33 +743,19 @@ export const orgHandlers = [
     O().presenceFeatures = { ...presenceFeaturesDefault, ...(O().presenceFeatures ?? {}), ...(b.value ?? {}) };
     O().presenceFeaturesVersion = (O().presenceFeaturesVersion ?? 1) + 1;
     O().presenceFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(presenceFeaturesState());
-  }),
   http.get(`${B}/messages/external/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, allowed_inviter_roles, guest_session_days, email_bridge, digest_frequency, max_guests_per_channel } = externalFeaturesState();
     return HttpResponse.json({ enabled, allowed_inviter_roles, guest_session_days, email_bridge, digest_frequency, max_guests_per_channel });
-  }),
   http.get(`${B}/settings/connect-external-channels`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(externalFeaturesState());
-  }),
   http.put(`${B}/settings/connect-external-channels`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!stepUpValid()) return stepUp();
-    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
-    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
-    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().externalFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
     O().externalFeatures = { ...externalFeaturesDefault, ...(O().externalFeatures ?? {}), ...(b.value ?? {}) };
     O().externalFeaturesVersion = (O().externalFeaturesVersion ?? 1) + 1;
     O().externalFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(externalFeaturesState());
-  }),
   // 8078: the members tab of an external channel. Guests read for every participant; the mail token and the invites
   // list only for a qualified inviter (the mock: the creator or an admin).
   http.get(`${B}/messages/threads/:id/external`, ({ params }) => {
-    const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
     if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
@@ -785,13 +767,8 @@ export const orgHandlers = [
       guests: O().externalGuests[t.id] ?? [],
       invites: adm ? O().externalInvites.filter((i) => i.channel_id === t.id).map((i) => ({ id: i.id, email: i.email, created_at: i.created_at, accepted: i.accepted, revoked: i.revoked })) : null,
     });
-  }),
   http.post(`${B}/messages/threads/:id/external/invites`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
     if (!extOn()) return problem(403, 'action_forbidden', 'External channels are off');
-    const me = meId(), t = thread(params.id as string, me);
-    if (!t) return problem(404, 'not_found', 'Thread not found');
-    if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to invite guests');
     const b = (await request.json()) as { email?: string };
     if (!b.email || !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(b.email)) return bad('/email', 'invalid');
@@ -799,24 +776,17 @@ export const orgHandlers = [
     const inv = { id: crypto.randomUUID(), channel_id: t.id, email: b.email.toLowerCase(), created_at: now(), accepted: false, revoked: false };
     O().externalInvites.push(inv); save();
     return HttpResponse.json({ id: inv.id }, { status: 201 });
-  }),
   http.post(`${B}/messages/external/invites/:inviteId/revoke`, ({ params }) => {
-    const g = guard(); if (g) return g;
     const inv = O().externalInvites.find((i) => i.id === params.inviteId);
     if (!inv || inv.accepted || inv.revoked) return problem(404, 'not_found', 'No such live invite');
     inv.revoked = true; save();
     return HttpResponse.json({ ok: true }, { status: 201 });
-  }),
   http.delete(`${B}/messages/threads/:id/external/guests/:userId`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const me = meId(), t = thread(params.id as string, me);
-    if (!t) return problem(404, 'not_found', 'Thread not found');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to remove guests');
     const gu = (O().externalGuests[t.id] ?? []).find((x) => x.user_id === params.userId && !x.left);
     if (!gu) return problem(404, 'not_found', 'Not a guest of this channel');
     gu.left = true; save();
     return HttpResponse.json({ ok: true });
-  }),
   // 8078: the public accept door. The mock token is the invite id; every failure of a bad or used token answers alike.
   http.post(`${B}/messages/external/accept`, async ({ request }) => {
     const b = (await request.json()) as { token?: string; display_name?: string; password?: string };
@@ -828,56 +798,31 @@ export const orgHandlers = [
     const uid = crypto.randomUUID();
     (O().externalGuests[inv.channel_id] ??= []).push({ user_id: uid, email: inv.email, display_name: b.display_name.trim(), left: false }); save();
     return HttpResponse.json({ created: true, channel_id: inv.channel_id });
-  }),
   http.post(`${B}/messages/external-in`, () => HttpResponse.json({ status: 'refused', reason: 'unknown' })),
   http.get(`${B}/messages/drafts/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, max_draft_chars, save_debounce_ms } = draftsFeaturesState();
     return HttpResponse.json({ enabled, max_draft_chars, save_debounce_ms });
-  }),
   http.get(`${B}/settings/connect-drafts`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(draftsFeaturesState());
-  }),
   http.put(`${B}/settings/connect-drafts`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!stepUpValid()) return stepUp();
-    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
-    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
-    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().draftsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
     O().draftsFeatures = { ...draftsFeaturesDefault, ...(O().draftsFeatures ?? {}), ...(b.value ?? {}) };
     O().draftsFeaturesVersion = (O().draftsFeaturesVersion ?? 1) + 1;
     O().draftsFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(draftsFeaturesState());
-  }),
   http.get(`${B}/connect/ask/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, daily_questions_per_user, conversation_retention_days, allow_share_to_thread, modules_in_scope } = askFeaturesState();
     return HttpResponse.json({ enabled, daily_questions_per_user, conversation_retention_days, allow_share_to_thread, modules_in_scope });
-  }),
   http.get(`${B}/settings/connect-ask`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(askFeaturesState());
-  }),
   http.put(`${B}/settings/connect-ask`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!stepUpValid()) return stepUp();
-    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
-    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
-    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().askFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
     O().askFeatures = { ...askFeaturesDefault, ...(O().askFeatures ?? {}), ...(b.value ?? {}) };
     O().askFeaturesVersion = (O().askFeaturesVersion ?? 1) + 1;
     O().askFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(askFeaturesState());
-  }),
   // 8080: queue a question. Mirrors the door: off 403; the daily cap 422; a stranger's conversation 403. (The View-scope
   // refusal is not modeled in the mock: a test pins a 403 on this endpoint with server.use for the no-access state.)
   http.post(`${B}/connect/ask/questions`, async ({ request }) => {
-    const g = guard(); if (g) return g;
     if (!askOn()) return problem(403, 'action_forbidden', 'Ask is off');
-    const me = meId();
     const b = (await request.json()) as { thread_id?: string | null; question?: string };
     const q = (b.question ?? '').trim();
     if (!q) return bad('/question', 'required', 'The question is empty');
@@ -896,39 +841,21 @@ export const orgHandlers = [
     O().askMessages.push({ id: mid, thread_id: tid, role: 'question', body: q, citations: [], created_at: now() });
     const th = O().askThreads.find((t) => t.id === tid)!; th.last_message_at = now(); save();
     return HttpResponse.json({ thread_id: tid, message_id: mid });
-  }),
   http.get(`${B}/connect/ask/threads`, () => {
-    const g = guard(); if (g) return g;
-    const me = meId();
     return HttpResponse.json(O().askThreads.filter((t) => t.user_id === me)
       .sort((x, y) => y.last_message_at.localeCompare(x.last_message_at))
       .map((t) => ({ id: t.id, title: t.title, created_at: t.created_at, last_message_at: t.last_message_at, message_count: O().askMessages.filter((m) => m.thread_id === t.id).length })));
-  }),
   http.get(`${B}/connect/ask/threads/:id/messages`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const me = meId();
     const th = O().askThreads.find((t) => t.id === params.id);
     if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
     return HttpResponse.json(O().askMessages.filter((m) => m.thread_id === th.id).sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id)));
-  }),
   http.delete(`${B}/connect/ask/threads/:id`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const me = meId();
-    const th = O().askThreads.find((t) => t.id === params.id);
-    if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
     O().askThreads = O().askThreads.filter((t) => t.id !== th.id);
     O().askMessages = O().askMessages.filter((m) => m.thread_id !== th.id); save();
-    return new HttpResponse(null, { status: 204 });
-  }),
   // 8080: share an answer into a Connect thread (the ordinary reply door does the checks). Off or share-off 403; a
   // stranger's conversation, a question or a missing answer 404.
   http.post(`${B}/connect/ask/threads/:id/share`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
-    if (!askOn()) return problem(403, 'action_forbidden', 'Ask is off');
     if (askFeaturesState().allow_share_to_thread === false) return problem(403, 'action_forbidden', 'Sharing answers into threads is off');
-    const me = meId();
-    const th = O().askThreads.find((t) => t.id === params.id);
-    if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
     const b = (await request.json()) as { message_id?: string; target_thread_id?: string };
     const answer = O().askMessages.find((m) => m.id === b.message_id && m.thread_id === th.id && m.role === 'answer');
     if (!answer) return problem(404, 'not_found', 'Not found');
@@ -940,49 +867,31 @@ export const orgHandlers = [
     const at = now();
     target.replies.push({ id: crypto.randomUUID(), author: me, body, created_at: at }); target.read[me] = at; save();
     return HttpResponse.json({ thread_id: target.id, message_id: target.replies[target.replies.length - 1]!.id });
-  }),
   // 8077: save (or, an empty body, clear) my draft. Mirrors the door: off 403, a stranger 404, archived/muted read-only
   // (a non-empty body 422; an empty still clears), over the character cap 422.
   http.put(`${B}/messages/threads/:id/draft`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
     if (!drOn()) return problem(403, 'action_forbidden', 'Drafts are off');
-    const me = meId(), t = thread(params.id as string, me);
-    if (!t) return problem(404, 'not_found', 'Thread not found');
     const b = (await request.json()) as { body?: string; attachment_ids?: string[] };
     if (typeof b.body !== 'string') return bad('/body', 'required');
     if (b.body.trim() === '') {
       if (O().messageDrafts[t.id]?.[me]) { delete O().messageDrafts[t.id]![me]; save(); }
       return HttpResponse.json(threadBody(t, me));
-    }
     if (t.archived) return problem(422, 'validation_failed', 'The channel is archived');
     if ((t.mutedBy ?? []).includes(me)) return problem(422, 'validation_failed', 'The thread is muted');
     if (b.body.length > draftsFeaturesState().max_draft_chars) return problem(422, 'validation_failed', 'The draft is longer than the character limit');
     (O().messageDrafts[t.id] ??= {})[me] = { body: b.body, attachment_ids: b.attachment_ids ?? [], updated_at: now() }; save();
     return HttpResponse.json(threadBody(t, me));
-  }),
   http.get(`${B}/messages/link-previews/features`, () => {
-    const g = guard(); if (g) return g;
     const { enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads } = linkPreviewFeaturesState();
     return HttpResponse.json({ enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads });
-  }),
   http.get(`${B}/settings/connect-link-previews`, () => {
-    const g = guard(); if (g) return g;
     return HttpResponse.json(linkPreviewFeaturesState());
-  }),
   http.put(`${B}/settings/connect-link-previews`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!stepUpValid()) return stepUp();
-    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
-    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
-    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().linkPreviewFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
     O().linkPreviewFeatures = { ...linkPreviewFeaturesDefault, ...(O().linkPreviewFeatures ?? {}), ...(b.value ?? {}) };
     O().linkPreviewFeaturesVersion = (O().linkPreviewFeaturesVersion ?? 1) + 1;
     O().linkPreviewFeaturesUpdated = { by: meId(), at: now() }; save();
-    return HttpResponse.json(linkPreviewFeaturesState());
-  }),
   http.post(`${B}/messages/:id/link-previews/hide`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
     if (!lpOn()) return problem(403, 'action_forbidden', 'Link previews are off');
     const me = meId(), found = findMsg(me, params.id as string);
     if (!found) return problem(404, 'not_found', 'The message is not available');
@@ -997,8 +906,8 @@ export const orgHandlers = [
     if (b.hidden) cur.add(hit); else cur.delete(hit);
     O().linkPreviewHides[found.x.id] = [...cur]; save();
     return HttpResponse.json(threadBody(found.t, me));
-  }),
   // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
+  // 8063: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
   // site's region against the session and write one audit row per read.
   http.get(`${B}/meetings/site/:siteId/minutes`, ({ params }) => {
     const g = guard(); if (g) return g;

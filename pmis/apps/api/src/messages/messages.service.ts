@@ -605,7 +605,7 @@ export class MessagesService extends FeatureSettingsService {
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
-  /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  /** M2 (8057): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
     try {
@@ -618,7 +618,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): add one member to a channel I administer. */
+  /** M2 (8057): add one member to a channel I administer. */
   async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(memberSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -630,7 +630,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): remove one member (not the creator). */
+  /** M2 (8057): remove one member (not the creator). */
   async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
     if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -642,7 +642,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): leave a channel myself. */
+  /** M2 (8057): leave a channel myself. */
   async leave(auth: AuthContext, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
@@ -652,7 +652,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): rename a channel I administer. */
+  /** M2 (8057): rename a channel I administer. */
   async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(renameSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -664,7 +664,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): archive or restore a channel I administer. */
+  /** M2 (8057): archive or restore a channel I administer. */
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(archiveSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -676,7 +676,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): my per-thread preference (mute). */
+  /** M2 (8057): my per-thread preference (mute). */
   async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(prefsSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -689,7 +689,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
+  /** M2 (8057): the channel feature switches (any signed-in user reads them; only admins write). */
   async channelFeatures(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
     return rows[0]?.f ?? { enabled: false };
@@ -716,7 +716,7 @@ export class MessagesService extends FeatureSettingsService {
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
-    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
+    for (const k of stale) await this.storage.store.remove(k).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -725,7 +725,7 @@ export class MessagesService extends FeatureSettingsService {
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw mapDbError(e) ?? e;
     }
   }
@@ -1506,7 +1506,7 @@ export class MessagesService extends FeatureSettingsService {
     return this.featureState();
   }
 
-  /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
+  /** Settings > Connect > Channels (8057): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
     try {
@@ -1564,7 +1564,7 @@ export class MessagesService extends FeatureSettingsService {
         SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
       return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }
