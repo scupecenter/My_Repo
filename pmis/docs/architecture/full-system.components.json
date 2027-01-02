@@ -310,7 +310,7 @@
         {
           "id": "backup-restore",
           "name": "Backup on by default, restore drill, time consistency",
-          "state": "open",
+          "state": "merged",
           "pr": 841
         },
         {

@@ -185,7 +185,7 @@ describe('the meetings.features switch (M3)', () => {
   it('availability status: set mine, read others; a never-active user reads away; an expired hold reads as available', async () => {
     await meetingsOn();
     const t = await trio();
-    const set = await t.aApi.call('put', '/me/presence', { status: 'dnd', message: 'In the field', until: '2027-01-01T00:00:00Z' });
+    const set = await t.aApi.call('put', '/me/presence', { status: 'dnd', message: 'In the field', until: new Date(Date.now() + 24 * 60 * 60_000).toISOString() });
     expect(set.status).toBe(204);
     const read = await t.bApi.call('get', `/meetings/presence?users=${t.a.id},${t.c.id}`);
     expect(read.body[t.a.id].status).toBe('dnd');

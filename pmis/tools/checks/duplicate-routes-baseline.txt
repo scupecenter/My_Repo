@@ -1,0 +1,8 @@
+# Duplicate method+path declarations (MRG-04), shrink-only ratchet read by
+# check-openapi-routes.mjs. One line per duplicated route:
+#   <declaration count> <METHOD> </path>   (path parameters as {})
+# Measured on main 2cbcc43baa7ad94fadf4e7378119dd08c33bcff4 (2026-12-28):
+# 0 duplicate routes among 3107 served operations, so this baseline is
+# empty. Never add a line to make a run pass: a new duplicate fails until
+# one owner controller remains. When a duplicate below is fixed, lower or
+# delete its line in the same change; a stale line fails the gate.

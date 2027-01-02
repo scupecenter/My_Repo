@@ -56,4 +56,5 @@ pmis/apps/api/src/qr/qr-labels.rules.ts
 pmis/apps/api/src/registers/quality-capa.rules.ts
 pmis/apps/api/src/reports/report-library.ts
 pmis/apps/api/src/reports/report-template.ts
+pmis/apps/api/src/document-lifecycle/document-engine.shared.ts
 pmis/apps/api/src/wiki/wiki.types.ts

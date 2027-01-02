@@ -79,7 +79,7 @@ function defaultFor(key: OpsLimitKey): number {
  * classes) are deliberately absent. password.min_length is the one true
  * floor: a positive value under 8 is raised to 8.
  */
-export const OPS_LIMIT_FLOORS: Partial<Record<OpsLimitKey, number>> = {
+const OPS_LIMIT_FLOORS: Partial<Record<OpsLimitKey, number>> = {
   'password.min_length': 8,
   'login.lock_attempts': 1,
   'login.lock_minutes': 1,

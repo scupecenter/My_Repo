@@ -16,7 +16,8 @@ import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { gateVerdict, REQUIRED_CONTEXTS } from './ci-gates';
+import { containsPrivateKeyMaterial, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -128,7 +129,7 @@ export class ArchitectureOpsService extends TickingJobService {
     const stamp = rows[0]?.stamp ?? '';
     if (this.lastSettingsStamp && stamp !== this.lastSettingsStamp) {
       this.dashboardCache.clear();
-      this.log.log(`cache_invalidate poll: group=${isCacheGroup('settings') ? 'settings' : 'settings'} cleared`);
+      this.log.log('cache_invalidate poll: group=settings cleared');
     }
     this.lastSettingsStamp = stamp;
   }
@@ -310,6 +311,12 @@ export class ArchitectureOpsService extends TickingJobService {
       signing: 'pmis/tools/vendor/sign-release.sh release',
       trust_bundle: 'pmis/tools/install/trust-bundle.json (public keys only: key_id, status active|retired|revoked, not_before, expires_at)',
       verification: 'pmis/tools/install/verify-update-package.sh (offline, fail-closed, anti-rollback)' };
+  }
+
+  /** RUN-02: the required contexts and first-install gates, for System health. */
+  async ciGates(): Promise<Json> {
+    await this.requireAdmin();
+    return gateVerdict([...REQUIRED_CONTEXTS]) as unknown as Json;
   }
 
   async saveReleaseSigning(auth: AuthContext, raw: unknown): Promise<Json> {

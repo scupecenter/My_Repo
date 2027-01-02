@@ -1,7 +1,7 @@
-type CopilotMode = 'read' | 'recommend' | 'prepare';
-export interface CopilotTemplate {
+type AssistantMode = 'read' | 'recommend' | 'prepare';
+export interface AssistantTemplate {
   key: 'steering_meeting' | 'gate_evidence' | 'delay_causes' | 'portfolio_change_impact';
-  mode: CopilotMode;
+  mode: AssistantMode;
   sourceRoute: string;
   actionRoute: string;
   promptEn: string;
@@ -9,11 +9,11 @@ export interface CopilotTemplate {
 }
 
 /**
- * PMO Copilot templates are deliberately proposal-only. They ride the one Ask
+ * PMO Assistant templates are deliberately proposal-only. They ride the one Ask
  * door (and its governance/cost controls) and can read, recommend or prepare a
  * draft, but never approve, write or execute an operational action.
  */
-export const PMO_COPILOT_TEMPLATES: readonly CopilotTemplate[] = [
+export const PMO_COPILOT_TEMPLATES: readonly AssistantTemplate[] = [
   {
     key: 'steering_meeting', mode: 'prepare', sourceRoute: '/steering-committee', actionRoute: '/steering-committee',
     promptEn: 'Prepare a steering committee meeting brief from the authorized records: decisions due, evidence readiness, overdue actions, risks, options and the exact source record for every claim. Draft only; do not approve or send anything.',
@@ -36,7 +36,7 @@ export const PMO_COPILOT_TEMPLATES: readonly CopilotTemplate[] = [
   },
 ] as const;
 
-export function copilotPrompt(template: CopilotTemplate, language: string, focus: string): string {
+export function assistantPrompt(template: AssistantTemplate, language: string, focus: string): string {
   const base = language.startsWith('ar') ? template.promptAr : template.promptEn;
   const guardrail = language.startsWith('ar')
     ? 'الصلاحية القصوى: قراءة أو توصية أو تحضير مسودة فقط. ممنوع الكتابة والاعتماد والتنفيذ والإرسال. اذكر عدم اليقين والبيانات المفقودة صراحة.'

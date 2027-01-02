@@ -1,0 +1,364 @@
+# arc20-order: 1182
+  /connect-mobile/interface:
+    get:
+      tags: [notifications]
+      operationId: getConnectMobileInterface
+      summary: Which Connect Mobile role interface applies to the caller
+      description: |
+        The narrow read every signed-in person (guest contractor included) may make to learn which
+        role interface, tabs and start route apply to them: only the switches the shell enforces
+        (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+        push, offline and attendance), never the release, signing or push-key metadata the full
+        settings state carries. Every interface is off until an admin enables it in
+        Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+        the client resolves it over the contract defaults.
+      x-db-path: mobile_features_state
+      responses:
+        '200':
+          description: The interface switches for the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, kill_switch, interfaces, employee, connect, notifications, offline, attendance]
+                properties:
+                  enabled: {type: boolean}
+                  kill_switch: {type: boolean}
+                  interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
+                  employee:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      tasksEnabled: {type: boolean}
+                      taskCreateEnabled: {type: boolean}
+                      approvalsEnabled: {type: boolean}
+                      notificationsInboxEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      announcementsEnabled: {type: boolean}
+                      documentsEnabled: {type: boolean}
+                      documentUploadEnabled: {type: boolean}
+                      searchEnabled: {type: boolean}
+                      dashboardEnabled: {type: boolean}
+                      myDayEnabled: {type: boolean}
+                      delegationsEnabled: {type: boolean}
+                      absenceRequestsEnabled: {type: boolean}
+                      dailyPlanEnabled: {type: boolean}
+                      issuesEnabled: {type: boolean}
+                      fieldFormsEnabled: {type: boolean}
+                      sitesEnabled: {type: boolean}
+                      registersEnabled: {type: boolean}
+                      knowledgeEnabled: {type: boolean}
+                      weatherEnabled: {type: boolean}
+                  connect:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      chatEnabled: {type: boolean}
+                      channelsEnabled: {type: boolean}
+                      voiceNotesEnabled: {type: boolean}
+                      callsEnabled: {type: boolean, default: false, description: 'Mobile voice/group calls switch; off by default, on top of the server calls.features switch.'}
+                      videoCallsEnabled: {type: boolean, default: false, description: 'Mobile video calls switch; off by default.'}
+                      meetingsEnabled: {type: boolean}
+                      screenShareEnabled: {type: boolean}
+                      presenceEnabled: {type: boolean}
+                      readReceiptsEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      emailInEnabled: {type: boolean}
+                      emailOutEnabled: {type: boolean}
+                      whatsappEnabled: {type: boolean}
+                      smsEnabled: {type: boolean}
+                      telegramEnabled: {type: boolean}
+                      callRecordingEnabled: {type: boolean}
+                      messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+                  notifications:
+                    type: object
+                    additionalProperties: false
+                    required: [pushEnabled]
+                    properties:
+                      pushEnabled: {type: boolean}
+                  offline:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                  attendance:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1183
+  /connect-mobile/push/register:
+    post:
+      tags: [notifications]
+      operationId: registerConnectMobileDevice
+      summary: Register this device for Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Registers (or refreshes) the caller's own device in the token registry for APNs (iOS) or FCM
+        (Android). Refused while Connect Mobile is off or the kill switch is on, and past the per-person device
+        limit of the settings contract. A bearer token needs the `connect-mobile.write` scope and the contract
+        bearer write switch. The push token is never returned. Audited `connect_mobile_device_register`.
+      x-db-path: mobile_device_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id, platform, push_token]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+                platform: {type: string, enum: [ios, android]}
+                push_token: {type: string, minLength: 16, maxLength: 512}
+                app_version: {type: string, maxLength: 32}
+                locale: {type: string, maxLength: 16}
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobileDeviceRegistration'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1184
+  /connect-mobile/push/unregister:
+    post:
+      tags: [notifications]
+      operationId: unregisterConnectMobileDevice
+      summary: Unregister this device from Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Revokes the caller's own device row; another person's device is untouched (`removed: 0`).
+        Audited `connect_mobile_device_unregister` when a row was removed.
+      x-db-path: mobile_device_unregister
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Unregistered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed, count]
+                properties:
+                  removed: {type: integer, minimum: 0}
+                  count: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1185
+  /connect-mobile/devices:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileDevices
+      summary: My registered Connect Mobile devices (0.15.9732)
+      description: |
+        0.15.9732. The caller's active devices. Push tokens are never returned.
+      x-db-path: mobile_my_devices
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileDevice'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1186
+  /connect-mobile/app-releases:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileAppReleases
+      summary: Enabled Connect Mobile app releases for download (0.15.9732)
+      description: |
+        0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+        (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+        Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+        releases before the switches are on. The admin records and enables releases from Settings > Screens >
+        Marketplace approvals (card, version, SHA-256 fingerprint, download link, scan result) and
+        turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+        first line of the release changelog.
+      x-db-path: mobile_app_releases
+      responses:
+        '200':
+          description: The enabled app releases.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [card_key, version, scan_status, enabled]
+                      properties:
+                        card_key: {type: string}
+                        version: {type: string}
+                        fingerprint: {type: [string, 'null']}
+                        changelog_en: {type: [string, 'null']}
+                        changelog_ar: {type: [string, 'null']}
+                        scan_status: {type: string}
+                        enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1187
+  /connect-mobile/sync/actions:
+    post:
+      tags: [me]
+      operationId: sendConnectMobileSyncActions
+      summary: Send queued offline actions (0.15.9732)
+      description: |
+        0.15.9732. The offline queue of the mobile client, in order. Each action id is the idempotency key: a
+        replay returns the first answer (`replayed: true`) and does nothing twice. Approvals and security changes
+        answer `attention`/`online_only` and are never executed from the queue; an unknown kind answers
+        `attention`/`unknown_kind`, never a silent drop. Refused while Connect Mobile is off, the kill switch is
+        on, or offline work is switched off in the contract. Audited `connect_mobile_sync_action` per new action.
+      x-db-path: mobile_sync_action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [actions]
+              properties:
+                actions:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+                      kind: {type: string, minLength: 1, maxLength: 80}
+                      group_id: {type: string, maxLength: 128}
+                      payload: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: One answer per action, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileSyncAnswer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1195
+  /connect-mobile/build-inventory:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildInventory
+      summary: The build runner exchanges its one-time token for the sealed inventory (0.15.9985)
+      description: |
+        0.15.9985. No session: the one-time token plus the runner's GitHub OIDC identity are the proof.
+        Single use, one platform,
+        30 minutes; a wrong, expired, reused or wrong-platform token is refused the same way.
+        Returns only that platform's build material (google-services.json and the Android
+        signing keystore, or the iOS certificate/profile) unsealed in the API process.
+        Audited connect_mobile_build_inventory.
+      x-db-path: mobile_build_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, platform, oidc_token]
+              properties:
+                token: {type: string, maxLength: 200}
+                platform: {type: string, enum: [android, ios]}
+                oidc_token: {type: string, minLength: 20, maxLength: 10000}
+      responses:
+        '200':
+          description: The platform build inventory.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1197
+  /connect-mobile/build-release:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildRelease
+      summary: The finished build registers its file in the App Marketplace (raw bytes)
+      description: |
+        Prev51 closure (9985). No session: the runner's GitHub OIDC identity (header
+        x-build-oidc-token) plus a run id that already redeemed a one-time build token
+        for the platform are the proof, matched in the database against the entered
+        build configuration. Headers x-build-platform, x-build-file-name, x-build-signed
+        and x-build-version describe the raw package file (APK/AAB/IPA). The file is
+        stored in the system object storage, its SHA-256 computed server-side, and the
+        marketplace release recorded; a signed build is scan-passed and enabled
+        automatically, an unsigned test build is recorded scan-pending and never enabled.
+        Audited connect_mobile_build_release_registered.
+      x-db-path: mobile_build_release_register
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: The registered marketplace release.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1198
+  /connect-mobile/app-releases/{platform}/download:
+    parameters:
+    - name: platform
+      in: path
+      required: true
+      schema: {type: string, enum: [android, ios]}
+    get:
+      tags: [settings]
+      operationId: downloadConnectMobileAppRelease
+      summary: Download the enabled marketplace build file of one platform
+      description: |
+        Prev51 closure (9985). Signed-in users download the stored file behind the
+        enabled, scan-passed App Marketplace release of the platform, under the same
+        gates as the app-releases read (module open or admin preview; direct download
+        switch for Android). The file SHA-256 rides in X-File-Sha256.
+      x-db-path: mobile_build_file_for_download
+      responses:
+        '200':
+          description: The package file.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

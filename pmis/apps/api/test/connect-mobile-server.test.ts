@@ -9,7 +9,7 @@ import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
 import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from '../src/connect-mobile/push-crypto';
+} from '../src/common/push-crypto';
 import { tokenMayCall } from '../src/auth/token-routes';
 
 /**
@@ -294,7 +294,7 @@ describe('connect mobile server (9732)', () => {
       `SELECT group_name, kind, default_value, owner_door, screen FROM settings_registry WHERE key = 'mobile.features'`);
     expect(row.rows).toHaveLength(1);
     expect(row.rows[0]).toMatchObject({
-      group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/settings/connect/mobile',
+      group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/admin/settings/connect/mobile',
     });
     expect(row.rows[0].default_value).toEqual({ enabled: false });
   });
@@ -739,7 +739,8 @@ describe('connect mobile server (9732)', () => {
     expect(disp.body).toMatchObject({ platform: 'android', dispatched: true });
     const oneTime = dispatched.inputs?.build_token ?? '';
     expect(oneTime.length).toBeGreaterThan(20);
-    expect(dispatched.inputs?.server_url).toBe('https://pmis.example.com');
+    // INT-09: server_url is not a dispatch input; the sealed inventory carries it.
+    expect(dispatched.inputs?.server_url).toBeUndefined();
     // The one-time token alone proves nothing (it is a visible dispatch input): the runner
     // must also prove itself with a GitHub OIDC identity matching the entered build
     // configuration. Every refusal below leaves the token unconsumed for the real runner.
@@ -792,6 +793,7 @@ describe('connect mobile server (9732)', () => {
         { token: fresh, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     }
     expect(inv.status, `${JSON.stringify(inv.body)} ${await buildDiag(dispatched.inputs?.build_token ?? oneTime)}`).toBe(200);
+    expect(inv.body.server_url).toBe('https://pmis.example.com');
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
     expect(inv.body.version_name).toBeTruthy();
     expect(typeof inv.body.version_code).toBe('number');

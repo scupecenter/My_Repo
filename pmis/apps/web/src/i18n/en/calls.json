@@ -1,0 +1,21 @@
+{
+  "calls": {
+    "title": "Call",
+    "start": "Call",
+    "join": "Join the call",
+    "live": "Live",
+    "ended": "Ended",
+    "connecting": "Connecting…",
+    "failed": "The call could not connect.",
+    "leave": "Leave",
+    "end": "End the call for all",
+    "mic_on": "Microphone on",
+    "mic_off": "Microphone off",
+    "cam_on": "Camera on",
+    "cam_off": "Camera off",
+    "share_on": "Share screen",
+    "share_off": "Stop sharing",
+    "record_start": "Record",
+    "record_stop": "Stop recording"
+  }
+}

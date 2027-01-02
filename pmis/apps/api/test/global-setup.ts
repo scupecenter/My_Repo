@@ -89,13 +89,25 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   try {
     if (!prebuilt) {
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-    const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+    // ARC-05 two-phase order, same as lib-migrate.sh: legacy folders in
+    // byte order, then YYYYMMDDHHMM timestamp folders chronologically.
+    // 000000_baseline never loads here (the template replays legacy).
+    const all = readdirSync(migrationsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d/.test(d.name))
       .map((d) => d.name)
       .sort();
+    const dirs = [
+      ...all.filter((n) => !/^\d{12}_/.test(n) && n !== '000000_baseline'),
+      ...all.filter((n) => /^\d{12}_/.test(n)),
+    ];
     for (const d of dirs) {
       try {
-        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+        const sql = readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8');
+        await db.query(sql);
+        // ARC-04: same per-migration alias repair as lib-migrate.sh, inside the migration step.
+        if (/pmis_(definer|identity_owner|reset_owner|migrator)/.test(sql)) {
+          await db.query(`DO $$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END $$`);
+        }
       } catch (e) {
         throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }
@@ -219,7 +231,11 @@ async function setupInner(): Promise<() => Promise<void>> {
   templateName = `${dbName}_tpl`;
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
+  const alertrules = `${dbName}_alertrules`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
+  const alertrulesDb = await buildDatabase(adminUrl, alertrules, appPassword);
+  process.env.TEST_DATABASE_URL_ALERTRULES = alertrulesDb.appUrl;
+  process.env.TEST_SUPER_URL_ALERTRULES = alertrulesDb.superUrl;
   const one = await buildDatabase(adminUrl, solo, appPassword);
   // The third database is for suites that change shared calculation settings (SLA versions, the default calendar): they must not touch what the other suites compute.
   const calc = `${dbName}_calc`;
@@ -536,6 +552,7 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.connect();
     await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${solo} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${alertrules} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${calc} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${calc2} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${dash} WITH (FORCE)`);

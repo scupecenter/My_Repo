@@ -4,7 +4,7 @@ Owner-approved 2026-12-10 (00:54 WebRTC inside Connect over LiveKit, built over 
 
 ## What it is
 
-Migration `8064_connect_calls`, contract 0.15.8064. A call is a voice, video or group call inside an existing Connect conversation: a 1:1 thread, a channel or a meeting. While the switch `calls.features` is off (the default), no call can be started or joined and no call button shows. Per-surface switches: video, direct, channels, meetings.
+Migration `202701021357_connect_calls`, contract 0.15.8064. A call is a voice, video or group call inside an existing Connect conversation: a 1:1 thread, a channel or a meeting. While the switch `calls.features` is off (the default), no call can be started or joined and no call button shows. Per-surface switches: video, direct, channels, meetings.
 
 - **One live call per conversation:** `POST /calls` starts or returns the live call (a partial unique index enforces it); `GET /calls/live?kind&ref_id` reads it for the header buttons.
 - **Rooms and tokens:** the ledger keeps the call; the room name derives from the call id. `POST /calls/{id}/token` proves membership through the `call_join` door (audited), then the service reads the server configuration through the signed job `calls_token`, decrypts the secret in memory and mints the LiveKit access token in-process (HS256 JWT, video grant `roomJoin`, 15 minutes, `node:crypto` only - no new API dependency).

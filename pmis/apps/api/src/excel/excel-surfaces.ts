@@ -116,6 +116,21 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
     permission: { module: 'templates', action: 'download_documents' }, settings: S(['prefill.max_rows', 'prefill.max_sites']),
     storage: { prefix: 'forms', retention: 'none' }, audit: { action: 'template.download', viaGateway: false },
   },
+  {
+    id: 'assets-register-template', file: 'src/assets/assets.service.ts', kind: 'template', direction: 'write', via: 'gateway',
+    permission: { module: 'assets', action: 'download_documents' }, settings: S(),
+    storage: { prefix: null, retention: 'none' }, audit: { action: 'asset_register.template', viaGateway: true },
+  },
+  {
+    id: 'assets-register-export', file: 'src/assets/assets.service.ts', kind: 'export', direction: 'write', via: 'gateway',
+    permission: { module: 'assets', action: 'export' }, settings: S(),
+    storage: { prefix: null, retention: 'none' }, audit: { action: 'asset_register.export', viaGateway: true },
+  },
+  {
+    id: 'assets-register-import', file: 'src/assets/assets.service.ts', kind: 'import', direction: 'read', via: 'gateway',
+    permission: { module: 'assets', action: 'import' }, settings: S(['import.max_rows']),
+    storage: { prefix: null, retention: 'none' }, audit: { action: 'asset_register.import', viaGateway: true },
+  },
 ] as const;
 
 const BY_ID = new Map<string, ExcelSurface>(EXCEL_SURFACES.map((s) => [s.id, s]));

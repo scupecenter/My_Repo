@@ -206,7 +206,7 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
   });
 
   it('migration 999569 removes embedded mode, wipes on delete and emits through the one outbox', async () => {
-    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999569_calls_activation_only', 'migration.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021403_calls_activation_only', 'migration.sql'), 'utf8');
     expect(sql).toContain("CHECK (mode = 'cloud')");
     expect(sql).toContain('automation_event_outbox');
     expect(sql).toContain('calls_config_deleted');
@@ -217,7 +217,7 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
   });
 
   it('migration 99956 delivers invitations with no parallel queue table', async () => {
-    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99956_calls_delivery_log', 'migration.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021404_calls_delivery_log', 'migration.sql'), 'utf8');
     expect(sql).not.toContain('CREATE TABLE');
     expect(sql).not.toContain('connect_call_deliveries');
     expect(sql).not.toContain('call_delivery_drain');
