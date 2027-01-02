@@ -1,0 +1,20 @@
+{
+  "fleet": {
+    "pick_dates": "Set the from and to dates first",
+    "none_free": "No vehicle is free for these dates.",
+    "already_reserved": "This vehicle is already reserved for overlapping dates. Choose another vehicle or other dates.",
+    "extend": "Extend",
+    "extend_to": "Extend to",
+    "extended": "Extension draft created",
+    "top_up": "Top-up",
+    "top_up_amount": "Extra amount (LYD)",
+    "period_to": "Extend period to",
+    "topped_up": "Top-up draft created",
+    "new_expense": "New expense",
+    "new_settlement": "Settle this advance",
+    "child_created": "Draft created from this advance",
+    "child_hint": "The draft is filled from this advance: the advance, the site, today as the date and, for a settlement, the remaining balance as the amount to return.",
+    "balance": "Balance",
+    "hidden": "hidden"
+  }
+}

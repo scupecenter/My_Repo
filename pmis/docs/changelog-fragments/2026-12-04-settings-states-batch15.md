@@ -1,0 +1,1 @@
+- Settings states, batch 15: the old-versions section no longer confuses a read failure or a pending read with "there is no old version": it shows the shared query state (loading, or an error with retry) while the read is undecided, and hides itself only after both reads succeed with nothing to show.

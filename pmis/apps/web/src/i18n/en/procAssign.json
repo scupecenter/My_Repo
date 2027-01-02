@@ -1,0 +1,18 @@
+{
+  "procAssign": {
+    "title": "Assignment",
+    "role": "Role",
+    "supervisor": "Supervisor",
+    "executor": "Executor",
+    "lead": "Lead",
+    "none": "No members yet.",
+    "readiness": "Readiness",
+    "ready": {
+      "not_ready": "Not ready",
+      "awaiting_vehicle": "Awaiting vehicle",
+      "awaiting_advance": "Awaiting advance",
+      "awaiting_both": "Awaiting vehicle and advance",
+      "ready_to_mobilize": "Ready to mobilize"
+    }
+  }
+}

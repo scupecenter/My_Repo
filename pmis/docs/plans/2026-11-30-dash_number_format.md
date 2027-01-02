@@ -1,6 +1,6 @@
 # Dashboard number format (DB-P12)
 
-Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 - `lib/dashFormat.ts` holds the format (grouping, digit style) and `fmtNum` / `fmtPct`; `dashboardBits.num` and `pct` call them, so every card that already used them follows the setting.
 - The Dashboard page reads the saved setting and sets the format before rendering its cards.

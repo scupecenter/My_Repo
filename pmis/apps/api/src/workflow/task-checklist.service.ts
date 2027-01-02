@@ -4,6 +4,7 @@ import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { visibleTaskId } from './visible-task';
 
 export interface ChecklistItemDto {
   id: string; position: number; label: string; done: boolean;
@@ -24,13 +25,8 @@ export class TaskChecklistService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
-  private async task(rawId: string): Promise<string> {
-    const id = parse(uuidSchema, rawId);
-    const regions = await this.access.requireRegions('sites', 'view');
-    const r = await this.db.tx.$queryRaw<{ region_id: number }[]>`SELECT region_id FROM task_instances WHERE id = ${id}::uuid`;
-    const t = r[0];
-    if (!t || (regions !== null && !regions.includes(t.region_id))) throw problems.notFound('The task does not exist or is not visible to you.');
-    return id;
+  private task(rawId: string): Promise<string> {
+    return visibleTaskId(this.db, this.access, rawId);
   }
 
   private async items(taskId: string): Promise<ChecklistItemDto[]> {

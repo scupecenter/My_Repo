@@ -53,12 +53,12 @@ SELECT secret_enc FROM ext_integration_settings;
 -- @end
 
 -- @case EXT-07
--- @title ext_setting_for: SECURITY DEFINER, owner pmis_definer, search_path fixed, PUBLIC revoked, EXECUTE for pmis_app
+-- @title ext_setting_for: SECURITY DEFINER, owner sham_definer, search_path fixed, PUBLIC revoked, EXECUTE for sham_app
 -- @category ext-setting
 -- @expect output ok
-SELECT CASE WHEN NOT p.prosecdef THEN 'not definer' WHEN pg_get_userbyid(p.proowner) <> 'pmis_definer' THEN 'owner'
+SELECT CASE WHEN NOT p.prosecdef THEN 'not definer' WHEN pg_get_userbyid(p.proowner) <> 'sham_definer' THEN 'owner'
             WHEN NOT (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog, public, pg_temp']) THEN 'search_path'
             WHEN has_function_privilege('public', p.oid, 'EXECUTE') THEN 'public'
-            WHEN NOT has_function_privilege('pmis_app', p.oid, 'EXECUTE') THEN 'door' ELSE 'ok' END
+            WHEN NOT has_function_privilege('sham_app', p.oid, 'EXECUTE') THEN 'door' ELSE 'ok' END
 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'ext_setting_for';
 -- @end

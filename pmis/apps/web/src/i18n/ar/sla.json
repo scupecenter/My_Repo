@@ -1,0 +1,9 @@
+{
+  "sla": {
+    "tentative_date": "تاريخ مبدئي",
+    "tentative_title": "يحتسب عطلًا مبدئية ({{dates}})؛ يُصحَّح عند تأكيدها.",
+    "pending_confirmation": "بانتظار تأكيد SLA",
+    "not_measured": "SLA غير مقاس",
+    "due_date": "تاريخ الاستحقاق"
+  }
+}
