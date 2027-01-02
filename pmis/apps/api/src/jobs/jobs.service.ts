@@ -170,6 +170,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.jiraSyncTimer = setInterval(() => {
       this.minuteTicks += 1;
       void this.automationEventBusTick().catch(() => undefined);
+      void this.dataGapsTick().catch(() => undefined); // 202701021245 data_gaps engine: event consumer + expiry/SLA + scheduled scan
       if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
     }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();
@@ -672,6 +673,22 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('automation event bus tick failed');
       await this.syslog.write('error', 'automation event bus tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 202701021245: the data_gaps engine tick — expiry/SLA sweep, the scan-event consumer on the one outbox and the scheduled scan when its interval passed. Never throws. */
+  private async dataGapsTick(): Promise<number> {
+    if (!(await this.jobEnabled('data_gaps'))) return 0;
+    const n = await this.runs.run('data_gaps', async (tx) => {
+      const r = await tx.$queryRaw<{ j: { events?: { done?: number }; expiry?: { woken?: number; sla_breached?: number } } }[]>`SELECT data_gap_tick() AS j`;
+      const j = r[0]?.j ?? {};
+      return Number(j.events?.done ?? 0) + Number(j.expiry?.woken ?? 0) + Number(j.expiry?.sla_breached ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('data gaps tick failed');
+      await this.syslog.write('error', 'data gaps tick failed', {});
       return 0;
     }
     return n;

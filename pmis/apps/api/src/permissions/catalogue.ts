@@ -145,6 +145,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'weights', name_en: 'Weight sets (configuration)', actions: CONFIG },
   { key: 'baseline', name_en: 'Baseline (configuration)', actions: CONFIG },
   { key: 'settings', name_en: 'Settings (configuration)', actions: CONFIG },
+  { key: 'data_gaps', name_en: 'Data gaps', screens: [{ key: 'data_gaps.findings', name_en: 'Data gap findings' }], actions: ['view', 'edit', 'export', 'view_audit'] },
   { key: 'fields', name_en: 'Custom fields (configuration)', actions: CONFIG },
   { key: 'lists', name_en: 'Lists (configuration)', actions: CONFIG },
   { key: 'warehouse_items', name_en: 'Warehouse item master (configuration)', actions: CONFIG },

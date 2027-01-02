@@ -20287,3 +20287,186 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/data-gaps:
+    get:
+      tags: [settings]
+      operationId: getDataGapsSettings
+      summary: The data gaps engine settings (202701021245)
+      description: Complete engine settings — scheduled and event scans, SLA, waiver and snooze ceilings, domains and rule types. `can_edit` is true for a settings editor.
+      x-db-path: data_gaps_state
+      responses:
+        '200': {description: The settings., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/DataGapsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataGapsSettings
+      summary: Set the data gaps engine settings (reason, step-up, If-Match, audited)
+      description: Settings admin, reason, step-up and If-Match; unknown keys and values outside the closed domain and rule-type lists are 422; audited data_gaps_settings_update.
+      x-step-up: true
+      x-db-path: admin_set_data_gaps
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/DataGapsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2682
+  /settings/data-gaps/rules:
+    get:
+      tags: [settings]
+      operationId: listDataGapRules
+      summary: Data gap rules with the domain and rule-type catalogues
+      x-db-path: data_gap_rules_list
+      responses:
+        '200': {description: The rules., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: createDataGapRule
+      summary: Create a data gap rule (settings admin, reason, step-up, audited)
+      x-step-up: true
+      x-db-path: admin_save_data_gap_rule
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {$ref: '#/components/schemas/DataGapRule'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /settings/data-gaps/rules/{id}:
+    put:
+      tags: [settings]
+      operationId: updateDataGapRule
+      summary: Update a data gap rule (settings admin, reason, step-up, If-Match, audited)
+      x-step-up: true
+      x-db-path: admin_save_data_gap_rule
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/DataGapRule'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /settings/data-gaps/findings:
+    get:
+      tags: [settings]
+      operationId: listDataGapFindings
+      summary: Data gap findings, keyset paged with no cap
+      description: Filters status, domain, rule_type, severity, assignee_id, entity_type, entity_id and q; limit is a whole number of at least 1 with no upper cap; cursor is the keyset of the previous page. Region-scoped by data_gaps view; the assignee always sees their own.
+      x-db-path: data_gap_findings_list
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, acknowledged, snoozed, resolved, waived]}}
+      - {name: domain, in: query, schema: {type: string}}
+      - {name: rule_type, in: query, schema: {type: string}}
+      - {name: severity, in: query, schema: {type: string, enum: [low, medium, high, critical]}}
+      - {name: assignee_id, in: query, schema: {type: string, format: uuid}}
+      - {name: entity_type, in: query, schema: {type: string}}
+      - {name: entity_id, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The findings page., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /settings/data-gaps/findings/export.csv:
+    get:
+      tags: [settings]
+      operationId: exportDataGapFindings
+      summary: Streaming CSV export of data gap findings, no cap on the total
+      description: Keyset batches streamed until the last row; data_gaps export or a settings viewer.
+      x-db-path: data_gap_export_batch
+      responses:
+        '200': {description: The CSV stream., content: {text/csv: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2686
+  /settings/data-gaps/findings/{id}:
+    get:
+      tags: [settings]
+      operationId: getDataGapFinding
+      summary: One data gap finding with its lifecycle events
+      x-db-path: data_gap_finding_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The finding., content: {application/json: {schema: {$ref: '#/components/schemas/DataGapFinding'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2687
+  /settings/data-gaps/findings/{id}/act:
+    post:
+      tags: [settings]
+      operationId: actDataGapFinding
+      summary: Finding lifecycle action — acknowledge, snooze, waive, resolve, reopen or assign
+      description: Reason and If-Match version; waive also step-up; snooze and waiver ceilings come from the engine settings; audited and emitted on the one outbox.
+      x-db-path: data_gap_finding_act
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: The finding., content: {application/json: {schema: {$ref: '#/components/schemas/DataGapFinding'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /settings/data-gaps/scans:
+    get:
+      tags: [settings]
+      operationId: listDataGapScans
+      summary: Data gap scans, keyset paged with no cap
+      x-db-path: data_gap_scans_list
+      parameters:
+      - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The scans page., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: requestDataGapScan
+      summary: Queue an asynchronous data gap scan on the one outbox
+      description: Settings admin, reason and step-up; the scan runs through the event consumer, never inline.
+      x-step-up: true
+      x-db-path: data_gap_scan_request
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Queued., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2689
+  /dashboard/data-gaps:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardDataGaps
+      summary: Data gaps dashboard summary
+      description: Counts by status, domain and severity, SLA breaches, mine open and the last scan, region-scoped like the findings list.
+      x-db-path: data_gap_summary
+      responses:
+        '200': {description: The summary., content: {application/json: {schema: {$ref: '#/components/schemas/DataGapSummary'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}

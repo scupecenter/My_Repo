@@ -170,6 +170,7 @@ import { MediaGeoSettingsCard } from './MediaGeoSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
+import { DataGaps } from './DataGaps';
 import { DataHubSettings } from './DataHubSettings';
 import { ConnectMobileSettings } from './ConnectMobileSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
@@ -793,6 +794,7 @@ export function SettingsRoutes() {
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />
           <Route path="quality" element={<DataQualityScreen />} />
+          <Route path="data-gaps" element={<DataGaps />} />
           <Route path="reset" element={<DataReset />} />
           <Route path="health" element={<SystemHealth />} />
           <Route path="pmo-metrics" element={<PmoMetricsSettings />} />

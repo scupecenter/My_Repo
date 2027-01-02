@@ -98,7 +98,7 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { LoadingSkeleton } from '@/components/States';
-import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
+import { BAND_TONE, collapsedKey, CountersPanel, DataGapsPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
 import { Select } from '@/components/ui/Select';
 
 const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
@@ -2463,7 +2463,7 @@ export function Dashboard() {
                 </>
               ),
 
-              counters: <CountersPanel ex={extras.data} />,
+              counters: (<><CountersPanel ex={extras.data} /><DataGapsPanel /></>),
               goals: <GoalsPanel />,
               regions: (
                 <>
