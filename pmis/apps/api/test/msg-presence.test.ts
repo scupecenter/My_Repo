@@ -142,13 +142,13 @@ describe('the held states', () => {
     expect(read.message).toBeNull();
   });
 
-  it('refusals: a past clear-after is 422, an over-long note is 422, an over-wide read is 422', async () => {
+  it('refusals: a past clear-after is 422, an over-long note is 422; an over-wide read is not capped (202701021237)', async () => {
     await presOn();
     const q = await pair();
     expect((await q.bApi.call('put', '/me/presence', { status: 'busy', until: new Date(Date.now() - 60_000).toISOString() })).status).toBe(422);
     expect((await q.bApi.call('put', '/me/presence', { status: 'busy', message: 'x'.repeat(141) })).status).toBe(422);
     const many = Array.from({ length: 201 }, () => q.b.id);
-    expect((await presenceOf(q.aApi, many)).status).toBe(422);
+    expect((await presenceOf(q.aApi, many)).status).toBe(200); // no cap on users named in one read
   });
 
   it('dnd holds; setting available clears the hold and the note', async () => {

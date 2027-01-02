@@ -125,24 +125,35 @@ BEGIN
 END $$;
 
 -- The pmo_exports seed default (50) becomes no limit; an admin-chosen
--- positive value stays adjustable in Settings.
-UPDATE public.settings
-SET value = jsonb_set(value, '{bulk_max_sites}', '0'::jsonb), updated_at = now()
-WHERE key = 'pmo_exports'
-  AND coalesce(value ->> 'bulk_max_sites', '50') = '50';
-
+-- positive value stays adjustable in Settings. The registry default is
+-- opened first and merged under the stored value, so a stored row seeded
+-- before the PDF-activation fields existed (99975) still carries every
+-- required key when the central settings guard validates the update.
 UPDATE public.settings_registry
-SET default_value = jsonb_set(default_value, '{bulk_max_sites}', '0'::jsonb),
+SET default_value = jsonb_set(coalesce(default_value, '{}'::jsonb), '{bulk_max_sites}', '0'::jsonb),
     description = 'The PMO export rules (migrations 9630/99975): default format, PDF orientation, per-site row cap, bulk site limit (0 = no limit, the default), cover page, mail on bulk completion, and the PDF engine activation (enabled, admin-entered Chromium path, sandbox switch; test and clear from the same screen).',
     updated_at = now()
 WHERE key = 'pmo_exports';
 
+UPDATE public.settings s
+SET value = coalesce(r.default_value, '{}'::jsonb) || s.value
+            || '{"bulk_max_sites": 0}'::jsonb,
+    updated_at = now()
+FROM public.settings_registry r
+WHERE r.key = 'pmo_exports' AND s.key = 'pmo_exports'
+  AND coalesce(s.value ->> 'bulk_max_sites', '50') = '50';
+
 -- A stored old prefill.max_sites default (5000) becomes no limit; any other
 -- admin-chosen value stays adjustable in Settings > Security > Limits.
-UPDATE public.settings
-SET value = jsonb_set(value, '{prefill.max_sites}', '0'::jsonb), updated_at = now()
-WHERE key = 'ops.limits'
-  AND value ->> 'prefill.max_sites' = '5000';
+-- The registry default is merged under the stored value for the same
+-- required-keys reason as pmo_exports above.
+UPDATE public.settings s
+SET value = coalesce(r.default_value, '{}'::jsonb) || s.value
+            || '{"prefill.max_sites": 0}'::jsonb,
+    updated_at = now()
+FROM public.settings_registry r
+WHERE r.key = 'ops.limits' AND s.key = 'ops.limits'
+  AND s.value ->> 'prefill.max_sites' = '5000';
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('user_site_no_caps_applied', 'workflow', NULL,

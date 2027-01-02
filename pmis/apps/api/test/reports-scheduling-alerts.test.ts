@@ -53,7 +53,7 @@ describe('scheduled reports (0896)', () => {
     expect((await put({ name: 'Bad hour', cadence: 'daily', send_time: 24 })).status).toBe(422);
     expect((await put({ name: 'Bad kind', cadence: 'daily', kind: 'no_such_kind' })).status).toBe(422);
     expect((await put({ name: 'Bad recipient', cadence: 'daily', recipients: ['00000000-0000-0000-0000-000000000000'] })).status).toBe(422);
-    expect((await put({ name: 'Too many', cadence: 'daily', recipients: Array.from({ length: 21 }, () => b.user.id) })).status).toBe(422);
+    expect((await put({ name: 'Many recipients', cadence: 'daily', recipients: Array.from({ length: 21 }, () => b.user.id) })).status).toBe(200); // no cap on recipients (202701021237)
     const ok = await put({ name: 'Morning sites', cadence: 'daily', send_time: 8, recipients: [b.user.id], kind: 'report', spec: { parts: ['sites'] } });
     expect(ok.status).toBe(200);
     const item = (ok.body.items as Item[]).find((i) => i.name === 'Morning sites') as Item;
