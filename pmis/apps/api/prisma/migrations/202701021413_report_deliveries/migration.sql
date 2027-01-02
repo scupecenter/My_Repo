@@ -121,15 +121,9 @@ SELECT 'mail_kind_catalogue', 'report_ready',
 ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
 
 -- data reset: KEEP, patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_deliveries''' IN def) = 0 THEN
-    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''report_deliveries'', ''report_delivery_recipients''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021413_report_deliveries).
+SELECT public.cat_reset_table_upsert('report_deliveries', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021413_report_deliveries)');
+SELECT public.cat_reset_table_upsert('report_delivery_recipients', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021413_report_deliveries)');
 
 ALTER TABLE public.report_deliveries OWNER TO sham_definer;
 ALTER TABLE public.report_delivery_recipients OWNER TO sham_definer;

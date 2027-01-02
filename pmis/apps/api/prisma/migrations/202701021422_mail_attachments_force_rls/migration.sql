@@ -4,7 +4,7 @@
 -- row security ON and its door policy but no FORCE. Each table now has one policy for sham_definer (the owner of the door functions) and
 -- FORCE, the way 8629 did for the other report door tables. Only the definer functions reach the rows. No grant, role, permission or
 -- visibility change; the doors are untouched.
--- Data reset: both tables are already KEEP and patched in place by 8627 and 8630 (data_reset_plan, GRANT SELECT, UPDATE to pmis_reset_owner,
+-- Data reset: both tables are already KEEP and patched in place by 8627 and 8630 (data_reset_plan, GRANT SELECT, UPDATE to sham_reset_owner,
 -- docs/ops/data-reset.md rows).
 -- Mirror: db/sql/202701021422_mail_attachments_force_rls.sql (kept identical).
 

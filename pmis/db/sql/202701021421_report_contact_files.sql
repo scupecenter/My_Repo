@@ -265,15 +265,8 @@ END $$;
 
 GRANT SELECT ON public.mail_outbox, public.report_delivery_contacts, public.report_deliveries TO sham_definer;
 -- data reset: KEEP (the one file stored with a queued report mail; follows mail_outbox), patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''mail_attachments''' IN def) = 0 THEN
-    IF position('''report_delivery_contacts''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_delivery_contacts anchor was not found (8627 first)'; END IF;
-    EXECUTE replace(def, '''report_delivery_contacts''', '''report_delivery_contacts'', ''mail_attachments''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021421_report_contact_files).
+SELECT public.cat_reset_table_upsert('mail_attachments', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021421_report_contact_files)');
 
 GRANT SELECT, UPDATE ON public.mail_attachments TO sham_reset_owner;
 DO $$

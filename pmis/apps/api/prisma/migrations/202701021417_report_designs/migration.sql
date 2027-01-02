@@ -82,15 +82,8 @@ BEGIN
 END $$;
 
 -- data reset: KEEP, patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_designs''' IN def) = 0 THEN
-    IF position('''report_schedules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_schedules anchor was not found (8622 first)'; END IF;
-    EXECUTE replace(def, '''report_schedules''', '''report_schedules'', ''report_designs''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021417_report_designs).
+SELECT public.cat_reset_table_upsert('report_designs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021417_report_designs)');
 
 ALTER TABLE public.report_designs OWNER TO sham_definer;
 REVOKE ALL ON public.report_designs FROM PUBLIC;

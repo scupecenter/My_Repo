@@ -141,6 +141,7 @@ CREATE OR REPLACE FUNCTION report_share_open(p_token_hash text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.report_shares%ROWTYPE; st public.settings%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('report_share_open');
   IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO st FROM public.settings WHERE key = 'reports.public_share';
   IF NOT FOUND OR coalesce((st.value ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN NULL; END IF;
@@ -151,15 +152,8 @@ BEGIN
 END $$;
 
 -- data reset: KEEP (the record of what was shared), patched in place (0361 pattern)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_shares''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (8621 first)'; END IF;
-    EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_shares''');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021419_report_public_share).
+SELECT public.cat_reset_table_upsert('report_shares', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021419_report_public_share)');
 
 ALTER TABLE public.report_shares OWNER TO sham_definer;
 REVOKE ALL ON public.report_shares FROM PUBLIC;
