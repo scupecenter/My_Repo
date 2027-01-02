@@ -15,4 +15,4 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT, UPDATE ON public.mail_attachments TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.mail_attachments TO sham_reset_owner;
