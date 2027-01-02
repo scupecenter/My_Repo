@@ -13,7 +13,7 @@ export const normalizeBrand = (b: unknown): Brand | null => (b === 'carbon' || b
 /** Sets data-brand on <html> (no attribute for `current`, so the base tokens apply exactly as before) and remembers it for the next load. */
 export function applyBrand(b: Brand | null | undefined): void {
   const v: Brand = isBrand(b) ? b : 'current';
-  try { localStorage.setItem('sham.brand', v); } catch { /* storage blocked: the attribute still applies */ }
+  try { localStorage.setItem('workspace.brand', v); } catch { /* storage blocked: the attribute still applies */ }
   if (v === 'current') document.documentElement.removeAttribute('data-brand');
   else document.documentElement.setAttribute('data-brand', v);
 }
@@ -21,7 +21,7 @@ export function applyBrand(b: Brand | null | undefined): void {
 /** The design used before /me answers (the last one seen on this browser), so a reload does not flash the default. */
 export function savedBrand(): Brand {
   try {
-    const v = normalizeBrand(localStorage.getItem('sham.brand')) ?? normalizeBrand(localStorage.getItem('pmis.brand'));
+    const v = normalizeBrand(localStorage.getItem('workspace.brand')) ?? normalizeBrand(localStorage.getItem('pmis.brand'));
     return v ?? 'current';
   } catch { return 'current'; }
 }

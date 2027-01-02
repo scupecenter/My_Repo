@@ -20,6 +20,8 @@ import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
+import { Select } from '@/components/ui/Select';
+import { SelfHealingPanel } from "@/components/SelfHealingPanel";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
@@ -36,7 +38,16 @@ type Dlg =
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
  * blocked by the disable_export lock. The payload carries the kind, the title, the ids and the link only. A webhook secret is write-only. Every change has a reason and an audit row.
  */
-const CHAT_EVENTS = ["approval_due", "sla_escalation"];
+const CHAT_EVENTS = ["approval_due", "sla_escalation", "steering_decision"];
+
+/** A chat destination lists its host only (N-094): the stored target is the masked `https://host/…`; the path never renders. */
+const chatHost = (target: string): string => {
+  try {
+    return new URL(target).hostname || target;
+  } catch {
+    return target;
+  }
+};
 
 export function OutboundSettings() {
   const { t } = useTranslation();
@@ -114,9 +125,9 @@ export function OutboundSettings() {
           {s.destinations.map((d) => (
             <li key={d.id} className="rounded border border-line p-2 text-sm" data-testid={`outbound-dest-${d.id}`}>
               <div className="font-semibold">
-                {d.label} <span className="mono text-xs text-mute">({t(`outbound.kind_${d.kind}`, { defaultValue: d.kind })})</span>
+                {d.label} <span className="mono text-xs text-mute" data-testid="outbound-format">({d.kind === "chat" ? t(`outbound.format_${d.format}`) : t(`outbound.kind_${d.kind}`, { defaultValue: d.kind })})</span>
               </div>
-              <div className="mono text-xs break-all" dir="ltr">{d.target}</div>
+              <div className="mono text-xs break-all" dir="ltr">{d.kind === "chat" ? chatHost(d.target) : d.target}</div>
               <div className="text-xs text-mute">
                 {d.events.map((e) => t(`outbound.event_${e}`)).join(", ")}
               </div>
@@ -144,6 +155,7 @@ export function OutboundSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
         <table className="w-full text-xs" data-testid="outbound-log">
+          <caption className="sr-only">{t('outbound.title')}</caption>
           <thead>
             <tr className="text-start">
               <th className="text-start">{t("outbound.log_when")}</th>
@@ -252,10 +264,10 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
                 {KINDS.map((k) => <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>)}
                 {(chq.data?.channels ?? []).filter((c) => c.channel.startsWith("custom_")).map((c) => { const def = (c.definition ?? {}) as { label_en?: string; label_ar?: string }; return <option key={c.channel} value={c.channel}>{def.label_en || c.channel}</option>; })}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
@@ -303,6 +315,7 @@ export function OutboundSettings() {
           </div>
         </FormDialog>
       )}
+      <SelfHealingPanel />
     </div>
   );
 }

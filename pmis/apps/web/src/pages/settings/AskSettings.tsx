@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const TIERS = ['deterministic', 'local_model'] as const;
 type Tier = (typeof TIERS)[number];
@@ -77,11 +78,11 @@ export function AskSettings() {
       </label>
       <label className="block text-sm">
         {t('ask.tier')}
-        <select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-tier" value={cur.tier} onChange={(e) => setDraft({ ...cur, tier: asTier(e.target.value) })}>
+        <Select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-tier" value={cur.tier} onChange={(e) => setDraft({ ...cur, tier: asTier(e.target.value) })}>
           {TIERS.map((d) => (
             <option key={d} value={d}>{t(`ask.tier_${d}`)}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" disabled={!can} data-testid="ask-settings-audit" checked={cur.audit_all} onChange={(e) => setDraft({ ...cur, audit_all: e.target.checked })} />
@@ -105,11 +106,11 @@ export function AskSettings() {
       </label>
       <label className="block text-sm">
         {t('ask.answer_language')}
-        <select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-language" value={cur.answer_language} onChange={(e) => setDraft({ ...cur, answer_language: e.target.value as Draft['answer_language'] })}>
+        <Select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-language" value={cur.answer_language} onChange={(e) => setDraft({ ...cur, answer_language: e.target.value as Draft['answer_language'] })}>
           <option value="auto">{t('ask.language_auto')}</option>
           <option value="ar">{t('ask.language_ar')}</option>
           <option value="en">{t('ask.language_en')}</option>
-        </select>
+        </Select>
       </label>
       <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-extensions">
         <legend className="px-1 text-sm font-semibold">{t('ask.extensions_title')}</legend>
@@ -206,29 +207,29 @@ export function AskSettings() {
           </label>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_position')}</span>
-              <select className="input" disabled={!can} data-testid="ask-settings-vis-position" value={cur.experience.visibility.position}
+              <Select className="input" disabled={!can} data-testid="ask-settings-vis-position" value={cur.experience.visibility.position}
                 onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, position: e.target.value as AskVisibility['position'] } } })}>
                 <option value="header_start">{t('aiset.ask_vis_position_start')}</option>
                 <option value="header_end">{t('aiset.ask_vis_position_end')}</option>
-              </select>
+              </Select>
             </label>
             <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_size')}</span>
-              <select className="input" disabled={!can} data-testid="ask-settings-vis-size" value={cur.experience.visibility.size}
+              <Select className="input" disabled={!can} data-testid="ask-settings-vis-size" value={cur.experience.visibility.size}
                 onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, size: e.target.value as AskVisibility['size'] } } })}>
                 <option value="sm">{t('aiset.ask_vis_size_sm')}</option>
                 <option value="md">{t('aiset.ask_vis_size_md')}</option>
                 <option value="lg">{t('aiset.ask_vis_size_lg')}</option>
-              </select>
+              </Select>
             </label>
             <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_shortcut')}</span>
-              <select className="input" disabled={!can} data-testid="ask-settings-vis-shortcut" dir="ltr" value={cur.experience.visibility.shortcut}
+              <Select className="input" disabled={!can} data-testid="ask-settings-vis-shortcut" dir="ltr" value={cur.experience.visibility.shortcut}
                 onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, shortcut: e.target.value as AskVisibility['shortcut'] } } })}>
                 <option value="ctrl+shift+k">Ctrl+Shift+K</option>
                 <option value="ctrl+.">Ctrl+.</option>
                 <option value="ctrl+/">Ctrl+/</option>
                 <option value="alt+a">Alt+A</option>
                 <option value="none">{t('aiset.ask_vis_shortcut_none')}</option>
-              </select>
+              </Select>
             </label>
           </div>
           <div className="space-y-1 text-sm">

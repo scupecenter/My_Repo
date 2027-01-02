@@ -27,6 +27,7 @@ import { LoadingSkeleton } from '@/components/States';
 import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
+import { Select } from '@/components/ui/Select';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -109,10 +110,10 @@ function RecordLinkDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (l: 
       )}
       {kind !== 'site' && (
         <label className="block text-sm font-semibold">{t('messages.link_register')}
-          <select className="input mt-1 font-normal" data-testid="link-register" value={reg} onChange={(e) => setReg(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="link-register" value={reg} onChange={(e) => setReg(e.target.value)}>
             <option value="">{t('messages.choose_register')}</option>
             {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key} data-testid={`link-reg-${d.register_key}`}>{d.name_en} ({d.register_key})</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {kind === 'record' && (
@@ -1134,10 +1135,10 @@ function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: 
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
         <label className="block text-sm font-semibold">{t('messages.to')}
-          <select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
             <option value="">{t('messages.choose')}</option>
             {options.map((o) => <option key={o.id} value={o.id} data-testid={`new-message-opt-${o.employee_id}`}>{o.display_name} ({o.employee_id}) — {t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}

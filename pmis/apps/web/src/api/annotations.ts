@@ -11,7 +11,7 @@ export interface MediaAnnotation {
   region_id: number; created_at: string; resolved_at: string | null;
 }
 
-export interface AnnotationRound {
+interface AnnotationRound {
   id: string; annotation_id: string; round: number; decision: AnnotationDecision;
   decided_by: string | null; note: string | null; decided_at: string;
 }

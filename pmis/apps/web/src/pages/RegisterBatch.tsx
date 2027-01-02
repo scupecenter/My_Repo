@@ -266,6 +266,7 @@ export function RegisterBatch() {
             onReturn={() => setReturning('selected')} />
           <div className={`card overflow-x-auto ${virtual ? 'max-h-[70vh] overflow-y-auto' : ''}`} data-testid="batch-scroller" data-loaded={all.length} data-total={totalRows} onScroll={virtual ? v.onScroll : undefined}>
             <table className="w-full min-w-[820px] text-sm" data-testid="batch-table">
+              <caption className="sr-only">{t('batch.title')}</caption>
               <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><input type="checkbox" data-testid="batch-select-all" aria-label={t('batchReview.select_all')} checked={allPicked} disabled={!pickable.length} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
               <tbody>
                 {virtual && v.start > 0 && <tr role="presentation" style={{ height: v.start * ROW_H }} />}

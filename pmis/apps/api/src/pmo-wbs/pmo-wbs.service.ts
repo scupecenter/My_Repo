@@ -8,7 +8,7 @@ import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
-import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from './pmo-wbs-graph';
+import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
 import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
 import {
   assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,

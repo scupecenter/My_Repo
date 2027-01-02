@@ -13,6 +13,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useKbSettings } from '@/api/knowledgeBase';
 import { ScreenHelp } from './ScreenHelp';
+import { SupportReportButton } from './SupportReportButton';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -21,7 +22,7 @@ import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
-import { fieldPendingCount } from '@/lib/fieldOutbox';
+import { fieldPendingCountFor } from '@/lib/fieldStore';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
 import { quickCreateItems, siteContext } from '@/lib/quickCreate';
@@ -53,23 +54,28 @@ import { PresenceMenu } from './PresenceMenu';
 import { QuickTour } from './QuickTour';
 import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
-import { PEOPLE_TABS } from './PeopleAdmin';
+import { PEOPLE_TABS } from '@/lib/peopleTabs';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { isDataHubPath, NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
+import { filterNavForMobile, isHeavyNativeRoute, mobileNavGateOpen } from '@/lib/mobileRole';
+import { useMobileRole } from '@/lib/useMobileRole';
+import { installMobileListeners, registerPush } from '@/lib/mobile';
+import { mobileRoleTabs, MobileHeavyRouteBlocked, MobileKilledNotice } from '@/components/mobile/MobileRoleInterfaces';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
 import { useClientSetup, useClientTrialStatus } from '@/api/clientSetup';
 import { applyClientBranding, brandingOn } from '@/lib/clientBranding';
+import { surfaceForPath } from '@/lib/surface';
 import { ClientBrandingLine } from './SystemFooter';
 import { useToast } from './Toast';
 
-const WIDTH_KEY = 'sham.nav.width';
-const LOGO_KEY = 'sham.identity.logo';
-const ICONS_KEY = 'sham.nav.icons';
+const WIDTH_KEY = 'workspace.nav.width';
+const LOGO_KEY = 'workspace.identity.logo';
+const ICONS_KEY = 'workspace.nav.icons';
 /** The menu hides by itself (a narrow rail that opens on hover) unless it is pinned; kept in the browser like the width and the icons-only choice. */
-const AUTO_KEY = 'sham.nav.auto';
+const AUTO_KEY = 'workspace.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
@@ -159,14 +165,14 @@ function ShellFrame() {
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
   const appBranding = brandingOn(clientBranding, 'app');
   const brandMark = logo
-    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="carbon-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
+    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} width={32} height={32} alt="" data-testid="sidebar-logo" className="carbon-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
     : <span className="carbon-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk"
         style={appBranding && clientBranding?.primary_color ? { background: 'var(--client-primary)', color: '#fff', boxShadow: 'inset 0 -3px 0 var(--client-accent, transparent)' } : undefined}>
         {appBranding && clientBranding?.short_name ? clientBranding.short_name.slice(0, 2) : 'G'}</span>;
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
-  // (sham.nav.favs) move into the profile once, so they follow the user to every device.
+  // (workspace.nav.favs) move into the profile once, so they follow the user to every device.
   const side: UiNav = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {});
   const updateProfile = useUpdateMyProfile();
   const savePins = (pins: string[]) => {
@@ -181,19 +187,19 @@ function ShellFrame() {
     const stored = me.data.user.ui_prefs?.sidebar;
     if (stored?.pins !== undefined) return;
     let local: string[] = [];
-    try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
+    try { const raw = JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per-user shell setup keyed by the user id; callbacks must not retrigger it
   }, [me.data?.user.id]);
 
   // 0.15.42: the language and theme saved on the server follow the user to a new device
   const userTheme = me.data?.user.theme;
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
-  const theme: 'light' | 'dark' = localStorage.getItem('sham.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  const lang: 'en' | 'ar' = localStorage.getItem('sham.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
+  const theme: 'light' | 'dark' = localStorage.getItem('workspace.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
+  const lang: 'en' | 'ar' = localStorage.getItem('workspace.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
-  useEffect(() => { if (lang !== currentLocale()) applyLocale(lang); }, [lang]);
+  useEffect(() => { if (lang !== currentLocale()) void applyLocale(lang); }, [lang]);
 
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
@@ -213,15 +219,46 @@ function ShellFrame() {
   // the gate fails closed while any read is pending or in error.
   const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
+  const sideItemsAll = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
-  const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
+  // Role-aware companion (decision 557): the interface, tabs and start route
+  // resolve automatically from role + permissions + settings; on native the
+  // employee/connect switches and the heavy-route block are enforced here.
+  const mobile = useMobileRole(!!ff?.tab_bar);
+  const sideItems = filterNavForMobile(sideItemsAll, mobile.settings, mobile.native);
+  const barOn = (!!ff?.tab_bar || !!mobile.resolved) && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
+  const mobileLoc = useRef({ pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' });
+  useEffect(() => {
+    mobileLoc.current = { pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' };
+  }, [loc.pathname, mobile.resolved?.startRoute]);
+  useEffect(() => {
+    if (!mobile.native) return;
+    let remove: (() => Promise<void>) | undefined;
+    let live = true;
+    void installMobileListeners({
+      onNavigate: (route) => nav(route),
+      location: () => ({
+        pathname: mobileLoc.current.pathname,
+        startRoute: mobileLoc.current.startRoute,
+        canGoBack: window.history.length > 1 && mobileLoc.current.pathname !== mobileLoc.current.startRoute,
+      }),
+      onResume: () => { void qc.invalidateQueries({ queryKey: ['connect-mobile-interface'] }); },
+    }).then((r) => { if (live) remove = r.remove; else void r.remove(); });
+    return () => { live = false; void remove?.(); };
+    // nav and qc are stable, so the listeners still install once per native
+    // surface; the current location is read through the ref at press time.
+  }, [mobile.native, nav, qc]);
+  useEffect(() => {
+    if (mobile.native && mobile.settings?.enabled && !mobile.settings.killSwitch && mobile.pushEnabled) {
+      void registerPush();
+    }
+  }, [mobile.native, mobile.settings?.enabled, mobile.settings?.killSwitch, mobile.pushEnabled]);
   // toasts sit above the bar (Toast.tsx reads this flag)
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
+  const paletteItems = filterNavForMobile((paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn)), mobile.settings, mobile.native);
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -274,10 +311,11 @@ function ShellFrame() {
     </div>
   );
 
-  const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; applyLocale(l); savePref({ locale: l }); };
+  const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; void applyLocale(l); savePref({ locale: l }); };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
+  // Declared before every early return below so the hook order never changes.
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
   useEffect(() => {
     if (!tv) return;
@@ -286,8 +324,15 @@ function ShellFrame() {
     window.addEventListener('keydown', esc);
     return () => { window.clearInterval(id); window.removeEventListener('keydown', esc); };
   }, [tv, qc, nav]);
+  // Native kill switch / module off: the app stops here (web is unaffected);
+  // pending offline work is kept, only sign-in, push and sync stop.
+  if (mobile.native && mobile.loaded && mobile.settings && (!mobile.settings.enabled || mobile.settings.killSwitch)) {
+    return <MobileKilledNotice onSignOut={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })} />;
+  }
   if (tv) {
     return (
+      <div className="min-h-dvh bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
+        <button className="btn fixed end-4 top-4 z-50" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
       <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
         <button type="button" className="btn fixed end-4 top-4 z-50" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
         <Outlet context={{ items: sideItems }} />
@@ -296,14 +341,14 @@ function ShellFrame() {
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       {auto && !focus && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
       {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
       {!focus && <>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
-        className={`carbon-sidebar side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col md:flex`}>
+        className={`carbon-sidebar side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-dvh shrink-0 flex-col md:flex`}>
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
@@ -354,8 +399,9 @@ function ShellFrame() {
           <button type="button" className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <ProjectSwitcher />
           <ScreenHelp />
+          <SupportReportButton />
           <QuickCreate me={me.data} allowed={allowed} />
-          {allowed.has('messages') && (
+          {allowed.has('messages') && (!mobile.native || !mobile.settings || mobileNavGateOpen('messages', mobile.settings)) && (
             <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
               <MessagesSquare size={16} />
               {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
@@ -386,6 +432,7 @@ function ShellFrame() {
                 {session.data?.auth_method === 'local'
                   ? <Popover.Close asChild><button type="button" className="btn carbon-menu-item" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
                   : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
+                <Popover.Close asChild><button className="btn carbon-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCountFor(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
                 <Popover.Close asChild><button type="button" className="btn carbon-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
               </Popover.Content>
             </Popover.Portal>
@@ -395,11 +442,11 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" data-surface={surfaceForPath(loc.pathname)} className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}>{mobile.native && isHeavyNativeRoute(loc.pathname) ? <MobileHeavyRouteBlocked startRoute={mobile.resolved?.startRoute ?? '/my-work'} /> : <><AskContextBar /><Outlet context={{ items: sideItems }} /></>}</main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
-      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
+      {barOn && <BottomTabBar items={sideItems} tabs={mobile.resolved ? mobileRoleTabs(mobile.resolved.tabs) : undefined} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />

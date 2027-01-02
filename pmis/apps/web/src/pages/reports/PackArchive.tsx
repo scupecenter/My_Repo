@@ -7,6 +7,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { formatPackChange, rankPackChanges } from './packDiff';
+import { Select } from '@/components/ui/Select';
 
 /**
  * C1-9 (migration 10300): the archive of scheduled PMO packs. Past packs are browsed by scope, kind, date and
@@ -49,12 +50,12 @@ export function PackArchivePage() {
       <PageHeader title={t('reports.pack_archive')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         <input data-testid="pack-archive-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reports.pack_archive_search')} aria-label={t('reports.pack_archive_search')} />
-        <select data-testid="pack-archive-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t('reports.pack_scope')}>
+        <Select data-testid="pack-archive-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t('reports.pack_scope')}>
           <option value="">{t('reports.pack_scope_all')}</option>
           <option value="portfolio">portfolio</option>
           <option value="program">program</option>
           <option value="project">project</option>
-        </select>
+        </Select>
         <input data-testid="pack-archive-kind" value={kind} onChange={(e) => setKind(e.target.value)} placeholder={t('reports.pack_kind')} aria-label={t('reports.pack_kind')} />
         <input data-testid="pack-archive-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('reports.pack_from')} />
         <input data-testid="pack-archive-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('reports.pack_to')} />
@@ -82,8 +83,8 @@ export function PackArchivePage() {
           {detail.data ? <pre data-testid="pack-archive-snapshot">{JSON.stringify(detail.data.snapshot ?? {}, null, 2)}</pre> : <QueryFallback queries={[detail]} testid="pack-version-loading" />}
           {versions.data && versions.data.versions.length > 1 && (
             <div>
-              <label>{t('reports.pack_compare_a')} <select data-testid="pack-compare-a" value={versionA ?? ''} onChange={(e) => setVersionA(e.target.value ? Number(e.target.value) : null)}><option value="">{t('reports.pack_compare_pick')}</option>{versions.data.versions.map((x) => <option key={x.id} value={x.version_no}>v{x.version_no} — {x.as_of}</option>)}</select></label>
-              <label>{t('reports.pack_compare_b')} <select data-testid="pack-compare-b" value={versionB ?? ''} onChange={(e) => setVersionB(e.target.value ? Number(e.target.value) : null)}><option value="">{t('reports.pack_compare_pick')}</option>{versions.data.versions.map((x) => <option key={x.id} value={x.version_no}>v{x.version_no} — {x.as_of}</option>)}</select></label>
+              <label>{t('reports.pack_compare_a')} <Select data-testid="pack-compare-a" value={versionA ?? ''} onChange={(e) => setVersionA(e.target.value ? Number(e.target.value) : null)}><option value="">{t('reports.pack_compare_pick')}</option>{versions.data.versions.map((x) => <option key={x.id} value={x.version_no}>v{x.version_no} — {x.as_of}</option>)}</Select></label>
+              <label>{t('reports.pack_compare_b')} <Select data-testid="pack-compare-b" value={versionB ?? ''} onChange={(e) => setVersionB(e.target.value ? Number(e.target.value) : null)}><option value="">{t('reports.pack_compare_pick')}</option>{versions.data.versions.map((x) => <option key={x.id} value={x.version_no}>v{x.version_no} — {x.as_of}</option>)}</Select></label>
             </div>
           )}
           {compare.data && (

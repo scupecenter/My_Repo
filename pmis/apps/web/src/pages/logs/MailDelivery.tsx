@@ -92,6 +92,7 @@ export function MailDelivery() {
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('mail.channel')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>{table.cols.map((c) => <th key={c.id} scope="col" className="p-2 text-start" style={{ minWidth: c.px }} data-testid={`mail-th-${c.id}`}>{t(`mail.h_${c.id}`)}</th>)}<th className="p-2"><span className="sr-only">{t('mail.retry')}</span></th></tr></thead>
           <tbody data-testid="mail-outbox">
             {box.items.map((m) => (

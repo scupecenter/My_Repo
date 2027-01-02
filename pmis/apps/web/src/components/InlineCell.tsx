@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
 /**
  * A table cell that is edited in place: click (or Enter on the focused cell) turns the value into an input; Enter or leaving the field saves, Esc cancels.
  * The cell only asks `onCommit` to save; the caller decides where it goes (the DRAFT version for the SLA rules, so nothing goes live before Publish).
  * Nothing is saved when the value did not change or when `disabled`. A failed save keeps the editor open and shows the message.
  */
-export interface InlineCellProps {
+interface InlineCellProps {
   value: string | number | null | undefined;
   /** What to show when not editing (defaults to the value, or "-" when empty). */
   display?: React.ReactNode;
@@ -26,7 +27,7 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   const [v, setV] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  const ref = useRef<HTMLInputElement & HTMLButtonElement>(null);
   const cur = value === null || value === undefined ? '' : String(value);
   useEffect(() => { if (edit) ref.current?.focus(); }, [edit]);
   // After a save attempt the disabled input has dropped focus to <body>, so
@@ -70,9 +71,9 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   return (
     <span className="block">
       {kind === 'select' ? (
-        <select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
+        <Select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
           {(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </Select>
       ) : (
         kind === 'date'
           ? <DateInput autoFocus picker={false} className="input w-full" min={min} max={max} aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()} />

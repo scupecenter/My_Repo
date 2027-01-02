@@ -22,6 +22,8 @@ export function FormControl({ label, caption, validation, required = false, visu
   const uid = useId();
   const captionId = caption !== undefined ? `${uid}-caption` : undefined;
   const validationId = validation !== undefined ? `${uid}-validation` : undefined;
+  const own = isValidElement(children) ? (children.props as { 'aria-describedby'?: string; 'aria-invalid'?: boolean | 'true' | 'false' }) : {};
+  const describedBy = [own['aria-describedby'], captionId, validationId].filter(Boolean).join(' ') || undefined;
   const childProps = isValidElement(children) ? (children.props as Record<string, unknown>) : {};
   // The wrapper adds its caption/validation ids to any description the control already carries; it never replaces it.
   const describedBy = [childProps['aria-describedby'] as string | undefined, captionId, validationId].filter(Boolean).join(' ') || undefined;
@@ -29,6 +31,8 @@ export function FormControl({ label, caption, validation, required = false, visu
     ? cloneElement(children as ReactElement<Record<string, unknown>>, {
         id: htmlFor ?? (childProps.id as string | undefined) ?? uid,
         'aria-describedby': describedBy,
+        'aria-invalid': validation?.tone === 'error' ? true : own['aria-invalid'],
+        'aria-required': required || undefined,
         'aria-invalid': validation?.tone === 'error' ? true : (childProps['aria-invalid'] as boolean | undefined),
         'aria-required': required || (childProps['aria-required'] as boolean | undefined),
         'data-validation': validation?.tone,

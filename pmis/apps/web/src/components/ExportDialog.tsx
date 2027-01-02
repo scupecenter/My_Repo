@@ -11,6 +11,7 @@ import { errText } from './FormDialog';
 import { ScopePicker } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { loadExportTotals } from '@/lib/selectionTotals';
 
 const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
 const TODAY = '2026-10-25';
@@ -94,7 +95,7 @@ export function useViewExport(source: ExportPartKey, filters: Record<string, unk
   const start = useStartExport();
   // Send only column codes the part really offers (GET /exports/parts?include_columns=true); a code outside it would be a 422.
   const offered = useExportColumns(source);
-  const go = () => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
+  const go = () => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}), include_totals: loadExportTotals() } }, {
     onSuccess: () => toast(t('export.view_started')), onError: (e) => toast(exportError(e, t, (k: string) => k), 'err') });
   return { go, pending: start.isPending };
 }

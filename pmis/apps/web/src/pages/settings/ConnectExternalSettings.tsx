@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > External channels (migration 8078, contract 0.15.9879; design docs/spec/connect-external-channel.md).
@@ -64,12 +65,12 @@ export function ConnectExternalSettings() {
           <span><span className="font-semibold">{t('ext_set.bridge')}</span><span className="block text-xs text-mute">{t('ext_set.bridge_note')}</span></span>
         </label>
         <label className="flex items-center gap-2 text-sm">{t('ext_set.digest')}
-          <select className="input w-36" data-testid="ext-set-digest" value={v.digest_frequency ?? 'hourly'} disabled={!v.email_bridge}
+          <Select className="input w-36" data-testid="ext-set-digest" value={v.digest_frequency ?? 'hourly'} disabled={!v.email_bridge}
             onChange={(e) => patch({ digest_frequency: e.target.value as ConnectExternalChannels['digest_frequency'] })}>
             <option value="immediate">{t('ext_set.digest_immediate')}</option>
             <option value="hourly">{t('ext_set.digest_hourly')}</option>
             <option value="daily">{t('ext_set.digest_daily')}</option>
-          </select>
+          </Select>
           <span className="text-xs text-mute">{t('ext_set.digest_note')}</span></label>
       </fieldset>
       <p className="text-xs text-mute" data-testid="ext-set-updated">

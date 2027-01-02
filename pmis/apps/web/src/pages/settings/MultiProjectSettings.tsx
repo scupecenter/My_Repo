@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/ui/Select';
 
 type Draft = Omit<MultiProjectSettingsInput, "reason">;
 const FLAGS = ["picker_after_login", "switcher_visible", "allow_cross_project_links", "portfolio_readonly"] as const;
@@ -76,14 +77,14 @@ export function MultiProjectSettings() {
       <p className="text-xs text-mute">{t("projects.settings_isolation_note")}</p>
       <label className="block text-sm">
         <span className="me-2">{t("projects.settings_default_project_code")}</span>
-        <select className="input" data-testid="multi-project-default" disabled={!cur.enabled} value={cur.default_project_code} onChange={(e) => patch({ default_project_code: e.target.value })}>
+        <Select className="input" data-testid="multi-project-default" disabled={!cur.enabled} value={cur.default_project_code} onChange={(e) => patch({ default_project_code: e.target.value })}>
           {!projects.some((p) => p.code === cur.default_project_code) && <option value={cur.default_project_code}>{cur.default_project_code}</option>}
           {projects.map((p) => (
             <option key={p.id} value={p.code}>
               {(i18n.language === "ar" && p.name_ar) || p.name_en}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

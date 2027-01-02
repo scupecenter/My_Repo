@@ -1,4 +1,4 @@
-## منتقي الكيانات الموحد، الدفعة 1 من 3 (FR-12)
+## The unified entity picker, batch 1 of 3 (FR-12)
 
-### إضافة
-- مكوّن EntityPicker موحد لاختيار الكيانات، وتنتقل إليه حقول السجلات في هذه الدفعة. الدفعات التالية تغطي بقية المواضع.
+### Added
+- A unified EntityPicker component for choosing entities, and the register fields move to it in this batch. The following batches cover the remaining places.

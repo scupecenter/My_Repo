@@ -202,7 +202,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           data-mode={surface === 'settings' ? 'explain_only' : 'draft_support'}
           data-connect-surface
           className={`card fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'} ${SIZE_CLASS[visibility.size]}`}
-          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingInlineStart: 'max(0.75rem, env(safe-area-inset-left))', paddingInlineEnd: 'max(0.75rem, env(safe-area-inset-right))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
         >
           <div className="mb-2 flex items-center gap-2">
             <h2 className="me-auto flex items-center gap-2 text-sm font-bold">

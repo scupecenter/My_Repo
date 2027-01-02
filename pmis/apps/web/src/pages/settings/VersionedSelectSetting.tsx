@@ -4,6 +4,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/ui/Select';
 
 /**
  * One owner for the versioned single-select dashboard settings
@@ -53,7 +54,7 @@ export function VersionedSelectSetting<V extends string | number>(props: {
       </p>
       <label className="block text-sm">
         {t(props.fieldLabelKey)}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid={`${props.prefix}-${props.fieldTestidSuffix}`}
           value={cur}
@@ -64,7 +65,7 @@ export function VersionedSelectSetting<V extends string | number>(props: {
               {props.optionLabel(d)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

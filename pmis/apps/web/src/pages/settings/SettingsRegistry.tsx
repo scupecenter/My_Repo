@@ -1,15 +1,24 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   useDeleteSettingValue,
+  useRollbackSettingValue,
   useSaveSettingValue,
   useSettingsRegistry,
+  useSettingsEngineConstants,
+  useSettingsEngineCoverage,
+  useSettingsEngineKeys,
+  useSettingsEngineMatrix,
+  useSettingsEngineSearch,
+  useSettingsEngineWhereUsed,
   useSettingsRegistryCompleteness,
   type SettingsRegistryItem,
 } from '@/api/settingsRegistry';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const SCOPES = ['system', 'global', 'project', 'user', 'device'] as const;
 
@@ -85,12 +94,21 @@ export function SettingsRegistryScreen() {
   const toast = useToast();
   const q = useSettingsRegistry();
   const completeness = useSettingsRegistryCompleteness();
+  const coverage = useSettingsEngineCoverage();
   const save = useSaveSettingValue();
   const del = useDeleteSettingValue();
-  const [search, setSearch] = useState('');
+  const rollback = useRollbackSettingValue();
+  const whereUsed = useSettingsEngineWhereUsed();
+  const constants = useSettingsEngineConstants();
+  const matrix = useSettingsEngineMatrix();
+  const engineKeys = useSettingsEngineKeys();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get('key') ?? '');
   const [scope, setScope] = useState('');
+  const engineSearch = useSettingsEngineSearch(search);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [rollingBack, setRollingBack] = useState(false);
 
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -144,6 +162,17 @@ export function SettingsRegistryScreen() {
           <h2 className="font-bold">{t('settingsRegistry.title')}</h2>
           <p className="text-sm text-mute">{t('settingsRegistry.note', { total: q.data.total })}</p>
         </div>
+        {coverage.data && (
+          <p className="text-sm" data-testid="settings-engine-coverage">
+            {t('settingsRegistry.coverage', {
+              labelled: coverage.data.labelled_keys,
+              total: coverage.data.total_keys,
+              screened: coverage.data.screened_keys,
+              guarded: coverage.data.guarded_keys,
+              triggers: coverage.data.central_guard_triggers,
+            })}
+          </p>
+        )}
         {completeness.data && (
           <p className="text-sm" data-testid="settings-registry-completeness">
             {completeness.data.complete
@@ -157,16 +186,50 @@ export function SettingsRegistryScreen() {
                 })}
           </p>
         )}
+        {(whereUsed.data || constants.data || matrix.data || engineKeys.data) && (
+          <div className="space-y-1 text-sm" data-testid="settings-engine-doors">
+            {engineKeys.data && (
+              <p data-testid="settings-engine-keys">{t('settingsRegistry.engine_keys', {
+                total: engineKeys.data.items.length,
+                guarded: engineKeys.data.items.filter((i) => i.guarded).length,
+              })}</p>
+            )}
+            {matrix.data && (
+              <p data-testid="settings-engine-matrix">{t('settingsRegistry.engine_matrix', {
+                total: matrix.data.summary.total,
+                domains: matrix.data.summary.domains,
+                missingOwner: matrix.data.summary.missing_owner.length,
+              })}</p>
+            )}
+            {whereUsed.data && (
+              <p data-testid="settings-engine-where-used">{t('settingsRegistry.engine_where_used', {
+                total: whereUsed.data.total,
+                used: whereUsed.data.items.filter((i) => (i.consumers ?? []).length > 0).length,
+              })}</p>
+            )}
+            {constants.data && (
+              <p data-testid="settings-engine-constants">{t('settingsRegistry.engine_constants', {
+                total: constants.data.items.length,
+                override: constants.data.items.filter((i) => i.override).length,
+              })}</p>
+            )}
+            {search.trim() !== '' && engineSearch.data && (
+              <p data-testid="settings-engine-search">{t('settingsRegistry.engine_search', {
+                n: engineSearch.data.items.length,
+              })}</p>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap gap-3">
           <label className="block text-sm font-semibold">{t('settingsRegistry.search')}
             <input type="search" className="input mt-1 font-normal" data-testid="settings-registry-search" value={search}
               placeholder={t('settingsRegistry.search_hint')} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <label className="block text-sm font-semibold">{t('settingsRegistry.scope')}
-            <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
               <option value="">{t('settingsRegistry.scope_all')}</option>
               {SCOPES.map((s) => <option key={s} value={s}>{t(`settingsRegistry.scope_${s}`)}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         <p className="text-xs text-mute" data-testid="settings-registry-count">{t('settingsRegistry.showing', { n: rows.length, total: q.data.total })}</p>
@@ -210,7 +273,7 @@ export function SettingsRegistryScreen() {
       ))}
       {rows.length === 0 && <p className="card p-4 text-sm text-mute" data-testid="settings-registry-empty">{t('settingsRegistry.empty')}</p>}
 
-      {edit && !deleting && (
+      {edit && !deleting && !rollingBack && (
         <FormDialog open onClose={() => setEdit(null)} testid="settings-registry-dialog" wide
           title={`${t('settingsRegistry.edit')}: ${edit.item.key}`} busy={save.isPending}
           disabled={!valueOk || !ownerOk || !confirmOk}
@@ -221,10 +284,10 @@ export function SettingsRegistryScreen() {
           )}>
           <div className="space-y-3">
             <label className="block text-sm font-semibold">{t('settingsRegistry.scope')}
-              <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-scope" value={edit.scope}
+              <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-scope" value={edit.scope}
                 onChange={(e) => setEdit({ ...edit, scope: e.target.value, text: initialText(edit.item, e.target.value) })}>
                 {edit.item.scopes.map((s) => <option key={s} value={s}>{t(`settingsRegistry.scope_${s}`)}</option>)}
-              </select>
+              </Select>
             </label>
             {edit.scope === 'project' && (
               <label className="block text-sm font-semibold">{t('settingsRegistry.project')}
@@ -246,16 +309,16 @@ export function SettingsRegistryScreen() {
             )}
             <label className="block text-sm font-semibold">{t('settingsRegistry.value')}
               {edit.item.validation.enum ? (
-                <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
+                <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   onChange={(e) => setEdit({ ...edit, text: e.target.value })}>
                   {edit.item.validation.enum.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
-                </select>
+                </Select>
               ) : edit.item.kind === 'bool' ? (
-                <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
+                <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   onChange={(e) => setEdit({ ...edit, text: e.target.value })}>
                   <option value="false">{t('settingsRegistry.off')}</option>
                   <option value="true">{t('settingsRegistry.on')}</option>
-                </select>
+                </Select>
               ) : edit.item.kind === 'int' || edit.item.kind === 'text' ? (
                 <input className="input mt-1 font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   type={edit.item.kind === 'int' ? 'number' : 'text'}
@@ -280,9 +343,14 @@ export function SettingsRegistryScreen() {
               </label>
             )}
             {canDelete && (
-              <button type="button" className="btn" data-testid="settings-registry-dialog-delete" onClick={() => setDeleting(true)}>
-                {t('settingsRegistry.clear_layer')}
-              </button>
+              <span className="flex flex-wrap gap-2">
+                <button type="button" className="btn" data-testid="settings-registry-dialog-delete" onClick={() => setDeleting(true)}>
+                  {t('settingsRegistry.clear_layer')}
+                </button>
+                <button type="button" className="btn" data-testid="settings-registry-dialog-rollback" onClick={() => setRollingBack(true)}>
+                  {t('settingsRegistry.rollback_layer')}
+                </button>
+              </span>
             )}
           </div>
         </FormDialog>
@@ -294,6 +362,16 @@ export function SettingsRegistryScreen() {
           error={del.isError ? errText(del.error, t) : null}
           onSubmit={(reason) => del.mutate(body(reason), { onSuccess: () => { toast(t('settings.audited')); setDeleting(false); setEdit(null); } })}>
           <p className="text-sm text-mute">{t('settingsRegistry.clear_note')}</p>
+          {edit.item.audit_policy.step_up && <p className="text-sm text-mute">{t('registryCards.step_up_note')}</p>}
+        </FormDialog>
+      )}
+
+      {edit && rollingBack && (
+        <FormDialog open onClose={() => setRollingBack(false)} testid="settings-registry-rollback-dialog" danger
+          title={`${t('settingsRegistry.rollback_layer')}: ${edit.item.key}`} busy={rollback.isPending}
+          error={rollback.isError ? errText(rollback.error, t) : null}
+          onSubmit={(reason) => rollback.mutate(body(reason), { onSuccess: () => { toast(t('settings.audited')); setRollingBack(false); setEdit(null); } })}>
+          <p className="text-sm text-mute">{t('settingsRegistry.rollback_note')}</p>
           {edit.item.audit_policy.step_up && <p className="text-sm text-mute">{t('registryCards.step_up_note')}</p>}
         </FormDialog>
       )}

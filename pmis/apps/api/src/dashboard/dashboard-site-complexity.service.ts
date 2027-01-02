@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { siteComplexityPutSchema } from "./dashboard-site-complexity.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -21,13 +21,13 @@ interface SiteComplexityJson {
  */
 @Injectable()
 export class DashboardSiteComplexityService extends VersionedSettingService<SiteComplexityJson, typeof siteComplexityPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: siteComplexityPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: SiteComplexityJson }[]>`SELECT dash_site_complexity_weighting_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: SiteComplexityJson }[]>(Prisma.sql`
-        SELECT admin_save_dash_site_complexity_weighting(${b.enabled}::boolean, ${b.min_coefficient ?? null}::numeric, ${b.max_coefficient ?? null}::numeric, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<SiteComplexityJson>(Prisma.sql`SELECT dash_site_complexity_weighting_json() AS j`),
+      save: async (db, b, version) => await db.json<SiteComplexityJson>(Prisma.sql`
+        SELECT admin_save_dash_site_complexity_weighting(${b.enabled}::boolean, ${b.min_coefficient ?? null}::numeric, ${b.max_coefficient ?? null}::numeric, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ enabled: j.enabled, min_coefficient: Number(j.min_coefficient), max_coefficient: Number(j.max_coefficient) }),
     });
   }

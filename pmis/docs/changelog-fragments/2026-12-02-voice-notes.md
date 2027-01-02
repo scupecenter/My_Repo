@@ -1,7 +1,7 @@
-## 2026-12-02 (إضافة): الملاحظات الصوتية على الموقع والمهمة وملاحظة الجودة، معطّلة افتراضيًا (الهجرة 2520)
-**إضافة**
-- تسجيل ملاحظة صوتية قصيرة من المتصفح أو الهاتف على موقع أو مهمة أو ملاحظة جودة، تُخزَّن كمرفق في المخزن المشفّر نفسه بعد فحص الفيروسات، ويمكن تشغيل الملف مع التقديم داخله.
-- نص مكتوب اختياري يكتبه شخص، بلا أي خدمة خارجية.
-- الإعدادات > الشاشات > الملاحظات الصوتية: التشغيل، أطول ملاحظة، أكبر ملف، السماح بالنص، مدة الاحتفاظ.
-**قرارات**
-- لا يوجد مفتاح صلاحية جديد: القراءة لمن يرى الموقع أو الجودة في منطقته، والكتابة لمن يملك التعديل. السحب للكاتب أو admin.settings. لا حذف تلقائي؛ الحذف بتشغيل يدوي من المسؤول ولا يعمل إلا مع مدة احتفاظ محددة.
+## 2026-12-02 (Added): Voice notes on the site, task and quality snag, disabled by default (migration 2520)
+**Added**
+- Record a short voice note from the browser or phone on a site, task or quality snag, stored as an attachment in the same encrypted store after a virus scan, and the file can be played with seeking inside it.
+- An optional written transcript typed by a person, with no external service at all.
+- Settings > Screens > Voice notes: on/off, longest note, largest file, allowing a transcript, retention period.
+**Decisions**
+- There is no new permission key: reading is for whoever sees the site or quality in their region, and writing for whoever holds edit. Withdrawal is for the author or admin.settings. No automatic deletion; deletion is by a manual admin run and works only with a defined retention period.

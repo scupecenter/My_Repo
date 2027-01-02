@@ -14,6 +14,7 @@ import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
+import { Select } from '@/components/ui/Select';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -247,20 +248,20 @@ export function DataReset() {
             <input type="number" min={1} max={72} className="input mt-1 font-normal" data-testid="dr-hours" value={cfg.hours} onChange={(e) => setCfgForm({ ...cfg, hours: e.target.value })} />
           </label>
           <label className="block text-sm font-semibold">{t('dr.cooloff_label')}
-            <select className="input mt-1 font-normal" data-testid="dr-cooloff" value={cfg.cool} onChange={(e) => setCfgForm({ ...cfg, cool: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="dr-cooloff" value={cfg.cool} onChange={(e) => setCfgForm({ ...cfg, cool: e.target.value })}>
               <option value="0">{t('dr.cooloff_now')}</option>
               <option value="30">{t('dr.cd_minutes', { count: 30 })}</option>
               <option value="1440">{t('dr.cd_hours', { count: 24 })}</option>
               <option value="custom">{t('dr.cooloff_custom')}</option>
-            </select>
+            </Select>
           </label>
           {cfg.cool === 'custom' && (
             <div className="flex gap-2" data-testid="dr-cooloff-custom">
               <input type="number" min={1} max={cfg.coolUnit === 'days' ? 30 : 720} className="input w-28" data-testid="dr-cooloff-num" aria-label={t('dr.cooloff_custom')} value={cfg.coolNum} onChange={(e) => setCfgForm({ ...cfg, coolNum: e.target.value })} />
-              <select className="input" data-testid="dr-cooloff-unit" aria-label={t('dr.cooloff_unit')} value={cfg.coolUnit} onChange={(e) => setCfgForm({ ...cfg, coolUnit: e.target.value as 'hours' | 'days' })}>
+              <Select className="input" data-testid="dr-cooloff-unit" aria-label={t('dr.cooloff_unit')} value={cfg.coolUnit} onChange={(e) => setCfgForm({ ...cfg, coolUnit: e.target.value as 'hours' | 'days' })}>
                 <option value="hours">{t('dr.cooloff_hours')}</option>
                 <option value="days">{t('dr.cooloff_days')}</option>
-              </select>
+              </Select>
             </div>
           )}
           <p className="text-xs text-mute">{t('dr.cooloff_hint')}</p>
@@ -323,6 +324,7 @@ function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; t
     <div className="overflow-x-auto">
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
       <table className="w-full text-sm" data-testid={testid}>
+        <caption className="sr-only">{t('dr.run_title')}</caption>
         <thead className="text-mute"><tr><th className="p-1 text-start">{t('dr.col_table')}</th><th className="p-1 text-end">{t('dr.col_rows')}</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.table} className="border-t border-line" data-testid={`dr-row-${r.table}`}><td className="mono p-1 text-xs" dir="ltr">{r.table}</td><td className="p-1 text-end">{col(r)}</td></tr>)}</tbody>
       </table>

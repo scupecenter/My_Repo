@@ -1,0 +1,32 @@
+# arc20-order: 1025
+  /pm-schedules/{schedule_id}/generate:
+    post:
+      tags: [registers]
+      operationId: generatePmScheduleDraft
+      summary: Create the draft of a due schedule, as the caller (0.15.161)
+      description: |
+        0.15.161. Saves ONE draft record (state `entry`) in the schedule's register through the register's own create path, as the caller: the register's rights, region
+        rules and field rules apply unchanged (no permission is widened). Then the next due date moves past today in steps of the schedule (never a backlog).
+        404 when the schedule does not exist or the caller may not view its register; 409 `invalid_transition` when the schedule is switched off or not due yet.
+        Errors of the register (403, 422) are returned as they are.
+      x-db-path: pm_schedule_mark_generated
+      parameters:
+      - {name: schedule_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The draft was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record_id, register_key, next_due]
+                additionalProperties: false
+                properties:
+                  record_id: { type: string, format: uuid }
+                  register_key: { type: string }
+                  next_due: { type: [string, 'null'], format: date }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Component, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
+import { SupportReportButton } from './SupportReportButton';
 import { perfSettings } from '@/lib/perf';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
@@ -15,14 +16,16 @@ type SkeletonVariant = 'list' | 'table' | 'cards';
  * Fixed-size loading shape: every block has the height of the content it stands for, so the page does
  * not shift when data arrives. Announced once (role=status, aria-busy); the blocks themselves are hidden.
  */
-export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
+/** `decorative` is a permanent preview of the shape (Settings > Performance): it must not announce "Loading…" or stay aria-busy for ever. */
+export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height, decorative = false }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number; decorative?: boolean }) {
   const { t } = useTranslation();
   const count = rows ?? perfSettings().skeletonRows;
   const block = 'motion-shimmer rounded-md bg-card2';
   return (
-    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} data-variant={variant}
+    <div role={decorative ? undefined : 'status'} aria-busy={decorative ? undefined : true} aria-live={decorative ? undefined : 'polite'}
+      aria-label={decorative ? undefined : t('common.loading')} aria-hidden={decorative || undefined} data-testid={testid} data-variant={variant}
       style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
-      <span className="sr-only">{t('common.loading')}</span>
+      {!decorative && <span className="sr-only">{t('common.loading')}</span>}
       {variant === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
           {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}
@@ -114,6 +117,8 @@ export function ErrorState({ onRetry, message, testid = 'state-error', height }:
   return (
     <div role="alert" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
+      {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
+      <SupportReportButton testid={`${testid}-report`} />
       {onRetry && <button type="button" className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
     </div>
   );

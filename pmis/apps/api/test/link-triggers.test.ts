@@ -2,10 +2,12 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
+import { regCell } from './reg-helpers';
 
 /**
  * Migration 0629 (cross-module link triggers): a trigger only PROPOSES. Off by default; the dry run writes nothing; the run writes one proposal per trigger and
  * source version (a second run adds none); a proposal is closed once, by an admin of settings or an entry holder. Everything runs in a rolled-back transaction.
+ * Migration 4277 (F3): the run notifies once per proposal — a second proposal to the same holder is not swallowed by the first unread one.
  */
 const REGION = 7;
 let db: PgClient;
@@ -67,6 +69,33 @@ describe('link triggers', () => {
     await db.query(`SELECT link_trigger_proposal_close($1::uuid, 'dismissed'::text, NULL::uuid)`, [open[0]!.id]);
     expect((await proposals())[0]!.status).toBe('dismissed');
     await fails(() => db.query(`SELECT link_trigger_proposal_close($1::uuid, 'dismissed'::text, NULL::uuid)`, [open[0]!.id]), /./);
+    await db.query('ROLLBACK');
+  });
+  it('notifies once per proposal: a second proposal to the same holder is not swallowed by the first unread one (F3, 4277)', async () => {
+    expect(pair, 'a declared link with two date or list fields').toBeTruthy();
+    const p = pair!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    // the admin is the entry holder of the target register in this region, so the run notifies them
+    await regCell(db, p.target_register, REGION, 'entry', { user: [adminId] });
+    const site = await makeSite(db, REGION, { prefix: 'LTN' });
+    const ins = (key: string, data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, true, 'approved', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [key, site.id, REGION, adminId, JSON.stringify(data)]);
+    const notes = async () => ((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND link = '/link-proposals' AND title = 'Proposed update from a linked record' AND read_at IS NULL`, [adminId])).rows[0].n as number);
+    const before = await notes();
+    const t1 = (await ins(p.target_register, { code: 'LTN-T1', [p.target_field]: 'old1' })).rows[0];
+    const s1 = (await ins(p.register_key, { code: 'LTN-S1', [p.field_code]: t1.entity_id, [p.source_field]: 'new1' })).rows[0];
+    const t2 = (await ins(p.target_register, { code: 'LTN-T2', [p.target_field]: 'old2' })).rows[0];
+    const s2 = (await ins(p.register_key, { code: 'LTN-S2', [p.field_code]: t2.entity_id, [p.source_field]: 'new2' })).rows[0];
+    await db.query('SELECT link_trigger_save(NULL::uuid, $1, $2, $3, $4, true, $5) AS j', [p.register_key, p.field_code, p.source_field, p.target_field, 'Add the F3 test trigger']);
+    await db.query('SELECT link_triggers_run() AS n');
+    expect(await notes()).toBe(before + 2);   // one notification per proposal — the second is not swallowed by the first
+    await db.query('SELECT link_triggers_run() AS n');
+    expect(await notes()).toBe(before + 2);   // a second run notifies nobody again
+    expect(s1.id).toBeTruthy();
+    expect(s2.id).toBeTruthy();
     await db.query('ROLLBACK');
   });
 });

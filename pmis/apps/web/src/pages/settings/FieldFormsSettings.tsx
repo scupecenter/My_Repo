@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const CODE = /^[a-z0-9_]{2,30}$/;
 const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice', 'check'] as const;
@@ -106,32 +107,32 @@ export function FieldFormsSettings() {
                     <input className="input" dir="ltr" maxLength={30} placeholder={t('ffset.key')} aria-label={t('ffset.key')} data-testid={`ffset-field-${i}-${k}-key`} disabled={ro} value={x.key} onChange={(e) => setField(i, k, { key: e.target.value })} />
                     <input className="input" dir="ltr" maxLength={80} placeholder={t('ffset.name_en')} aria-label={t('ffset.label_en')} data-testid={`ffset-field-${i}-${k}-en`} disabled={ro} value={x.label_en} onChange={(e) => setField(i, k, { label_en: e.target.value })} />
                     <input className="input" dir="rtl" maxLength={80} placeholder={t('ffset.name_ar')} aria-label={t('ffset.label_ar')} data-testid={`ffset-field-${i}-${k}-ar`} disabled={ro} value={x.label_ar} onChange={(e) => setField(i, k, { label_ar: e.target.value })} />
-                    <select className="input" aria-label={t('ffset.type')} data-testid={`ffset-field-${i}-${k}-type`} disabled={ro} value={x.type} onChange={(e) => setField(i, k, { type: e.target.value as FieldFormField['type'], options: e.target.value === 'choice' ? x.options : [] })}>
+                    <Select className="input" aria-label={t('ffset.type')} data-testid={`ffset-field-${i}-${k}-type`} disabled={ro} value={x.type} onChange={(e) => setField(i, k, { type: e.target.value as FieldFormField['type'], options: e.target.value === 'choice' ? x.options : [] })}>
                       {TYPES.map((ty) => <option key={ty} value={ty}>{t(`ffset.type_${ty}`)}</option>)}
-                    </select>
+                    </Select>
                     <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-required`} disabled={ro} checked={x.required} onChange={(e) => setField(i, k, { required: e.target.checked })} />{t('ffset.required')}</label>
                     <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('ffset.remove_field')} data-testid={`ffset-field-${i}-${k}-remove`} onClick={() => setForm(i, { fields: f.fields.filter((_, j) => j !== k) })}><Trash2 size={15} aria-hidden /></button>
                   </div>
                   {x.type === 'check' && (
                     <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-xs">{t('ffset.qc_kind')}
-                      <select className="input" aria-label={t('ffset.qc_kind')} data-testid={`ffset-field-${i}-${k}-qc`} disabled={ro} value={x.qc?.kind ?? 'none'}
+                      <Select className="input" aria-label={t('ffset.qc_kind')} data-testid={`ffset-field-${i}-${k}-qc`} disabled={ro} value={x.qc?.kind ?? 'none'}
                         onChange={(e) => setField(i, k, e.target.value === 'none' ? { qc: undefined } : { required: !(x.qc?.optional), photo: 'required', qc: { kind: e.target.value as 'kcp' | 'smart_qc', severity: x.qc?.severity ?? 'major', on_fail: x.qc?.on_fail ?? 'snag_ncr', blocking: x.qc?.blocking ?? true, optional: x.qc?.optional ?? false, measurement: x.qc?.measurement ?? null, comment_required_on_fail: x.qc?.comment_required_on_fail ?? true, snag_type_code: x.qc?.snag_type_code ?? '', snag_scope: x.qc?.snag_scope ?? 'CW', ncr_stage: x.qc?.ncr_stage ?? 'CW QC', ncr_target_days: x.qc?.ncr_target_days ?? 14 } })}>
                         <option value="none">{t('ffset.qc_none')}</option><option value="kcp">{t('ffset.qc_kcp')}</option><option value="smart_qc">{t('ffset.qc_smart_qc')}</option>
-                      </select>
+                      </Select>
                     </label>
                     {x.qc && (<>
                       <label className="flex items-center gap-2 text-xs">{t('ffset.qc_severity')}
-                        <select className="input" aria-label={t('ffset.qc_severity')} data-testid={`ffset-field-${i}-${k}-qc-severity`} disabled={ro} value={x.qc.severity}
+                        <Select className="input" aria-label={t('ffset.qc_severity')} data-testid={`ffset-field-${i}-${k}-qc-severity`} disabled={ro} value={x.qc.severity}
                           onChange={(e) => setField(i, k, { qc: { ...x.qc!, severity: e.target.value as 'critical' | 'major' | 'minor' } })}>
                           {(['critical', 'major', 'minor'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
-                        </select>
+                        </Select>
                       </label>
                       <label className="flex items-center gap-2 text-xs">{t('ffset.qc_on_fail')}
-                        <select className="input" aria-label={t('ffset.qc_on_fail')} data-testid={`ffset-field-${i}-${k}-qc-onfail`} disabled={ro} value={x.qc.on_fail}
+                        <Select className="input" aria-label={t('ffset.qc_on_fail')} data-testid={`ffset-field-${i}-${k}-qc-onfail`} disabled={ro} value={x.qc.on_fail}
                           onChange={(e) => setField(i, k, { qc: { ...x.qc!, on_fail: e.target.value as 'none' | 'snag' | 'ncr' | 'snag_ncr' } })}>
                           {(['snag_ncr', 'snag', 'ncr', 'none'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
-                        </select>
+                        </Select>
                       </label>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-blocking`} disabled={ro} checked={x.qc.blocking} onChange={(e) => setField(i, k, { qc: { ...x.qc!, blocking: e.target.checked } })} />{t('ffset.qc_blocking')}</label>
                       {(x.qc.on_fail === 'snag' || x.qc.on_fail === 'snag_ncr') && (<>
@@ -140,18 +141,18 @@ export function FieldFormsSettings() {
                             onChange={(e) => setField(i, k, { qc: { ...x.qc!, snag_type_code: e.target.value.toUpperCase() } })} />
                         </label>
                         <label className="flex items-center gap-2 text-xs">{t('ffset.qc_snag_scope')}
-                          <select className="input" aria-label={t('ffset.qc_snag_scope')} data-testid={`ffset-field-${i}-${k}-qc-snag-scope`} disabled={ro} value={x.qc.snag_scope ?? 'CW'}
+                          <Select className="input" aria-label={t('ffset.qc_snag_scope')} data-testid={`ffset-field-${i}-${k}-qc-snag-scope`} disabled={ro} value={x.qc.snag_scope ?? 'CW'}
                             onChange={(e) => setField(i, k, { qc: { ...x.qc!, snag_scope: e.target.value as 'CW' | 'TE' } })}>
                             <option value="CW">CW</option><option value="TE">TE</option>
-                          </select>
+                          </Select>
                         </label>
                       </>)}
                       {(x.qc.on_fail === 'ncr' || x.qc.on_fail === 'snag_ncr') && (<>
                         <label className="flex items-center gap-2 text-xs">{t('ffset.qc_ncr_stage')}
-                          <select className="input" aria-label={t('ffset.qc_ncr_stage')} data-testid={`ffset-field-${i}-${k}-qc-ncr-stage`} disabled={ro} value={x.qc.ncr_stage ?? 'CW QC'}
+                          <Select className="input" aria-label={t('ffset.qc_ncr_stage')} data-testid={`ffset-field-${i}-${k}-qc-ncr-stage`} disabled={ro} value={x.qc.ncr_stage ?? 'CW QC'}
                             onChange={(e) => setField(i, k, { qc: { ...x.qc!, ncr_stage: e.target.value as NonNullable<FieldFormField['qc']>['ncr_stage'] } })}>
                             {(['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
-                          </select>
+                          </Select>
                         </label>
                         <label className="flex items-center gap-2 text-xs">{t('ffset.qc_ncr_target_days')}
                           <input className="input" type="number" min={0} max={365} aria-label={t('ffset.qc_ncr_target_days')} data-testid={`ffset-field-${i}-${k}-qc-ncr-days`} disabled={ro} value={x.qc.ncr_target_days ?? 14}
@@ -168,9 +169,9 @@ export function FieldFormsSettings() {
                       </>)}
                     </>)}
                     <label className="flex items-center gap-2 text-xs" title={t('ffset.photo_tip')}>{t('ffset.photo')}
-                      <select className="input" aria-label={t('ffset.photo')} data-testid={`ffset-field-${i}-${k}-photo`} disabled={ro} value={x.photo ?? 'none'} onChange={(e) => setField(i, k, { photo: e.target.value as 'none' | 'optional' | 'required' })}>
+                      <Select className="input" aria-label={t('ffset.photo')} data-testid={`ffset-field-${i}-${k}-photo`} disabled={ro} value={x.photo ?? 'none'} onChange={(e) => setField(i, k, { photo: e.target.value as 'none' | 'optional' | 'required' })}>
                         {(['none', 'optional', 'required'] as const).map((m) => <option key={m} value={m}>{t(`ffset.photo_${m}`)}</option>)}
-                      </select>
+                      </Select>
                     </label>
                     </div>
                   )}
