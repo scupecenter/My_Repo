@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 26 files changed, 777 insertions(+), 20 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1592_wh_field_note_links.sql
+- Migration: 202701021339_wh_field_note_links.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -43,7 +43,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/1592_wh_field_note_links/migration.sql`
+- `apps/api/prisma/migrations/202701021339_wh_field_note_links/migration.sql`
 - `apps/api/src/relations/entity-related.service.ts`
 - `apps/api/src/warehouse/warehouse-config.service.ts`
 - `apps/api/src/warehouse/warehouse.controller.ts`
@@ -58,7 +58,7 @@ Code:
 - `apps/web/src/pages/Warehouse.tsx`
 - `apps/web/src/pages/WarehouseLogistics.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1592_wh_field_note_links.sql`
+- `db/sql/202701021339_wh_field_note_links.sql`
 Tests:
 - `apps/api/test/warehouse-logistics.test.ts`
 - `apps/web/src/pages/localSignIn.test.tsx`

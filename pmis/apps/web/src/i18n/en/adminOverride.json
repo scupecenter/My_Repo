@@ -1,0 +1,25 @@
+{
+  "adminOverride": {
+    "title": "Admin date override",
+    "edit_date": "Edit date",
+    "which": "Date",
+    "new_date": "New date",
+    "reason": "Reason (required)",
+    "note": "Applies at once, needs your password again, is audited and can be reverted. The task is flagged as an admin override and left out of SLA KPIs.",
+    "apply": "Apply",
+    "applied": "Date changed",
+    "revert": "Revert",
+    "reverted": "Override reverted",
+    "was_reverted": "Reverted",
+    "by_rule": "Workspace (automatic rule)",
+    "none": "(none)",
+    "field": {
+      "na_reason": "N/A reason",
+      "d6_mw_antenna": "D6 MW antenna",
+      "planned_date": "Planned date",
+      "actual_start": "Actual start",
+      "actual_date": "Actual date",
+      "baseline_date": "Baseline date"
+    }
+  }
+}

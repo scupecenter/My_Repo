@@ -1,2 +1,2 @@
-## 2026-12-13 (PMO-01): حفظ إعدادات الاستثناءات على الخادم والمسؤول والفريق وتاريخ الإطلاق
-**إضافة.** إعدادات الاستثناءات أولاً (`dashboard.portfolio_exceptions`) أصبحت محفوظة على الخادم (ترحيل 11614) بكل حقولها، مطفأة افتراضياً، ولا تُفعَّل إلا من المسؤول بسبب ونسخة (If-Match) وتدقيق. ملخص المحفظة يحمل الآن المسؤول الشخصي وفريق التسليم وتاريخ الإطلاق لكل مشروع متى عيّنها المسؤول، وتبقى فارغة بلا اختراع إن لم تُعيَّن.
+## 2026-12-13 (PMO-01): Saving the exceptions-first settings on the server, and the owner, team and launch date
+**Added.** The exceptions-first settings (`dashboard.portfolio_exceptions`) are now stored on the server (migration 11614) with all their fields, off by default, and are enabled only by the admin with a reason, version (If-Match) and audit. The portfolio summary now carries the personal owner, delivery team and launch date for each project whenever the admin sets them, and they stay empty without invention if not set.

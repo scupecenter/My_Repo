@@ -1,5 +1,5 @@
-## 2026-12-04 (DS-10): ترويسة صفحة الموقع بصف واحد
+## 2026-12-04 (DS-10): Site page header in one row
 
-**تعديل**
-- ترويسة صفحة الموقع تجمع الهوية والتحرير والتفاصيل في صف واحد.
-- عرض فقط، دون تغيير في البيانات أو الصلاحيات.
+**Changed**
+- The site page header combines identity, editing and details in one row.
+- Display only, with no change to data or permissions.

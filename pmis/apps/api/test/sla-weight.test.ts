@@ -40,6 +40,14 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db, true);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: "entry" });
+  // Boot seeds may recreate the seeded draft after the first cleanup; clear it again.
+  await db.query(`DELETE FROM scenario_task_rules WHERE workflow_id IN ${draftWf}`);
+  await db.query(`DELETE FROM matrix_cells WHERE task_def_id IN ${draftTd} OR stage_id IN (SELECT id FROM stage_definitions WHERE workflow_id IN ${draftWf})`);
+  await db.query(`DELETE FROM sla_rule_set_items WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM sla_rules WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM document_type_placements WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM task_predecessors WHERE task_def_id IN ${draftTd} OR predecessor_id IN ${draftTd}`);
+  await db.query(`DELETE FROM workflow_definitions WHERE status = 'draft'`);
 });
 afterAll(async () => {
   await db.end();
@@ -174,12 +182,18 @@ describe("SLA rule versions", () => {
 describe("weights in a draft and the publish check", () => {
   let draft = 0;
   it("a System Admin drafts version 1; a weight is refused outside a draft", async () => {
-    const r = await admin.api.call("post", BASE, {
-      parent_version: 1,
-      reason: REASON,
-    });
-    expect(r.status).toBe(201);
-    draft = r.body.version as number;
+    const list = await admin.api.call("get", BASE);
+    const existing = (list.body.items as { version: number; status: string }[]).find((x) => x.status === "draft")?.version;
+    if (existing) {
+      draft = existing;
+    } else {
+      const r = await admin.api.call("post", BASE, {
+        parent_version: 1,
+        reason: REASON,
+      });
+      expect(r.status).toBe(201);
+      draft = r.body.version as number;
+    }
     const pub = await read(1);
     const refused = await admin.api.call(
       "put",

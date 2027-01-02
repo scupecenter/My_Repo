@@ -1,7 +1,7 @@
 # C4 architecture model (Structurizr)
 
-`workspace.dsl` is the living C4 model of the Enterprise Project Management (EPM) product: one PMO governance
-layer over one PMIS execution layer, settings-driven, no mandatory programme
+`workspace.dsl` is the living C4 model of the Asset Lifecycle Management (ALM) product: one PMO governance
+layer over one PMIS delivery layer and one operations and maintenance (O&M) layer, settings-driven, no mandatory programme
 layer, notifications as one central unit, Report Center as the intelligence
 center, and no PMO on mobile. It was extracted statically from `main`
 (`fb0b58e99de8`) and from a fresh merged+open union on 2026-12-15 and is
@@ -60,3 +60,13 @@ Run the drift check locally with no dependencies (Node only):
 cd pmis/tools/quality
 npm run check:c4
 ```
+
+## Merged and full-system diagrams
+
+Two diagrams are generated from this model and the component manifest, never
+mixed: `../merged-system.md` (merged code on `main` only, the official
+reference) and `../full-system.md` (merged + unmerged, every component
+tagged merged or open with its carrier PR). The `architecture-diagrams`
+workflow regenerates both and the relations-map foreign-key appendix on
+every push to `main` (every merge) and fails on drift, including a
+full-system tag that no longer matches its carrier's live state.

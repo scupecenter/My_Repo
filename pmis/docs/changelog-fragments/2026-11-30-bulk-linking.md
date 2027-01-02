@@ -1,3 +1,3 @@
-## 2026-11-30 (L-A5): الربط الجماعي
-**جديد**
-- في شريط الإجراءات الجماعية للسجل زر «ربط بسجل»: يضبط حقل ربط معرّفا في إعدادات روابط السجلات على سجل واحد لكل السجلات المحددة. كل سجل يُحفظ بمسار التعديل العادي، والسجل الذي لا يقبل الربط يُرفض ويُذكر.
+## 2026-11-30 (L-A5): Bulk linking
+**New**
+- In the register bulk-actions bar, a "Link to a record" button: it sets a link field defined in the record-link settings to one record for all selected records. Each record is saved through the ordinary edit path, and a record that does not accept the link is refused and named.

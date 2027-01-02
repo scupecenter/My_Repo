@@ -5,15 +5,20 @@ import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
+import { sealVaultProcessState } from '../trust/trust-seal';
+import { trustBundleWord, type TrustBundleWord } from '../common/release-trust';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
 export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
-/** ok: a Chromium binary was found. missing: none found (the PDF engine is optional). */
-export type PdfWord = 'ok' | 'missing';
-
-/** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
-const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
+/** ok/missing/disabled from the central pmo_exports activation; unknown when that setting cannot be read. */
+export type PdfWord = PdfHealthWord | 'unknown';
+/** ARC-06: ok = vault open or not configured; locked = configured but this process cannot open it. */
+export type SealWord = 'ok' | 'locked';
+/** RUN-01: ok = a currently active vendor key; missing = packages refused, API still boots. */
+export type TrustWord = TrustBundleWord;
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
@@ -21,8 +26,11 @@ const S3_TIMEOUT_MS = 3000;
 /** The newest migration folder shipped with this code (names sort by their four digit number). Null when the folder cannot be read. */
 export function shippedMigrationLevel(dir: string = join(process.cwd(), 'prisma', 'migrations')): string | null {
   try {
-    const names = readdirSync(dir).filter((n) => /^\d{4}_[a-z0-9_]+$/.test(n)).sort();
-    return names.length > 0 ? (names[names.length - 1] as string) : null;
+    const names = readdirSync(dir).filter((n) => /^\d{4,12}_[a-z0-9_]+$/.test(n)).sort();
+    // ARC-05: timestamp folders apply after every legacy folder.
+    const stamps = names.filter((n) => /^\d{12}_/.test(n));
+    const ordered = stamps.length > 0 ? stamps : names;
+    return ordered.length > 0 ? (ordered[ordered.length - 1] as string) : null;
   } catch {
     return null;
   }
@@ -74,28 +82,41 @@ export class HealthChecks {
     }
   }
 
-  /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed.
-   * The level is read from the database setting, preferring `sham.migration_level`; an alternate key is read when the first is unset, so databases
+  /** The installer records the level it applied as a database setting (`workspace.migration_level`); the app role reads it from the catalogue, no new right needed.
+   * The level is read from the database setting, preferring `workspace.migration_level`; an alternate key is read when the first is unset, so databases
    * that have not re-recorded yet keep reporting their level. */
   async migrations(): Promise<MigrationsWord> {
     const rows = await this.db.client.$queryRaw<{ v: string }[]>(Prisma.sql`
-      SELECT substr(s, length('sham.migration_level=') + 1) AS v
+      SELECT split_part(s, '=', 2) AS v
         FROM pg_db_role_setting r, unnest(r.setconfig) s
        WHERE r.setrole = 0 AND r.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
-         AND (s LIKE 'sham.migration_level=%' OR s LIKE 'gsdn.migration_level=%')
-       ORDER BY (s LIKE 'sham.migration_level=%') DESC LIMIT 1`);
+         AND (s LIKE 'workspace.migration_level=%' OR s LIKE 'sham.migration_level=%'
+              OR s LIKE 'gsdn.migration_level=%')
+       ORDER BY (s LIKE 'workspace.migration_level=%') DESC,
+                (s LIKE 'sham.migration_level=%') DESC LIMIT 1`);
     return migrationsWord(rows[0]?.v ?? null, shippedMigrationLevel());
   }
 
-  pdf(): PdfWord {
-    const own = process.env.PDF_CHROMIUM_PATH?.trim();
-    for (const p of own ? [own, ...PDF_CHROMIUM_CANDIDATES] : PDF_CHROMIUM_CANDIDATES) {
-      try {
-        accessSync(p, constants.X_OK);
-        return 'ok';
-      } catch { /* next */ }
+  /** ARC-06 health word: a locked seal vault is visible on GET /health, one
+   * word only, never a fingerprint, mode detail or error text. */
+  seal(): SealWord {
+    const st = sealVaultProcessState();
+    return st.configured && !st.unlocked ? 'locked' : 'ok';
+  }
+
+  trust(): TrustWord {
+    return trustBundleWord(this.config.trustAnchors?.trustBundle ?? null);
+  }
+
+  async pdf(): Promise<PdfWord> {
+    // DIRECT-ACT-48: the same central pmo_exports activation every PDF consumer reads, through the
+    // no-session pdf_engine_cfg() door: a switched-off engine answers disabled, an admin-entered
+    // path must itself be executable (never a fallback to the usual paths), and no path is returned.
+    try {
+      return pdfHealthWord(await loadPdfEngineConfig(this.db));
+    } catch {
+      return 'unknown';
     }
-    return 'missing';
   }
 }
 

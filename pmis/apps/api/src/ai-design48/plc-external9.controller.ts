@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { Auth } from '../auth/decorators';
+import { Auth, ExternalCall } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { Design48PlcExternal9Service } from './plc-external9.service';
 
@@ -42,6 +42,7 @@ export class Design48PlcExternal9Controller {
   @HttpCode(200)
   async tick(@Auth() auth: AuthContext) { return this.svc.tick(auth); }
 
+  @ExternalCall()
   @Post('ai/design48/plc-external9/run')
   @HttpCode(200)
   async run(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.run(auth, body); }

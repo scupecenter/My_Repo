@@ -1,1 +1,1 @@
-- قوالب تعريف التقارير: قالب تقرير كامل محفوظ (مرشحات وأعمدة وتخطيط وصيغة وجدولة ومستلمون) يُنشأ منه تقرير بنقرة مع إصدارات للقالب وأرشفة بدل حذف وقالب افتراضي لكل فريق أو مشروع (الترحيل 10261).
+- Report definition templates: a complete saved report template (filters, columns, layout, format, scheduling and recipients) from which a report is created in one click, with template versions, archiving instead of deletion, and a default template per team or project (migration 10261).

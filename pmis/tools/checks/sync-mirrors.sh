@@ -3,8 +3,10 @@
 # Mirror rule (decision of 2026-11-30): a migration numbered FIRST_STRICT or
 # higher that carries SQL has a mirror in pmis/db/sql with the SAME number and
 # the same name, byte for byte identical. Older migrations keep their numbers
-# and are never touched here. This script writes only missing or differing
-# mirrors; it never deletes a file. Verify afterwards with check-mirrors.sh
+# and are never touched here. This script writes missing or differing mirrors
+# and prunes orphan mirrors (numbered FIRST_STRICT or higher with no migration
+# of the same number and name): the mirror is generated, never a second
+# hand-kept source (architecture item 15). Verify afterwards with check-mirrors.sh
 # (already a CI gate). Run from the repository root:
 #   bash pmis/tools/checks/sync-mirrors.sh
 set -euo pipefail
@@ -24,4 +26,15 @@ for dir in pmis/apps/api/prisma/migrations/[0-9]*/; do
     written=$((written + 1))
   fi
 done
-echo "mirrors synced: $written written, $checked strict migrations checked"
+pruned=0
+for mirror in pmis/db/sql/[0-9]*.sql; do
+  base=$(basename "$mirror" .sql)
+  num=$((10#${base%%_*}))
+  [ "$num" -ge "$FIRST_STRICT" ] || continue
+  if [ ! -f "pmis/apps/api/prisma/migrations/${base}/migration.sql" ]; then
+    rm "$mirror"
+    echo "orphan mirror pruned: $mirror (no migration ${base})"
+    pruned=$((pruned + 1))
+  fi
+done
+echo "mirrors synced: $written written, $pruned orphan(s) pruned, $checked strict migrations checked"

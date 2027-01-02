@@ -74,6 +74,7 @@ export function WarehouseStockCard() {
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
+              <caption className="sr-only">{t('dash.stock.title')}</caption>
               <thead>
                 <tr className="text-xs text-mute">
                   <th className="py-1 pe-2 text-start font-medium">{t("dash.stock.col_group")}</th>

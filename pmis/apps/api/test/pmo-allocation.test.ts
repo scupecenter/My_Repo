@@ -11,6 +11,10 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
  * conflict resolution and a simulation that never writes. Region 7 (an existing region, so global region counts stay true). The capacity plan is set for the suite and put back at the end.
  */
 const REGION = 7;
+// Dates relative to the run day: the simulation window starts today, so fixed
+// calendar dates silently fall into the past and totals.over reads 0.
+const MONDAY = (() => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7) + 7); return d; })();
+const D = (n: number) => { const d = new Date(MONDAY); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const REASON = 'PMO-04 test decision';
 let app: NestExpressApplication;
 let db: PgClient;
@@ -63,7 +67,7 @@ afterAll(async () => {
 const req = (who: Actor, body: unknown) => who.api.call('post', '/pmo/allocations', body);
 const base = (over: Record<string, unknown> = {}) => ({
   site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 80,
-  start_date: '2026-12-14', end_date: '2026-12-25', ...over,
+  start_date: D(0), end_date: D(11), ...over,
 });
 
 describe('pmo allocation', () => {
@@ -76,7 +80,7 @@ describe('pmo allocation', () => {
     expect((await req(requester, base({ skill_code: 'nope' }))).status).toBe(422);
     expect((await req(requester, base({ person_id: undefined, person_name: undefined }))).status).toBe(422);
     expect((await req(requester, base({ mode: 'percentages', hours: undefined, pct: undefined }))).status).toBe(422);
-    expect((await req(requester, base({ end_date: '2026-12-13' }))).status).toBe(422);
+    expect((await req(requester, base({ end_date: D(-1) }))).status).toBe(422);
   });
 
   it('requests, commits, blocks an over-allocated commit, resolves it and releases', async () => {
@@ -89,7 +93,7 @@ describe('pmo allocation', () => {
     expect((await requester.api.call('post', `/pmo/allocations/${aId}/commit`, { version: 1, reason: REASON })).status).toBe(403);
     expect((await admin.api.call('post', `/pmo/allocations/${aId}/commit`, { version: 1, reason: REASON })).status).toBe(200);
     // a second request over the same weeks would push the person over capacity
-    const b = await req(requester, base({ hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }));
+    const b = await req(requester, base({ hours: 100, start_date: D(0), end_date: D(4) }));
     expect(b.status).toBe(201);
     expect((b.body.would_conflict as unknown[]).length).toBe(1);
     const bId = b.body.id as string;
@@ -97,13 +101,13 @@ describe('pmo allocation', () => {
     expect(blocked.status).toBe(422);
     expect(JSON.stringify(blocked.body)).toContain('conflict_over_allocated');
     // stale version is refused
-    expect((await admin.api.call('post', `/pmo/allocations/${bId}/resolve`, { version: 99, action: 'move', start_date: '2026-12-28', end_date: '2027-01-01', reason: REASON })).status).toBe(412);
+    expect((await admin.api.call('post', `/pmo/allocations/${bId}/resolve`, { version: 99, action: 'move', start_date: D(14), end_date: D(18), reason: REASON })).status).toBe(412);
     // move alone still leaves the week over capacity; reduce then brings it under
-    const moved = await admin.api.call('post', `/pmo/allocations/${bId}/resolve`, { version: 1, action: 'move', start_date: '2026-12-28', end_date: '2027-01-01', reason: REASON });
+    const moved = await admin.api.call('post', `/pmo/allocations/${bId}/resolve`, { version: 1, action: 'move', start_date: D(14), end_date: D(18), reason: REASON });
     expect(moved.status).toBe(200);
     const reduced = await admin.api.call('post', `/pmo/allocations/${bId}/resolve`, { version: 2, action: 'reduce', hours: 30, reason: REASON });
     expect(reduced.status).toBe(200);
-    expect(reduced.body).toMatchObject({ start_date: '2026-12-28', hours: 30 });
+    expect(reduced.body).toMatchObject({ start_date: D(14), hours: 30 });
     expect((await admin.api.call('post', `/pmo/allocations/${bId}/commit`, { version: 3, reason: REASON })).status).toBe(200);
     const released = await admin.api.call('post', `/pmo/allocations/${aId}/release`, { version: 2, reason: REASON });
     expect(released.status).toBe(200);
@@ -114,7 +118,7 @@ describe('pmo allocation', () => {
   });
 
   it('cancels a request, detects conflicts when capacity shrinks, and checks skills', async () => {
-    const c = await req(requester, base({ hours: 10, start_date: '2026-12-14', end_date: '2026-12-18' }));
+    const c = await req(requester, base({ hours: 10, start_date: D(0), end_date: D(4) }));
     const cId = c.body.id as string;
     const cancelled = await admin.api.call('post', `/pmo/allocations/${cId}/cancel`, { version: 1, reason: REASON });
     expect(cancelled.status).toBe(200);
@@ -141,10 +145,14 @@ describe('pmo allocation', () => {
   });
 
   it('simulates without writing and keeps saved simulations', async () => {
+    // The simulation window starts today, so the proposal must sit in a future week:
+    // D(0) is a Monday at least a week out, D(4) its Friday; 100 hours against a
+    // 40-hour week is over capacity.
+    const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: D(0), end_date: D(4) };
     const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
+      proposals: [proposal],
     });
     expect(sim.status).toBe(200);
     expect(sim.body.totals.over).toBeGreaterThan(0);
@@ -152,13 +160,13 @@ describe('pmo allocation', () => {
     expect(after).toBe(before);
     const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
       name: 'December cover', region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
+      proposals: [proposal],
     });
     expect(saved.status).toBe(201);
     const simId = saved.body.id as string;
     const list = await reader.api.call('get', '/pmo/allocation-simulations');
     expect((list.body.items as { id: string }[]).some((x) => x.id === simId)).toBe(true);
-    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }] })).status).toBe(412);
+    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [proposal] })).status).toBe(412);
     expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
     expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
   });
@@ -205,7 +213,7 @@ describe('pmo allocation', () => {
     const on = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, notify_decisions: true, reason: REASON }, { 'If-Match': String(cur.headers.etag) });
     expect(on.status).toBe(200);
     expect(on.body.notify_decisions).toBe(true);
-    const d = await req(requester, base({ hours: 10, start_date: '2027-01-04', end_date: '2027-01-08' }));
+    const d = await req(requester, base({ hours: 10, start_date: D(21), end_date: D(25) }));
     expect(d.status).toBe(201);
     expect((await admin.api.call('post', `/pmo/allocations/${d.body.id}/commit`, { version: 1, reason: REASON })).status).toBe(200);
     const notes = await q<{ kind: string; title: string; link: string }>(db,

@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { GO_KEYS, goTarget, isTyping } from '@/lib/shortcuts';
@@ -10,7 +10,12 @@ export function ShortcutsHelp() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const seq = useRef<string | null>(null);
-  useEffect(() => {
+  // Layout effect, not passive: the shell is revealed from a Suspense boundary together with the
+  // page, and a passive effect can still be pending when the revealed page is already visible, so
+  // a "?" pressed in that window was lost and the list never opened (2026-12-23 #4321 Web unit:
+  // quickTour waited the full async timeout for shortcuts-tour). Registering in the commit phase
+  // makes the shortcut live exactly when the shell becomes visible.
+  useLayoutEffect(() => {
     let timer: number | undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return;

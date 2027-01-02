@@ -14,9 +14,10 @@
 import { appetiteCheck, type AppetiteLevel } from './pmo-risk.rules';
 import { plcRiskBand } from './plc-risk';
 import {
-  INITIATION_ROLE_MATRIX, assessInitiationRoleHolders, effectiveInitiationSettings,
-  initiationAuthority, validateInitiationSettings,
-  type InitiationAction, type InitiationRole,
+  INITIATION_ROLE_MATRIX, assessInitiationRoleHolders, assembleInitiationAiDraft,
+  effectiveInitiationSettings, initiationAuthority, validateInitiationSettings,
+  type InitiationAction, type InitiationAiDraft, type InitiationDraftInput,
+  type InitiationRole,
 } from '../common/initiation';
 
 export const INITIATION_RISK_PERMISSIONS = {
@@ -241,32 +242,7 @@ export function assessInitiationRiskPlan(
 }
 
 /* --- Governed AI draft: plan or risk/issue record -------------------- */
-type InitiationRiskDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
-export interface InitiationRiskAiDraft {
-  status: InitiationRiskDraftStatus;
-  official: false; // a draft is never the official record
-  target_place: string; // where approval would write, e.g. pmo.risk.initiation_plan
-  target_ref: string;
-  initiation_card_ref: string;
-  project_ref: string;
-  plc_stage_ref: string | null;
-  plc_gate_ref: string | null;
-  values: Record<string, unknown>;
-  attributes: Record<string, unknown>;
-  relations: Record<string, string[]>;
-  owner_id: string | null;
-  dates: Record<string, string | null>;
-  dependencies: string[];
-  evidence_refs: string[];
-  sources: Record<string, string>; // per field: source ref or 'inference'
-  diff: { field: string; before: unknown; after: unknown; source: string }[];
-  base_version: number;
-  idempotency_key: string;
-  audit_event: string;
-  proposed_by: string;
-  reviewed_by: string | null;
-  approved_by: string | null;
-}
+export type InitiationRiskAiDraft = InitiationAiDraft;
 
 
 /** Deterministic content fingerprint (stable key order) so the draft
@@ -288,26 +264,9 @@ function contentFingerprint(v: unknown): string {
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
-export function buildInitiationRiskAiDraft(input: {
-  target_place: string;
-  target_ref: string;
-  initiation_card_ref: string;
-  project_ref: string;
-  plc_stage_ref?: string | null;
-  plc_gate_ref?: string | null;
-  current: Record<string, unknown>;
-  proposed: Record<string, unknown>;
-  attributes?: Record<string, unknown>;
-  relations?: Record<string, string[]>;
-  owner_id?: string | null;
-  dates?: Record<string, string | null>;
-  dependencies?: string[];
-  evidence_refs?: string[];
-  sources: Record<string, string>;
-  base_version: number;
-  proposed_by: string;
-  settings?: Partial<InitiationRiskSettings>;
-}): InitiationRiskAiDraft {
+export function buildInitiationRiskAiDraft(
+  input: InitiationDraftInput & { settings?: Partial<InitiationRiskSettings> },
+): InitiationRiskAiDraft {
   if (!isRecord(input) || !isRecord(input.current) || !isRecord(input.proposed)
       || !isRecord(input.sources)) badInput('draft');
   if (!Number.isInteger(input.base_version) || input.base_version < 0) badInput('draft.base_version');
@@ -338,31 +297,9 @@ export function buildInitiationRiskAiDraft(input: {
       return { field, before: input.current[field] ?? null, after: input.proposed[field], source };
     });
   if (!diff.length) throw new Error('draft_empty: proposed values change nothing');
-  return {
-    status: 'draft',
-    official: false,
-    target_place: input.target_place,
-    target_ref: input.target_ref,
-    initiation_card_ref: input.initiation_card_ref,
-    project_ref: input.project_ref,
-    plc_stage_ref: input.plc_stage_ref ?? null,
-    plc_gate_ref: input.plc_gate_ref ?? null,
-    values: { ...input.proposed },
-    attributes: input.attributes ?? {},
-    relations: input.relations ?? {},
-    owner_id: input.owner_id ?? null,
-    dates: input.dates ?? {},
-    dependencies: input.dependencies ?? [],
-    evidence_refs: input.evidence_refs ?? [],
-    sources: { ...input.sources },
-    diff,
-    base_version: input.base_version,
-    idempotency_key: `initiation-risk-draft:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}:${contentFingerprint({ current: input.current, proposed: input.proposed, sources: input.sources, owner_id: input.owner_id ?? null, dates: input.dates ?? {}, dependencies: input.dependencies ?? [], evidence_refs: input.evidence_refs ?? [], relations: input.relations ?? {}, attributes: input.attributes ?? {} })}`,
-    audit_event: 'pmo.risk.initiation.ai_draft_created',
-    proposed_by: input.proposed_by,
-    reviewed_by: null,
-    approved_by: null,
-  };
+  return assembleInitiationAiDraft(input, diff,
+    `initiation-risk-draft:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}:${contentFingerprint({ current: input.current, proposed: input.proposed, sources: input.sources, owner_id: input.owner_id ?? null, dates: input.dates ?? {}, dependencies: input.dependencies ?? [], evidence_refs: input.evidence_refs ?? [], relations: input.relations ?? {}, attributes: input.attributes ?? {} })}`,
+    'pmo.risk.initiation.ai_draft_created');
 }
 
 /** Review/approve/reject with current-permission re-check. AI actors may

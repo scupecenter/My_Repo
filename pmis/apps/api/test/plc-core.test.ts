@@ -139,6 +139,30 @@ describe('plc core: submit freeze and decision guard', () => {
     ).toThrow(/board A.*board B|submit stopped/);
   });
 
+  it('submit pins the Site Hub list definition into the project copy (slice 1)', () => {
+    const copy = draftCopy();
+    const stage = copy.stages[0]!.code;
+    const lists = [
+      { key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' },
+      { key: 'cw', en: 'CW', ar: 'الأعمال المدنية', register_key: 'cw_register', field_codes: ['site_code'], stage_code: stage, package_code: 'WBS-1' },
+      { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' },
+    ];
+    const snapshot = submitPlcCopy({
+      copy, settings, submittedBy: creator, submittedAt: '2026-12-14T09:00:00Z',
+      siteHub: { lists, definitionVersion: 7 },
+    });
+    expect(snapshot.siteHub?.definition_version).toBe(7);
+    expect(snapshot.siteHub?.lists[1]).toMatchObject({ register_key: 'cw_register', stage_code: stage, package_code: 'WBS-1' });
+    lists[1]!.field_codes!.push('later_edit');
+    expect(snapshot.siteHub?.lists[1]?.field_codes).toEqual(['site_code']); // pinned: later definition edits do not rewrite the project
+    expect(() =>
+      submitPlcCopy({
+        copy: draftCopy(), settings, submittedBy: creator, submittedAt: '2026-12-14T09:00:00Z',
+        siteHub: { lists: [{ key: 'cw', en: 'CW', ar: 'مدني', stage_code: 'not_a_stage_of_this_copy' }], definitionVersion: 7 },
+      }),
+    ).toThrow(/not a stage of this project copy/);
+  });
+
   it('creator cannot approve own copy; revoked current right blocks (PLC-T29)', () => {
     const copy = draftCopy();
     const snapshot = submitPlcCopy({ copy, settings, submittedBy: creator, submittedAt: '2026-12-14T09:00:00Z' });
