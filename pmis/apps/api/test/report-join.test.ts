@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { joinRuns } from '../src/reports/report-join';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** Contract 0.15.611: join between two sources, matched in memory over rows each side read under the caller's own access. */
+/** Contract 0.15.10810: join between two sources, matched in memory over rows each side read under the caller's own access. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => { app = await startApp(); db = await superDb(); });
@@ -35,7 +35,7 @@ describe('report join', () => {
   });
   it('the run route refuses a join with itself, with the ranking and with a bad shape', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    const j = (o: Record<string, unknown>) => api.call('post', '/reports/procurement_status/run', { join: { left: 'site_code', right: 'site_code', ...o } });
+    const j = (o: Record<string, unknown>) => api.call('post', '/reports/ready/procurement_status/run', { join: { left: 'site_code', right: 'site_code', ...o } });
     expect((await j({ source: 'procurement_status' })).status).toBe(422);
     expect((await j({ source: 'contractor_ranking' })).status).toBe(422);
     expect((await j({ source: 'Bad Key' })).status).toBe(422);

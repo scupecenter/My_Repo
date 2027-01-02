@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { RegisterRecord } from '@/api/types';
 import { recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MatrixPage } from './Matrix';
 import { RegisterPage } from './Register';
 import { RegisterBatch } from './RegisterBatch';
@@ -77,8 +77,8 @@ describe('Manual entry: create, submit, approve (L1 then L2)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-scope'), 'CW');
-    await u.selectOptions(screen.getByTestId('reg-field-delivery'), 'Outsourced');
+    await pickSelect(u, screen.getByTestId('reg-field-scope'), 'CW');
+    await pickSelect(u, screen.getByTestId('reg-field-delivery'), 'Outsourced');
     await u.type(screen.getByTestId('reg-field-order_status'), 'Open'); // a free list until the owner fixes its values (Q95)
     await u.type(screen.getByTestId('reg-field-pr_no'), 'PR-2026-100');
     await u.click(screen.getByTestId('reg-submit'));
@@ -97,7 +97,7 @@ describe('Manual entry: create, submit, approve (L1 then L2)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-delivery'), 'In-House');
+    await pickSelect(u, screen.getByTestId('reg-field-delivery'), 'In-House');
     await u.type(screen.getByTestId('reg-field-pr_no'), 'PR-1');
     await u.click(screen.getByTestId('reg-submit'));
     expect(await screen.findByTestId('reg-error-scope')).toHaveTextContent('Scope is required.');
@@ -141,8 +141,8 @@ describe('Permits: has expiry date (Q63c)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-permit_type'), 'Access - CW');
-    await u.selectOptions(screen.getByTestId('reg-field-status'), 'Approved');
+    await pickSelect(u, screen.getByTestId('reg-field-permit_type'), 'Access - CW');
+    await pickSelect(u, screen.getByTestId('reg-field-status'), 'Approved');
     await u.type(screen.getByTestId('reg-field-valid_from'), '2026-09-10');
     expect(screen.getByTestId('reg-field-has_expiry')).toBeChecked();
     expect(screen.getByTestId('reg-field-valid_to')).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe('Permits: has expiry date (Q63c)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     expect(screen.queryByTestId('reg-section-ptw')).not.toBeInTheDocument();
-    await u.selectOptions(await screen.findByTestId('reg-field-permit_type'), 'PTW - CW');
+    await pickSelect(u, await screen.findByTestId('reg-field-permit_type'), 'PTW - CW');
     expect(screen.getByTestId('reg-section-ptw')).toBeInTheDocument();
   });
 });
@@ -227,9 +227,10 @@ describe('Template entry', () => {
     await waitFor(() => expect(screen.getByTestId('batch-count-valid')).toHaveTextContent('4 valid'), { timeout: 4000 });
     expect(screen.getByTestId('batch-status')).toHaveTextContent('Checked');
     expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('2 invalid');
+    // the rows come from their own request after the counts: wait for the first row element before reading the others
     // the reasons per cell (the column header, then a plain sentence) and the diff per cell
-    expect(screen.getByTestId('batch-reason-7')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
-    expect(screen.getByTestId('batch-cell-error-7-site_code')).toBeInTheDocument();
+    expect(await screen.findByTestId('batch-reason-7', {}, { timeout: 4000 })).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
+    expect(await screen.findByTestId('batch-cell-error-7-site_code')).toBeInTheDocument();
     expect(screen.getByTestId('batch-diff-old-4-order_status')).toHaveTextContent('Open');
     expect(screen.getByTestId('batch-diff-new-4-order_status')).toHaveTextContent('Issued');
     expect(screen.getByTestId('batch-diff-2-pr_no')).toHaveTextContent('PR-2026-11');
@@ -238,6 +239,9 @@ describe('Template entry', () => {
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-steps').querySelector('[aria-current="step"]')).toHaveTextContent(/In the flow/);
+    // DI-12: the valid rows can be approved at once while the rows with errors stay out
+    expect(await screen.findByTestId('batch-partial')).toHaveTextContent('2 have errors');
+    expect(screen.getByTestId('batch-accept-valid')).toBeEnabled();
     // L2 returns one row with a note, approves another, then approves what is left
     await u.click(await screen.findByTestId('batch-row-reject-2'));
     await u.type(await screen.findByTestId('reject-note'), 'Wrong PR date');
@@ -272,7 +276,7 @@ describe('Template entry', () => {
     await screen.findByTestId('page-register-batch');
     await waitFor(() => expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held'));
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
-    expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open');
+    await waitFor(() => expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open'), { timeout: 4000 });
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-outcome-held')).toHaveTextContent('1 row is held');

@@ -1,5 +1,7 @@
 # Daily digest of what changed for me (data-entry item 12)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Label: 0.15.732. Migration 0714 (mirror `db/sql/713_daily_digest_notify.sql`). Additive.
 
 ## What

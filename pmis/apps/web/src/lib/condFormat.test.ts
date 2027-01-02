@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellRule, cleanRules, daysFromToday, rowRule, ruleMatches, type FormatRule } from './condFormat';
+import { cellRule, cleanRules, DEFAULT_REVIEW_RULE, daysFromToday, isClosedRisk, rowRule, ruleMatches, type FormatRule } from './condFormat';
 
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
 const rule = (o: Partial<FormatRule>): FormatRule => ({ id: 'r', col: 'f:due', op: 'gt', value: 7, tone: 'red', scope: 'cell', ...o });
@@ -50,5 +50,23 @@ describe('conditional formatting rules', () => {
     expect(cleanRules([{ id: 'a', col: 'f:x', op: 'nope', tone: 'red' }, { id: 'b', col: 'f:x', op: 'gt', tone: 'red' }, { id: 'c', col: 'f:x', op: 'gt', value: 3, tone: 'pink' }])).toBeUndefined();
     expect(cleanRules([{ id: 'a', col: 'f:x', op: 'empty', value: 'ignored', tone: 'red', scope: 'row' }])).toEqual([{ id: 'a', col: 'f:x', op: 'empty', tone: 'red', scope: 'row' }]);
     expect(cleanRules(Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, col: 'f:x', op: 'gt', value: i, tone: 'red', scope: 'cell' })))).toHaveLength(20);
+  });
+});
+
+describe('built-in next review rule of the Risks register (RG-RSK)', () => {
+  const now = new Date(2026, 11, 5);
+  it('a past next review date is red, today and the future are not, an empty date is not', () => {
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-04', now)).toBe(true);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-05', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-20', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, null, now)).toBe(false);
+    expect(DEFAULT_REVIEW_RULE).toMatchObject({ col: 'f:next_review_date', tone: 'red', scope: 'cell' });
+  });
+  it('a closed risk is left alone', () => {
+    expect(isClosedRisk('Closed')).toBe(true);
+    expect(isClosedRisk(' closed ')).toBe(true);
+    expect(isClosedRisk('Open')).toBe(false);
+    expect(isClosedRisk(undefined)).toBe(false);
   });
 });

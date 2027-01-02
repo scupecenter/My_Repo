@@ -8,8 +8,8 @@ import { MenuGroup } from '@/pages/MenuGroup';
 import { renderApp, signIn } from '@/test/utils';
 import { db, save } from '@/mocks/db';
 
-/** The six sub-menus under "Site Master" (owner request 2026-11-22): the Master section is the parent entry, not a sub-menu. */
-const SUBMENU_KEYS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om'] as const;
+/** The seven sub-menus under "Site Master", Dismantle included (project execution in the Site Hub): the Master section is the parent entry, not a sub-menu. */
+const SUBMENU_KEYS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle'] as const; // Dismantle seventh and last
 const SUBMENU_TESTIDS = SUBMENU_KEYS.map((k) => `nav-site-master-${k}`);
 
 const app = (route = '/my-work', locale: 'en' | 'ar' = 'en') =>
@@ -25,10 +25,10 @@ describe('Sidebar tree (N1-N12)', () => {
     await u.click(screen.getByTestId('nav-collapse-all'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-expanded', 'false');
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toContain('registers');
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toContain('registers');
     await u.click(screen.getByTestId('nav-expand-all'));
     expect(await screen.findByTestId('nav-warehouse')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toEqual([]);
   });
 
   it('collapses a group and remembers it after a reload', async () => {
@@ -37,7 +37,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-warehouse');
     await u.click(screen.getByTestId('nav-group-toggle-registers'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual(['registers']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.collapsed') ?? '[]')).toEqual(['registers']);
     cleanup();
     app();
     await screen.findByTestId('nav-my_work');
@@ -57,7 +57,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(side).toHaveAttribute('data-auto', 'true');
     expect(side).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('sidebar-pin')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.auto') ?? 'false')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.auto') ?? 'false')).toBe(true);
     await u.hover(side);
     expect(await screen.findByTestId('sidebar-pin')).toHaveAttribute('aria-pressed', 'false');
     expect(side).not.toHaveStyle({ width: '56px' });
@@ -74,7 +74,7 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('pmis.nav.auto', 'true');
+    localStorage.setItem('workspace.nav.auto', 'true');
     app();
     await screen.findByTestId('nav-my_work');
     const side = screen.getByTestId('sidebar');
@@ -128,7 +128,13 @@ describe('Sidebar tree (N1-N12)', () => {
     app();
     const first = await screen.findByTestId('nav-dashboard');
     // Dashboard is its own first row (above Favourites, Recent and every group); the Home heading no longer draws it a second time
-    expect(screen.queryByTestId('nav-group-home')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-pmo')); // the PMO entry sits under the PMO heading of the hierarchy
+    expect(screen.getByTestId('nav-group-home')).toContainElement(screen.getByTestId('nav-steering_committee')); // 144: prominent in Dashboard, above PMO
+    const committee = screen.getByTestId('nav-steering_committee');
+    expect(committee).toHaveAttribute('href', '/steering-committee');
+    expect(committee).toHaveTextContent('Steering Committee');
+    expect(committee.compareDocumentPosition(screen.getByTestId('nav-pmo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('nav-group-home')).not.toContainElement(first); // Dashboard is not drawn a second time in home
     expect(screen.getByTestId('nav-first')).toContainElement(first);
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(first);
     const nav = screen.getByTestId('sidebar').querySelector('nav')!;
@@ -152,7 +158,7 @@ describe('Sidebar tree (N1-N12)', () => {
   it('keeps working when localStorage is blocked', async () => {
     const u = userEvent.setup();
     const real = { get: Storage.prototype.getItem, set: Storage.prototype.setItem };
-    const deny = (k: string) => { if (k.startsWith('pmis.nav')) throw new Error('denied'); };
+    const deny = (k: string) => { if (k.startsWith('workspace.nav')) throw new Error('denied'); };
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k: string) { deny(k); return real.get.call(this, k); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) { deny(k); real.set.call(this, k, v); });
     try {
@@ -173,7 +179,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(order()).toEqual(['nav-fav-approvals', 'nav-fav-messages']);
     await u.click(screen.getByTestId('fav-up-messages'));
     expect(order()).toEqual(['nav-fav-messages', 'nav-fav-approvals']);
-    expect(JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
     cleanup();
     app();
     await screen.findByTestId('nav-fav-messages');
@@ -183,7 +189,7 @@ describe('Sidebar tree (N1-N12)', () => {
   });
 
   it('never shows a favourite the server nav does not allow', async () => {
-    localStorage.setItem('pmis.nav.favs', JSON.stringify(['warehouse', 'nope']));
+    localStorage.setItem('workspace.nav.favs', JSON.stringify(['warehouse', 'nope']));
     cleanup();
     await signIn('engineer');
     app();
@@ -218,12 +224,12 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('dedupes Recent by path and cleans doubled keys out of storage', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('pmis.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
+    localStorage.setItem('workspace.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
     app();
     await screen.findByTestId('nav-recent-dashboard');
     expect(screen.getAllByTestId('nav-recent-dashboard')).toHaveLength(1);
     await u.click(screen.getByTestId('nav-approvals'));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('pmis.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('workspace.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
   });
 
   it('lists recent items without the current page', async () => {
@@ -235,35 +241,38 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-recent-approvals')).not.toBeInTheDocument();
   });
 
-  it('has the two main menus with their sub-menus, and Dismantle sits under the Site Register', async () => {
+  it('has the hierarchy menus with their sub-menus, and Dismantle sits under Projects (Site Hub), never PMO', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('PMO');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
-    expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
+    expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
+    expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(expect.arrayContaining(['workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO, folded by category (144)
+    expect(regs).not.toContain('nav-dismantle');
+    expect(regs).not.toContain('nav-site-master-dismantle'); // never under PMO
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
   });
 
-  it('shows one "Site Master" entry with exactly the 6 sub-menus (no Dismantle), and no older stream or view links', async () => {
+  it('shows one "Site Master" entry with exactly the 7 sub-menus (Dismantle included), and no older stream or view links', async () => {
     app();
     const entry = await screen.findByTestId('nav-sites');
     expect(entry).toHaveTextContent(/^Site 360°$/);
-    // Site Master is a top-level group with no page of its own (no link to /menu/site_register); its first child is Site 360°, then the six sub-menus
-    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Site Master');
+    // Projects is a top-level group with no page of its own (no link to /menu/site_register); its Site 360° entry carries the seven Site Hub sub-menus
+    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Projects');
     expect(screen.queryByTestId('nav-group-open-site_register')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(entry);
     expect(screen.getByTestId('nav-group-toggle-site_register')).toHaveAttribute('aria-expanded', 'true'); // expanded by default
     expect(screen.queryByTestId('nav-site-master-master')).not.toBeInTheDocument();
     const menus = screen.getByTestId('nav-site-master-menus');
     expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
-    expect([...menus.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Design & Acquisition', 'SOW', 'CW', 'TE', 'HOTO', 'O&M']);
-    expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
-    expect(SUBMENU_KEYS).toHaveLength(6);
+    expect([...menus.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Design & Acquisition', 'SOW', 'CW', 'TE', 'HOTO', 'O&M', 'Dismantle']);
+    expect(screen.getByTestId('nav-site-master-dismantle')).toHaveAttribute('href', '/sites?section=dismantle');
+    expect(SUBMENU_KEYS).toHaveLength(7);
     expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(SUBMENU_KEYS.map((k) => `/sites?section=${k}`));
     expect(document.querySelector('[data-testid^="nav-sites-stream-"]')).toBeNull();
     expect(document.querySelector('[data-testid^="nav-sites-view-"]')).toBeNull();
@@ -291,9 +300,10 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('RF & Design');
   });
 
-  it('points the Dismantle sub-menu at the Dismantle register', async () => {
+  it('points the Dismantle sub-menu at its Site Master section, with no independent register entry', async () => {
     app();
-    expect(await screen.findByTestId('nav-dismantle')).toHaveAttribute('href', '/registers/dismantle');
+    expect(await screen.findByTestId('nav-site-master-dismantle')).toHaveAttribute('href', '/sites?section=dismantle');
+    expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
   });
 
   it('keeps an old ?view=CW link working: the CW view opens, the page is titled and the Site Register entry stays active', async () => {
@@ -315,12 +325,13 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-site-master-cw')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('nav-group-registers')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-work')).toBeInTheDocument(); // My Work holds the requests the engineer may use (144)
     cleanup();
     await signIn('reviewer');
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-dismantle')).toBeInTheDocument();
+    expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // Dismantle is read inside the Site Hub, never as its own register entry
+    expect(screen.getByTestId('nav-site-master-dismantle')).toBeInTheDocument();
     expect(screen.getByTestId('nav-procurement')).toBeInTheDocument();
     expect(screen.getByTestId('nav-contractors')).toBeInTheDocument(); // ANY_OF procurement or contractors
     expect(screen.queryByTestId('nav-quality')).not.toBeInTheDocument();
@@ -332,7 +343,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-site-master-menus');
     await u.click(screen.getByTestId('nav-sites-toggle'));
     expect(screen.queryByTestId('nav-site-master-menus')).not.toBeInTheDocument();
-    expect(localStorage.getItem('pmis.nav.sites_open')).toBe('false');
+    expect(localStorage.getItem('workspace.nav.sites_open')).toBe('false');
   });
 
   it('resizes with the keyboard inside min and max, and saves the width', async () => {
@@ -348,7 +359,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(sep).toHaveAttribute('aria-valuenow', '400');
     fireEvent.keyDown(sep, { key: 'Home' });
     expect(sep).toHaveAttribute('aria-valuenow', '200');
-    expect(localStorage.getItem('pmis.nav.width')).toBe('200');
+    expect(localStorage.getItem('workspace.nav.width')).toBe('200');
   });
 
   it('goes icon-only with accessible names, and back', async () => {
@@ -381,17 +392,17 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-design_acq')).toHaveTextContent('التصميم والاستحواذ');
     expect(screen.getByTestId('nav-site-master-te')).toHaveTextContent('التركيبات');
     expect(screen.getByTestId('nav-site-master-hoto')).toHaveTextContent('التسليم والإغلاق');
-    expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-site-master-dismantle')).toHaveTextContent('الفك');
     expect(screen.getByTestId('nav-gecol')).toHaveTextContent('كهرباء GECOL');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('ضبط الجودة');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('الترددات والتصميم');
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
-    expect(screen.getByTestId('nav-dismantle')).toHaveTextContent('الفك');
+    expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات التشغيلية (PMO)');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');
   });
 });
 
@@ -420,13 +431,12 @@ describe('the personal sidebar (0197)', () => {
     app();
     await screen.findByTestId('nav-my_work');
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
-    const work = screen.getByTestId('nav-group-work');
-    const ids = [...work.querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid'));
+    const ids = [...screen.getByTestId('sidebar').querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid')); // inbox sits under PMO, my_work under Work: the personal order holds across headings
     expect(ids.indexOf('nav-inbox')).toBeGreaterThan(-1);
     expect(ids.indexOf('nav-inbox')).toBeLessThan(ids.indexOf('nav-my_work'));
     expect(await screen.findByTestId('nav-fav-approvals')).toBeInTheDocument();
     // the server list won over the browser cache
-    expect(JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]')).toEqual(['approvals']);
+    expect(JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]')).toEqual(['approvals']);
   });
 
   it('badge style dot: a dot instead of the number', async () => {
@@ -439,7 +449,7 @@ describe('the personal sidebar (0197)', () => {
   });
 
   it('the browser-only favourites move into the profile once', async () => {
-    localStorage.setItem('pmis.nav.favs', JSON.stringify(['warehouse']));
+    localStorage.setItem('workspace.nav.favs', JSON.stringify(['warehouse']));
     app();
     await screen.findByTestId('nav-fav-warehouse');
     await waitFor(() => {

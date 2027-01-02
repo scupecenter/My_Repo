@@ -52,6 +52,56 @@ export function useSetSnapshotSchedule() {
   });
 }
 
+/** 0.15.1220: the Project Status activities the CW and TE dashboard tabs count. Kept in the setting dashboard.tab_activities. */
+export type TabActivities = S["TabActivities"];
+
+export const useTabActivities = () =>
+  useQuery({
+    queryKey: ["tabActivities"],
+    queryFn: () => api.get<TabActivities>("/settings/dashboard/tab-activities"),
+  });
+
+export function useSetTabActivities() {
+  const qc = useQueryClient();
+  return useMutation<
+    TabActivities,
+    ApiError,
+    { version: number; body: { cw: string[]; te: string[]; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/tab-activities", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["tabActivities"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+/** 0.15.4682 (DAY1-16): the site-complexity weighting switch (default on). Kept in the setting dashboard.site_complexity_weighting. */
+type SiteComplexityWeighting = S["SiteComplexityWeighting"];
+
+export const useSiteComplexityWeighting = () =>
+  useQuery({
+    queryKey: ["siteComplexityWeighting"],
+    queryFn: () => api.get<SiteComplexityWeighting>("/settings/dashboard/site-complexity-weighting"),
+  });
+
+export function useSetSiteComplexityWeighting() {
+  const qc = useQueryClient();
+  return useMutation<
+    SiteComplexityWeighting,
+    ApiError,
+    { version: number; body: { enabled: boolean; min_coefficient?: number; max_coefficient?: number; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/site-complexity-weighting", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["siteComplexityWeighting"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 /** 0.15.435 (settings review gap 8): the health index bands, green and amber. Kept in the setting dashboard.health_bands. */
 export type HealthBands = S["HealthBands"];
 
@@ -82,7 +132,7 @@ export function useSetHealthBands() {
 
 /** 0.15.432 (settings review gap 5): green and amber thresholds of the SPI, the progress against plan and the weekly velocity. Kept in the setting dashboard.progress_rag. */
 export type ProgressRag = S["ProgressRag"];
-export type ProgressRagInput = S["ProgressRagInput"];
+type ProgressRagInput = S["ProgressRagInput"];
 
 export const useProgressRag = () =>
   useQuery({
@@ -157,5 +207,111 @@ export function useSetForecastWindow() {
       api.put("/settings/dashboard/forecast-window", { version, body }),
     onSettled: () =>
       void qc.invalidateQueries({ queryKey: ["forecastWindow"] }),
+  });
+}
+
+/** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
+export type CurveSource = S["CurveSource"];
+type ProgressCurve = S["ProgressCurve"];
+
+export const useCurveSource = () =>
+  useQuery({
+    queryKey: ["curveSource"],
+    queryFn: () => api.get<CurveSource>("/settings/dashboard/curve-source"),
+  });
+
+export function useSetCurveSource() {
+  const qc = useQueryClient();
+  return useMutation<
+    CurveSource,
+    ApiError,
+    { version: number; body: { source: "snapshots" | "tasks" | "tasks_reports"; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/curve-source", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["curveSource"] });
+      void qc.invalidateQueries({ queryKey: ["progressCurve"] });
+    },
+  });
+}
+
+/** 0.15.1190: the curve points computed from task data (empty while the source is snapshots). */
+export const useProgressCurve = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["progressCurve"],
+    enabled,
+    queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
+  });
+
+/** 0.15.2003 (N-133): the on/off switch of the portfolio rollup (setting dashboard.portfolio). */
+type PortfolioSettings = S["PortfolioSettings"];
+type PortfolioSettingsInput = S["PortfolioSettingsInput"];
+
+export const usePortfolioSettings = () =>
+  useQuery({
+    queryKey: ["portfolioSettings"],
+    queryFn: () => api.get<PortfolioSettings>("/settings/dashboard/portfolio"),
+  });
+
+export function useSetPortfolioSettings() {
+  const qc = useQueryClient();
+  return useMutation<
+    PortfolioSettings,
+    ApiError,
+    { version: number; body: PortfolioSettingsInput & { reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/portfolio", { version, body }),
+    onSettled: () =>
+      void qc.invalidateQueries({ queryKey: ["portfolioSettings"] }),
+  });
+}
+
+/** 0.15.10570 (C5-2): the milestone weight suggestion setting. The suggestion is advice only and is never applied automatically; these switches control showing it, its difference, the over-100 warning and the explicit apply action. */
+export type MilestoneWeightSuggestion = {
+  enabled: boolean;
+  show_difference: boolean;
+  warn_over_100: boolean;
+  allow_apply: boolean;
+  version: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+};
+
+export const useMilestoneWeightSuggestion = () =>
+  useQuery({
+    queryKey: ["milestoneWeightSuggestion"],
+    queryFn: () =>
+      api.get<MilestoneWeightSuggestion>(
+        "/settings/dashboard/milestone-weight-suggestion",
+      ),
+  });
+
+export function useSetMilestoneWeightSuggestion() {
+  const qc = useQueryClient();
+  return useMutation<
+    MilestoneWeightSuggestion,
+    ApiError,
+    {
+      version: number;
+      body: {
+        enabled: boolean;
+        show_difference: boolean;
+        warn_over_100: boolean;
+        allow_apply: boolean;
+        reason: string;
+      };
+    }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/milestone-weight-suggestion", {
+        version,
+        body,
+      }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["milestoneWeightSuggestion"] });
+      void qc.invalidateQueries({ queryKey: ["wf-milestone-weights"] });
+    },
   });
 }

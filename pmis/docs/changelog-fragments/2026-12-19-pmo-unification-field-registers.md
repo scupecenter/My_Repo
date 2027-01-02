@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, item(s) 33): field registers and forms is one central PMO-owned register read from two perspectives, with mandatory project/plan/request/responsible/due linkage and no per-project copy (migration 9491, renumbered from 12620 so it replays after 1496_field_forms in lexicographic order on a fresh database).

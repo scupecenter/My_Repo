@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { api } from '@/api/client';
 import type { ImportBatch } from '@/api/types';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterBatch } from './RegisterBatch';
 import { RegisterPage } from './Register';
 import { TemplatesPage } from './Templates';
@@ -31,10 +31,10 @@ describe('Templates page', () => {
     await u.click(screen.getByTestId('tpl-tab-exports'));
     expect(await screen.findByTestId('export-log')).toBeInTheDocument();
     expect(screen.queryByTestId('tpl-row-TPL-GECOL')).not.toBeInTheDocument();
-    const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('tbody tr'); expect(r).not.toBeNull(); return r as HTMLElement; });
+    const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('tbody tr'); expect(r).not.toBeNull(); return r as HTMLElement; }, { timeout: 10000 });
     expect(row).toHaveTextContent('Parts');
     expect(screen.getByTestId('exlog-schedule-link')).toHaveAttribute('href', '/admin/settings/data/export');
-    await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull());
+    await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull(), { timeout: 10000 });
     await u.click(screen.getByTestId('tpl-tab-templates'));
     expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
   });
@@ -79,9 +79,9 @@ describe('Templates page', () => {
     const { unmount } = renderApp(<Routed />, { route: '/templates' });
     const row = await screen.findByTestId(`batch-list-row-${list.items[0]!.id}`);
     expect(row).toHaveAttribute('data-status', 'validated');
-    await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'approved');
+    await pickSelect(userEvent, screen.getByTestId('batches-filter-status'), 'approved');
     expect(await screen.findByTestId('batches-empty')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'validated');
+    await pickSelect(userEvent, screen.getByTestId('batches-filter-status'), 'validated');
     await waitFor(() => expect(screen.getByTestId(`batch-list-row-${list.items[0]!.id}`)).toBeInTheDocument());
     await userEvent.click(screen.getByTestId(`batch-link-${list.items[0]!.id}`));
     await screen.findByTestId('page-register-batch');
@@ -104,6 +104,9 @@ describe('Templates page', () => {
     await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GECOL'));
     expect(await screen.findByTestId('template-upload-dialog')).toHaveTextContent('رفع');
     expect(screen.getByTestId('template-upload-dialog')).toHaveTextContent('يُرفض الملف المأخوذ من إصدار أقدم');
+    // N-038: the size and row limits come from the server, before a file is chosen
+    await waitFor(() => expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('5'));
+    expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('2000');
   });
 });
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useActOnBehalf } from '@/api/settings';
 import type { Absence as AbsenceT, ReassignmentAlert, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -11,8 +12,10 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
-const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
+// 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
+const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
 export type Decision = 'reassign' | 'act_on_behalf' | 'keep';
 type Scope = 'task' | 'site' | 'person';
 
@@ -29,8 +32,8 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
       submitLabel={t('cover.do_act_on_behalf')}
       onSubmit={(reason) => m.mutate({ taskId: alert.task.id, version: alert.task.version, body: { action, level: alert.task.current_level ?? 1, reason, ...(action === 'reject' ? { note: note.trim() } : {}) } }, { onSuccess: () => { toast(t('cover.done', { count: 1 })); onClose(); } })}>
       <label className="block text-sm font-semibold">{t('cover.action')}
-        <select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
-          {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</select></label>
+        <Select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
+          {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</Select></label>
       {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<input className="input mt-1 font-normal" data-testid="cover-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.on_behalf_note')}</p>
     </FormDialog>
@@ -38,7 +41,7 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
 }
 
 /** What a lead decision is about: one task (or its site, or all the person's tasks) of a holder. `personOnly` (the Workload view, X5) offers the person's open tasks only. */
-export type CoverTarget = { holder?: ReassignmentAlert['holder']; task?: ReassignmentAlert['task'] };
+type CoverTarget = { holder?: ReassignmentAlert['holder']; task?: ReassignmentAlert['task'] };
 
 export function CoverDialog({ alert, decision, onClose, personOnly = false }: { alert: CoverTarget; decision: Decision; onClose: () => void; personOnly?: boolean }) {
   const { t } = useTranslation();
@@ -93,11 +96,12 @@ export function Absence() {
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('annual');
+  const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
+  const [kind, setKind] = useState<string>('annual');
   const [who, setWho] = useState<UserPickerItem[]>([]);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [note, setNote] = useState('');
   const bad = !from || !to || to < from;
-  const submit = () => create.mutate({ kind, from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
+  const submit = () => create.mutate({ kind: kind as AbsenceT['kind'], from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
     onSuccess: () => { toast(t('absence.saved')); setFrom(''); setTo(''); setNote(''); setWho([]); },
   });
   return (
@@ -107,8 +111,8 @@ export function Absence() {
         <section className="card space-y-3 p-4" data-testid="absence-form">
           <h2 className="font-bold">{t('absence.record')}</h2>
           <label className="block text-sm font-semibold">{t('absence.kind')}
-            <select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
+            <Select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</Select></label>
           {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
@@ -127,6 +131,13 @@ export function Absence() {
                 <span className="chip bg-lateBg text-lateInk" data-testid={`absent-badge-${a.user.employee_id}`}>{t('cover.absent')} · {t(`absence.kind_${a.kind}`)}</span>
                 <span className="mono text-xs">{a.from_date} → {a.to_date}</span>
                 {!!a.open_task_count && <span className="text-mute">{t('absence.open_tasks', { count: a.open_task_count })}</span>}
+                {a.delegation && (
+                  <span className="chip bg-card2 text-mute" data-testid={`absence-delegation-${a.user.employee_id}`}>
+                    {a.delegation.state === 'created' && a.delegation.delegate
+                      ? t('absence.delegation_created', { name: a.delegation.delegate.display_name })
+                      : t(`absence.delegation_${a.delegation.state}`, { defaultValue: a.delegation.state })}
+                  </span>
+                )}
                 <span className="flex-1" />
                 <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
               </li>

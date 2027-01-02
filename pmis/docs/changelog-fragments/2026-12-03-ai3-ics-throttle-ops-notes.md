@@ -1,0 +1,1 @@
+- Rate limiting was added for reading the public calendar feed (AI-3): an address requesting more than 20 wrong links per minute waits 2, then 4, then 8 seconds up to 60 seconds and gets 429 with Retry-After, and correct links are not counted. And one operations note was added explaining webhook delivery (3 attempts then dead), mailbox retry and browser-push cleanup.

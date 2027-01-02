@@ -30,6 +30,14 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db, true);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: 'entry' });
+  // Boot seeds may recreate the seeded draft after the first cleanup; clear it again.
+  await db.query(`DELETE FROM scenario_task_rules WHERE workflow_id IN ${draftWf}`);
+  await db.query(`DELETE FROM matrix_cells WHERE task_def_id IN ${draftTd} OR stage_id IN (SELECT id FROM stage_definitions WHERE workflow_id IN ${draftWf})`);
+  await db.query(`DELETE FROM sla_rule_set_items WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM sla_rules WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM document_type_placements WHERE task_def_id IN ${draftTd}`);
+  await db.query(`DELETE FROM task_predecessors WHERE task_def_id IN ${draftTd} OR predecessor_id IN ${draftTd}`);
+  await db.query(`DELETE FROM workflow_definitions WHERE status = 'draft'`);
 });
 afterAll(async () => {
   await db.end();
@@ -347,7 +355,7 @@ describe('phase 2: structural edit of a draft, publish with the default settings
     return { milestones: ms, gates: gs, task_moves: [{ task_code: moved, stage_code: 'ZM1' }], reason: REASON, ...over };
   };
 
-  it('has no structural freeze by default (the pilot is complete, owner decision 2026-11-13)', async () => {
+  it('has no structural freeze by default (owner decision 2026-11-13)', async () => {
     const r = await db.query(`SELECT value, wf_freeze_state() ->> 'active' AS active FROM settings WHERE key = 'workflow.structural_freeze'`);
     expect(r.rows[0].value).toBeNull();
     expect(r.rows[0].active).toBe('false');

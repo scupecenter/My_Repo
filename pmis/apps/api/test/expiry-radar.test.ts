@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { makeUser, notificationSettingsLock, releaseNotificationSettingsLock, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
@@ -11,15 +11,23 @@ import { addAssignment, makeSite, newRole } from './wf-helpers';
  */
 const REGION = 7;
 let db: PgClient;
+let settingsLock: PgClient;
 let saved: unknown;
 
 beforeAll(async () => {
+  // Serialise with the suites that switch the shared notification settings (see helpers): the policy
+  // suite turns the notifications.policy switch off and lowers the hourly cap globally, and the gate
+  // then suppresses this suite's expiry_radar inserts while both run in parallel on the one test
+  // database (CI 2026-12-15: car_dispatcher.insurance_expiry saw 0 notices). Holding the same lock
+  // for the whole file keeps those windows out; the setting restored below is released after.
+  settingsLock = await notificationSettingsLock();
   db = await superDb();
   saved = (await db.query(`SELECT value FROM settings WHERE key = 'expiry.radar'`)).rows[0]?.value;
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'expiry.radar'`, [JSON.stringify(saved)]);
   await db.end();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_today() + $1::int)::text AS d`, [n])).rows[0].d as string;
@@ -101,3 +109,52 @@ describe('expiry_radar_notify', () => {
     expect((await db.query(`SELECT data ->> 'lease_expiry_date' AS d FROM register_records WHERE id = $1`, [lease])).rows[0].d).toBe(await day(20));
   });
 });
+
+/**
+ * Migration 1450 (REN-1): the five added sources are off until switched on, each reads its own date field, and each notices once per lead step through the
+ * same pipeline (a Matrix holder of the register receives it, the record link is the register record).
+ */
+describe('expiry radar added sources (1450)', () => {
+  const SOURCES: { reg: string; field: string; type?: string }[] = [
+    { reg: 'contractors', field: 'contract_end', type: 'contract' },
+    { reg: 'car_dispatcher', field: 'insurance_expiry' },
+    { reg: 'car_dispatcher', field: 'permit_expiry' },
+    { reg: 'car_dispatcher', field: 'inspection_date' },
+    { reg: 'acquisition', field: 'lease_termination_notice_date' },
+  ];
+  const entryKey = async (reg: string, field: string): Promise<string | null> =>
+    ((await db.query(
+      `SELECT en.key FROM settings st, jsonb_each(st.value -> 'registers') en WHERE st.key = 'expiry.radar' AND split_part(en.key, '#', 1) = $1 AND en.value ->> 'field' = $2`, [reg, field])).rows[0]?.key as string | undefined) ?? null;
+  const count = async (link: string): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'expiry_radar' AND link = $1`, [link])).rows[0].n as number;
+
+  for (const src of SOURCES) {
+    it(`${src.reg}.${src.field}: seeded off, then notices once per step when switched on`, async () => {
+      const key = await entryKey(src.reg, src.field);
+      expect(key).not.toBeNull();
+      const entry = (await db.query(`SELECT value #> ARRAY['registers', $1::text] AS e FROM settings WHERE key = 'expiry.radar'`, [key])).rows[0].e as { enabled?: boolean };
+      expect(entry.enabled).toBe(false);
+
+      const roleId = await newRole(db);
+      const holder = await makeUser(db, { status: 'active' });
+      await addAssignment(db, holder.id, { roleId, regions: [REGION], modules: [src.reg] });
+      await regCell(db, src.reg, REGION, 'entry', { user: [holder.id] });
+      const rec = (await db.query(
+        `INSERT INTO register_records (entity_id, version_no, register_key, record_type, site_id, region_id, state, is_current, data, approved_at, current_level)
+         VALUES (gen_random_uuid(), 1, $1, $2, $3, $4, 'approved', true, $5::jsonb, now(), 3) RETURNING id`,
+        [src.reg, src.type ?? null, (await makeSite(db, REGION, { prefix: 'EXS' })).id, REGION, JSON.stringify({ [src.field]: await day(5) })])).rows[0].id as string;
+      const link = `/registers/${src.reg}/records/${rec}`;
+
+      await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb) WHERE key = 'expiry.radar'`);
+      await db.query('SELECT expiry_radar_notify()');
+      expect(await count(link)).toBe(0); // the source is off
+
+      await db.query(`UPDATE settings SET value = jsonb_set(value, ARRAY['registers', $1::text, 'enabled'], 'true'::jsonb) WHERE key = 'expiry.radar'`, [key]);
+      await db.query('SELECT expiry_radar_notify()');
+      const first = await count(link);
+      expect(first).toBeGreaterThanOrEqual(1);
+      await db.query('SELECT expiry_radar_notify()');
+      expect(await count(link)).toBe(first); // once per step
+    });
+  }
+});
+

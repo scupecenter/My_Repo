@@ -1,9 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * Migration 0400, contract 0.15.311: the Data hub. The setting section data_hub of ui.features is closed and complete; GET /data-hub/summary answers every
@@ -11,18 +12,23 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 let plain: Actor;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
+  await putUiFeatures(admin, { sections: { data_hub: { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 } }, reason: 'Back to the default' });
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
@@ -30,16 +36,14 @@ const HUB = { widgets: { quick_bar: true, batches: true, template_changes: false
 
 describe('Data hub', () => {
   it('validates the data_hub section: closed, complete, known views only', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const tag = { 'If-Match': String(cur.headers.etag) };
-    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' }, tag);
+    const bad = await putUiFeatures(admin, { sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' });
     expect(bad.status).toBe(422);
     expect(codes(bad).every((c) => c.startsWith('/sections/data_hub'))).toBe(true);
     expect(codes(bad).length).toBeGreaterThan(0);
-    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'Hide template changes' }, tag);
+    const ok = await putUiFeatures(admin, { sections: { data_hub: HUB }, reason: 'Hide template changes' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.data_hub).toEqual(HUB);
-    expect((await plain.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
+    expect(ok.body.sections.data_hub).toEqual({ ...HUB, change_days: 45 });
+    expect((await putUiFeatures(plain, { sections: { data_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
   it('summary: empty for a person with nothing waiting; last downloads are the caller own', async () => {
