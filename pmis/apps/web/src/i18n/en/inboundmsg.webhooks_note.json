@@ -1,0 +1,3 @@
+{
+  "inboundmsg.webhooks_note": "Register these paths on your public HTTPS address with WhatsApp and Telegram; SMS gateways post to the SMS path with the sealed gateway secret header."
+}

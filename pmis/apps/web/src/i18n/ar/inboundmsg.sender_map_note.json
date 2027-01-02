@@ -1,0 +1,3 @@
+{
+  "inboundmsg.sender_map_note": "المرسل المربوط فقط يستطيع تنفيذ ACK أو DONE أو STATUS أو APPROVE أو REJECT على تذكرة أو تصريح أو سجل. كل مرسل مربوط بمستخدم واحد فقط."
+}

@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
+import { InboundMessaging } from '../../components/InboundMessaging';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -1415,6 +1416,7 @@ export function ExternalIntegrations() {
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
       {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} item={item} />)}
       <IntegrationFramework />
+      <InboundMessaging />
     </section>
   );
 }

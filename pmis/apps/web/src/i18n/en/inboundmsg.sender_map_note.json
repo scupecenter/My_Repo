@@ -1,0 +1,3 @@
+{
+  "inboundmsg.sender_map_note": "Only a mapped sender may drive ACK, DONE, STATUS, APPROVE or REJECT on a ticket, permit or register record. One sender maps to one user only."
+}

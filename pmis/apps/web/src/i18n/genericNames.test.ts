@@ -49,6 +49,12 @@ const ALLOW = new Set([
   // Support Centre (9704): the company contact channel label; the external
   // messenger keeps its own name, this is not our product naming.
   'supportcentre.whatsapp', 'supportcentre.set_company_whatsapp',
+  // Inbound messaging (999764): provider labels for the external messenger
+  // channels; they keep their own names, not our product naming.
+  'inboundmsg.webhooks_note', 'inboundmsg.title', 'inboundmsg.whatsapp_phone_id',
+  'inboundmsg.sender_from', 'inboundmsg.secret_whatsapp_app_secret',
+  'inboundmsg.secret_whatsapp_verify_token', 'inboundmsg.secret_whatsapp_access_token',
+  'inboundmsg.secret_telegram_secret_token', 'inboundmsg.secret_telegram_bot_token',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

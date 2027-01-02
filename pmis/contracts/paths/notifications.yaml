@@ -262,3 +262,83 @@
       responses:
         '204': {description: Done.}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2681
+  /notifications/inbound/whatsapp:
+    get:
+      operationId: inboundWhatsappVerify
+      summary: Meta webhook registration handshake (hub.challenge with Settings verify token)
+      responses: { '200': { description: Challenge echoed }, '403': { description: Verify token refused } }
+    post:
+      operationId: inboundWhatsapp
+      summary: WhatsApp inbound webhook (signature-verified replies, commands, statuses)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded messages and statuses }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2682
+  /notifications/inbound/telegram:
+    post:
+      operationId: inboundTelegram
+      summary: Telegram inbound webhook (secret-token verified)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2683
+  /notifications/inbound/sms:
+    post:
+      operationId: inboundSms
+      summary: SMS inbound message linked to ticket/permit/register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2684
+  /notifications/inbound/settings:
+    get:
+      operationId: inboundSettings
+      summary: Inbound messaging settings (config, sealed-secret presence and test fingerprint; no secret shown)
+      responses: { '200': { description: Settings with has_secret and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+    put:
+      operationId: inboundSettingsSave
+      summary: Save inbound settings (SMPP TLS optional, certificate verified); secrets are write-only and sealed in the integration vault, enabling requires a fingerprint-matched Test Connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Saved settings }, '400': { description: Reason missing or test fingerprint mismatch } }
+# arc20-order: 2685
+  /notifications/inbound/messages:
+    get:
+      operationId: inboundMessages
+      summary: Recorded inbound messages, newest first, cursor pagination (limit, before, before_id)
+      parameters:
+      - name: limit
+        in: query
+        schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
+      - name: before
+        in: query
+        schema: { type: string, format: date-time }
+      - name: before_id
+        in: query
+        schema: { type: string, format: uuid }
+      responses: { '200': { description: Inbound messages with apply state }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+# arc20-order: 2686
+  /notifications/inbound/test:
+    post:
+      operationId: inboundTest
+      summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind, over TLS when smpp_tls is on) stored with its fingerprint; no secret shown
+      responses: { '200': { description: Per-channel checks and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+# arc20-order: 2687
+  /notifications/inbound/wipe:
+    post:
+      operationId: inboundWipe
+      summary: Full delete of inbound messaging config and secrets
+      responses: { '200': { description: 'Wiped, back to OFF' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }

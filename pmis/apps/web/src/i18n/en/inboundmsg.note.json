@@ -1,0 +1,3 @@
+{
+  "inboundmsg.note": "Off by default. Replies, commands and delivery statuses are signature-verified and linked to the local ticket, permit or register."
+}

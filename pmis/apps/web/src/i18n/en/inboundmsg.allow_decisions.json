@@ -1,0 +1,3 @@
+{
+  "inboundmsg.allow_decisions": "Allow APPROVE/REJECT commands from mapped senders"
+}
