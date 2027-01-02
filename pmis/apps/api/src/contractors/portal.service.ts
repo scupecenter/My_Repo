@@ -307,8 +307,8 @@ export class PortalService {
     const mp = b.mirror_preview ?? {};
     return { results, local_flush_decision: local,
       mirror_preview: b.mirror_preview ? {
-        rejectSubmission: 'rejectSubmission' in mp ? mirrorOk(rejectSubmission(...(mp.rejectSubmission as never[]))) : null,
-        gatewayWriteRefusal: 'gatewayWriteRefusal' in mp ? mirrorOk(gatewayWriteRefusal(...(mp.gatewayWriteRefusal as never[]))) : null,
+        rejectSubmission: 'rejectSubmission' in mp ? mirrorOk(rejectSubmission(...(mp.rejectSubmission as Parameters<typeof rejectSubmission>))) : null,
+        gatewayWriteRefusal: 'gatewayWriteRefusal' in mp ? mirrorOk(gatewayWriteRefusal(...(mp.gatewayWriteRefusal as Parameters<typeof gatewayWriteRefusal>))) : null,
       } : null };
   }
 

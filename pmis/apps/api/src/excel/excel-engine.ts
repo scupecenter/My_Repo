@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
+import { explainUnreadable, guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
 
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
@@ -1615,6 +1615,11 @@ function checkContentTypes(xml: string): void {
  * zip bombs are refused there); then every part and sheet element must be one the engine knows, and a formula
  * cell is refused rather than evaluated.
  */
+/** Why an unreadable workbook was refused; called by the isolated reader process only. */
+export function explainUnreadableWorkbook(buf: Buffer, err: unknown): { detail: string; logged: string } {
+  return explainUnreadable(buf, err);
+}
+
 export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): ExcelReadWorkbook {
   const fileName = options.fileName ?? 'workbook.xlsx';
   let source = buf;

@@ -1271,8 +1271,8 @@ export class RegistersService {
     const mp = ((rawBody as { mirror_preview?: Record<string, unknown> } | null)?.mirror_preview) ?? {};
     return { ...(await this.get(auth, key, id)),
       mirror_preview: Object.keys(mp).length ? {
-        transitionInitiationQualityAiDraft: 'transitionInitiationQualityAiDraft' in mp ? mirrorOk(transitionInitiationQualityAiDraft(...(mp.transitionInitiationQualityAiDraft as never[]))) : null,
-        assertInitiationQualityDraftApproved: 'assertInitiationQualityDraftApproved' in mp ? mirrorOk(assertInitiationQualityDraftApproved(...(mp.assertInitiationQualityDraftApproved as never[]))) : null,
+        transitionInitiationQualityAiDraft: 'transitionInitiationQualityAiDraft' in mp ? mirrorOk(transitionInitiationQualityAiDraft(...(mp.transitionInitiationQualityAiDraft as Parameters<typeof transitionInitiationQualityAiDraft>))) : null,
+        assertInitiationQualityDraftApproved: 'assertInitiationQualityDraftApproved' in mp ? mirrorOk(assertInitiationQualityDraftApproved(...(mp.assertInitiationQualityDraftApproved as Parameters<typeof assertInitiationQualityDraftApproved>))) : null,
       } : null };
   }
 

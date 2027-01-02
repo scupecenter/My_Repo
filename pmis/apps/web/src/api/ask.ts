@@ -155,7 +155,7 @@ export type { InitiationAskSettings };
 /** One owner (jscpd wave 3): the API rules normalize; the web only aliases. */
 export const normalizeInitiationAsk = (raw: Partial<InitiationAskSettings> | undefined): InitiationAskSettings => initiationAskSettings(raw);
 
-export interface PlcDraftAskInput {
+interface PlcDraftAskInput {
   settings?: unknown;
   surface: PlcAskSurface;
   mode: 'text' | 'voice' | 'image' | 'document';
@@ -174,7 +174,7 @@ export interface PlcDraftAskInput {
 }
 
 /** PLC draft Ask guard used before a question/apply request leaves the web client. */
-export function plcDraftAskPlan(input: PlcDraftAskInput) {
+function plcDraftAskPlan(input: PlcDraftAskInput) {
   const cfg: PlcAskSettings = input.settings === undefined ? PLC_ASK_DEFAULTS : plcAskSettings(input.settings);
   const surface = plcAskSurface(cfg, input.surface);
   const problems = plcInputProblems(input);

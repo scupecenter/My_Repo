@@ -256,10 +256,10 @@ export class FinanceControlsService {
    * The milestone weight counts computationally (earned_weight_pct) only while
    * finance_hub.payment_milestone_weight_computational is ON; OFF it stays display only.
    */
-  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; rows: PaymentMilestoneRow[] | null }> {
+  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; weighted_progress_pct: number | null; rows: PaymentMilestoneRow[] | null }> {
     const cfg = await this.paymentMilestoneCfg();
     const iv = await regionVisibility(this.access, 'invoices', 'r');
-    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', rows: null };
+    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', weighted_progress_pct: null, rows: null };
     const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'milestone_code' AS milestone_code,
              (r.data ->> 'payment_milestone_pct')::numeric::text AS pct,

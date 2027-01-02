@@ -51,7 +51,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
   async assessInitiationContext(auth: AuthContext, raw: unknown) {
     const mp = ((raw as { mirror_preview?: Record<string, unknown> } | null)?.mirror_preview) ?? {};
     const mirror_preview = 'supersedeConfigurationItem' in mp
-      ? mirrorOk(supersedeConfigurationItem(...(mp.supersedeConfigurationItem as never[]))) : null;
+      ? mirrorOk(supersedeConfigurationItem(...(mp.supersedeConfigurationItem as Parameters<typeof supersedeConfigurationItem>))) : null;
     const b = parse(initiationContextAssessSchema, raw);
     const doc = await this.settings(auth);
     const stored = (doc.change_control ?? {}) as Record<string, unknown>;

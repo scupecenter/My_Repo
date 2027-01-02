@@ -13,7 +13,7 @@ import {
   type PlcGateOption, type PlcStageState, type PlcTemplateState,
 } from '../plc-foundation-rules';
 import { PLC_TELECOM_TEMPLATE, createPlcDraftCopy, plcFingerprint } from '../plc-core';
-import { conditionalPassErrors } from '../../../../../packages/contracts/src/shared/quality-capa.rules';
+import { conditionalPassErrors } from '../../registers/quality-capa.rules';
 
 /**
  * PLC foundation28 persisted completion on carrier #3916

@@ -57,14 +57,16 @@ export function Ask() {
   }
   const kind = params.get('kind');
   const id = params.get('id');
+  const surface = params.get('surface') ?? 'web';
+  const screen = params.get('screen') ?? '/ask';
   const context: AskContext = {
-    surface: params.get('surface') ?? 'web',
-    screen: params.get('screen') ?? '/ask',
+    surface,
+    screen,
     ...(kind && id ? { entity: { kind, id, label: params.get('label') ?? undefined } } : {}),
   };
   const quick = {
     route: askNotificationRoute({ kind: 'result', context: {
-      centre: context.surface, screen: context.screen, sessionId: 'ask-page' } }),
+      centre: surface, screen, sessionId: 'ask-page' } }),
     floating: floatingAskVerdict({ surface: 'wide_web', hasPrimaryFloatingAction: false,
       hasBottomNavAsk: false, isEditingFormOrMap: false, floatingAllowedBySettings: true,
       keyboardOpen: false, dialogOpen: false, scrollingDown: false }),
@@ -75,7 +77,7 @@ export function Ask() {
       { id: 'summary', label: t('ask.subtitle'), requiredPermission: null },
     ], []),
     loadPlan: askLoadPlan(),
-    usage: aggregateAskUsage([{ type: 'open', surface: context.surface }]),
+    usage: aggregateAskUsage([{ type: 'open', surface }]),
     composition: registerAskComposition({ version: 1, parallelSection: false }),
   };
   return (

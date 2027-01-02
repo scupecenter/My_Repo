@@ -288,7 +288,7 @@ export class SteeringCommitteeService {
     const boards = rowsOf(projectBoard.boards) as unknown as BoardCommittee[];
     const today = new Date().toISOString().slice(0, 10);
     const globalCfg = resolveSteeringSettings([rowOf(screen.settings)]);
-    const committees = rowsOf(screen.committees).map((c) => {
+    const committees: Row[] = rowsOf(screen.committees).map((c): Row => {
       const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(c.settings)]);
       const members = rowsOf(c.members);
       return { ...c,
@@ -304,7 +304,7 @@ export class SteeringCommitteeService {
             strOf(m.user_id), cfg, today, !!m.coi_declared_at) })) };
     });
     const committeeById = new Map(committees.map((c) => [strOf(c.id), c]));
-    const submissions = rowsOf(screen.submissions).map((s) => {
+    const submissions: Row[] = rowsOf(screen.submissions).map((s): Row => {
       const committee = committeeById.get(strOf(s.committee_id)) ?? {};
       const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(committee.settings)]);
       const members = rowsOf(committee.members) as unknown as Member[];
@@ -366,7 +366,7 @@ export class SteeringCommitteeService {
       .map((m) => [strOf(m.user_id), { user_id: strOf(m.user_id),
         display_name: strOf(m.display_name), project_role: strOf(m.role) }])).values()];
     const pendingBoards = boards.reduce(
-      (n, b) => n + Number((b as Row).pending_submissions ?? 0), 0);
+      (n, b) => n + Number((b as unknown as Row).pending_submissions ?? 0), 0);
     return { ...screen, committees, submissions,
       ...(refDecisionId ? { requested_decision_id: refDecisionId } : {}),
       project_board: { ...projectBoard, defaults: PROJECT_BOARD_DEFAULTS,
@@ -379,7 +379,7 @@ export class SteeringCommitteeService {
           return { ...b,
             scope_problems: boardScopeErrors(b),
             event_dedupe_key_ts: boardEventDedupeKey(b.id, "pending_submissions",
-              String(Number((b as Row).pending_submissions ?? 0))),
+              String(Number((b as unknown as Row).pending_submissions ?? 0))),
             parent_cycle: boardParentCycle(boards, b.id, b.parent_committee_id ?? null),
             escalation: boardEscalation({
               settings: boardSettings,

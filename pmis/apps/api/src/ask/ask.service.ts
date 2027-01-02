@@ -561,10 +561,10 @@ export class AskService extends DoorService {
       }, auth.user.id);
       const mp = b.mirror_preview ?? {};
       return { ...draft, placement, mirror_preview: b.mirror_preview ? {
-        buildPlcAskProposal: 'buildPlcAskProposal' in mp ? mirrorOk(buildPlcAskProposal(...(mp.buildPlcAskProposal as never[]))) : null,
-        plcAskApplyDecision: 'plcAskApplyDecision' in mp ? mirrorOk(plcAskApplyDecision(...(mp.plcAskApplyDecision as never[]))) : null,
-        fullySupportingApproveDecision: 'fullySupportingApproveDecision' in mp ? mirrorOk(fullySupportingApproveDecision(...(mp.fullySupportingApproveDecision as never[]))) : null,
-        governanceAuthority: 'governanceAuthority' in mp ? mirrorOk(governanceAuthority(...(mp.governanceAuthority as never[]))) : null,
+        buildPlcAskProposal: 'buildPlcAskProposal' in mp ? mirrorOk(buildPlcAskProposal(...(mp.buildPlcAskProposal as Parameters<typeof buildPlcAskProposal>))) : null,
+        plcAskApplyDecision: 'plcAskApplyDecision' in mp ? mirrorOk(plcAskApplyDecision(...(mp.plcAskApplyDecision as Parameters<typeof plcAskApplyDecision>))) : null,
+        fullySupportingApproveDecision: 'fullySupportingApproveDecision' in mp ? mirrorOk(fullySupportingApproveDecision(...(mp.fullySupportingApproveDecision as Parameters<typeof fullySupportingApproveDecision>))) : null,
+        governanceAuthority: 'governanceAuthority' in mp ? mirrorOk(governanceAuthority(...(mp.governanceAuthority as Parameters<typeof governanceAuthority>))) : null,
       } : null } as unknown as Json;
     } catch (e) {
       throw new ProblemException(422, 'validation_failed', {

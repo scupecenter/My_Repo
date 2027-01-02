@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { problems } from '../common/problem';
@@ -194,6 +194,7 @@ const plcSequencePreviewSchema = z.object({
  */
 @Injectable()
 export class PmoWbsService extends DoorService {
+  private readonly log = new Logger(PmoWbsService.name);
   constructor(db: DbService, private readonly limiter: RateLimiter) {
     super(db);
   }
@@ -212,7 +213,7 @@ export class PmoWbsService extends DoorService {
       ...n, depth: typeof n.code === 'string' ? wbsDepth(n.code, coding) : null })) };
   }
   private async codingSettings(): Promise<CodingSettings> {
-    const state = await this.structuresSettings().catch(() => null) as Record<string, unknown> | null;
+    const state = await this.structuresSettings().catch((e: unknown) => { this.log.warn(`wbs structures settings read failed, coding defaults apply: ${e instanceof Error ? e.message : 'error'}`); return null; }) as Record<string, unknown> | null;
     const settings = (state?.settings ?? state ?? {}) as Record<string, unknown>;
     const coding = (settings.coding ?? {}) as Partial<CodingSettings>;
     return { ...DEFAULT_WBS_STRUCTURES_SETTINGS.coding, ...coding };
@@ -430,16 +431,16 @@ export class PmoWbsService extends DoorService {
               materialImpact: b.governing_date_change.material_impact,
               approved: b.governing_date_change.approved }) : null,
         mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
-          decideInit03AiDraft: 'decideInit03AiDraft' in mp ? mirrorOk(decideInit03AiDraft(...(mp.decideInit03AiDraft as never[]))) : null,
-          assertPlcWbsPackage: 'assertPlcWbsPackage' in mp ? mirrorOk(assertPlcWbsPackage(...(mp.assertPlcWbsPackage as never[]))) : null,
-          assertPlcWbsBaselineChange: 'assertPlcWbsBaselineChange' in mp ? mirrorOk(assertPlcWbsBaselineChange(...(mp.assertPlcWbsBaselineChange as never[]))) : null,
-          assertPlcTask: 'assertPlcTask' in mp ? mirrorOk(assertPlcTask(...(mp.assertPlcTask as never[]))) : null,
-          reopenPlcTask: 'reopenPlcTask' in mp ? mirrorOk(reopenPlcTask(...(mp.reopenPlcTask as never[]))) : null,
-          assertPlcWorkflowTransition: 'assertPlcWorkflowTransition' in mp ? mirrorOk(assertPlcWorkflowTransition(...(mp.assertPlcWorkflowTransition as never[]))) : null,
-          assertPlcWorkflowVersionUse: 'assertPlcWorkflowVersionUse' in mp ? mirrorOk(assertPlcWorkflowVersionUse(...(mp.assertPlcWorkflowVersionUse as never[]))) : null,
-          assertPlcWorkflowTransitionAllowed: 'assertPlcWorkflowTransitionAllowed' in mp ? mirrorOk(assertPlcWorkflowTransitionAllowed(...(mp.assertPlcWorkflowTransitionAllowed as never[]))) : null,
-          assertPlcWorkflowPublishable: 'assertPlcWorkflowPublishable' in mp ? mirrorOk(assertPlcWorkflowPublishable(...(mp.assertPlcWorkflowPublishable as never[]))) : null,
-          assertPlcWorkflowAutomation: 'assertPlcWorkflowAutomation' in mp ? mirrorOk(assertPlcWorkflowAutomation(...(mp.assertPlcWorkflowAutomation as never[]))) : null,
+          decideInit03AiDraft: 'decideInit03AiDraft' in mp ? mirrorOk(decideInit03AiDraft(...(mp.decideInit03AiDraft as Parameters<typeof decideInit03AiDraft>))) : null,
+          assertPlcWbsPackage: 'assertPlcWbsPackage' in mp ? mirrorOk(assertPlcWbsPackage(...(mp.assertPlcWbsPackage as Parameters<typeof assertPlcWbsPackage>))) : null,
+          assertPlcWbsBaselineChange: 'assertPlcWbsBaselineChange' in mp ? mirrorOk(assertPlcWbsBaselineChange(...(mp.assertPlcWbsBaselineChange as Parameters<typeof assertPlcWbsBaselineChange>))) : null,
+          assertPlcTask: 'assertPlcTask' in mp ? mirrorOk(assertPlcTask(...(mp.assertPlcTask as Parameters<typeof assertPlcTask>))) : null,
+          reopenPlcTask: 'reopenPlcTask' in mp ? mirrorOk(reopenPlcTask(...(mp.reopenPlcTask as Parameters<typeof reopenPlcTask>))) : null,
+          assertPlcWorkflowTransition: 'assertPlcWorkflowTransition' in mp ? mirrorOk(assertPlcWorkflowTransition(...(mp.assertPlcWorkflowTransition as Parameters<typeof assertPlcWorkflowTransition>))) : null,
+          assertPlcWorkflowVersionUse: 'assertPlcWorkflowVersionUse' in mp ? mirrorOk(assertPlcWorkflowVersionUse(...(mp.assertPlcWorkflowVersionUse as Parameters<typeof assertPlcWorkflowVersionUse>))) : null,
+          assertPlcWorkflowTransitionAllowed: 'assertPlcWorkflowTransitionAllowed' in mp ? mirrorOk(assertPlcWorkflowTransitionAllowed(...(mp.assertPlcWorkflowTransitionAllowed as Parameters<typeof assertPlcWorkflowTransitionAllowed>))) : null,
+          assertPlcWorkflowPublishable: 'assertPlcWorkflowPublishable' in mp ? mirrorOk(assertPlcWorkflowPublishable(...(mp.assertPlcWorkflowPublishable as Parameters<typeof assertPlcWorkflowPublishable>))) : null,
+          assertPlcWorkflowAutomation: 'assertPlcWorkflowAutomation' in mp ? mirrorOk(assertPlcWorkflowAutomation(...(mp.assertPlcWorkflowAutomation as Parameters<typeof assertPlcWorkflowAutomation>))) : null,
         }; })() : null,
       };
     } catch (e) {

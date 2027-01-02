@@ -286,6 +286,7 @@ export class ReportCustomService {
     const official = officialReportRows(
       run.rows.filter((r) => typeof r.record_id === 'string')
         .map((r) => ({ record_id: String(r.record_id) })), b.quarantine ?? []);
+    const grants = await this.grants(auth);
     return { definition: def, plan: executedPlan, run, chart: run.chart, narrative, citations,
       qc: qcRun(run, cfg), qc_defaults: REPORT_QC_DEFAULTS, mobile: mobileMini(run, cfg),
       plc_version_problems: plcReportVersionProblems(plcRows),
@@ -297,8 +298,7 @@ export class ReportCustomService {
             plc_version_id: b.webhook.plc_version_id }) : null,
       permission_matrix: permissionMatrix(),
       plc_surfaces: PLC_SURFACES.map((def) => ({ ...def,
-        visible: plcSurfaceVisible(def, { enabled: cfg.custom_enabled },
-          await this.grants(auth)) })),
+        visible: plcSurfaceVisible(def, { enabled: cfg.custom_enabled }, grants) })),
       quarantine_queue: quarantineQueue(b.quarantine ?? [], new Date().toISOString()),
       obligation_alerts: b.obligations
         ? dueObligationAlerts(b.obligations, new Date().toISOString(),
@@ -309,13 +309,13 @@ export class ReportCustomService {
         ? coverageResult(b.coverage, new Date().toISOString()) : null,
       export_appendix: cfg.export_appendix ? exportAppendix(run, citations, executedPlan) : null,
       mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
-        fieldSyncDecision: 'fieldSyncDecision' in mp ? mirrorOk(fieldSyncDecision(...(mp.fieldSyncDecision as never[]))) : null,
-        evidenceGate: 'evidenceGate' in mp ? mirrorOk(evidenceGate(...(mp.evidenceGate as never[]))) : null,
-        plcRetentionDecision: 'plcRetentionDecision' in mp ? mirrorOk(plcRetentionDecision(...(mp.plcRetentionDecision as never[]))) : null,
-        plcGateApprovalAllowed: 'plcGateApprovalAllowed' in mp ? mirrorOk(plcGateApprovalAllowed(...(mp.plcGateApprovalAllowed as never[]))) : null,
-        plcShareLinkUsable: 'plcShareLinkUsable' in mp ? mirrorOk(plcShareLinkUsable(...(mp.plcShareLinkUsable as never[]))) : null,
-        plcSyncPlan: 'plcSyncPlan' in mp ? mirrorOk(plcSyncPlan(...(mp.plcSyncPlan as never[]))) : null,
-        plcExportAllowed: 'plcExportAllowed' in mp ? mirrorOk(plcExportAllowed(...(mp.plcExportAllowed as never[]))) : null,
+        fieldSyncDecision: 'fieldSyncDecision' in mp ? mirrorOk(fieldSyncDecision(...(mp.fieldSyncDecision as Parameters<typeof fieldSyncDecision>))) : null,
+        evidenceGate: 'evidenceGate' in mp ? mirrorOk(evidenceGate(...(mp.evidenceGate as Parameters<typeof evidenceGate>))) : null,
+        plcRetentionDecision: 'plcRetentionDecision' in mp ? mirrorOk(plcRetentionDecision(...(mp.plcRetentionDecision as Parameters<typeof plcRetentionDecision>))) : null,
+        plcGateApprovalAllowed: 'plcGateApprovalAllowed' in mp ? mirrorOk(plcGateApprovalAllowed(...(mp.plcGateApprovalAllowed as Parameters<typeof plcGateApprovalAllowed>))) : null,
+        plcShareLinkUsable: 'plcShareLinkUsable' in mp ? mirrorOk(plcShareLinkUsable(...(mp.plcShareLinkUsable as Parameters<typeof plcShareLinkUsable>))) : null,
+        plcSyncPlan: 'plcSyncPlan' in mp ? mirrorOk(plcSyncPlan(...(mp.plcSyncPlan as Parameters<typeof plcSyncPlan>))) : null,
+        plcExportAllowed: 'plcExportAllowed' in mp ? mirrorOk(plcExportAllowed(...(mp.plcExportAllowed as Parameters<typeof plcExportAllowed>))) : null,
       }; })() : null,
       kind_label: def.kind, approval_kind: null };
   }

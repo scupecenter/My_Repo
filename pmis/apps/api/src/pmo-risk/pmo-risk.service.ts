@@ -348,12 +348,12 @@ export class PmoRiskService {
         reasons: verdict.reasons,
         rows: plcRiskDashboardRows({ risks, verdict, surface: "api", permissions: [] }),
         mirror_preview: body.mirror_preview ? (() => { const mp = body.mirror_preview as Record<string, unknown>; return {
-          transitionInitiationRiskAiDraft: 'transitionInitiationRiskAiDraft' in mp ? mirrorOk(transitionInitiationRiskAiDraft(...(mp.transitionInitiationRiskAiDraft as never[]))) : null,
-          assertInitiationRiskDraftApproved: 'assertInitiationRiskDraftApproved' in mp ? mirrorOk(assertInitiationRiskDraftApproved(...(mp.assertInitiationRiskDraftApproved as never[]))) : null,
-          buildPlcRiskEvent: 'buildPlcRiskEvent' in mp ? mirrorOk(buildPlcRiskEvent(...(mp.buildPlcRiskEvent as never[]))) : null,
-          assertPlcRiskMobileDraft: 'assertPlcRiskMobileDraft' in mp ? mirrorOk(assertPlcRiskMobileDraft(...(mp.assertPlcRiskMobileDraft as never[]))) : null,
-          assertPlcRiskLinkConsistent: 'assertPlcRiskLinkConsistent' in mp ? mirrorOk(assertPlcRiskLinkConsistent(...(mp.assertPlcRiskLinkConsistent as never[]))) : null,
-          bindPlcRiskToRegister: 'bindPlcRiskToRegister' in mp ? mirrorOk(bindPlcRiskToRegister(...(mp.bindPlcRiskToRegister as never[]))) : null,
+          transitionInitiationRiskAiDraft: 'transitionInitiationRiskAiDraft' in mp ? mirrorOk(transitionInitiationRiskAiDraft(...(mp.transitionInitiationRiskAiDraft as Parameters<typeof transitionInitiationRiskAiDraft>))) : null,
+          assertInitiationRiskDraftApproved: 'assertInitiationRiskDraftApproved' in mp ? mirrorOk(assertInitiationRiskDraftApproved(...(mp.assertInitiationRiskDraftApproved as Parameters<typeof assertInitiationRiskDraftApproved>))) : null,
+          buildPlcRiskEvent: 'buildPlcRiskEvent' in mp ? mirrorOk(buildPlcRiskEvent(...(mp.buildPlcRiskEvent as Parameters<typeof buildPlcRiskEvent>))) : null,
+          assertPlcRiskMobileDraft: 'assertPlcRiskMobileDraft' in mp ? mirrorOk(assertPlcRiskMobileDraft(...(mp.assertPlcRiskMobileDraft as Parameters<typeof assertPlcRiskMobileDraft>))) : null,
+          assertPlcRiskLinkConsistent: 'assertPlcRiskLinkConsistent' in mp ? mirrorOk(assertPlcRiskLinkConsistent(...(mp.assertPlcRiskLinkConsistent as Parameters<typeof assertPlcRiskLinkConsistent>))) : null,
+          bindPlcRiskToRegister: 'bindPlcRiskToRegister' in mp ? mirrorOk(bindPlcRiskToRegister(...(mp.bindPlcRiskToRegister as Parameters<typeof bindPlcRiskToRegister>))) : null,
         }; })() : null,
       };
     });

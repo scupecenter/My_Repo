@@ -342,8 +342,8 @@ export class PmoAllocationService extends DoorService {
     const mp = b.mirror_preview ?? {};
     return { ...(out as Record<string, unknown>),
       mirror_preview: b.mirror_preview ? {
-        transitionInitiationResourceAiDraft: 'transitionInitiationResourceAiDraft' in mp ? mirrorOk(transitionInitiationResourceAiDraft(...(mp.transitionInitiationResourceAiDraft as never[]))) : null,
-        assertInitiationResourceDraftApproved: 'assertInitiationResourceDraftApproved' in mp ? mirrorOk(assertInitiationResourceDraftApproved(...(mp.assertInitiationResourceDraftApproved as never[]))) : null,
+        transitionInitiationResourceAiDraft: 'transitionInitiationResourceAiDraft' in mp ? mirrorOk(transitionInitiationResourceAiDraft(...(mp.transitionInitiationResourceAiDraft as Parameters<typeof transitionInitiationResourceAiDraft>))) : null,
+        assertInitiationResourceDraftApproved: 'assertInitiationResourceDraftApproved' in mp ? mirrorOk(assertInitiationResourceDraftApproved(...(mp.assertInitiationResourceDraftApproved as Parameters<typeof assertInitiationResourceDraftApproved>))) : null,
       } : null };
   }
 

@@ -133,7 +133,8 @@ export function planCommunications(
   event: CommunicationEvent,
   stakeholders: StakeholderRef[],
   now: Date,
-): { problems: string[]; messages: PlannedMessage[]; summary: Record<string, number> } {
+): { problems: string[]; messages: PlannedMessage[]; summary: Record<string, number>;
+  grouping: { immediate: { recipientId: string; templateCode: string; critical: boolean; channel: string; dedupe_key: string }[]; groups: Record<string, number> } } {
   const problems: string[] = [];
   if (!cfg.enabled) problems.push('pmi_communications_disabled');
   if (event.kind === 'exception' && !(event.decision_ref ?? '').trim()) problems.push('decision_ref_required');

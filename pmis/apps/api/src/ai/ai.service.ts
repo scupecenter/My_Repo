@@ -705,12 +705,12 @@ export class AiService extends TickingJobService {
         ? registerTool((b.tool_registry ?? []) as ToolContract[], b.tool_candidate as ToolContract) : null,
       backup_problems: b.backup_manifest
         ? validateBackup(b.backup_manifest, new Date().toISOString()) : null,
-      mirror_preview: b.mirror_preview ? await (async () => { const mp = b.mirror_preview; return {
+      mirror_preview: b.mirror_preview ? await (async () => { const mp = b.mirror_preview ?? {}; return {
         executePlan: 'executePlan' in mp ? await executePlan(...((mp.executePlan as unknown[]).concat(
-          async (step: unknown) => step) as never[])) : null,
-        authorizeToolCall: 'authorizeToolCall' in mp ? mirrorOk(authorizeToolCall(...(mp.authorizeToolCall as never[]))) : null,
-        restorePlan: 'restorePlan' in mp ? mirrorOk(restorePlan(...(mp.restorePlan as never[]))) : null,
-        resolveSettings: 'resolveSettings' in mp ? mirrorOk(resolveSettings(...(mp.resolveSettings as never[]))) : null,
+          async (step: unknown) => step) as Parameters<typeof executePlan>)) : null,
+        authorizeToolCall: 'authorizeToolCall' in mp ? mirrorOk(authorizeToolCall(...(mp.authorizeToolCall as Parameters<typeof authorizeToolCall>))) : null,
+        restorePlan: 'restorePlan' in mp ? mirrorOk(restorePlan(...(mp.restorePlan as Parameters<typeof restorePlan>))) : null,
+        resolveSettings: 'resolveSettings' in mp ? mirrorOk(resolveSettings(...(mp.resolveSettings as Parameters<typeof resolveSettings>))) : null,
       }; })() : null };
   }
 

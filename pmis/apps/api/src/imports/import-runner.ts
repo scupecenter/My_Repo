@@ -10,7 +10,6 @@ import { verifyTemplateIdentityRouted } from './excel-identity';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
 import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
-import { explainUnreadable } from './xlsx-guard';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -88,7 +87,6 @@ async function rejectReaderError(
   e: unknown,
   reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
   opts: { guardFallback: string; unreadable?: string; unreadableWith?: (error: ExcelWorkerError) => { detail: string; ctx?: Record<string, unknown> } },
-  buffer?: Buffer,
 ): Promise<never> {
   if (e instanceof ExcelGatewayError && e.code === 'file_too_large') {
     return reject('size_or_rows_exceeded', e.message, { worker_code: 'limits' });
@@ -98,7 +96,6 @@ async function rejectReaderError(
     if (e.code !== 'parse') return reject('size_or_rows_exceeded', e.message, { worker_code: e.code });
     if (opts.unreadableWith) { const w = opts.unreadableWith(e); return reject('not_xlsx', w.detail, w.ctx); }
     if (e.detail) return reject('not_xlsx', e.detail);
-    if (buffer) return reject('not_xlsx', explainUnreadable(buffer, e).detail);
     return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
   }
   throw e;
@@ -122,7 +119,7 @@ export async function openWorkbook(
   try {
     return await loadExcelWorkbook('import-runner', file.buffer, { fileName: file.originalname });
   } catch (e) {
-    return rejectReaderError(e, reject, opts, file.buffer);
+    return rejectReaderError(e, reject, opts);
   }
 }
 
@@ -444,6 +441,6 @@ export async function extractGuardedWorkbook(
       ...opts.extract,
     });
   } catch (e) {
-    return rejectReaderError(e, reject, { guardFallback: opts.guardFallback, unreadable: 'The file could not be read as a spreadsheet workbook.' }, file.buffer);
+    return rejectReaderError(e, reject, { guardFallback: opts.guardFallback, unreadable: 'The file could not be read as a spreadsheet workbook.' });
   }
 }

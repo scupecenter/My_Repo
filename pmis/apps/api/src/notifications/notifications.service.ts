@@ -266,13 +266,6 @@ export class NotificationsService {
   async setIntelligenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
     const { reason, ...partial } = parse(intelligenceSettingsBody, raw);
     const body = withIntelligenceDefaults(partial);
-    if (b.initiation) {
-      const initiationErrors = validateInitiationCommunicationsSettings(b.initiation);
-      if (initiationErrors.length) {
-        throw new ProblemException(422, 'validation_failed',
-          { detail: `Initiation communications settings refused: ${initiationErrors.join(', ')}` });
-      }
-    }
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -309,8 +302,8 @@ export class NotificationsService {
     const mp = body.mirror_preview ?? {};
     return { ...out[0]!.j, explain: plan.explain, dedupe_key: plan.dedupe_key,
       mirror_preview: body.mirror_preview ? {
-        transitionInitiationCommunicationsAiDraft: 'transitionInitiationCommunicationsAiDraft' in mp ? mirrorOk(transitionInitiationCommunicationsAiDraft(...(mp.transitionInitiationCommunicationsAiDraft as never[]))) : null,
-        planInitiationDispatch: 'planInitiationDispatch' in mp ? mirrorOk(planInitiationDispatch(...(mp.planInitiationDispatch as never[]))) : null,
+        transitionInitiationCommunicationsAiDraft: 'transitionInitiationCommunicationsAiDraft' in mp ? mirrorOk(transitionInitiationCommunicationsAiDraft(...(mp.transitionInitiationCommunicationsAiDraft as Parameters<typeof transitionInitiationCommunicationsAiDraft>))) : null,
+        planInitiationDispatch: 'planInitiationDispatch' in mp ? mirrorOk(planInitiationDispatch(...(mp.planInitiationDispatch as Parameters<typeof planInitiationDispatch>))) : null,
       } : null };
   }
 
@@ -351,6 +344,13 @@ export class NotificationsService {
       }).strict().optional(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);
+    if (b.initiation) {
+      const initiationErrors = validateInitiationCommunicationsSettings(b.initiation);
+      if (initiationErrors.length) {
+        throw new ProblemException(422, 'validation_failed',
+          { detail: `Initiation communications settings refused: ${initiationErrors.join(', ')}` });
+      }
+    }
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
