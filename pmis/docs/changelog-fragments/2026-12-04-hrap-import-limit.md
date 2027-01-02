@@ -1,1 +1,1 @@
-اختبار إعادة تطبيق ملف Master التاريخي لم يعد يتعطل بحد الاستيراد في الدقيقة بعد تحديث الكاش كل 30 ثانية. تغيير في الاختبار فقط.
+The historical Master file re-application test no longer breaks on the per-minute import limit after the cache refresh every 30 seconds. A test-only change.

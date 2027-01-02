@@ -1,0 +1,37 @@
+# arc20-order: 1676
+  /template-mapping:
+    get:
+      tags: [templates]
+      operationId: getTemplateMapping
+      summary: The task fields the stream templates and the Master sheet carry (Q207)
+      description: Needs `view` on `templates`. `can_edit` says whether the caller holds `edit` on `templates` for all regions.
+      responses:
+        '200':
+          description: Mapping.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [templates]
+      operationId: saveTemplateMapping
+      summary: Test (dry run) or save a change of the template mapping
+      description: |
+        System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
+        Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Workspace does not own), `unknown_task`.
+      x-db-path: tpl_mapping_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TemplateMappingRequest'}
+      responses:
+        '200':
+          description: Tested or saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateMappingResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

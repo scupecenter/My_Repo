@@ -1,3 +1,3 @@
-## 2026-12-03 (DAY1-12): لوحة التخطيط الموحدة في لوحة المؤشرات والطاقة
-**تعديل**
-- لوحة التخطيط (قرار 27 نوفمبر) تظهر الآن أيضا في لوحة المؤشرات وشاشة الطاقة: قسم العرض بنفس الشكل في كل الشاشات، مع اختيار الكثافة وإعادة الضبط. أُزيلت قائمة «العرض» المنفصلة في لوحة المؤشرات وانتقلت نصوصها إلى اللوحة الموحدة، وتبقى الإعدادات محفوظة في المتصفح نفسه كما كانت. لا تغيير في الخادم ولا في قاعدة البيانات.
+## 2026-12-03 (DAY1-12): The unified layout panel in the indicators board and capacity
+**Changed**
+- The layout panel (the 27 November decision) now also appears in the indicators board and the capacity screen: the display section in the same shape on every screen, with density choice and reset. The separate "Display" menu in the indicators board was removed and its texts moved to the unified panel, and the settings stay saved in the same browser as they were. No change on the server or in the database.

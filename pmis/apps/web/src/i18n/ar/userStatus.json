@@ -1,0 +1,8 @@
+{
+  "userStatus": {
+    "active": "نشط",
+    "pending_assignment": "بانتظار الإسناد",
+    "suspended": "موقوف",
+    "disabled": "معطّل"
+  }
+}

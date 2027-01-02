@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { mockInvitationToken, resetMockInvitations } from '@/mocks/handlers.invitations';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 // Decision 5 (migration 0091, contract: users/invitations and the public /invitations/{token} routes).
 beforeEach(() => resetMockInvitations());
@@ -16,7 +16,7 @@ const inviteFromUsersPage = async (email: string) => {
   await u.type(screen.getByTestId('invite-name'), 'Layla Test');
   await u.type(screen.getByTestId('invite-email'), email);
   await u.click(screen.getByTestId('invite-add-role'));
-  await u.selectOptions(screen.getByTestId('invite-role-0'), (await within(screen.getByTestId('invite-role-0')).findAllByRole('option'))[1]!);
+  await pickSelect(u, screen.getByTestId('invite-role-0'), 1);
   await u.type(screen.getByTestId('invite-dialog-reason'), 'New engineer joining');
   await u.click(screen.getByTestId('invite-dialog-submit'));
   return u;

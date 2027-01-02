@@ -1,0 +1,1 @@
+- Security: a test proving that the request rate limiter in the GitHub webhook answers 429 before signature checking at all, protecting the public receiving endpoint from a flood that exhausts verification (P-L28).

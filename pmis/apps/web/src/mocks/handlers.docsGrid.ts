@@ -11,7 +11,7 @@ const COLUMNS = [
 const STATUS_AT = ['approved', 'pending', 'missing', 'expired', 'not_required', 'blocked', 'generatable', 'not_applicable', 'rejected', 'missing'] as const;
 const SITES = Array.from({ length: 40 }, (_, i) => ({ id: `50000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, site_code: `GRD-${String(i + 1).padStart(3, '0')}`, name: `Grid site ${i + 1}`, region_id: (i % 7) + 1 }));
 
-export function gridCell(siteIdx: number, colIdx: number) {
+function gridCell(siteIdx: number, colIdx: number) {
   const status = STATUS_AT[(siteIdx * 3 + colIdx) % STATUS_AT.length]!;
   const reason = status === 'not_required' ? 'Not needed for this site' : status === 'blocked' ? 'Task B6 is locked' : null;
   return { status, reason, slots: status === 'not_applicable' ? 0 : 1, files: status === 'approved' || status === 'pending' ? 1 : 0 };

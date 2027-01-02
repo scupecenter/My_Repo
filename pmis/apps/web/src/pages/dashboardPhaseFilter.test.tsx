@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser; here the chart is a placeholder.
@@ -25,9 +25,9 @@ describe('Dashboard phase quick filter and group-by phase', () => {
     page();
     await screen.findByTestId('dash-progress-value');
     const sel = screen.getByTestId('dash-filter-phase');
-    expect(within(sel).getByRole('option', { name: 'Phase 1' })).toBeInTheDocument();
-    expect(within(sel).getByRole('option', { name: 'Phase 2' })).toBeInTheDocument();
-    await u.selectOptions(sel, 'Phase 1');
+    expect(await selectHasOption(u, sel, 'Phase 1')).toBe(true);
+    expect(await selectHasOption(u, sel, 'Phase 2')).toBe(true);
+    await pickSelect(u, sel, 'Phase 1');
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard'))).toBe(true));
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard/ops'))).toBe(true));
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard/extras'))).toBe(true));
