@@ -8362,7 +8362,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a channel
-         * @description 0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
+         * @description 0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
          */
         patch: operations["renameChannel"];
         trace?: never;
@@ -8511,7 +8511,7 @@ export interface paths {
         put?: never;
         /**
          * Start a channel with at least two other people
-         * @description 0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
+         * @description 0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
          */
         post: operations["startMessageChannel"];
         delete?: never;
@@ -8556,7 +8556,7 @@ export interface paths {
         };
         /**
          * The channels switch and its options
-         * @description 0.15.2110. Any signed-in user reads it.
+         * @description 0.15.8057. Any signed-in user reads it.
          */
         get: operations["getChannelsFeatures"];
         put?: never;
@@ -8580,7 +8580,7 @@ export interface paths {
         put?: never;
         /**
          * Add a member to a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
          */
         post: operations["addChannelMember"];
         delete?: never;
@@ -8604,7 +8604,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
          */
         delete: operations["removeChannelMember"];
         options?: never;
@@ -8625,7 +8625,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a channel myself
-         * @description 0.15.2110. Access ends at once; a re-add restores the history.
+         * @description 0.15.8057. Access ends at once; a re-add restores the history.
          */
         post: operations["leaveChannel"];
         delete?: never;
@@ -8647,7 +8647,7 @@ export interface paths {
         put?: never;
         /**
          * Archive or restore a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
          */
         post: operations["archiveChannel"];
         delete?: never;
@@ -8668,7 +8668,7 @@ export interface paths {
         get?: never;
         /**
          * Mute a thread for me (optionally until a time)
-         * @description 0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
+         * @description 0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
          */
         put: operations["setThreadPrefs"];
         post?: never;
@@ -9966,7 +9966,7 @@ export interface paths {
         };
         /**
          * The reactions switch and the emoji set
-         * @description 0.15.9861. Any signed-in user reads it.
+         * @description 0.15.8067. Any signed-in user reads it.
          */
         get: operations["getReactionsFeatures"];
         put?: never;
@@ -10078,12 +10078,12 @@ export interface paths {
         };
         /**
          * The reactions switches (Settings > Connect > Reactions)
-         * @description 0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8067. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getMessagingReactionsSettings"];
         /**
          * Change the reactions switches
-         * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8067. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMessagingReactionsSettings"];
         post?: never;
@@ -10730,13 +10730,13 @@ export interface paths {
         };
         /**
          * My meetings, most recent start first
-         * @description 0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
+         * @description 0.15.8059. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
          */
         get: operations["listMeetings"];
         put?: never;
         /**
          * Create a meeting and invite the participants
-         * @description 0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.
+         * @description 0.15.8059. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.
          */
         post: operations["createMeeting"];
         delete?: never;
@@ -10754,7 +10754,7 @@ export interface paths {
         };
         /**
          * The meetings switch and its options
-         * @description 0.15.2120. Any signed-in user reads it.
+         * @description 0.15.8059. Any signed-in user reads it.
          */
         get: operations["getMeetingsFeatures"];
         put?: never;
@@ -10774,7 +10774,7 @@ export interface paths {
         };
         /**
          * The availability status of the given users
-         * @description 0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.
+         * @description 0.15.8059 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.
          */
         get: operations["getPresenceOf"];
         put?: never;
@@ -10794,7 +10794,7 @@ export interface paths {
         };
         /**
          * The meetings of a site for any site viewer
-         * @description 0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site's region reads the headers of every meeting of the site (`mine` flags the caller's own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.
+         * @description 0.15.8063 (owner decision 2026-12-03). Any caller whose session regions cover the site's region reads the headers of every meeting of the site (`mine` flags the caller's own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.
          */
         get: operations["listSiteMinutes"];
         put?: never;
@@ -10816,7 +10816,7 @@ export interface paths {
         };
         /**
          * One meeting with participants, minutes and decisions
-         * @description 0.15.2120. Participants and the organizer; 404 for anyone else (RLS).
+         * @description 0.15.8059. Participants and the organizer; 404 for anyone else (RLS).
          */
         get: operations["getMeeting"];
         put?: never;
@@ -10826,7 +10826,7 @@ export interface paths {
         head?: never;
         /**
          * Change a meeting
-         * @description 0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.
+         * @description 0.15.8059. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.
          */
         patch: operations["updateMeeting"];
         trace?: never;
@@ -10840,7 +10840,7 @@ export interface paths {
         };
         /**
          * One meeting of a site with its minutes, for any site viewer
-         * @description 0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.
+         * @description 0.15.8063 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.
          */
         get: operations["getSiteMeetingView"];
         put?: never;
@@ -10864,7 +10864,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a meeting
-         * @description 0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.
+         * @description 0.15.8059. The organizer. Invitees are notified `meeting_invite` with the cancellation.
          */
         post: operations["cancelMeeting"];
         delete?: never;
@@ -10886,7 +10886,7 @@ export interface paths {
         put?: never;
         /**
          * Answer an invitation (RSVP)
-         * @description 0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.
+         * @description 0.15.8059. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.
          */
         post: operations["respondMeeting"];
         delete?: never;
@@ -10907,7 +10907,7 @@ export interface paths {
         get?: never;
         /**
          * Write the minutes
-         * @description 0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.
+         * @description 0.15.8059. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.
          */
         put: operations["setMeetingMinutes"];
         post?: never;
@@ -10930,7 +10930,7 @@ export interface paths {
         put?: never;
         /**
          * Record a decision of the meeting
-         * @description 0.15.2120. A participant records a decision; it can then be linked to an existing task.
+         * @description 0.15.8059. A participant records a decision; it can then be linked to an existing task.
          */
         post: operations["addMeetingDecision"];
         delete?: never;
@@ -10952,7 +10952,7 @@ export interface paths {
         put?: never;
         /**
          * Link a decision to an existing task
-         * @description 0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.
+         * @description 0.15.8059. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.
          */
         post: operations["linkMeetingDecisionTask"];
         delete?: never;
@@ -10971,7 +10971,7 @@ export interface paths {
         get?: never;
         /**
          * Set my availability status
-         * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
+         * @description 0.15.8059 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
         post?: never;
@@ -10990,12 +10990,12 @@ export interface paths {
         };
         /**
          * The channels switches (Settings > Connect > Channels)
-         * @description 0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8057. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getChannelsFeaturesSettings"];
         /**
          * Change the channels switches
-         * @description 0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8057. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setChannelsFeaturesSettings"];
         post?: never;
@@ -11014,12 +11014,12 @@ export interface paths {
         };
         /**
          * The meetings switches (Settings > Connect > Meetings)
-         * @description 0.15.2120. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8059. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getMeetingsFeaturesSettings"];
         /**
          * Change the meetings switches
-         * @description 0.15.2120. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8059. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMeetingsFeaturesSettings"];
         post?: never;
@@ -58056,6 +58056,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * React to a message
+         * @description 0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
+         */
+        post: operations["reactToMessage"];
+        /**
+         * Remove my reaction from a message
+         * @description 0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
+         */
+        delete: operations["removeMyReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -67189,22 +67215,16 @@ export interface components {
             reply_count?: number;
             unread: boolean;
             /**
-             * @description A direct thread or a channel (0.15.2110).
+             * @description A direct thread or a channel (0.15.8057).
              * @enum {string}
              */
             kind?: "direct" | "channel";
-            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
-            is_external?: boolean;
-            /** @description An archived channel is read only (0.15.2110). */
+            /** @description An archived channel is read only (0.15.8057). */
             archived?: boolean;
-            /** @description The members of the thread (0.15.2110). */
+            /** @description The members of the thread (0.15.8057). */
             member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
-            /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
-            pinned?: boolean;
-            /** @description 0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off. */
-            draft?: components["schemas"]["MessageDraftMark"] | null;
         };
         MessageAttachment: {
             /** Format: uuid */
@@ -67270,24 +67290,8 @@ export interface components {
             read_by?: components["schemas"]["MessageRead"][];
             /** @description The participants this message mentions, as user refs. */
             mentions?: components["schemas"]["UserRef"][];
-            /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
+            /** @description 0.15.8067; only while the messaging.reactions switch is on; a tombstone carries none. */
             reactions?: components["schemas"]["MessageReactionSummary"][];
-            /** @description 0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
-            pinned?: boolean;
-            /**
-             * @description 0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
-             * @enum {string|null}
-             */
-            system_kind?: "pin" | "unpin" | null;
-            /**
-             * Format: uuid
-             * @description 0.15.9864: the message the system line is about.
-             */
-            system_message_id?: string | null;
-            /** @description 0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off. */
-            thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
-            /** @description 0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload. */
-            link_previews?: components["schemas"]["LinkPreview"][];
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -67318,7 +67322,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
+        /** @description 0.15.8057 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
             enabled?: boolean;
             /** @description Including the creator. */
@@ -67338,7 +67342,7 @@ export interface components {
             version?: number;
             can_edit?: boolean;
         };
-        /** @description 0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only). */
+        /** @description 0.15.8067. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only). */
         MessageReactionSummary: {
             emoji: string;
             count: number;
@@ -67725,7 +67729,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessagingReactions: {
             enabled?: boolean;
             allowed_emojis?: string[];
@@ -67740,7 +67744,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
+        /** @description 0.15.8059 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
             enabled?: boolean;
             /** @description Join links (Zoom, Google Meet, Teams or other) on meetings. */
@@ -67814,7 +67818,7 @@ export interface components {
             has_minutes: boolean;
             version: number;
         };
-        /** @description 0.15.2121: one row of the site-level meetings list. `mine` = the caller organizes or attends it. */
+        /** @description 0.15.8063: one row of the site-level meetings list. `mine` = the caller organizes or attends it. */
         SiteMeetingSummary: {
             /** Format: uuid */
             id: string;
@@ -67830,7 +67834,7 @@ export interface components {
             minutes_at: string | null;
             mine: boolean;
         };
-        /** @description 0.15.2121: the site-level minutes read - the meeting header and the minutes, no participants or decisions. */
+        /** @description 0.15.8063: the site-level minutes read - the meeting header and the minutes, no participants or decisions. */
         SiteMeetingView: {
             /** Format: uuid */
             id: string;
@@ -67890,7 +67894,7 @@ export interface components {
             /** Format: date-time */
             cancelled_at: string | null;
         };
-        /** @description 0.15.2120 (M3; the M7 picker). One availability status. An expired `until` reads as available. */
+        /** @description 0.15.8059 (M3; the M7 picker). One availability status. An expired `until` reads as available. */
         PresenceEntry: {
             /** @enum {string} */
             status: "available" | "busy" | "away" | "dnd";
@@ -68086,32 +68090,14 @@ export interface components {
              */
             last_read_at?: string | null;
             /**
-             * @description A direct thread or a channel (0.15.2110).
+             * @description A direct thread or a channel (0.15.8057).
              * @enum {string}
              */
             kind?: "direct" | "channel";
-            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
-            is_external?: boolean;
-            /** @description An archived channel is read only (0.15.2110). */
+            /** @description An archived channel is read only (0.15.8057). */
             archived?: boolean;
-            /** @description I muted this thread (0.15.2110). */
+            /** @description I muted this thread (0.15.8057). */
             muted?: boolean;
-            /** @description 0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
-            pinned_ids?: string[];
-            /** @description 0.15.9866: I follow this channel thread; false on a direct thread or a top channel. */
-            following?: boolean;
-            /**
-             * Format: uuid
-             * @description 0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.
-             */
-            parent_channel_id?: string | null;
-            /**
-             * Format: uuid
-             * @description 0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.
-             */
-            root_message_id?: string | null;
-            /** @description 0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off. */
-            my_draft?: components["schemas"]["MessageDraft"] | null;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -104551,8 +104537,6 @@ export interface operations {
                     member_ids: string[];
                     subject: string;
                     body: string;
-                    /** @description 0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite. */
-                    external?: boolean;
                     attachment_ids?: string[];
                     links?: components["schemas"]["MessageLinkInput"][];
                 };
@@ -189617,6 +189601,63 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    reactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    emoji: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the reactions in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeMyReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread with the reactions in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

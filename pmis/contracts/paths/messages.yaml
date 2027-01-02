@@ -219,7 +219,7 @@
       tags: [messages]
       operationId: renameChannel
       summary: Rename a channel
-      description: '0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
+      description: '0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
       x-db-path: msg_channel_rename
       requestBody:
         required: true
@@ -390,14 +390,14 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  # ------------------------------------------------------------------ channels in Connect (0.15.2110, M2)
+  # ------------------------------------------------------------------ channels in Connect (0.15.8057, M2)
 # arc20-order: 399
   /messages/channels:
     post:
       tags: [messages]
       operationId: startMessageChannel
       summary: Start a channel with at least two other people
-      description: '0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
+      description: '0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
       x-db-path: msg_start_channel
       requestBody:
         required: true
@@ -411,7 +411,6 @@
                 member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                external: { type: boolean, description: '0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite.' }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
       responses:
@@ -451,7 +450,7 @@
       tags: [messages]
       operationId: getChannelsFeatures
       summary: The channels switch and its options
-      description: '0.15.2110. Any signed-in user reads it.'
+      description: '0.15.8057. Any signed-in user reads it.'
       x-db-path: channels_features
       responses:
         '200':
@@ -468,7 +467,7 @@
       tags: [messages]
       operationId: addChannelMember
       summary: Add a member to a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
+      description: '0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
       x-db-path: msg_channel_add
       requestBody:
         required: true
@@ -499,7 +498,7 @@
       tags: [messages]
       operationId: removeChannelMember
       summary: Remove a member from a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
+      description: '0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
       x-db-path: msg_channel_remove
       responses:
         '200':
@@ -519,7 +518,7 @@
       tags: [messages]
       operationId: leaveChannel
       summary: Leave a channel myself
-      description: '0.15.2110. Access ends at once; a re-add restores the history.'
+      description: '0.15.8057. Access ends at once; a re-add restores the history.'
       x-db-path: msg_leave_thread
       responses:
         '204': { description: 'Left.' }
@@ -533,7 +532,7 @@
       tags: [messages]
       operationId: archiveChannel
       summary: Archive or restore a channel
-      description: '0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
+      description: '0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
       x-db-path: msg_channel_archive
       requestBody:
         required: true
@@ -563,7 +562,7 @@
       tags: [messages]
       operationId: setThreadPrefs
       summary: Mute a thread for me (optionally until a time)
-      description: '0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
+      description: '0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
       x-db-path: msg_set_thread_pref
       requestBody:
         required: true
@@ -585,6 +584,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.8056, M1)
 # arc20-order: 407
   /messages/threads/{thread_id}/draft:
     parameters:
@@ -1036,7 +1036,7 @@
       tags: [messages]
       operationId: getReactionsFeatures
       summary: The reactions switch and the emoji set
-      description: '0.15.9861. Any signed-in user reads it.'
+      description: '0.15.8067. Any signed-in user reads it.'
       x-db-path: messaging_reactions
       responses:
         '200':
@@ -1173,6 +1173,51 @@
       operationId: removeMyReaction
       summary: Remove my reaction from a message
       description: '0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
+      x-db-path: msg_unreact
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2681
+  /messages/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message
+      description: '0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
+      x-db-path: msg_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [emoji]
+              properties:
+                emoji: { type: string, minLength: 1, maxLength: 16 }
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: removeMyReaction
+      summary: Remove my reaction from a message
+      description: '0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
       x-db-path: msg_unreact
       responses:
         '200':

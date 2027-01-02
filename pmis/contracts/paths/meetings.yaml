@@ -4,7 +4,7 @@
       tags: [meetings]
       operationId: listMeetings
       summary: My meetings, most recent start first
-      description: '0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
+      description: '0.15.8059. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
       parameters:
         - { name: past, in: query, schema: { type: boolean } }
         - { name: site_id, in: query, schema: { type: string, format: uuid } }
@@ -26,7 +26,7 @@
       tags: [meetings]
       operationId: createMeeting
       summary: Create a meeting and invite the participants
-      description: '0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
+      description: '0.15.8059. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
       x-db-path: meeting_create
       requestBody:
         required: true
@@ -71,7 +71,7 @@
       tags: [meetings]
       operationId: getMeetingsFeatures
       summary: The meetings switch and its options
-      description: '0.15.2120. Any signed-in user reads it.'
+      description: '0.15.8059. Any signed-in user reads it.'
       x-db-path: meetings_features
       responses:
         '200':
@@ -86,7 +86,7 @@
       tags: [meetings]
       operationId: getPresenceOf
       summary: The availability status of the given users
-      description: '0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
+      description: '0.15.8059 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
       x-db-path: presence_of
       parameters:
         - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
@@ -105,7 +105,7 @@
       tags: [meetings]
       operationId: listSiteMinutes
       summary: The meetings of a site for any site viewer
-      description: '0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
+      description: '0.15.8063 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
       x-db-path: meeting_site_minutes_list
       parameters:
         - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -129,7 +129,7 @@
       tags: [meetings]
       operationId: getMeeting
       summary: One meeting with participants, minutes and decisions
-      description: '0.15.2120. Participants and the organizer; 404 for anyone else (RLS).'
+      description: '0.15.8059. Participants and the organizer; 404 for anyone else (RLS).'
       responses:
         '200':
           description: The meeting.
@@ -142,7 +142,7 @@
       tags: [meetings]
       operationId: updateMeeting
       summary: Change a meeting
-      description: '0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
+      description: '0.15.8059. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
       x-db-path: meeting_update
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -180,7 +180,7 @@
       tags: [meetings]
       operationId: getSiteMeetingView
       summary: One meeting of a site with its minutes, for any site viewer
-      description: '0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
+      description: '0.15.8063 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
       x-db-path: meeting_site_minutes_read
       parameters:
         - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -200,7 +200,7 @@
       tags: [meetings]
       operationId: cancelMeeting
       summary: Cancel a meeting
-      description: '0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
+      description: '0.15.8059. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
       x-db-path: meeting_cancel
       requestBody:
         content:
@@ -227,7 +227,7 @@
       tags: [meetings]
       operationId: respondMeeting
       summary: Answer an invitation (RSVP)
-      description: '0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
+      description: '0.15.8059. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
       x-db-path: meeting_respond
       requestBody:
         required: true
@@ -257,7 +257,7 @@
       tags: [meetings]
       operationId: setMeetingMinutes
       summary: Write the minutes
-      description: '0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
+      description: '0.15.8059. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
       x-db-path: meeting_minutes_set
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -289,7 +289,7 @@
       tags: [meetings]
       operationId: addMeetingDecision
       summary: Record a decision of the meeting
-      description: '0.15.2120. A participant records a decision; it can then be linked to an existing task.'
+      description: '0.15.8059. A participant records a decision; it can then be linked to an existing task.'
       x-db-path: meeting_decision_add
       requestBody:
         required: true
@@ -318,7 +318,7 @@
       tags: [meetings]
       operationId: linkMeetingDecisionTask
       summary: Link a decision to an existing task
-      description: '0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
+      description: '0.15.8059. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
       x-db-path: meeting_decision_link_task
       requestBody:
         required: true

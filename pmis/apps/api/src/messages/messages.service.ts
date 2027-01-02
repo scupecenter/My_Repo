@@ -605,7 +605,7 @@ export class MessagesService extends FeatureSettingsService {
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
-  /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  /** M2 (8057): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
     try {
@@ -618,7 +618,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): add one member to a channel I administer. */
+  /** M2 (8057): add one member to a channel I administer. */
   async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(memberSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -630,7 +630,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): remove one member (not the creator). */
+  /** M2 (8057): remove one member (not the creator). */
   async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
     if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -642,7 +642,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): leave a channel myself. */
+  /** M2 (8057): leave a channel myself. */
   async leave(auth: AuthContext, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
@@ -652,7 +652,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): rename a channel I administer. */
+  /** M2 (8057): rename a channel I administer. */
   async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(renameSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -664,7 +664,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): archive or restore a channel I administer. */
+  /** M2 (8057): archive or restore a channel I administer. */
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(archiveSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -676,7 +676,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): my per-thread preference (mute). */
+  /** M2 (8057): my per-thread preference (mute). */
   async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(prefsSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -689,7 +689,7 @@ export class MessagesService extends FeatureSettingsService {
     }
   }
 
-  /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
+  /** M2 (8057): the channel feature switches (any signed-in user reads them; only admins write). */
   async channelFeatures(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
     return rows[0]?.f ?? { enabled: false };
@@ -716,7 +716,7 @@ export class MessagesService extends FeatureSettingsService {
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
-    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
+    for (const k of stale) await this.storage.store.remove(k).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -725,7 +725,7 @@ export class MessagesService extends FeatureSettingsService {
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw mapDbError(e) ?? e;
     }
   }
@@ -1360,33 +1360,21 @@ export class MessagesService extends FeatureSettingsService {
 
   /** Settings > Connect > Presence (8072): the whole shape with version, for admins. */
   async connectPresenceSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_presence_state() AS r`;
       return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setConnectPresenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(featuresBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_presence(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** A channel's thread roots (8071): the door enforces the switch, membership, the filter and the cursor; archived channels read. */
   async channelThreads(auth: AuthContext, channelId: string, q: Query): Promise<{ items: ChannelThreadRootDto[]; next_cursor: string | null }> {
     if (!uuidSchema.safeParse(channelId).success) throw problems.notFound();
     const filter = oneParam(q, 'filter') ?? 'all';
     const cursor = oneParam(q, 'cursor') ?? null;
-    try {
       const rows = await this.db.tx.$queryRaw<{ thread_id: string; root_message_id: string; subject: string; reply_count: bigint; last_reply_at: Date; started_by: string; following: boolean; next_cursor: string | null }[]>(
         Prisma.sql`SELECT * FROM msg_thread_roots(${channelId}::uuid, ${filter}::text, ${cursor}::text)`);
       const starters = rows.length ? await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>(
@@ -1404,37 +1392,23 @@ export class MessagesService extends FeatureSettingsService {
         })),
         next_cursor: rows.find((r) => r.next_cursor !== null)?.next_cursor ?? null,
       };
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Start (or open) the thread of a channel flow message and optionally land the first reply (8071). */
   async startChannelThread(auth: AuthContext, rootId: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelThreadStartSchema, raw);
     const mentions = await resolveMentions(this.db.tx, b.body ?? '', b.mention_user_ids);
     if (!(await this.threadIdOfMessage(rootId))) throw problems.notFound();
-    try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_channel_thread_start(${rootId}::uuid, ${b.body ?? null}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
       if (b.body) this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Follow or unfollow a channel thread by hand (8071). The door enforces the switch and channel membership. */
   async followThread(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(followSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_thread_follow(${id}::uuid, ${b.on}::boolean)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
     return this.get(auth, id);
-  }
 
   /**
    * Chat search (8068): the door enforces the switch, participation, the filter keys and the keyset cursor. The highlight ranges
@@ -1445,7 +1419,6 @@ export class MessagesService extends FeatureSettingsService {
     const known = ['q', 'limit', 'cursor', 'thread_id', 'from_user_id', 'date_from', 'date_to', 'has'];
     for (const k of Object.keys(q)) {
       if (!known.includes(k)) throw problems.validation([{ path: `/${k}`, code: 'unknown', message: `${k} is not a search parameter.` }]);
-    }
     const text = oneParam(q, 'q') ?? '';
     const limitRaw = oneParam(q, 'limit');
     const limit = limitRaw === undefined ? null : parseLimit(limitRaw);
@@ -1454,13 +1427,10 @@ export class MessagesService extends FeatureSettingsService {
     if (parts) {
       if (!TS_TEXT_RE.test(parts[0]!) || !uuidSchema.safeParse(parts[1]).success) throw problems.badRequest('The cursor is not valid.');
       doorCursor = `${parts[0]}|${parts[1]}`;
-    }
     const filters: Record<string, string> = {};
     for (const k of ['thread_id', 'from_user_id', 'date_from', 'date_to', 'has'] as const) {
       const v = oneParam(q, k);
       if (v !== undefined) filters[k] = v;
-    }
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: { hits: SearchHitRow[]; next_cursor: string | null; fuzzy: boolean } }[]>(
         Prisma.sql`SELECT msg_search_json(${text}::text, ${JSON.stringify(filters)}::jsonb, ${doorCursor}::text, ${limit}::int) AS r`);
       const r = rows[0]!.r;
@@ -1471,42 +1441,26 @@ export class MessagesService extends FeatureSettingsService {
         next = encodeCursor([r.next_cursor.slice(0, sep), r.next_cursor.slice(sep + 1)]);
       }
       return { hits, next_cursor: next, fuzzy: r.fuzzy === true };
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async forward(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(forwardSchema, raw);
-    try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_forward(${id}::uuid, ${b.to_user_id}::uuid)::text AS id`;
-      return this.get(auth, rows[0]!.id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async markMessageRead(auth: AuthContext, id: string): Promise<void> {
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mark_message_read(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
   // The settings screens are admin-only (the mail-kinds screen of Q441 sets the pattern).
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin opens the messaging settings.' });
-  }
 
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
     return this.featureState();
-  }
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
+  /** Settings > Connect > Channels (8057): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
     try {
@@ -1564,7 +1518,7 @@ export class MessagesService extends FeatureSettingsService {
         SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
       return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }
