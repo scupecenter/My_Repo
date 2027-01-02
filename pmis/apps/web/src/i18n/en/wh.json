@@ -273,6 +273,7 @@
     "demand_sites_zero": "No planned sites draw on this demand.",
     "demand_sites_two": "{{count}} planned sites draw on this demand.",
     "demand_sites_few": "{{count}} planned sites draw on this demand.",
-    "demand_sites_many": "{{count}} planned sites draw on this demand."
+    "demand_sites_many": "{{count}} planned sites draw on this demand.",
+    "tab_sitesign": "Site Sign"
   }
 }

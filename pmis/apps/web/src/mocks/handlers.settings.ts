@@ -4106,6 +4106,21 @@ export const settingsHandlers = [
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
   }),
 
+  // ------------------------------------------------- WH-2: receipt check against the Procurement order (migration 1484, contract 0.15.1484)
+  http.get(`${B}/warehouse/po-receipt-check-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pcPublic()); }),
+  http.get(`${B}/settings/warehouse-po-receipt-check`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(pcJson(), tag(PRC.version)); }),
+  http.put(`${B}/settings/warehouse-po-receipt-check`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, PRC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    Object.assign(PRC, { enabled: b.enabled, version: PRC.version + 1 });
+    return HttpResponse.json(pcJson(), tag(PRC.version));
+  }),
+
   // ------------------------------------------------------------------ freeze
   http.get(`${B}/settings/structural-freeze`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().freeze, tag(C().freeze.version)); }),
   http.put(`${B}/settings/structural-freeze`, async ({ request }) => {

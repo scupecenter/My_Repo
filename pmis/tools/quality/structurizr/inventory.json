@@ -1,5 +1,5 @@
 {
-  "totalFiles": 11394,
+  "totalFiles": 11444,
   "apiModules": [
     "acceptance",
     "access",
@@ -106,6 +106,7 @@
     "pmo-wbs",
     "pmo-wbs21",
     "pmo14",
+    "poreceipt",
     "portfolio-insight",
     "portfolios",
     "presence",
@@ -130,6 +131,7 @@
     "settings",
     "site-master",
     "sites",
+    "sitesign",
     "sla",
     "sso",
     "staff-registry",
@@ -147,23 +149,23 @@
     "wiki",
     "workflow"
   ],
-  "apiModuleCount": 145,
-  "apiControllers": 393,
-  "apiServices": 380,
-  "webPageFiles": 975,
-  "webApiClientFiles": 242,
+  "apiModuleCount": 147,
+  "apiControllers": 396,
+  "apiServices": 383,
+  "webPageFiles": 980,
+  "webApiClientFiles": 244,
   "connectMobileFiles": 36,
-  "docsFiles": 2219,
-  "prismaMigrations": 1242,
-  "dbSqlFiles": 1243,
-  "duplicateMigrationNumberGroups": 3,
+  "docsFiles": 2227,
+  "prismaMigrations": 1247,
+  "dbSqlFiles": 1248,
+  "duplicateMigrationNumberGroups": 4,
   "openapiPaths": 2681,
   "openapiOperations": 3302,
   "settingsControllersOutsideSettings": [],
   "ratchet": {
     "rawQueryFiles": 243,
     "rawExecuteFiles": 94,
-    "dbServiceFiles": 304,
+    "dbServiceFiles": 303,
     "fetchInPageFiles": 15
   }
 }

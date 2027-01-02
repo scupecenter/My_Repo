@@ -2738,3 +2738,55 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /registers/procurement/{entity_id}/order-lines:
+    get:
+      tags: [registers]
+      operationId: getProcurementOrderLines
+      summary: The order lines with ordered, received, pending and open quantities and the derived received status (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Per order line: `ordered` from the order lines, `received` from the posted receipts that name the order, `pending` from the receipts
+        waiting for approval, `open` = ordered minus received; `status` is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`).
+        Needs the Procurement module (view) and the Warehouse module. An order the caller cannot see is 404.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: setProcurementOrderLines
+      summary: Replace the order lines of a draft Procurement order (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Procurement edit in the order's region, a reason and If-Match. Only while the order is in entry: an approved order is history and is
+        never rewritten (409 `invalid_transition`). Up to 40 lines; every `item_code` is a warehouse item (`unknown_item`), `qty` above zero, an item is listed once
+        (`duplicate`); extra keys pass through untouched. Audited (`proc_order_lines_update`, before and after).
+      x-db-path: proc_save_order_lines
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesPut' }
+      responses:
+        '200':
+          description: Saved; the refreshed line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

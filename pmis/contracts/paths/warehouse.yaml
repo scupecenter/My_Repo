@@ -1006,3 +1006,214 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2682
+  /warehouse/po-receipt-check-settings:
+    get:
+      tags: [warehouse]
+      operationId: getPoReceiptCheckView
+      summary: Whether the receipt-vs-order check is switched on
+      description: '0.15.1484 (migration 1484). Every signed-in user. While `enabled` is false the receipt and the order show nothing new.'
+      responses:
+        '200':
+          description: The public view of the receipt check setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2684
+  /warehouse/site-sign/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignConfig
+      summary: Site Sign policy for the signing screen (ISDP-04)
+      description: '0.15.12233 (migration 12231). Every signed-in user; switches only, no secret.'
+      responses:
+        '200':
+          description: The Site Sign policy.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignConfig' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2686
+  /warehouse/site-sign:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSign
+      summary: Signed site receipts (PODs), newest first
+      description: '0.15.12233. Optional status (signed|partial|discrepancy) and site_id filters; region read applies.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [signed, partial, discrepancy] } }
+      - { name: site_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: PODs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSign
+      summary: Sign the receipt of a DN at its site (POD)
+      description: '0.15.12233. Warehouse create right. The movement must be a posted DN; lines by item_id or scanned barcode (item code); geofence result and status are derived; discrepancy and outside-area signings are recorded and notified centrally. client_op_id makes an offline re-send return the same POD.'
+      x-db-path: site_sign_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignCreate' } } }
+      responses:
+        '201':
+          description: The signed POD with its lines.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2687
+  /warehouse/site-sign/summary:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignSummary
+      summary: Site Sign dashboard counts (live)
+      description: '0.15.12233. Live counts by status, geofence result and claims; region read applies.'
+      responses:
+        '200':
+          description: Counts.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSummary' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2688
+  /warehouse/site-sign/dn/{movement_id}:
+    parameters:
+    - { name: movement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignDn
+      summary: One DN for the signing screen (expected lines and PODs already signed)
+      description: '0.15.12233. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
+      responses:
+        '200':
+          description: The DN.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2689
+  /warehouse/site-sign/ask-draft:
+    post:
+      tags: [warehouse]
+      operationId: askSiteSignDraft
+      summary: AI/Ask draft of a site signing (never writes)
+      description: '0.15.12233. Draft only: returns what was understood and what is still needed; never writes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties: { text: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The draft and what is still needed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignAskDraft' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2690
+  /warehouse/site-sign/claims:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSignClaims
+      summary: Site receipt claims (short, damaged, over, BOQ-over), newest first
+      description: '0.15.12233. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, rejected] } }
+      responses:
+        '200':
+          description: Claims.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSignClaim
+      summary: Raise an explicit claim against a signed POD
+      description: '0.15.12233. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
+      x-db-path: site_sign_claim_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaimCreate' } } }
+      responses:
+        '201':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2691
+  /warehouse/site-sign/claims/{claim_id}/status:
+    parameters:
+    - { name: claim_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [warehouse]
+      operationId: setSiteSignClaimStatus
+      summary: Move a claim open -> acknowledged -> resolved/rejected
+      description: '0.15.12233. Warehouse edit right; optional version guards a stale write; audited.'
+      x-db-path: site_sign_claim_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [acknowledged, resolved, rejected] }
+                note: { type: string, maxLength: 2000 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2697
+  /warehouse/site-sign/scan-qr:
+    post:
+      tags: [warehouse]
+      operationId: scanSiteSignQr
+      summary: Scan a signed site-sign QR label
+      description: '0.15.12522. Warehouse view grant; the family is forced to site_sign by the server, a family in the body is ignored.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2698
+  /warehouse/site-sign/issue-qr:
+    post:
+      tags: [warehouse]
+      operationId: issueSiteSignQr
+      summary: Issue a signed QR label for a site receipt
+      description: '0.15.12522. Warehouse view grant to reach the door and warehouse edit to write the label; the family is forced to site_sign by the server, a family in the body is ignored. The reference is the receipt id and the code its POD number.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

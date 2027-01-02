@@ -113,6 +113,11 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
+  /** Row-returning query on the ambient transaction, for callers without an auth context (public doors). */
+  async rows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE

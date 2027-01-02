@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,422 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /registers/procurement/{entity_id}/order-lines:
+    get:
+      tags: [registers]
+      operationId: getProcurementOrderLines
+      summary: The order lines with ordered, received, pending and open quantities and the derived received status (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Per order line: `ordered` from the order lines, `received` from the posted receipts that name the order, `pending` from the receipts
+        waiting for approval, `open` = ordered minus received; `status` is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`).
+        Needs the Procurement module (view) and the Warehouse module. An order the caller cannot see is 404.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: setProcurementOrderLines
+      summary: Replace the order lines of a draft Procurement order (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Procurement edit in the order's region, a reason and If-Match. Only while the order is in entry: an approved order is history and is
+        never rewritten (409 `invalid_transition`). Up to 40 lines; every `item_code` is a warehouse item (`unknown_item`), `qty` above zero, an item is listed once
+        (`duplicate`); extra keys pass through untouched. Audited (`proc_order_lines_update`, before and after).
+      x-db-path: proc_save_order_lines
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesPut' }
+      responses:
+        '200':
+          description: Saved; the refreshed line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/po-receipt-check-settings:
+    get:
+      tags: [warehouse]
+      operationId: getPoReceiptCheckView
+      summary: Whether the receipt-vs-order check is switched on
+      description: '0.15.1484 (migration 1484). Every signed-in user. While `enabled` is false the receipt and the order show nothing new.'
+      responses:
+        '200':
+          description: The public view of the receipt check setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-po-receipt-check:
+    get:
+      tags: [settings]
+      operationId: getPoReceiptCheckSetting
+      summary: Settings > Registers > Receipt check (the switch)
+      description: '0.15.1484 (migration 1484). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setPoReceiptCheckSetting
+      summary: Switch the receipt-vs-order check on or off
+      description: '0.15.1484: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`po_receipt_check_update`, before and after).'
+      x-db-path: admin_save_po_receipt_check
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /warehouse/site-sign/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignConfig
+      summary: Site Sign policy for the signing screen (ISDP-04)
+      description: '0.15.12233 (migration 12231). Every signed-in user; switches only, no secret.'
+      responses:
+        '200':
+          description: The Site Sign policy.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignConfig' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-site-sign:
+    get:
+      tags: [settings]
+      operationId: getSiteSignSetting
+      summary: Settings > Registers > Site Sign
+      description: '0.15.12233. System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSetting' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setSiteSignSetting
+      summary: Save the Site Sign policy
+      description: '0.15.12233: System Admin, a reason, a password step-up and If-Match. Partial config; unknown keys refused. Audited (`site_sign_settings_update`).'
+      x-db-path: admin_save_site_sign_settings
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/SiteSignConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSetting' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /warehouse/site-sign:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSign
+      summary: Signed site receipts (PODs), newest first
+      description: '0.15.12233. Optional status (signed|partial|discrepancy) and site_id filters; region read applies.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [signed, partial, discrepancy] } }
+      - { name: site_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: PODs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSign
+      summary: Sign the receipt of a DN at its site (POD)
+      description: '0.15.12233. Warehouse create right. The movement must be a posted DN; lines by item_id or scanned barcode (item code); geofence result and status are derived; discrepancy and outside-area signings are recorded and notified centrally. client_op_id makes an offline re-send return the same POD.'
+      x-db-path: site_sign_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignCreate' } } }
+      responses:
+        '201':
+          description: The signed POD with its lines.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/summary:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignSummary
+      summary: Site Sign dashboard counts (live)
+      description: '0.15.12233. Live counts by status, geofence result and claims; region read applies.'
+      responses:
+        '200':
+          description: Counts.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSummary' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /warehouse/site-sign/dn/{movement_id}:
+    parameters:
+    - { name: movement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignDn
+      summary: One DN for the signing screen (expected lines and PODs already signed)
+      description: '0.15.12233. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
+      responses:
+        '200':
+          description: The DN.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /warehouse/site-sign/ask-draft:
+    post:
+      tags: [warehouse]
+      operationId: askSiteSignDraft
+      summary: AI/Ask draft of a site signing (never writes)
+      description: '0.15.12233. Draft only: returns what was understood and what is still needed; never writes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties: { text: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The draft and what is still needed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignAskDraft' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /warehouse/site-sign/claims:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSignClaims
+      summary: Site receipt claims (short, damaged, over, BOQ-over), newest first
+      description: '0.15.12233. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, rejected] } }
+      responses:
+        '200':
+          description: Claims.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSignClaim
+      summary: Raise an explicit claim against a signed POD
+      description: '0.15.12233. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
+      x-db-path: site_sign_claim_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaimCreate' } } }
+      responses:
+        '201':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/claims/{claim_id}/status:
+    parameters:
+    - { name: claim_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [warehouse]
+      operationId: setSiteSignClaimStatus
+      summary: Move a claim open -> acknowledged -> resolved/rejected
+      description: '0.15.12233. Warehouse edit right; optional version guards a stale write; audited.'
+      x-db-path: site_sign_claim_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [acknowledged, resolved, rejected] }
+                note: { type: string, maxLength: 2000 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/issue:
+    post:
+      tags: [trust]
+      operationId: issueQrLabel
+      summary: Issue a signed QR label for one family reference
+      description: '0.15.12522. The caller needs the write grant of the owning family (register_record: edit on the record''s register; warehouse_item/warehouse_serial/site_sign: warehouse edit; library_form: library.forms create; asset: contract_lifecycle edit; document: sites.documents edit) and the reference must exist, match the code and be visible in the caller''s regions; issuing supersedes the previous active label of the same family and reference. A family turned off in qr_labels.trust answers 403.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/verify:
+    get:
+      tags: [trust]
+      operationId: verifyQrLabel
+      summary: Verify a signed QR label token (signed-in)
+      description: '0.15.12522. Integrity, live status and last update; minimal fields only.'
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /qr-labels/public-verify:
+    get:
+      tags: [trust]
+      operationId: publicVerifyQrLabel
+      summary: Verify a signed QR label token without signing in
+      description: '0.15.12522. Public only while the family public_verify switch of qr_labels.trust is on (off by default); otherwise 403. Minimal fields only.'
+      security: []
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /qr-labels/scan:
+    post:
+      tags: [trust]
+      operationId: scanQrLabel
+      summary: Scan a QR label in the field
+      description: '0.15.12522. A signed token resolves to its family verdict; an unsigned code passes only when the family does not require a signed scan. The site_sign family also needs the warehouse view grant.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/{jti}/revoke:
+    parameters:
+    - { name: jti, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [trust]
+      operationId: revokeQrLabel
+      summary: Revoke a signed QR label
+      description: '0.15.12522. The same family write guard as issue, applied to the label''s family and reference before the update; a label the caller may not write answers 404 exactly like a label that does not exist. The row is kept and the central notifications unit is told.'
+      x-db-path: qr_label_revoke
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelRevoke' } } }
+      responses:
+        '200':
+          description: The revoked label.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/scan-qr:
+    post:
+      tags: [warehouse]
+      operationId: scanSiteSignQr
+      summary: Scan a signed site-sign QR label
+      description: '0.15.12522. Warehouse view grant; the family is forced to site_sign by the server, a family in the body is ignored.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/issue-qr:
+    post:
+      tags: [warehouse]
+      operationId: issueSiteSignQr
+      summary: Issue a signed QR label for a site receipt
+      description: '0.15.12522. Warehouse view grant to reach the door and warehouse edit to write the label; the family is forced to site_sign by the server, a family in the body is ignored. The reference is the receipt id and the code its POD number.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 components:
   securitySchemes:
     cookieAuth:
@@ -77511,22 +77902,22 @@ components:
         entity_id: {type: string, format: uuid}
     QrLabel:
       type: object
-      required: [id, entity_type, entity_id, code, name, name_ar, project_id, status, generation, label_size, include_name, scan_path, target_path]
+      additionalProperties: true
+      required: [jti, family, ref_id, code, status, kid, issued_at, updated_at]
       properties:
-        id: {type: string, format: uuid}
-        entity_type: {$ref: '#/components/schemas/QrEntityType'}
-        entity_id: {type: string}
-        code: {type: string}
-        name: {type: [string, 'null']}
-        name_ar: {type: [string, 'null']}
-        project_id: {type: [string, 'null'], format: uuid}
-        status: {type: string, enum: [active, revoked]}
-        generation: {type: integer}
-        label_size: {$ref: '#/components/schemas/QrLabelSize'}
-        include_name: {type: boolean}
-        scan_path: {type: [string, 'null'], description: 'Only for the authorised ensure/print doors; never on resolve.'}
-        target_path: {type: string}
-        created: {type: boolean}
+        jti: { type: string, format: uuid }
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string }
+        code: { type: string }
+        status: { type: string, enum: [active, revoked, superseded, expired] }
+        kid: { type: string }
+        issued_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+        token: { type: string, description: 'Issue only: the signed token the printed code carries.' }
+        verify_path: { type: string, description: 'Issue only: the verify address of the token.' }
     QrLabelPrintInput:
       type: object
       required: [items]
@@ -112352,3 +112743,242 @@ components:
         recipe:
           type: array
           items: {type: string}
+    SiteSignConfig:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000 }
+        require_signature: { type: boolean }
+        require_photo: { type: boolean }
+        require_gps: { type: boolean }
+        allow_partial: { type: boolean }
+        allow_over_receipt: { type: boolean }
+        notify_discrepancy: { type: boolean }
+        notify_outside_geofence: { type: boolean }
+        packaging_required: { type: boolean }
+    SiteSignSetting:
+      allOf:
+      - { $ref: '#/components/schemas/SiteSignConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
+    SiteSignRow:
+      type: object
+      additionalProperties: true
+      required: [id, pod_no, movement_id, site_id, status, signer_name, signed_at, geofence_result]
+      properties:
+        id: { type: string, format: uuid }
+        pod_no: { type: string }
+        movement_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        site_code: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        status: { type: string, enum: [signed, partial, discrepancy] }
+        signer_name: { type: string }
+        signed_at: { type: string, format: date-time }
+        geofence_result: { type: string, enum: [inside, outside, no_gps] }
+        distance_m: { type: [number, 'null'] }
+        packaging_condition: { type: [string, 'null'], enum: [good, damaged, opened, wet, missing, null] }
+        contract_ref: { type: [string, 'null'] }
+        project_ref: { type: [string, 'null'] }
+        work_order_ref: { type: [string, 'null'] }
+    SiteSignCreate:
+      type: object
+      required: [movement_id, signer_name, lines]
+      properties:
+        movement_id: { type: string, format: uuid }
+        signer_name: { type: string, maxLength: 200 }
+        signer_role: { type: string, maxLength: 120 }
+        signature_hash: { type: string, maxLength: 128 }
+        signed_at: { type: string, format: date-time }
+        gps_lat: { type: number, minimum: -90, maximum: 90 }
+        gps_lon: { type: number, minimum: -180, maximum: 180 }
+        packaging_condition: { type: string, enum: [good, damaged, opened, wet, missing] }
+        packaging_note: { type: string, maxLength: 1000 }
+        vehicle: { type: string, maxLength: 80 }
+        driver: { type: string, maxLength: 200 }
+        contract_ref: { type: string, maxLength: 120 }
+        project_ref: { type: string, maxLength: 120 }
+        work_order_ref: { type: string, maxLength: 120 }
+        photos:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string, maxLength: 300 }
+              document_id: { type: string, format: uuid }
+              hash: { type: string, maxLength: 128 }
+        note: { type: string, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
+        offline_captured: { type: boolean }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [received_qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              barcode: { type: string, maxLength: 120 }
+              received_qty: { type: number, minimum: 0 }
+              damaged_qty: { type: number, minimum: 0 }
+              serials: { type: array, items: { type: string } }
+              condition: { type: string, enum: [good, damaged, faulty, missing] }
+    SiteSignSummary:
+      type: object
+      required: [pending_dns, signed_today, partial, discrepancy, outside_geofence, no_gps]
+      properties:
+        pending_dns: { type: integer }
+        signed_today: { type: integer }
+        partial: { type: integer }
+        discrepancy: { type: integer }
+        outside_geofence: { type: integer }
+        no_gps: { type: integer }
+    SiteSignAskDraft:
+      type: object
+      required: [intent, needs]
+      properties:
+        intent: { type: string, enum: [site_sign] }
+        dn_no: { type: [string, 'null'] }
+        signer_name: { type: [string, 'null'] }
+        packaging_condition: { type: [string, 'null'] }
+        needs: { type: array, items: { type: string } }
+    SiteSignClaim:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        claim_no: { type: string }
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        status: { type: string, enum: [open, acknowledged, resolved, rejected] }
+        qty_claimed: { type: number }
+        description: { type: string }
+        due_at: { type: [string, 'null'], format: date-time }
+        auto_opened: { type: boolean }
+    SiteSignClaimCreate:
+      type: object
+      required: [receipt_id, description]
+      properties:
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        qty_claimed: { type: number, minimum: 0 }
+        description: { type: string, minLength: 3, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
+    QrLabelFamily:
+      type: string
+      enum: [register_record, warehouse_item, warehouse_serial, library_form, site_sign, asset, document]
+    QrLabelIssue:
+      type: object
+      additionalProperties: false
+      required: [family, ref_id, code]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, minLength: 1, maxLength: 120 }
+    SiteSignQrIssue:
+      type: object
+      additionalProperties: true
+      required: [ref_id, code]
+      properties:
+        ref_id: { type: string, minLength: 1, maxLength: 200, description: 'The site_sign_receipts id.' }
+        code: { type: string, minLength: 1, maxLength: 120, description: 'The receipt POD number.' }
+    QrLabelScan:
+      type: object
+      additionalProperties: false
+      required: [family, scanned]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    SiteSignQrScan:
+      type: object
+      additionalProperties: true
+      required: [scanned]
+      properties:
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    QrLabelRevoke:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    QrLabelVerdict:
+      type: object
+      additionalProperties: true
+      required: [integrity, status, revocation_fresh, family, code, updated_at]
+      properties:
+        integrity: { type: string, enum: [valid, invalid, expired, revoked_key, malformed, unsigned] }
+        status: { type: string, enum: [active, revoked, superseded, expired, unknown] }
+        revocation_fresh: { type: boolean }
+        family: { type: [string, 'null'] }
+        code: { type: [string, 'null'] }
+        issued_at: { type: string, format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        signed: { type: boolean, description: 'Scan only: whether the scanned code was a signed label.' }
+    PoReceiptCheckView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckSetting:
+      allOf:
+      - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
+    OrderLineInput:
+      type: object
+      required: [item_code, qty]
+      additionalProperties: true
+      properties:
+        item_code: { type: string, maxLength: 60 }
+        qty: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+    OrderLinesPut:
+      allOf:
+      - { $ref: '#/components/schemas/WithReason' }
+      - type: object
+        required: [lines]
+        properties:
+          lines:
+            type: array
+            maxItems: 40
+            items: { $ref: '#/components/schemas/OrderLineInput' }
+    OrderLineStatusLine:
+      type: object
+      required: [item_code, ordered, received, pending, open]
+      properties:
+        item_code: { type: string }
+        name: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        ordered: { type: number }
+        received: { type: number }
+        pending: { type: number }
+        open: { type: number }
+    OrderLineStatus:
+      type: object
+      required: [lines, status, version, state]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLineStatusLine' }
+        status: { type: string, enum: [not_received, partially_received, received, over_received] }
+        version: { type: integer }
+        state: { type: string }
