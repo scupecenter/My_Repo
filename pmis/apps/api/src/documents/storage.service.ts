@@ -1,18 +1,22 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
+import { APP_CONFIG, AppConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
+import { ClamdScanner, registerSettingsScanner, ScannerUnavailable, type ScanVerdict, type Scanner } from './clamav';
+import { parseEncKey } from '../common/totp';
+import { makeVault } from '../integrations/framework/secret-vault';
+import { icapScanBytes, mergeScanVerdicts, scanGateVerdict, validateClamdEndpoint, validateVirusTotalBase, virusTotalLookupHash, virusTotalUploadBytes, type ConflictPolicy, type ScanStatus } from './scan-connectors.rules';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
@@ -35,6 +39,7 @@ export interface ObjectStorage {
   putStream(key: string, body: Readable, size: number, replace?: boolean): Promise<void>;
 }
 
+const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
 const KEY_RE = /^[a-z0-9]+(\/[a-z0-9-]+)+$/;
 
 function checkKey(key: string): void {
@@ -288,8 +293,18 @@ export class ProtectedStorage implements ObjectStorage {
       await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key });
       throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
     }
+  /**
+   * Scans an upload. Returns the scan status to store: clean only when a scanner actually
+   * passed the bytes. Item 252: with no scanner configured the file is NOT clean — it is
+   * pending_rescan (unscanned), stays in download quarantine, and the rescan job releases
+   * it once a scanner exists. The same holds when clamd was down and SCAN_FAILURE is fail_open.
+   */
+  private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'pending_rescan'> {
+    if (!this.scanner) {
+      await this.events.log('warn', 'upload stored without a virus scan (no scanner configured): flagged for rescan', { storage_key: key, size_bytes: body.length });
+      return 'pending_rescan';
     try {
-      const v = await this.scanner.scan(body);
+      const v = await this.scanner.scan(body, key);
       if (!v.infected) return 'clean';
       const sha = sha256Hex(body);
       await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha });
@@ -303,6 +318,17 @@ export class ProtectedStorage implements ObjectStorage {
       void this.scanFailure; // retained for config compatibility; policy is fail-closed
       await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key, reason: e.message });
       throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
+      if (e.message === 'settings-scanner-off' || e.message === 'virustotal-pending' || e.message.startsWith('settings-fail-open')) {
+        await this.events.log('warn', 'upload stored unscanned or pending an external verdict: flagged for rescan', { storage_key: key, reason: e.message });
+        return 'pending_rescan';
+      }
+      if (e.message.startsWith('settings-fail-closed')) {
+        await this.events.log('error', 'upload refused: virus scanner unavailable (Settings scan_failure=fail_closed)', { storage_key: key, reason: e.message });
+        throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
+      if (this.scanFailure === 'fail_closed') {
+        await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key, reason: e.message });
+      await this.events.log('warn', 'upload accepted without a virus scan (fail_open): flagged for rescan', { storage_key: key, reason: e.message });
+      return 'pending_rescan';
     }
   }
 
@@ -340,6 +366,7 @@ export class ProtectedStorage implements ObjectStorage {
 
   /**
    * Content Workspace generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content the system generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */
@@ -350,7 +377,9 @@ export class ProtectedStorage implements ObjectStorage {
 
   async putStream(key: string, body: Readable, size: number, replace = false): Promise<void> {
     checkKey(key);
-    await this.encryptAndStore(key, body, size, 'clean', replace);
+    // Item 252: a streamed upload is never scanned here, so it is never stored clean;
+    // pending_rescan quarantines the download until the rescan job passes it.
+    await this.encryptAndStore(key, body, size, 'pending_rescan', replace);
   }
 
   async get(key: string): Promise<Readable> {
@@ -358,8 +387,13 @@ export class ProtectedStorage implements ObjectStorage {
     const row = await this.meta.get(key);
     if (!row) return this.raw.get(key);                     // legacy plaintext object
     if (row.scan_status === 'infected') throw new ProblemException(404, 'not_found', { detail: 'The file does not exist.' });
-    // Q195: a file stored while the scanner was down (fail_open) stays in quarantine until the rescan passes it
-    if (row.scan_status === 'pending_rescan') {
+    // Q195 + packages 30/58: a pending file stays in download quarantine only while a
+    // scanner is actually enabled in Settings (passed Test fingerprint). With every
+    // connector OFF (the default) the file is never marked clean, but downloads keep
+    // working exactly as before activation; enabling a scanner re-arms quarantine
+    // until the rescan passes it.
+    if (row.scan_status === 'pending_rescan' && this.scanner
+      && (this.scanner.anyEnabled ? await this.scanner.anyEnabled() : true)) {
       throw new ProblemException(409, 'file_pending_scan', { detail: 'The file waits for the virus scan and cannot be downloaded yet: try again later.' });
     }
     const master = this.keys.keys.get(row.key_id);
@@ -439,6 +473,7 @@ export class ProtectedStorage implements ObjectStorage {
     return Buffer.concat(chunks);
   }
 
+
   /** Rescans the plain bytes of an object that was stored while clamd was down. Returns the new status. */
   async rescan(key: string): Promise<'clean' | 'infected' | 'pending_rescan'> {
     if (!this.scanner) return 'pending_rescan';
@@ -446,7 +481,7 @@ export class ProtectedStorage implements ObjectStorage {
     if (!row) return 'clean';
     try {
       const body = await this.readPlainRaw(key);
-      const v = await this.scanner.scan(body);
+      const v = await this.scanner.scan(body, key);
       if (v.infected) {
         await this.meta.setScan(key, 'infected');
         await this.meta.malwareAlert('A stored file was found to contain malware on rescan', { storage_key: key, signature: v.signature, stage: 'rescan' }, `malware_rescan:${key}`);
@@ -516,7 +551,7 @@ export class ProtectedStorage implements ObjectStorage {
       if (expectedSha256 && tap.digest() !== expectedSha256) return 'mismatch';
       const row: Envelope = {
         storage_key: key, driver: this.raw.driver, key_id: this.keys.activeId, wrapped_key: wrapDataKey(master, dataKey), nonce: Buffer.from(nonce),
-        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'clean',
+        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'pending_rescan', // item 252: a legacy object was never scanned
       };
       await this.meta.put(row, false);
       try {
@@ -537,14 +572,178 @@ function* chunked(body: Buffer, size = 64 * 1024): Generator<Buffer> {
   if (body.length === 0) yield Buffer.alloc(0);
 }
 
-/** Builds the scanner from the configuration (null when MALWARE_SCAN is off). */
-export function scannerFor(scan: ScanConfig): Scanner | null {
-  if (scan.mode !== 'clamd') return null;
-  return new ClamdScanner({ socket: scan.socket, host: scan.host, port: scan.port, timeoutMs: scan.timeoutMs });
-}
+/**
+ * Packages 30/58 actual linking: the Settings connectors are the only
+ * scanner activation path (documents.scan_connectors /
+ * documents.virustotal_icap, OFF by default, Test fingerprint enforced
+ * at this runtime gate). The legacy MALWARE_SCAN/CLAMD_* environment no
+ * longer activates or bypasses anything. Off means pending_rescan,
+ * never clean; an infected verdict from any enabled scanner refuses
+ * the upload (conflict policy from Settings); a pending external
+ * verdict quarantines and enters automation_event_outbox for retry.
+ */
+export class SettingsScanner implements Scanner {
+  constructor(private readonly db: DbService, private readonly config?: AppConfig) {}
 
-/** Objects up to this size are decrypted and verified in memory before release; larger ones go through an encrypted private spool file. */
-const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
+  private async settings(key: string): Promise<Record<string, unknown>> {
+    const rows = await this.db.client.$queryRaw<{ value: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT value FROM public.settings WHERE key = ${key}`);
+    return rows[0]?.value ?? { enabled: false };
+  }
+
+  /** Sealed VirusTotal key only: the vault envelope in the settings row; plaintext is never stored or read. */
+  private async apiKey(vt?: Record<string, unknown>): Promise<string> {
+    if (!this.config) return '';
+    const cfg = vt ?? await this.settings('documents.virustotal_icap');
+    const envelope = typeof cfg.api_key_envelope === 'string' ? cfg.api_key_envelope : '';
+    if (!envelope) return '';
+    try {
+      return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey))
+        .decrypt('documents.virustotal_icap', envelope);
+    } catch { return ''; }
+  }
+
+  private async enqueue(kind: string, dedupe: string, payload: Record<string, unknown>, maxAttempts: number): Promise<void> {
+    try {
+      const body = {
+        dedupe_key: createHash('sha256').update(dedupe).digest('hex'),
+        connector_key: 'documents.virustotal_icap', kind, payload, max_attempts: maxAttempts,
+      };
+      await this.db.client.$queryRaw(Prisma.sql`SELECT scan_connector_delivery_enqueue(${JSON.stringify(body)}::jsonb)`);
+    } catch { /* the verdict stays pending_rescan; the nightly rescan is the backstop */ }
+  }
+
+  /** Download-quarantine gate: any enabled, fingerprint-passed scanner configured. */
+  async anyEnabled(): Promise<boolean> {
+    const s = await this.settings('documents.scan_connectors');
+    if (scanGateVerdict(s).ok && s.clamav_enabled === true) return true;
+    const vt = await this.settings('documents.virustotal_icap');
+    if (!scanGateVerdict(vt).ok) return false;
+    if (typeof vt.icap_url === 'string' && vt.icap_url.length > 0) return true;
+    return (await this.apiKey(vt)).length > 0;
+  }
+
+  async ping(): Promise<boolean> {
+    const s = await this.settings('documents.scan_connectors');
+    if (!scanGateVerdict(s).ok || s.clamav_enabled !== true) return false;
+    if (!validateClamdEndpoint(s.clamd_host ?? '127.0.0.1', s.clamd_port ?? 3310, s.timeout_ms ?? 10000).ok) return false;
+    return new ClamdScanner({
+      host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
+      timeoutMs: Number(s.timeout_ms ?? 10000),
+    }).ping();
+  }
+
+  async scan(body: Buffer | Readable, storageKey?: string): Promise<ScanVerdict> {
+    const s = await this.settings('documents.scan_connectors');
+    const vt = await this.settings('documents.virustotal_icap');
+    const clamOn = scanGateVerdict(s).ok && s.clamav_enabled === true;
+    const vtKey = scanGateVerdict(vt).ok ? await this.apiKey(vt) : '';
+    const vtOn = scanGateVerdict(vt).ok && vtKey.length > 0;
+    const icapOn = scanGateVerdict(vt).ok && typeof vt.icap_url === 'string' && vt.icap_url.length > 0;
+    if (!clamOn && !vtOn && !icapOn) throw new ScannerUnavailable('settings-scanner-off');
+    const policy = ((vtOn || icapOn ? vt.conflict_policy : s.conflict_policy) === 'pending_wins'
+      ? 'pending_wins' : 'infected_wins') as ConflictPolicy;
+    const verdicts: ScanStatus[] = [];
+    let signature: string | undefined;
+    if (clamOn) {
+      if (!validateClamdEndpoint(s.clamd_host ?? '127.0.0.1', s.clamd_port ?? 3310, s.timeout_ms ?? 10000).ok) {
+        throw new ScannerUnavailable(s.scan_failure === 'fail_open'
+          ? 'settings-fail-open: invalid clamd endpoint in Settings'
+          : 'settings-fail-closed: invalid clamd endpoint in Settings');
+      }
+      try {
+        const verdict = await new ClamdScanner({
+          host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
+          timeoutMs: Number(s.timeout_ms ?? 10000),
+        }).scan(body);
+        if (verdict.infected) {
+          if (policy === 'infected_wins') return verdict;
+          signature = verdict.signature;
+          verdicts.push('infected');
+        } else verdicts.push('clean');
+      } catch (e) {
+        if (!(e instanceof ScannerUnavailable)) throw e;
+        throw new ScannerUnavailable(s.scan_failure === 'fail_open'
+          ? `settings-fail-open: ${e.message}` : `settings-fail-closed: ${e.message}`);
+      }
+    }
+    if ((vtOn || icapOn) && !Buffer.isBuffer(body)) throw new ScannerUnavailable('virustotal-pending');
+    if (vtOn && Buffer.isBuffer(body)) {
+      const sha = sha256Hex(body);
+      const base = String(vt.virustotal_base_url ?? 'https://www.virustotal.com');
+      const payload = { sha256: sha, ...(storageKey ? { storage_key: storageKey } : {}) };
+      if (!validateVirusTotalBase(base).ok) throw new ScannerUnavailable('virustotal-pending');
+      const quota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
+        Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
+      if (!quota[0]?.r?.allowed) {
+        await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+        verdicts.push('pending_rescan');
+      } else {
+        const mapping = (vt.field_mapping && typeof vt.field_mapping === 'object')
+          ? vt.field_mapping as Record<string, string> : {};
+        let out;
+        try {
+          out = await virusTotalLookupHash(base, vtKey, sha, mapping);
+        } catch {
+          await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          out = null;
+        }
+        if (!out || !out.verdict) {
+          if (out) await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          verdicts.push('pending_rescan');
+        } else if (out.status === 404 && vt.vt_upload_enabled === true && body.length <= 32 * 1024 * 1024) {
+          const uploadQuota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
+            Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
+          if (!uploadQuota[0]?.r?.allowed) {
+            await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          } else {
+            try {
+              const uploaded = await virusTotalUploadBytes(base, vtKey, 'upload.bin', body);
+              if (uploaded.analysisId) {
+                await this.enqueue('virustotal_analysis', `vta:${uploaded.analysisId}:${storageKey ?? ''}`,
+                  { ...payload, analysis_id: uploaded.analysisId }, Number(vt.max_attempts ?? 5));
+              } else {
+                await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+              }
+            } catch {
+              await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+            }
+          }
+          verdicts.push('pending_rescan');
+        } else {
+          if (out.verdict.status === 'pending_rescan') {
+            await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          }
+          if (out.verdict.status === 'infected') {
+            if (policy === 'infected_wins') return { infected: true, signature: out.verdict.signature ?? 'virustotal' };
+            signature = out.verdict.signature ?? signature;
+          }
+          verdicts.push(out.verdict.status);
+        }
+      }
+    }
+    if (icapOn && Buffer.isBuffer(body)) {
+      // ICAP in the upload path: real bytes beside ClamAV, failure quarantines.
+      const mapping = (vt.field_mapping && typeof vt.field_mapping === 'object')
+        ? vt.field_mapping as Record<string, string> : {};
+      const verdict = await icapScanBytes(String(vt.icap_url), 'upload.bin', body, 30000, mapping.icap_virus_header ?? 'X-Virus-ID');
+      if (verdict.status === 'infected') {
+        if (policy === 'infected_wins') return { infected: true, signature: verdict.signature ?? 'icap' };
+        signature = verdict.signature ?? signature;
+      }
+      if (verdict.status === 'pending_rescan') {
+        const sha = sha256Hex(body);
+        await this.enqueue('icap_scan', `icap:${sha}:${storageKey ?? ''}`,
+          { sha256: sha, ...(storageKey ? { storage_key: storageKey } : {}) }, Number(vt.max_attempts ?? 5));
+      }
+      verdicts.push(verdict.status);
+    }
+    const merged = mergeScanVerdicts(verdicts, policy);
+    if (merged === 'infected') return { infected: true, signature: signature ?? 'scan' };
+    if (merged !== 'clean') throw new ScannerUnavailable('virustotal-pending');
+    return { infected: false };
+  }
+}
 
 @Injectable()
 export class StorageService {
@@ -565,12 +764,14 @@ export class StorageService {
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
-    const scanner = scannerFor(config.scan);
-    if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
+    if (config.scan.mode === 'clamd') {
+      this.logger.warn('MALWARE_SCAN/CLAMD_* environment is ignored: virus scanning is activated only from Settings (OCR/ClamAV + VirusTotal/ICAP, Test fingerprint enforced); unscanned uploads stay pending_rescan in download quarantine');
+    }
+    const scanner = new SettingsScanner(db, config);
+    registerSettingsScanner(scanner);
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, 'fail_closed', {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
   }
 }
-

@@ -12,6 +12,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 // Loaded after the helpers on purpose: a direct import of the service first changes the module evaluation order and breaks the registers/sites dependency cycle.
 import { DocumentTextService } from '../src/documents/document-text.service';
 import { ocrWorkerFactoryReset, ocrWorkerFactorySet } from '../src/documents/ocr-extract';
+import { scanConfigFingerprint } from '../src/documents/scan-connectors.rules';
 
 /** The second half of N-090 (migration 0892, contract 0.15.892): OCR of scanned image files behind the System Admin switch documents.ocr_enabled. Runs on the documents database (the seeded document slots live there, as in documents.test.ts). */
 let app: NestExpressApplication;
@@ -25,10 +26,30 @@ beforeAll(async () => {
   db = await superDbDocs();
   admin = await plainAdmin(app, db);
   namesOnly = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [5], modules: null });
+  // Package 30: OCR runs only through the Settings connector with a passed
+  // Test fingerprint; seed that exact tested configuration.
+  const cfg = {
+    enabled: false, clamav_enabled: false, clamd_host: '127.0.0.1', clamd_port: 3310, timeout_ms: 10000,
+    ocr_enabled: true, languages: ['ara', 'eng'], scan_failure: 'fail_closed',
+    conflict_policy: 'infected_wins', max_attempts: 5, page_size: 20,
+    test_fingerprint: null, test_ok: false, tested_at: null,
+  };
+  await db.query(
+    `INSERT INTO settings (key, value, description, updated_at) VALUES ('documents.scan_connectors', $1::jsonb, 'ocr test', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify(cfg)]);
+  await db.query('BEGIN');
+  await db.query(`SELECT set_config('app.scan_test_record', '1', true)`);
+  await db.query(
+    `UPDATE settings SET value = value || jsonb_build_object('enabled', true, 'test_ok', true, 'test_fingerprint', $1::text)
+      WHERE key = 'documents.scan_connectors'`,
+    [scanConfigFingerprint(cfg)]);
+  await db.query('COMMIT');
 });
 afterAll(async () => {
   ocrWorkerFactoryReset();
   await db.query(`DELETE FROM settings WHERE key = 'documents.ocr_enabled'`);
+  await db.query(`UPDATE settings SET value = value || '{"enabled":false,"ocr_enabled":false,"test_ok":false}'::jsonb WHERE key = 'documents.scan_connectors'`);
   await db.end();
   await app.close();
 });
@@ -40,6 +61,10 @@ async function seedFiles() {
   const up = async (buf: Buffer, name: string, type: string, status: string | null) => {
     const r = await upload(f.e.api, f.taskId, slot.id, buf, name, { type });
     expect(r.status).toBe(201);
+    // Item 252: an unscanned upload is quarantined; mark these seeded files
+    // clean-scan, as a passed scanner verdict would.
+    const key = await db.query(`SELECT storage_key FROM document_files WHERE id = $1`, [r.body.id]);
+    await db.query(`SELECT storage_meta_set_scan($1::text, 'clean'::text)`, [key.rows[0].storage_key]);
     if (status !== null) {
       await db.query(`INSERT INTO document_texts (file_id, slot_id, status) VALUES ($1, $2, $3)`, [r.body.id, slot.id, status]);
     }

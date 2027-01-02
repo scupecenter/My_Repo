@@ -9,6 +9,7 @@ import { resetExcelRateLimit } from '../src/imports/excel-upload-gate';
 import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
 import { configureScanConfig } from '../src/common/scan-config';
 import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
+import { ClamdScanner, registerSettingsScanner } from '../src/documents/clamav';
 
 /**
  * Item 3 (Ahmed 2026-12-16): the virus scan runs before the Excel parser on every import path.
@@ -28,10 +29,14 @@ describe('virus scan before the Excel parser (item 3)', () => {
     sockDir = mkdtempSync(join(tmpdir(), 'sham-item3-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
     configureScanConfig({ mode: 'clamd', socket: clamd.socketPath, host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' });
+    // Packages 30/58: zero env activation; the gate uses the one Settings
+    // scanner registered by storage (here the fake clamd over its socket).
+    registerSettingsScanner(new ClamdScanner({ socket: clamd.socketPath, timeoutMs: 10000 }));
   });
 
   afterAll(async () => {
     configureScanConfig({ ...scanOff });
+    registerSettingsScanner(null);
     await clamd.close();
     rmSync(sockDir, { recursive: true, force: true });
   });

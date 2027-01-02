@@ -156,6 +156,22 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
     requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
   },
+  {
+    id: 'ocr-clamav', provider: 'ocr-clamav', displayName: 'OCR / ClamAV',
+    authType: 'none', hostingModes: ['embedded', 'self_hosted'], defaultHostingMode: 'self_hosted',
+    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['files:scan'], requiredFields: ['clamd_host', 'clamd_port'], secretFields: [],
+    webhook: null,
+  },
+  {
+    id: 'virustotal-icap', provider: 'virustotal-icap', displayName: 'VirusTotal / ICAP',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
+    baseUrl: 'https://www.virustotal.com',
+    testPath: '/api/v3/files/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    testMethod: 'GET', authHeader: 'x-apikey',
+    requiredScopes: ['files:lookup'], requiredFields: ['virustotal_base_url'], secretFields: ['api_key'],
+    webhook: null,
+  },
 ];
 
 export function templateById(id: unknown): ConnectorTemplate | null {

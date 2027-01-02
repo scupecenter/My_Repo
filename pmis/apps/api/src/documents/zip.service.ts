@@ -16,6 +16,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';
 import { StorageService, newObjectKey } from './storage.service';
+import { isStrippableImage, stripImageMetadata } from './strip-metadata';
 
 const body = z
   .object({
@@ -181,11 +182,11 @@ export class ZipService implements OnApplicationBootstrap {
         // Item 20 (1902): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
         const clsOk = await this.docs.classificationOkSql();
         const allRows = await this.db.tx.$queryRaw<{
-          cls_ok: boolean; id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
+          cls_ok: boolean; id: string; original_name: string; storage_key: string; ext: string | null; mime_type: string; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
           site_code: string; task_code: string | null; doc_code: string; candidate_label: string | null; stage_code: string | null; slot_status: string; doc_number: string | null;
         }[]>(Prisma.sql`
           SELECT ${clsOk} AS cls_ok,
-            f.id::text AS id, f.original_name, f.storage_key, f.ext, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
+            f.id::text AS id, f.original_name, f.storage_key, f.ext, f.mime_type, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
             coalesce(si.site_code, 'GLOBAL') AS site_code, coalesce(td.code, upper(s.register_key)) AS task_code, dt.code AS doc_code, s.candidate_label, st.code AS stage_code, s.status::text AS slot_status,
             (SELECT g.number FROM library_generated_docs g WHERE s.task_id IS NOT NULL AND g.task_id = s.task_id AND g.doc_type_id = s.doc_type_id AND g.status = 'generated' ORDER BY g.generated_at DESC LIMIT 1) AS doc_number
           ${DocumentsService.LIST_FROM}
@@ -208,7 +209,13 @@ export class ZipService implements OnApplicationBootstrap {
           const name = archive ? archiveName({ doc_code: r.doc_code, site_code: r.site_code, doc_number: r.doc_number, version: r.version, ext: r.ext ?? 'bin' }) : displayName({ site_code: r.site_code, task_code: r.task_code, doc_code: r.doc_code, candidate_label: r.candidate_label, approved_date: r.approved_date, uploaded_at: r.uploaded_at, ext: r.ext ?? 'bin', version: r.version, is_current: r.is_current });
           const folder = archive || job.scope.pack ? safePart(r.doc_code) : `${safePart(r.site_code)}/${safePart(r.stage_code ?? 'NA')}`;
           const path = uniqueZipPath(used, folder, name);
-          await addZipStream(zip, path, await this.storage.store.get(r.storage_key));
+          // Item 254: an exported image is a stripped copy (no EXIF/GPS); the original stays encrypted in storage.
+          if (isStrippableImage(r.mime_type)) {
+            const stripped = stripImageMetadata(await this.storage.store.readPlain(r.storage_key), r.mime_type);
+            await addZipStream(zip, path, (async function* () { yield stripped; })());
+          } else {
+            await addZipStream(zip, path, await this.storage.store.get(r.storage_key));
+          }
           manifest.push([path, r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);

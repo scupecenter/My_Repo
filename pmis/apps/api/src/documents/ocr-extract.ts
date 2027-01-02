@@ -4,7 +4,7 @@ import { createWorker } from 'tesseract.js';
 
 /**
  * OCR of a scanned image for the document search index (the second half of N-090, migration 0892). It runs only off the
- * request path, inside the background indexing pass, and only when the System Admin switch documents.ocr_enabled is on.
+ * request path, inside the background indexing pass, and only when the OCR/ClamAV connector is enabled in Settings with a passed Test fingerprint.
  * The found text goes through document_ocr_put into document_texts, so global search finds scanned documents.
  * Product documents are English and Arabic, so both languages are loaded; a worker is heavy, so one is created per batch
  * and shared by the batch's files.
@@ -22,6 +22,9 @@ export const OCR_LANGS = ['eng', 'ara'];
  * The operator OCR_LANG_PATH infrastructure value, parsed by loadConfig and installed at bootstrap,
  * may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
  * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
+ * No environment path is read (package 30: activation and data come from
+ * the package + Settings only). When the data cannot be loaded the worker
+ * factory rejects and the batch logs a System Log error instead of crashing.
  */
 export function ocrLangPathDefault(): string {
   // src/documents and dist/documents both sit two levels below apps/api
@@ -37,12 +40,15 @@ export function configureOcrLangPath(path: string | undefined): void {
 
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
   return { langPath: configuredLangPath || ocrLangPathDefault(), cacheMethod: 'none', gzip: true };
+  return { langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true };
 }
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-async function ocrWorkerCreate(): Promise<OcrWorker> {
-  const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
+async function ocrWorkerCreate(languages: string[] = OCR_LANGS): Promise<OcrWorker> {
+  const langs = languages.filter((l) => OCR_LANGS.includes(l));
+  if (langs.length === 0) throw new Error('OCR needs at least one packaged language (ara/eng)');
+  const worker = await createWorker(langs, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
       const { data } = await worker.recognize(bytes);
@@ -53,9 +59,9 @@ async function ocrWorkerCreate(): Promise<OcrWorker> {
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-let ocrWorkerFactoryImpl: () => Promise<OcrWorker> = ocrWorkerCreate;
-export const ocrWorkerFactory = (): Promise<OcrWorker> => ocrWorkerFactoryImpl();
-export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
+let ocrWorkerFactoryImpl: (languages?: string[]) => Promise<OcrWorker> = ocrWorkerCreate;
+export const ocrWorkerFactory = (languages?: string[]): Promise<OcrWorker> => ocrWorkerFactoryImpl(languages);
+export function ocrWorkerFactorySet(f: (languages?: string[]) => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
 export function ocrWorkerFactoryReset(): void { ocrWorkerFactoryImpl = ocrWorkerCreate; }
 
 /**

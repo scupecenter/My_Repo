@@ -283,17 +283,24 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
     runtime: { settings_route: '/settings/integrations/connections/servicenow', test_route: '/settings/integrations/connections/servicenow/test', job_code: 'itsm_sync' },
   }),
-  T({
     key: 'zendesk', provider: 'zendesk', display_name: 'Zendesk', auth_type: 'api_key',
     deployment_modes: ['cloud'],
     config_defaults: { direction: 'two_way', sync_interval_minutes: 15 },
-    required_config: ['base_url'], secret_fields: ['secret'],
     scopes: [{ name: 'tickets:read', purpose: 'Read tickets for two-way sync.' }, { name: 'tickets:write', purpose: 'Create and update tickets.' }],
     webhook_events: ['ticket.created', 'ticket.updated'], expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection'],
     runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
-  }),
 
+    key: 'ocr_clamav', provider: 'ocr-clamav', display_name: 'OCR / ClamAV', auth_type: 'none',
+    deployment_modes: ['embedded', 'self_hosted'],
+    config_defaults: { clamav_enabled: false, clamd_host: '127.0.0.1', clamd_port: 3310, timeout_ms: 10000, ocr_enabled: false, languages: ['ara', 'eng'], scan_failure: 'fail_closed', conflict_policy: 'infected_wins', max_attempts: 5, page_size: 20 },
+    required_config: ['clamd_host', 'clamd_port'], secret_fields: [],
+    scopes: [{ name: 'files:scan', purpose: 'ClamAV scan + OCR from Settings; unscanned stays quarantined, never clean.' }],
+    webhook_events: [], expiry_fields: [],
+    key: 'virustotal_icap', provider: 'virustotal-icap', display_name: 'VirusTotal / ICAP', auth_type: 'api_key',
+    config_defaults: { base_url: 'https://www.virustotal.com', virustotal_base_url: 'https://www.virustotal.com', icap_url: null, daily_quota: 500, vt_upload_enabled: false, field_mapping: {}, conflict_policy: 'infected_wins', max_attempts: 5, page_size: 20 },
+    required_config: ['virustotal_base_url', 'daily_quota'], secret_fields: ['api_key'],
+    scopes: [{ name: 'files:lookup', purpose: 'VirusTotal hash lookup (real-byte upload only when enabled) + ICAP scan beside ClamAV, durable quota enforced.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'],
 ];
 
 for (const t of CONNECTOR_TEMPLATES) {

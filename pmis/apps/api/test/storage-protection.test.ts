@@ -124,6 +124,8 @@ describe('storage protection', () => {
     const plain = randomBytes(300_000);
     const s = store();
     await s.put(KEY, plain);
+    const s = store({ scanner: false });
+    await s.putGenerated(KEY, plain);
     const onDisk = await fs.readFile(join(dir, KEY));
     expect(onDisk.length).toBe(plain.length);
     expect(onDisk.equals(plain)).toBe(false);
@@ -166,6 +168,8 @@ describe('storage protection', () => {
   it('tamper detection: one changed byte in the stored object makes the read fail', async () => {
     const s = store();
     await s.put(KEY, Buffer.from('a contract, about 40 bytes long, plain text'));
+    const s = store({ scanner: false });
+    await s.putGenerated(KEY, Buffer.from('a contract, about 40 bytes long, plain text'));
     const raw = await fs.readFile(rawPath());
     raw[3]! ^= 0x01;
     await fs.writeFile(rawPath(), raw);
@@ -176,7 +180,7 @@ describe('storage protection', () => {
   it('a large object is verified before release through an encrypted spool that leaves no file behind, and a tampered one is refused', async () => {
     const s = store();
     const body = randomBytes(5 * 1024 * 1024 + 123);        // above the in-memory limit
-    await s.put(KEY, body);
+    await s.putGenerated(KEY, body);
     const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     const got = await readAll(await s.get(KEY));
     expect(got.equals(body)).toBe(true);
@@ -191,6 +195,8 @@ describe('storage protection', () => {
   it('a changed envelope tag also fails the read', async () => {
     const s = store();
     await s.put(KEY, Buffer.from('hello world'));
+    const s = store({ scanner: false });
+    await s.putGenerated(KEY, Buffer.from('hello world'));
     const row = meta.rows.get(KEY) as Envelope;
     row.tag = Buffer.alloc(16, 1);
     await expect(s.get(KEY)).rejects.toThrow();
@@ -199,11 +205,13 @@ describe('storage protection', () => {
   it('Q199: the plaintext must also match the recorded size and SHA-256 before release (small and spooled objects)', async () => {
     const s = store();
     await s.put(KEY, Buffer.from('a signed PAC, small'));
+    const s = store({ scanner: false });
+    await s.putGenerated(KEY, Buffer.from('a signed PAC, small'));
     (meta.rows.get(KEY) as Envelope).plain_sha256 = 'ab'.repeat(32);
     await expect(s.get(KEY)).rejects.toThrow(/integrity/);
     const KEY2 = 'docs/2026/11/0c8f1d3e-1111-4222-8333-aaaabbbbcccc';
     const big = randomBytes(4 * 1024 * 1024 + 99);
-    await s.put(KEY2, big);
+    await s.putGenerated(KEY2, big);
     const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     (meta.rows.get(KEY2) as Envelope).plain_sha256 = 'cd'.repeat(32);
     await expect(s.get(KEY2)).rejects.toThrow(/integrity/);
@@ -228,6 +236,8 @@ describe('storage protection', () => {
   it('key rotation rewraps only the data keys; the content is not rewritten and still decrypts', async () => {
     const s1 = store();
     await s1.put(KEY, Buffer.from('rotate me'));
+    const s1 = store({ scanner: false });
+    await s1.putGenerated(KEY, Buffer.from('rotate me'));
     const before = await fs.readFile(rawPath());
     const oldWrapped = Buffer.from(meta.rows.get(KEY)!.wrapped_key);
     const s2 = store({ active: 'k2', old: 'k1:' + KEY_A });
@@ -245,6 +255,9 @@ describe('storage protection', () => {
     const s1 = store();
     await s1.put(KEY, Buffer.from('x'));
     const s2 = store({ active: 'k2' });       // k1 not configured any more
+    const s1 = store({ scanner: false });
+    await s1.putGenerated(KEY, Buffer.from('x'));
+    const s2 = store({ scanner: false, active: 'k2' });       // k1 not configured any more
     await expect(s2.get(KEY)).rejects.toThrow(/no master key/);
   });
 
@@ -332,6 +345,17 @@ describe('storage protection', () => {
     expect(meta.rows.get(KEY)?.scan_status).toBe('pending_rescan');
   });
 
+  it('item 252: with no scanner configured an upload is pending_rescan (never clean), quarantined, and released by rescan', async () => {
+    const off = store({ scanner: false });
+    await off.put(KEY, Buffer.from('unscanned upload'));
+    expect(meta.rows.get(KEY)?.scan_status).toBe('pending_rescan');
+    await expect(off.get(KEY)).rejects.toMatchObject({ code: 'file_pending_scan' });
+    const r = await rescanPending(meta, store());
+    expect(r.done).toBe(1);
+    expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect((await readAll(await off.get(KEY))).toString()).toBe('unscanned upload');
+  });
+
   it('a clamd ERROR reply is not a verdict: the upload is refused under fail_closed', async () => {
     clamd.mode = 'error';
     const s = store({ failure: 'fail_closed' });
@@ -343,7 +367,7 @@ describe('storage protection', () => {
   it('zip cleanup deletes the object of an expired export, removes its envelope and marks the row purged', async () => {
     const s = store();
     const EKEY = 'exports/2026/10/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-    await s.put(EKEY, Buffer.from('zip bytes'));
+    await s.putGenerated(EKEY, Buffer.from('zip bytes'));
     meta.exports = [
       { export_id: 'e-1', storage_key: EKEY, expires_at: new Date(Date.now() - 86_400_000) },
       { export_id: 'e-2', storage_key: 'exports/2026/11/x', expires_at: new Date(Date.now() + 86_400_000) },
@@ -365,6 +389,11 @@ describe('storage protection', () => {
     const r = await encryptLegacyObjects(meta, s);
     expect(r.encrypted).toBe(1);
     expect((await fs.readFile(rawPath())).equals(plain)).toBe(false);
+    // item 252: a legacy object was never scanned, so it is pending_rescan, not clean, and quarantined
+    expect(meta.rows.get(KEY)?.scan_status).toBe('pending_rescan');
+    await expect(s.get(KEY)).rejects.toMatchObject({ code: 'file_pending_scan' });
+    const rescanned = await rescanPending(meta, store());
+    expect(rescanned.done).toBe(1);
     expect((await readAll(await s.get(KEY))).equals(plain)).toBe(true);
     const again = await encryptLegacyObjects(meta, s);
     expect(again.encrypted).toBe(0);
@@ -385,6 +414,9 @@ describe('storage protection', () => {
     const s = store();
     await s.put(KEY, Buffer.from('verify me'));
     await s.put('docs/2026/11/0c8f1d3e-1111-4222-8333-000000000001', Buffer.from('and me'));
+    const s = store({ scanner: false });
+    await s.putGenerated(KEY, Buffer.from('verify me'));
+    await s.putGenerated('docs/2026/11/0c8f1d3e-1111-4222-8333-000000000001', Buffer.from('and me'));
     expect(await verifyStored(meta, s)).toEqual({ checked: 2, bad: 0 });
     await fs.writeFile(rawPath(), Buffer.alloc(9, 1));
     const lines: string[] = [];

@@ -2,11 +2,13 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
+import { ScanConnectorsService } from './scan-connectors.service';
 
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),
@@ -23,6 +25,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
     private readonly db: DbService,
+    private readonly call: DbCallService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -85,14 +88,22 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
   async rescan(): Promise<{ done: number; infected: number; still_pending: number }> {
     if (!this.storage.store.scanning) {
       const id = await this.runs.start('malware_rescan');
-      await this.runs.finish(id, 'skipped', null, null, { reason: 'MALWARE_SCAN is off' });
+      await this.runs.finish(id, 'skipped', null, null, { reason: 'scan connectors are off in Settings' });
       return { done: 0, infected: 0, still_pending: 0 };
     }
     const id = await this.runs.start('malware_rescan');
     try {
       const r = await rescanPending(this.storage.meta, this.storage.store);
+      // Packages 30/58: due scan deliveries (VirusTotal/ICAP retry ledger)
+      // are retried in the same nightly pass; dead letters go to the outbox.
+      const deliveries = await new ScanConnectorsService(
+        this.call, null as never, this.storage, this.config,
+      ).retryDeliveriesSystem().catch(() => ({ claimed: 0, delivered: 0, failed: 0 })) as
+        { claimed: number; delivered: number; failed: number };
       await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done + r.infected, r.failed > 0 ? `${r.failed} file(s) could not be rescanned` : null,
-        { clean: r.done, infected: r.infected, still_pending: r.still_pending, failed: r.failed });
+        { clean: r.done, infected: r.infected, still_pending: r.still_pending, failed: r.failed,
+          deliveries_claimed: deliveries.claimed, deliveries_delivered: deliveries.delivered,
+          deliveries_failed: deliveries.failed });
       return { done: r.done, infected: r.infected, still_pending: r.still_pending };
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';

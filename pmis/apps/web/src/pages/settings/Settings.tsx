@@ -46,6 +46,7 @@ import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { Marketplace } from './Marketplace';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
+import { ScanConnectors } from './ScanConnectors';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
 import { OutboundSettings } from './OutboundSettings';
@@ -674,6 +675,7 @@ export function SettingsRoutes() {
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace" element={<Marketplace />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
+          <Route path="scan-connectors" element={<ScanConnectors />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
           <Route path="pmo-integration" element={<PmoIntegrationSettings />} />

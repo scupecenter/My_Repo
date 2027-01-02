@@ -19,6 +19,7 @@ import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
+import { scanGateVerdict } from '../documents/scan-connectors.rules';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
 /**
@@ -268,19 +269,31 @@ export class SnagsService {
     return this.call(auth, Prisma.sql`SELECT admin_save_snag_severities(${JSON.stringify(b.items)}::jsonb, ${b.reason}::text, ${version}::int) AS r`);
   }
 
-  private settingsDto(j: Record<string, unknown>): Record<string, unknown> {
-    const scan = this.config.scan;
+  private async settingsDto(j: Record<string, unknown>): Promise<Record<string, unknown>> {
+    // Packages 30/58: scan state comes from Settings (OFF by default,
+    // Test-fingerprint gated); the legacy MALWARE_SCAN/CLAMD_* environment
+    // activates nothing and is never reported as the active mode.
+    const rows = await this.db.tx.$queryRaw<{ key: string; value: Record<string, unknown> }[]>`
+      SELECT key, value FROM public.settings
+       WHERE key IN ('documents.scan_connectors', 'documents.virustotal_icap')`;
+    const byKey = new Map(rows.map((r) => [r.key, r.value ?? {}]));
+    const clam = byKey.get('documents.scan_connectors') ?? { enabled: false };
+    const vt = byKey.get('documents.virustotal_icap') ?? { enabled: false };
+    const clamOn = scanGateVerdict(clam).ok && clam.clamav_enabled === true;
+    const externalOn = scanGateVerdict(vt).ok
+      && (vt.secret_set === true || (typeof vt.icap_url === 'string' && vt.icap_url.length > 0));
     return {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
       geofence_radius_m: j.geofence_radius_m,
       require_in_app_camera: j.require_in_app_camera,
       exif_time_zone: 'Africa/Tripoli',
-      // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
+      // Q195: what the virus scan covers (read only here; configured in
+      // Settings > Scan connectors, packages 30/58)
       scan: {
-        mode: scan.mode === 'clamd' ? 'clamd' : 'off',
-        on_failure: scan.onFailure,
-        uploads: scan.mode === 'clamd',
+        mode: clamOn ? 'clamd' : 'off',
+        on_failure: clam.scan_failure === 'fail_open' ? 'fail_open' : 'fail_closed',
+        uploads: clamOn || externalOn,
         generated_exports: false,
         zip_leaves_out_unscanned: true,
       },

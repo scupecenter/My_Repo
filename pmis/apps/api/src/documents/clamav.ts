@@ -3,9 +3,9 @@ import { Readable } from 'node:stream';
 
 /**
  * ClamAV over clamd's INSTREAM command (owner answer Q134). The file is sent in chunks (4-byte big-endian length, then the data, then a
- * zero-length chunk); clamd answers `stream: OK`, `stream: <signature> FOUND` or an error. Connects by unix socket (CLAMD_SOCKET) or TCP
- * (CLAMD_HOST, CLAMD_PORT). Any failure to reach or read clamd is a ScannerUnavailable, which the storage layer turns into 503 or a
- * rescan flag according to SCAN_FAILURE.
+ * zero-length chunk); clamd answers `stream: OK`, `stream: <signature> FOUND` or an error. The endpoint comes from Settings
+ * (documents.scan_connectors, package 30; the legacy CLAMD_* environment no longer activates anything). Any failure to reach or
+ * read clamd is a ScannerUnavailable, which the storage layer turns into 503 or a rescan flag according to the Settings scan_failure.
  */
 export class ScannerUnavailable extends Error {
   constructor(message: string) {
@@ -20,8 +20,10 @@ export interface ScanVerdict {
 }
 
 export interface Scanner {
-  scan(body: Buffer | Readable): Promise<ScanVerdict>;
+  scan(body: Buffer | Readable, storageKey?: string): Promise<ScanVerdict>;
   ping(): Promise<boolean>;
+  /** True when a scanner is enabled in Settings with a passed Test fingerprint (download quarantine applies only then). */
+  anyEnabled?(): Promise<boolean>;
 }
 
 export interface ClamdOptions {
@@ -120,4 +122,18 @@ export function parseReply(reply: string): ScanVerdict {
   const m = /^stream: (.+) FOUND$/.exec(reply);
   if (m && m[1]) return { infected: true, signature: m[1].slice(0, 200) };
   throw new ScannerUnavailable(`clamd did not give a verdict: ${reply.slice(0, 120)}`);
+}
+
+/**
+ * The one Settings scanner of this process (packages 30/58), registered by
+ * StorageService so every other scan door (Excel gate, support
+ * attachments) runs the same fingerprint-gated runtime instead of an
+ * environment scanner. Kept in this leaf module to avoid import cycles.
+ */
+let registeredScanner: Scanner | null = null;
+export function registerSettingsScanner(scanner: Scanner | null): void {
+  registeredScanner = scanner;
+}
+export function settingsScanner(): Scanner | null {
+  return registeredScanner;
 }

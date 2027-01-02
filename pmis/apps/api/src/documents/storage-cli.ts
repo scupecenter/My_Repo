@@ -1,5 +1,6 @@
 /**
- * Maintenance command for stored files (owner answer Q134). Run from the installed tree, as the API user, with the same environment as the API:
+ * Maintenance command for stored files (owner answer Q134). Run from the installed tree, as the API user, with the same environment as the API.
+ * Scanning follows Settings only (OCR/ClamAV + VirusTotal/ICAP, Test fingerprint enforced); MALWARE_SCAN/CLAMD_* activate nothing.
  *
  *   node dist/documents/storage-cli.js encrypt-legacy [--dry-run]   one-off: encrypt the plaintext objects that have no envelope (idempotent)
  *   node dist/documents/storage-cli.js rewrap                       key rotation: rewrap the data keys under FILE_ENC_KEY_ID (content untouched)
@@ -12,7 +13,7 @@
 import { loadConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { purgeExpiredExports, encryptLegacyObjects, rescanPending, rewrapKeys, verifyStored } from './storage-maintenance';
-import { DbMetaStore, ProtectedStorage, scannerFor, storageFor } from './storage.service';
+import { DbMetaStore, ProtectedStorage, SettingsScanner, storageFor } from './storage.service';
 
 async function main(argv: string[]): Promise<number> {
   const cmd = argv[0];
@@ -25,7 +26,7 @@ async function main(argv: string[]): Promise<number> {
   const db = new DbService(config);
   try {
     const meta = new DbMetaStore(db);
-    const store = new ProtectedStorage(storageFor(config.storage), meta, config.fileEnc, scannerFor(config.scan), config.scan.onFailure, {
+    const store = new ProtectedStorage(storageFor(config.storage), meta, config.fileEnc, new SettingsScanner(db, config), 'fail_closed', {
       log: async (level, message, context) => {
         process.stdout.write(`[${level}] ${message} ${JSON.stringify(context)}\n`);
       },

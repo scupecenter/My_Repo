@@ -128,7 +128,7 @@ export function assertAttachmentContent(contentType: string, buf: Buffer): void 
  * upload; 'unscanned' is never stored, whatever SCAN_FAILURE says elsewhere.
  */
 export function attachmentScanState(mode: string, verdict: { infected: boolean } | null): 'clean' {
-  if (mode !== 'clamd') throw new Error('virus scanning is required but no scanner is configured (MALWARE_SCAN=clamd); the attachment was not stored');
+  if (mode !== 'clamd') throw new Error('virus scanning is required but the Settings scanner is off or has not passed Test Connection; the attachment was not stored');
   if (verdict === null) throw new Error('the virus scanner is unavailable; the attachment was not stored (fail closed)');
   if (verdict.infected) throw new Error('the attachment failed the virus scan and was not stored');
   return 'clean';
