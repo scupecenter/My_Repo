@@ -8,6 +8,7 @@ import { Perf57Surface } from '@/components/Perf57Surface';
 import { perf57Client } from '@/api/perf57';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { StandardTable } from '@/components/StandardTable';
+import { Select } from '@/components/ui/Select';
 
 const BOOLS = ['enabled', 'nplus1_enabled', 'alerts_enabled', 'regression_enabled'] as const;
 // Ranges are the door's own (migration 11987): the admin only chooses, nothing out of range is offered.
@@ -60,11 +61,11 @@ export function ApiPerfSettings() {
       ))}
       <div>
         <label className="block text-sm font-semibold" htmlFor="ap-budget_mode">{t('apiPerf.budget_mode')}</label>
-        <select id="ap-budget_mode" data-testid="ap-budget_mode" className="input" value={row.budget_mode} disabled={ro}
+        <Select id="ap-budget_mode" data-testid="ap-budget_mode" className="input" value={row.budget_mode} disabled={ro}
           onChange={(e) => set({ budget_mode: e.target.value as Cfg['budget_mode'] })}>
           <option value="warn">{t('apiPerf.mode_warn')}</option>
           <option value="enforce">{t('apiPerf.mode_enforce')}</option>
-        </select>
+        </Select>
       </div>
       {NUMS.map(([k, lo, hi]) => (
         <div key={k}>
@@ -92,11 +93,11 @@ export function ApiPerfSettings() {
       <button type="button" className="btn btn-accent" data-testid="ap-save" disabled={ro} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <div>
         <label className="block text-sm font-semibold" htmlFor="ap-window">{t('apiPerf.window_hours')}</label>
-        <select id="ap-window" data-testid="ap-window" className="input" value={windowHours} onChange={(e) => setWindowHours(Number(e.target.value))}>
+        <Select id="ap-window" data-testid="ap-window" className="input" value={windowHours} onChange={(e) => setWindowHours(Number(e.target.value))}>
           <option value={24}>24</option>
           <option value={168}>168</option>
           <option value={720}>720</option>
-        </select>
+        </Select>
       </div>
       <h3 className="font-bold">{t('apiPerf.routes')}</h3>
       {q.data.routes.length === 0 ? <EmptyState title={t('apiPerf.no_routes')} testid="api-perf-no-routes" /> : (

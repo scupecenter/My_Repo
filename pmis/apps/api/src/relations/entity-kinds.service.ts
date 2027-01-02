@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
 /** PATCH /settings/entity-kinds/{kind}: only the name, the Arabic name, the active flag and the order. The table, expressions and module are code. */
@@ -12,7 +12,7 @@ type TypeJson = CatalogJson & { kind: string };
  */
 @Injectable()
 export class EntityKindsService extends CatalogService<TypeJson> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, catalogConfig<TypeJson>('entity_kinds_json', 'admin_save_entity_kind'));
   }
 }

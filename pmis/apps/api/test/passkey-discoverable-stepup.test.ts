@@ -28,8 +28,8 @@ describe('passkey discoverable + UV (trust item 22)', () => {
 
 describe('passkey policy screen doors (12522 gap repair)', () => {
   const root = join(__dirname, '..', '..', '..');
-  const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12522_passkey_discoverable_stepup', 'migration.sql'), 'utf8');
-  const mirror = readFileSync(join(root, 'db', 'sql', '12522_passkey_discoverable_stepup.sql'), 'utf8');
+  const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021540_passkey_discoverable_stepup', 'migration.sql'), 'utf8');
+  const mirror = readFileSync(join(root, 'db', 'sql', '202701021540_passkey_discoverable_stepup.sql'), 'utf8');
   const svc = readFileSync(join(__dirname, '..', 'src', 'auth', 'passkeys.service.ts'), 'utf8');
 
   it('the migration and its mirror are identical', () => {

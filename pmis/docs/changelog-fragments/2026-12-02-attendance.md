@@ -1,9 +1,9 @@
-## 2026-12-02 (إضافة): الحضور والانصراف بالموقع الجغرافي، معطّل افتراضيًا (الهجرة 9416)
-**إضافة**
-- بطاقة تسجيل حضور وانصراف بزر واحد في صفحة الموقع ودرج المهمة وصفحة الحضور، لمن لديه مهمة مفتوحة في الموقع واليوم ضمن تواريخ خطتها.
-- النطاق الافتراضي 50 م مع تخصيص لكل موقع من الإعدادات > الشاشات > الحضور؛ خارج النطاق إما رفض أو تسجيل "خارج النطاق" مع قرار اختياري.
-- تُسجَّل الإحداثيات عند الضغط فقط، بلا تتبّع مستمر، ولا تعديل على التسجيلات إلا بتسوية مدقَّقة بسبب.
-- تقرير يومي مع العطل الرسمية، وملف رواتب شهري CSV.
-**قرارات**
-- الجدول باسم attendance_entries لأن time_entries محجوز للجدول الزمني (1452). مفتاح صلاحية جديد واحد attendance.read لقراءة التقرير اليومي وملف الرواتب ضمن مناطق المنح؛ الإعدادات والقرارات والتسويات تبقى admin.settings.
-- يقبل الخادم سبب التسجيل من خارج الموقع ووقت القراءة على الجهاز ومعرّف إجراء العميل (إعادة الإرسال لا تنشئ تسجيلًا ثانيًا)، مع قائمة انتظار للاعتماد وإعدادات كاملة من الشاشة دون برمجة: النطاق والدقة والاعتماد والسبب وقائمة الانتظار دون اتصال والإشعارات عبر وحدة الإشعارات المركزية والتدقيق الدائم.
+## 2026-12-02 (added): Attendance check-in/out by geolocation, disabled by default (migration 9416)
+**Added**
+- A one-button check-in/out card on the site page, the task drawer and the attendance page, for whoever has an open task at the site and today falls within its plan dates.
+- The default radius is 50 m, customisable per site from Settings > Screens > Attendance; outside the radius either rejection or recording as "outside radius" with an optional decision.
+- Coordinates are recorded only at the press, with no continuous tracking, and records cannot be edited except by an audited settlement with a reason.
+- A daily report with official holidays, and a monthly payroll CSV file.
+**Decisions**
+- The table is named `attendance_entries` because `time_entries` is reserved for the timesheet (1452). One new permission key, `attendance.read`, for reading the daily report and the payroll file within the grant regions; settings, decisions and settlements stay `admin.settings`.
+- The server accepts the off-site recording reason, the device reading time and the client action identifier (resending does not create a second record), with an approval queue and full settings from the screen without programming: radius, accuracy, approval, reason, offline queue, notifications through the central notifications unit and permanent audit.

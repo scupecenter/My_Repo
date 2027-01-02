@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export type ResetSummary = { rows: number; parts: { code: string; label: string; rows: number }[]; sessions: number; files: { moved: number; total: number; pending: number } };
+type ResetSummary = { rows: number; parts: { code: string; label: string; rows: number }[]; sessions: number; files: { moved: number; total: number; pending: number } };
 
 /**
  * The result of a data reset: a dialog in the middle of the screen with a big check and what was deleted, closed only by its Close button (no timer,

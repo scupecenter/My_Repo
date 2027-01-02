@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
 import { useBulkConfirm } from '@/components/BulkConfirm';
 import { useDelegations } from '@/api/admin';
+import { usePendingDecisions } from '@/api/pendingDecisions';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
@@ -24,6 +25,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { Select } from '@/components/ui/Select';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -67,6 +69,8 @@ export function Approvals() {
   const tbl = useTablePrefs('approvals', NO_COLS);
   // Connect Mobile perf: filter typing is debounced; the superseded request aborts via its signal.
   const debouncedQ = useDebouncedValue(q, mobileDebounceMs('filter'));
+  const requests = usePendingDecisions();
+  const requestsTotal = Object.values(requests.data?.counts ?? {}).reduce((a, b) => a + b, 0);
   const list = useApprovals(tab, debouncedQ, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
@@ -125,13 +129,18 @@ export function Approvals() {
               </button>
             ))}
           </div>
+          {/* U-02 step 1: the requests of every other kind that wait for you (read only list; each is decided on its own screen).
+              A navigation link, not a tab, so it sits beside the tablist, not inside it. */}
+          <Link to="/approvals/requests" data-testid="approvals-tab-requests" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-mute">
+            {t('approvals.tab_requests')}{requestsTotal > 0 ? <b className="tnum text-waitInk">{requestsTotal}</b> : null}
+          </Link>
           <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
-              <select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
+              <Select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
                 {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           </div>

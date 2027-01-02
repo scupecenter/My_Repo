@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { Prisma } from '../generated/prisma/client';
@@ -8,10 +8,7 @@ import { ProblemException } from '../common/problem';
 import { DbDoorService } from '../platform/db-door';
 import { licenseModuleForPath } from './license-entitlements.rules';
 
-export const LICENSE_MODULE_KEY = 'license_module';
-/** Mark a feature entry point as belonging to a licensed module, e.g. @LicenseModule('pmo'). */
-export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY, module);
-
+const LICENSE_MODULE_KEY = 'license_module';
 /**
  * The license module gate, wired as a global guard. Every request is judged
  * through the one central route map (licenseModuleForPath): a licensed
@@ -24,11 +21,13 @@ export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY,
  * OPTIONS pass untouched whatever the license says, because the gate refuses
  * only new use (writes) of a licensed module — existing data stays readable
  * after expiry past grace or for an unlisted module. The judgement is the same
- * judgement the seat trigger and license_module_allowed use. It refuses only
- * when a vendor-signed license is installed, protection enforcement is on
- * (sales.protection) and the module is not in the signed list (or the license
- * expired past grace); no signed license and an empty module list license
- * everything. license_module_gate is the raising database door for writers;
+ * judgement the seat trigger and license_module_allowed use. It refuses when
+ * protection enforcement is on (sales.protection) and either a vendor-signed
+ * license does not cover the module (or expired past grace), or no signed
+ * license is installed and the evaluation window was never accepted or has
+ * expired (999601); inside the evaluation, or with the requirement turned off,
+ * writes pass. The 403 carries the exact reason and the sales-screen link.
+ * license_module_gate is the raising database door for writers;
  * the guard uses the non-raising check so it can answer 403 itself.
  *
  * A refusal is recorded (protection_events gate_refused, audited, notified
@@ -57,7 +56,7 @@ export class LicenseModuleGuard implements CanActivate {
       licenseModuleForPath(req.path ?? req.url ?? '');
     if (!module) return true;
     const auth = req.auth;
-    let gate: { allowed?: boolean; reason?: string | null } | undefined;
+    let gate: { allowed?: boolean; reason?: string | null; link?: string; detail?: string } | undefined;
     if (auth) {
       gate = await this.door.gateJInOwnTransaction(
         async (tx) => {
@@ -70,12 +69,12 @@ export class LicenseModuleGuard implements CanActivate {
     } else {
       gate = (await this.door.rawDoorJ(
         Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`,
-      )) as { allowed?: boolean; reason?: string | null } | undefined;
+      )) as { allowed?: boolean; reason?: string | null; link?: string; detail?: string } | undefined;
     }
     if (gate?.allowed === false) {
       throw new ProblemException(403, 'license_module_not_licensed', {
-        detail: `The '${module}' module is not included in this installation's license.`,
-        extra: { module, reason: gate.reason ?? 'module_not_licensed' },
+        detail: gate.detail ?? `The '${module}' module is not included in this installation's license.`,
+        extra: { module, reason: gate.reason ?? 'module_not_licensed', link: gate.link ?? '/admin/settings/data/sales' },
       });
     }
     return true;

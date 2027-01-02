@@ -1,11 +1,14 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { z } from 'zod';
 import { AccessService, type DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, type ErrorCode } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { Ai48Store, rejectForgedScope, type PersistedStoreConfig } from './persisted';
+import { Ai48Store, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick, type PersistedStoreConfig } from './persisted';
+import { backgroundJobsAllowed } from '../common/process-gates';
+import { AI_GOVERNANCE_LAYER } from './governance-layer';
 import type { Ai48Ctx, Ai48Op } from './persisted';
 
 /**
@@ -42,12 +45,15 @@ export interface Design48SurfaceConfig {
   extraGrants?: readonly (readonly [string, DbAction])[];
   /** A store subclass with extra doors (plc22 initiation); default Ai48Store. */
   store?: Ai48Store;
-  /** Env flag that disables the background tick; default AI48_TICK_DISABLED. */
-  tickDisabledEnv?: string;
   /** Background tick failure handler; default swallow (plc22 logs). */
   onTickError?: (error: unknown) => void;
   /** Extra surface payload beside the shared shape (plc22 initiation). */
   surfaceExtra?: (settings: Record<string, unknown>) => Record<string, unknown>;
+  /** True when this surface is part of the deterministic governance-rules layer
+   * (ai-design48/ai-governance52/ai-qal22, item 32): its surface payload then
+   * carries the AI_GOVERNANCE_LAYER declaration — no model decided here, and
+   * any model access goes through AiService only. */
+  governanceLayer?: true;
   /** Guard on settings save with the parsed body (plc22 initiation policy). */
   settingsSaveGuard?: (ctx: Ai48Ctx, body: { scope: string; value: Record<string, unknown> }) => void;
 }
@@ -69,18 +75,26 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
 
 export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDestroy {
   protected readonly store: Ai48Store;
-  private timer: NodeJS.Timeout | undefined;
+  private tickCode: string | undefined;
   constructor(db: DbService, protected readonly access: AccessService, protected readonly cfg: Design48SurfaceConfig) {
     this.store = cfg.store ?? new Ai48Store(db, access, cfg.storeConfig);
   }
   onModuleInit(): void {
-    if (process.env[this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'] === '1' || process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => {
-      void this.store.backgroundTick().catch((error: unknown) => { this.cfg.onTickError?.(error); });
-    }, 5 * 60_000);
-    this.timer.unref?.();
+    // P02: one owner per distinct tick, under the same process gates as every other background loop.
+    // The kill switch, dry-run and per-group tick disable are registry
+    // settings read on every tick (engines.* switches, 9999999), not env flags.
+    if (!backgroundJobsAllowed()) return;
+    if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`)) return;
+    this.tickCode = 'ai48_' + `${this.store.tickKey()}_${this.cfg.group}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 54);
+    unifiedScheduler.register(this.tickCode, 5 * 60_000, () =>
+      this.store.backgroundTick(this.cfg.group).catch((error: unknown) => { this.cfg.onTickError?.(error); }));
   }
-  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
+  onModuleDestroy(): void {
+    if (this.tickCode) {
+      unifiedScheduler.unregister(this.tickCode);
+      releaseBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`);
+    }
+  }
 
   protected async ctx(auth: AuthContext): Promise<Ai48Ctx> {
     const ctx = await this.store.context(auth, [...this.cfg.items]);
@@ -112,6 +126,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
       operations: this.cfg.operations, outOfScope: this.cfg.outOfScope,
+      ...(this.cfg.governanceLayer ? { decisionLayer: AI_GOVERNANCE_LAYER } : {}),
       ...(this.cfg.surfaceExtra ? this.cfg.surfaceExtra(settings) : {}),
     };
   }

@@ -88,14 +88,14 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'Sham EPM: your account is exempt from the MFA requirement' : 'Sham EPM: your MFA exemption was revoked',
+  subject: granted ? 'Workspace: your account is exempt from the MFA requirement' : 'Workspace: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your Sham EPM account from the Sham EPM MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
+    ? `An administrator exempted your Workspace account from the Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
-    : 'An administrator revoked the exemption of your Sham EPM account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
+    : 'An administrator revoked the exemption of your Workspace account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام Sham EPM من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام Sham EPM من شرط التحقق متعدد العوامل.'),
+    + (granted ? 'أعفى المسؤول حسابك في نظام Workspace من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
+      : 'ألغى المسؤول إعفاء حسابك في نظام Workspace من شرط التحقق متعدد العوامل.'),
 });
 
 export interface UserDetailDto extends UserDto {
@@ -111,6 +111,18 @@ function one(q: Query, key: string): string | undefined {
   if (v === undefined) return undefined;
   if (typeof v !== 'string') throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} must be a single value.` }]);
   return v;
+}
+
+/** The admin user search text: `q` is the contract name and `search` its
+ * accepted alias, so a caller using either is filtered, never silently
+ * ignored. Both present with different values is a validation error. */
+function searchText(q: Query): string | undefined {
+  const a = one(q, 'q')?.trim();
+  const b = one(q, 'search')?.trim();
+  if (a !== undefined && b !== undefined && a !== b) {
+    throw problems.validation([{ path: '/search', code: 'invalid', message: 'q and search differ; send one of them.' }]);
+  }
+  return a ?? b;
 }
 
 @Injectable()
@@ -136,7 +148,7 @@ export class UsersService {
     await this.access.requireModuleView(auth, 'admin.users');
     const limit = parseLimit(one(q, 'limit'));
     const cursor = decodeCursor(one(q, 'cursor'), 2);
-    const text = one(q, 'q')?.trim();
+    const text = searchText(q);
     const status = one(q, 'status');
     if (status !== undefined && !['pending_assignment', 'active', 'suspended', 'disabled'].includes(status)) {
       throw problems.validation([{ path: '/status', code: 'invalid', message: 'Unknown status.' }]);
@@ -170,7 +182,7 @@ export class UsersService {
 
   /** GET /users/picker: any signed-in, non-pending user (the guard ensures that); never the full User shape. */
   async picker(q: Query): Promise<{ items: PickerItem[]; page: { limit: number; next_cursor: string | null } }> {
-    const text = one(q, 'q')?.trim() ?? '';
+    const text = searchText(q) ?? '';
     if (text.length < 2 || text.length > 100) throw problems.validation([{ path: '/q', code: 'invalid', message: 'Type 2 to 100 characters.' }]);
     const roleId = one(q, 'role_id');
     if (roleId !== undefined && !uuidSchema.safeParse(roleId).success) throw problems.validation([{ path: '/role_id', code: 'invalid', message: 'Not a uuid.' }]);
@@ -279,7 +291,7 @@ export class UsersService {
    */
   async listDeleted(auth: AuthContext, q: Query): Promise<{ items: (UserDto & { can_restore: boolean; restore_blocked_reason: string | null })[]; page: { limit: number; next_cursor: null; total: number } }> {
     await this.access.requireModuleView(auth, 'admin.users');
-    const text = one(q, 'q')?.trim();
+    const text = searchText(q);
     const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
     if (text && norm === '') return { items: [], page: { limit: 200, next_cursor: null, total: 0 } };
     const { rows, total } = await this.repo.list({ deleted: true }, 200, null, norm ? likePattern(norm) : null);
@@ -461,7 +473,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only Sham EPM's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {

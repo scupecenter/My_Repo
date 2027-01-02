@@ -39,9 +39,9 @@ export function ForgotPassword() {
             </div>
             <div>
               <label className="block text-sm font-semibold" htmlFor="forgot-identifier">{t('login.label')}</label>
-              <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+              <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} aria-invalid={!!err} aria-describedby={err ? 'forgot-error' : undefined} />
             </div>
-            {err && <p role="alert" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
+            {err && <p role="alert" id="forgot-error" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
             <button className="btn btn-accent w-full" data-testid="forgot-submit" type="submit" disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</button>
             <p className="text-xs text-faint">{t('forgot.admin_note')}</p>
           </form>

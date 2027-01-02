@@ -1,6 +1,6 @@
-## سجل جديد: مؤشرات الصحة والسلامة والبيئة (#3122)
+## New register: Health, safety and environment indicators (#3122)
 
-### إضافة
-- سجل `hse_indicators` (مؤشرات الصحة والسلامة والبيئة) على إطار السجلات: القالب وقوائم الإعدادات وصف المصفوفة وعنصر القائمة وجزء إعادة ضبط البيانات وروابط السجلات، ويُزرع كله من الترحيل 4190.
-- لا جدول جديد ولا نقطة نهاية جديدة. لا تغيير في الصلاحيات أو الأدوار.
-- مؤشرات إكمال EHS: جلسات التوجيه، الالتزام بمهمات الوقاية، الشهادات المنتهية، إيقاف العمل، صعود الأبراج والأعمال الكهربائية.
+### Added
+- The `hse_indicators` register (health, safety and environment indicators) on the registers framework: the template, settings lists, matrix row, menu item, data-reset part and register links, all seeded from migration 4190.
+- No new table and no new endpoint. No change to permissions or roles.
+- EHS completion indicators: induction sessions, compliance with protective equipment, expired certificates, stop-work, tower climbing and electrical works.

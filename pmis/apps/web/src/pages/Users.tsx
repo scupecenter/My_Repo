@@ -14,7 +14,7 @@ import { InvitationsTab } from '@/components/InvitationsTab';
 import { InviteDialog } from '@/components/InviteDialog';
 import { CreateUserDialog, LocalBadges, TwoFactorBadge } from '@/components/UserDialogs';
 import { isAdmin } from '@/lib/perm';
-import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/components/PeopleAdmin';
+import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
 import { OnlineNow } from '@/pages/OnlineNow';
 import { Departments } from '@/pages/Departments';
 import { IdBadge } from '@/components/PersonTag';
@@ -22,6 +22,7 @@ import { type EmailChangeRequestAdmin, type PhoneChangeRequestAdmin, useDecideEm
 import { fmtDateTime } from '@/lib/time';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
+import { Select } from '@/components/ui/Select';
 
 export const STATUS_TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', pending_assignment: 'bg-waitBg text-waitInk', suspended: 'bg-lateBg text-lateInk', disabled: 'bg-lockBg text-lockInk' };
 
@@ -73,6 +74,7 @@ function DeletedTab() {
   return (
     <div className="card overflow-x-auto" data-testid="users-deleted">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2 text-start">{t('users.deleted_by')}</th><th className="p-2 text-start">{t('users.deleted_at')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((d) => (
@@ -111,6 +113,7 @@ function EmailChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="email-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('emailChange.old')}</th><th className="p-2 text-start">{t('emailChange.new')}</th><th className="p-2 text-start">{t('emailChange.verified')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -163,6 +166,7 @@ function PhoneChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="phone-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('phoneChange.old')}</th><th className="p-2 text-start">{t('phoneChange.new')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -223,15 +227,15 @@ export function Users() {
       {online ? <OnlineNow embedded /> : listView === 'invitations' ? <InvitationsTab /> : listView === 'email_changes' ? <EmailChangesTab /> : listView === 'phone_changes' ? <PhoneChangesTab /> : listView === 'departments' ? <Departments /> : <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="input max-w-64" data-testid="users-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-        <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+        <Select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}
           <option value="deleted">{t('users.tab_deleted')}</option>
-        </select>
-        <select className="input w-auto" data-testid="users-filter-role" aria-label={t('users.role')} value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })}>
+        </Select>
+        <Select className="input w-auto" data-testid="users-filter-role" aria-label={t('users.role')} value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })}>
           <option value="">{t('users.all_roles')}</option>
           {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}
-        </select>
+        </Select>
         <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="flex-1" />
         {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t('users.count', { count: items.length })}</span>}
@@ -242,6 +246,7 @@ export function Users() {
       </div>
       {deleted ? <DeletedTab /> : <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
           <thead className="border-b border-line bg-card2 text-start text-mute"><tr>
             <th className="w-10 p-2" /><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('users.department')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('users.flags')}</th><th className="p-2" />
           </tr></thead>

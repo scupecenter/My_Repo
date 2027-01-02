@@ -8,9 +8,9 @@ type S = components["schemas"];
 /** PMO bundle J-4 (migrations 9690-9699): the missing-features surface (programmes, dependencies, change control, Monte Carlo, optimization, capacity, AI planning, stakeholders, audit packages, roadmap, lessons, benefits rollup, comments, controlled documents, executive portal). */
 export type PmoFeaturesSettings = S["PmoFeaturesSettings"];
 export type PmoFeaturesSettingsPutInput = S["PmoFeaturesSettingsPutInput"];
-export type PmoFeaturesRefs = S["PmoFeaturesRefs"];
-export type PmoProgramme = S["PmoProgramme"];
-export type PmoProgrammeInput = S["PmoProgrammeInput"];
+type PmoFeaturesRefs = S["PmoFeaturesRefs"];
+type PmoProgramme = S["PmoProgramme"];
+type PmoProgrammeInput = S["PmoProgrammeInput"];
 
 const KEY = "pmoFeatures";
 
@@ -39,13 +39,13 @@ export function useCreatePmoProgramme() {
 }
 
 /** PMO governance settings (9922): delegation limits, tolerances, NPV/IRR appraisal and the red-status narrative. Off by default. */
-export interface PmoGovernanceSettings {
+interface PmoGovernanceSettings {
   enabled: boolean; currency: string; discount_rate_pct: number; hurdle_rate_pct: number;
   require_red_narrative: boolean; red_narrative_min_chars: number;
   tolerance_defaults: { cost_pct: number; schedule_days: number; scope_pct: number; benefit_pct: number; risk_exposure_pct: number };
   escalation_roles: string[];
 }
-export interface PmoGovernanceSettingsState { settings: PmoGovernanceSettings; version: number; updated_at: string | null }
+interface PmoGovernanceSettingsState { settings: PmoGovernanceSettings; version: number; updated_at: string | null }
 export const usePmoGovernanceSettings = () =>
   useQuery({ queryKey: [KEY, "governance-settings"], queryFn: () => api.get<PmoGovernanceSettingsState>("/pmo-features/governance/settings") });
 export function useSavePmoGovernanceSettings() {

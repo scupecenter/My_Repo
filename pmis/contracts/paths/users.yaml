@@ -1,0 +1,886 @@
+# arc20-order: 383
+  /users/{user_id}/org:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [users]
+      operationId: setUserOrg
+      summary: Set a user's direct manager and department
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Admins and delegates are changed by a System Admin only.
+        The manager must be an active user and must not create a loop (422 `validation_failed`, `errors[].code` =
+        `manager_loop`). The department must be active. `null` clears either one.
+      x-step-up: true
+      x-db-path: idm_set_user_org
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [manager_id, department_id, reason]
+              properties:
+                manager_id: { type: [string, 'null'], format: uuid }
+                department_id: { type: [string, 'null'], format: uuid }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ messages (0.4.0)
+# arc20-order: 550
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Registered employees (everyone who signed in with M365)
+      description: Needs `view` on `admin.users`. Name pickers use `GET /users/picker`, which returns a reduced shape. Soft-deleted users (B14) are not listed here; see `GET /users/deleted`.
+      parameters:
+        - { name: q, in: query, description: 'Search name, email or employee ID.', schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/UserStatus' } }
+        - { name: role_id, in: query, description: 'Users holding this role (active rows).', schema: { type: string, format: uuid } }
+        - { name: region_id, in: query, schema: { $ref: '#/components/schemas/RegionId' } }
+        - { name: group_id, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Users.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/User' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [users]
+      operationId: createLocalUser
+      summary: Create a user who signs in with a password (local account, ADR 0012)
+      description: |
+        Needs `create` on `users` (System Admin or a delegation, all regions). The new account is `pending_assignment` until an
+        admin assigns it, like a first M365 sign-in. The server generates a temporary password when `temporary_password` is
+        omitted and returns it **once** in the response; it is never stored or shown again. The user must change it at the first
+        sign-in. Email, employee ID and phone must each be unused (409 `duplicate`, `errors[]` names the field).
+      x-db-path: idm_create_local_user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocalUserCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalUserCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 551
+  /users/invitations:
+    get:
+      tags: [users]
+      operationId: listUserInvitations
+      summary: Invitations to join (pending, accepted, revoked, expired), newest first
+      description: |
+        Needs `create` on `users` (System Admin or a delegation, all regions). `status` is the effective one: a pending invitation past its time reads `expired`.
+        The link itself is never returned: it exists only in the mail.
+      x-db-path: inv_read
+      parameters:
+        - { name: q, in: query, description: 'Search name or email.', schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/UserInvitationStatus' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Invitations.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/UserInvitation' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [users]
+      operationId: createUserInvitation
+      summary: Invite a new person by email, with the role and properties chosen now
+      description: |
+        Needs `create` on `users` (all regions). The person gets a mail with a link (`{{app_url}}/invite/<token>`) that works once, for `invitations.expiry_hours`
+        hours (default 72). Opening it, they choose a password and the account is created with everything chosen here: role assignments (permission level, team,
+        regions, modules, profiles, validity), department, direct manager, groups and whether two-factor is enforced. Nothing exists until they accept.
+
+        **Nobody invites with wider rights than their own.** The same ceilings as assigning apply to the inviter, checked now and again at each resend:
+        `assignments.create` for any role row (no admin level, no privileged role, only the regions, modules, profiles and end date the inviter holds),
+        `users.edit` (all regions) for `manager_id` and `department_id`, `groups.edit` (all regions) for `group_ids` (never the admin group or a delegation target
+        for a delegate), `users.administer` for `require_two_factor`. Refused with 403 `action_forbidden`. An invitation that grants admin-level rights, a
+        privileged role or a privileged group (`elevated`) needs a fresh step-up (401 `step_up_required`) and only a System Admin may stand behind it.
+
+        Two-factor: an invitation never carries an enrolment code. When `require_two_factor` is true the account is created with two-factor on, enforced and
+        not enrolled, and an admin issues the one-time code afterwards (`POST /users/{user_id}/two-factor/enrol-code`).
+
+        Email, employee ID and phone must be unused by an account (409 `duplicate`, `errors[]` names the field); only one pending invitation per email.
+        At most 20 mails to addresses per person and hour (the mail service limit).
+      x-db-path: inv_create
+      x-step-up: when elevated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserInvitationCreate' }
+      responses:
+        '201':
+          description: Invited. The mail is queued in the same transaction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserInvitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 552
+  /users/invitations/domains:
+    get:
+      tags: [users]
+      operationId: getInvitationDomains
+      summary: Allowed invitation domains and whether invitations are on (card 17)
+      description: |
+        Needs `create` on `users`. An empty `domains` list means every email domain may be invited (the previous behaviour);
+        a list allows only those domains, subdomains included. `enabled` is the `invitations.enabled` limit.
+        `can_edit` is true for a System Admin only.
+      x-db-path: inv_domains_state
+      responses:
+        '200':
+          description: The allowed domains.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [users]
+      operationId: setInvitationDomains
+      summary: Change the allowed invitation domains (System Admin, reason, step-up, If-Match, audited)
+      description: |
+        System Admin only. Up to 50 domains; an empty list allows every domain again (deactivation of the restriction).
+        Audited `invitation_domains_update` with before and after. Saving what is already in force is 409.
+      x-step-up: true
+      x-db-path: admin_set_inv_domains
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 553
+  /users/invitations/domains/test:
+    post:
+      tags: [users]
+      operationId: testInvitationDomain
+      summary: Would this address be invited under the saved domain list and activation state?
+      description: Checks whether an address would be invited under the saved domain list and activation state.
+      x-db-path: inv_domains_state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainTestInput'}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomainTest'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 554
+  /users/invitations/{invitation_id}/resend:
+    post:
+      tags: [users]
+      operationId: resendUserInvitation
+      summary: Send an invitation again (a new link; the old one stops working)
+      description: |
+        For a pending invitation, or an expired one whose email and identifiers are still free (it becomes pending again). The expiry starts over. The rights are
+        checked again against the person who resends, so an invitation never outlives the rights behind it. Needs a fresh step-up when the invitation is `elevated`.
+        409 `invalid_transition` when it was accepted or revoked.
+      x-db-path: inv_resend
+      x-step-up: when elevated
+      parameters:
+        - { name: invitation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Sent again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserInvitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 555
+  /users/invitations/{invitation_id}/revoke:
+    post:
+      tags: [users]
+      operationId: revokeUserInvitation
+      summary: Revoke a pending invitation; its link stops working at once
+      description: Needs `create` on `users` (all regions). 409 `invalid_transition` unless the invitation is pending.
+      x-db-path: inv_revoke
+      parameters:
+        - { name: invitation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserInvitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 563
+  /users/deleted:
+    get:
+      tags: [users]
+      operationId: listDeletedUsers
+      summary: Soft-deleted users (B14), newest deletion first
+      description: Needs `view` on `admin.users`. Each row says whether it can be restored (`can_restore`) and why not (`restore_blocked_reason`).
+      parameters:
+        - { name: q, in: query, description: 'Search name, email or employee ID.', schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Deleted users.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/DeletedUser' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 564
+  /users/picker:
+    get:
+      tags: [users]
+      operationId: pickUsers
+      summary: Name picker for any active user (id, display name, employee ID only)
+      description: Separate endpoint so the response can never fall back to the full User. Returns active users only; at most 20 per page; `q` of at least 2 characters is required.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: role_id, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Picker items.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/UserPickerItem' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 565
+  /users/{user_id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: One user with assignments and groups
+      description: One user with assignments and groups
+      responses:
+        '200':
+          description: User.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Change status, display name or employee ID (admin)
+      description: |
+        Deactivating a user (`status` suspended or disabled) ends all their sessions at once (security log `session_revoked_by_admin`). Claimed tasks return to the cell (AU-09). Tasks held at a level by the person do **not** move (B14, B12b): they stay on the person with `holder_account_status` = `deactivated`, the Team Lead is alerted at once (`holder_deactivated`, `GET /reassignments/alerts`) and decides with `POST /tasks/reassign` or `POST /tasks/{task_id}/act-on-behalf`. SLA never pauses or resets. A level left with no eligible active holder goes to the System Admins' inbox as "no holder" (B10).
+        Changing `display_name` or `employee_id` is audited (`user_identity`, old and new values). The employee number is 4 digits, unique (409 `duplicate`) and never your own (403). E-mail and phone are not changed here; they stay on the verified request flow.
+        Refused with 409 `last_admin` if it would leave no active System Admin, and with `self_beneficiary` for the caller's own row.
+      x-step-up: true
+      x-db-path: idm_set_user_status / idm_set_user_identity
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              minProperties: 2
+              properties:
+                status: { $ref: '#/components/schemas/UserStatus' }
+                employee_id: { $ref: '#/components/schemas/EmployeeId' }
+                display_name: { type: string, minLength: 1, maxLength: 200 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 566
+  /users/{user_id}/delete:
+    post:
+      tags: [users]
+      operationId: deleteUser
+      summary: Soft-delete a user (B14); reversible with restore
+      description: |
+        Sets `deleted_at`, `deleted_by` and the reason; the row, its history and its assignments are kept (nothing is hard-deleted). The user is deactivated first if needed, all sessions end, and the account can no longer sign in. Same effect on open tasks as a deactivation: **nothing moves automatically**; tasks stay on the person with `holder_account_status` = `deleted`, the Team Lead is alerted (`holder_deactivated`) and uses reassign, act on behalf or keep (B12b). SLA never pauses or resets.
+        Refused with 409 `last_admin` if it would leave no active System Admin, 403 `self_beneficiary` for the caller's own row, and 409 `invalid_transition` when already deleted.
+      x-step-up: true
+      x-db-path: idm_delete_user
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/DeleteReason' }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeletedUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 567
+  /users/{user_id}/restore:
+    post:
+      tags: [users]
+      operationId: restoreUser
+      summary: Restore a soft-deleted user (B14)
+      description: |
+        Re-enables the account and its previous assignments (their validity dates still apply). Refused with 409 `duplicate` when the employee ID (staff registry row) or the email is now owned by another account; `errors[]` names the field and `GET /users/deleted` shows `can_restore` = false with `restore_blocked_reason`. Tasks that stayed on the person show `holder_account_status` = `active` again.
+      x-step-up: true
+      x-db-path: idm_restore_user
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 568
+  /users/{user_id}/purge:
+    post:
+      tags: [users]
+      operationId: purgeUser
+      summary: Delete a soft-deleted user permanently; the identifiers are freed (0.15.6)
+      description: |
+        Owner decision 3 of 2026-11-12 (amends B14). System Admin only; the account must already be soft-deleted (`POST /users/{user_id}/delete`). The `users` row is never removed: it stays as a tombstone with its id and display name, so every past entry, audit row, comment and task step stays attributed to the person. The e-mail (a placeholder `purged-<id>@purged.invalid` stays), employee ID, phone and Entra link are released: a NEW account (`POST /users`) with the same data succeeds and the staff-registry employee ID can be linked to it. Local credentials, TOTP secrets and recovery codes are deleted, sessions end, pending e-mail and phone changes are cancelled, group memberships are removed, current and future role assignments are ended and delegations from or to the user are revoked. Open tasks stay with the tombstone exactly as after the soft delete (B14, B12b). Irreversible: a purged account cannot be restored (409 `invalid_transition`) and the released identifiers cannot be re-attached to it.
+        Needs a reason (3 to 500 characters), step-up and `confirm_text`: the account's employee ID or its e-mail, typed exactly (422 `confirmation_mismatch`, path `/confirm_text`). Audited as `user_purged` with before and after (masked e-mail and phone, employee ID, counts of what was removed).
+        Refused with 403 `action_forbidden` for a delegate, 403 `self_beneficiary` for the caller's own row, 404 for an unknown or already purged id, 409 `invalid_transition` when the user is not soft-deleted, 409 `last_admin` if it would leave no active System Admin.
+      x-step-up: true
+      x-db-path: idm_purge_user
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, confirm_text]
+              additionalProperties: false
+              properties:
+                reason: { $ref: '#/components/schemas/DeleteReason' }
+                confirm_text: { $ref: '#/components/schemas/ConfirmText' }
+      responses:
+        '200':
+          description: Purged; the tombstone.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PurgedUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 569
+  /users/{user_id}/two-factor:
+    put:
+      tags: [users]
+      operationId: setUserTwoFactor
+      summary: Turn two-factor (TOTP) on or off for a user (0.5.0)
+      description: |
+        System Admin, or a delegate holding the delegable right `users.two_factor` (delegation grant `users.administer`, all regions). Needs a
+        reason and the acting admin's own step-up. **Nobody changes their own setting** (403 `self_beneficiary`, also for an admin). Only a
+        System Admin changes an admin or a delegate. The user needs a local account (422 otherwise).
+        On: the user is asked to enrol (QR code) at the next sign-in, and their local sessions end now so no session lives on without a
+        code. **0.6.0:** the answer carries a one-time `enrol_code` (and `enrol_code_expires_at`), shown only in this answer and never cached: the
+        admin hands it to the user in person or by phone, and the user cannot enrol without it. Only a keyed hash is stored. Off: the secret, the
+        recovery codes and any outstanding enrolment code are deleted. Setting what is already set changes nothing, writes no audit row and returns
+        no code (use `POST /users/{user_id}/two-factor/enrol-code` for a new one). **0.12.6 (Q161):** off also ends every session of the user
+        and writes a `security_notice` (inbox and mail).
+        The change is audited with before and after (never the secret).
+        **0.9.2:** turning it on also marks it **enforced by admin** (`User.two_factor_enforced`), so the user cannot turn it off; "on" for a user who
+        already turned it on themselves marks it enforced and returns no code. Turning it off clears the mark. A user whose two-factor is not
+        enforced may turn it off from the profile (`POST /me/two-factor/disable`); see also `PUT /users/{user_id}/two-factor/enforced`.
+      x-step-up: true
+      x-db-path: idm_set_two_factor
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: New state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TwoFactorState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 570
+  /users/{user_id}/two-factor/enforced:
+    put:
+      tags: [users]
+      operationId: setUserTwoFactorEnforced
+      summary: Mark or unmark two-factor as enforced by an admin (0.9.2)
+      description: |
+        While two-factor is enforced the user cannot turn it off from the profile (403 `two_factor_enforced`). Turning two-factor on through
+        `PUT /users/{user_id}/two-factor` enforces it already; this call marks or unmarks it on its own, for a user whose two-factor is on or
+        waiting for enrolment (409 `invalid_transition` while it is off). Same rights as the toggle: System Admin, or a delegate holding
+        `users.two_factor` (delegation grant `users.administer`, all regions); only a System Admin for an admin or a delegate; never one's own
+        account (403 `self_beneficiary`). Needs a reason and step-up. Setting what is set changes nothing and writes no audit row; otherwise
+        audited (`two_factor_enforced`, `two_factor_unenforced`) with before and after.
+      x-step-up: true
+      x-db-path: idm_set_two_factor_enforced
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enforced, reason]
+              properties:
+                enforced: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: New state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [two_factor, enforced]
+                properties:
+                  two_factor: { $ref: '#/components/schemas/TwoFactorLabel' }
+                  enforced: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 575
+  /users/{user_id}/two-factor/reset:
+    post:
+      tags: [users]
+      operationId: resetUserTwoFactor
+      summary: Reset a user's two-factor after a lost phone (0.5.0)
+      description: |
+        Same rights, reason, step-up and self rule as `PUT /users/{user_id}/two-factor`. Clears the secret and the recovery codes, forces a
+        new enrolment at the next sign-in and ends all the user's sessions. 409 `invalid_transition` when two-factor is not on for the user.
+        **0.6.0:** returns a new one-time `enrol_code` and `enrol_code_expires_at` (shown once, never cached) that the user needs to enrol again.
+      x-step-up: true
+      x-db-path: idm_reset_two_factor
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: New state (`pending_enrolment`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TwoFactorState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 576
+  /users/{user_id}/two-factor/enrol-code:
+    post:
+      tags: [users]
+      operationId: issueUserTwoFactorEnrolCode
+      summary: Issue a new one-time enrolment code for a user who is waiting for enrolment (0.6.0)
+      description: |
+        Same rights, reason, step-up and self rule as `PUT /users/{user_id}/two-factor` (System Admin, or a delegate holding `users.two_factor`;
+        nobody issues one for their own account, 403 `self_beneficiary`). For a user whose two-factor is on and who has not enrolled yet
+        (`two_factor` = `pending_enrolment`): the code was lost, has expired, or the admin does not trust it. The old code stops working at once, a
+        half-made enrolment is dropped and the user's pending sign-ins end. The new code is returned once (never cached); only a keyed hash is
+        stored, and it lasts the setting `two_factor.enrol_code_hours` (default 72). 409 `invalid_transition` when the user is not waiting for
+        enrolment (two-factor off, or already enrolled: use the reset). The change is audited (`two_factor_enrol_code_issued`, with whether the
+        old code was none, active or expired; never a code).
+      x-step-up: true
+      x-db-path: idm_issue_two_factor_enrol_code
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: The new code, shown once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TwoFactorState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 577
+  /users/{user_id}/password-reset:
+    post:
+      tags: [users]
+      operationId: resetUserPassword
+      summary: Set a temporary password for a user (local sign-in)
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Not for yourself (use `POST /auth/local/password`). Whoever sets a
+        password can sign in as the user, so a delegate may reset only an account with no rights yet (no current or future
+        assignment, no Entra link, not an admin or delegate); anything else is System Admin only (403 `action_forbidden`). Turns local sign-in on for the account if it was off, unlocks it, ends all its
+        sessions, and makes the user change the password at the next sign-in. Omit `temporary_password` to have the server
+        generate one; it is returned once.
+      x-step-up: true
+      x-db-path: idm_reset_local_password
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+                temporary_password: { type: string, format: password, minLength: 12, maxLength: 128 }
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [temporary_password]
+                properties:
+                  temporary_password: { type: string, description: 'Shown once. Hand it to the user by a separate channel.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 578
+  /users/{user_id}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [assignments]
+      operationId: listUserAssignments
+      summary: Assignment rows of one person (by-person view)
+      description: Assignment rows of one person (by-person view)
+      parameters:
+        - { name: include_ended, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Assignments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Assignment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ assignments
+# arc20-order: 587
+  /users/{user_id}/effective-access:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUserEffectiveAccess
+      summary: What one person can open today (read-only)
+      description: |
+        N-040. For a holder of `admin.users` view (403 `module_forbidden` otherwise). The final result of the person's active assignments (role, profile, regions, modules) and delegations, computed by the same union the person's own `GET /me` uses, so the two cannot disagree. `assignments` are the active ones it came from. Nothing is stored or changed.
+      responses:
+        '200':
+          description: Effective access.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, effective, assignments]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  effective: { $ref: '#/components/schemas/EffectivePermissions' }
+                  assignments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Assignment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 750
+  /users/{user_id}/sessions/revoke:
+    post:
+      tags: [security]
+      operationId: revokeUserSessions
+      summary: End all sessions of a user
+      description: Same rules as `POST /sessions/{session_id}/revocation`, for every session of the user. Deactivating or deleting a user does this automatically. A caller's own sessions are not touched.
+      x-step-up: true
+      x-db-path: idm_revoke_session
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ master export
+# arc20-order: 991
+  /users/{user_id}/mfa-exemption:
+    parameters:
+    - {$ref: '#/components/parameters/UserId'}
+    get:
+      tags: [mfa-exemption]
+      operationId: getMfaExemption
+      summary: MFA exemption of a user
+      description: 0.15.60. For a holder of `admin.users` view (403 `module_forbidden` otherwise) or the user themselves. `exempt` is true only while an exemption is in force (an `until` in the past counts as not exempt).
+      responses:
+        '200':
+          description: State.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaExemption'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [mfa-exemption]
+      operationId: setMfaExemption
+      summary: Exempt a user from Workspace MFA requirement
+      description: Removes only Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
+        The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+      x-step-up: true
+      x-db-path: idm_set_mfa_exempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                properties:
+                  until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: null = until revoked.
+      responses:
+        '200':
+          description: Exempt.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaExemption'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 992
+  /users/{user_id}/mfa-exemption/revoke:
+    post:
+      tags: [mfa-exemption]
+      operationId: revokeMfaExemption
+      summary: Clear the exemption
+      description: Clear the exemption
+      x-step-up: true
+      x-db-path: idm_set_mfa_exempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Cleared.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaExemption'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    parameters:
+    - {$ref: '#/components/parameters/UserId'}
+# arc20-order: 1175
+  /users/{id}/passkeys/revoke:
+    post:
+      tags: [users]
+      operationId: revokeUserPasskeys
+      summary: Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)
+      description: The recovery for a lost device. The authenticator code keeps working. Every live session of the account ends and no unused step-up grant survives. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
+      x-step-up: true
+      x-db-path: admin_passkey_revoke
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer, minimum: 0 }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
