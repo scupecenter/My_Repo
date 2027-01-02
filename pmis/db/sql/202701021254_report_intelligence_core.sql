@@ -752,16 +752,8 @@ BEGIN
 END $$;
 
 -- 7. The data-reset plan keeps the new table (m-2; R1-1 pattern, patched in place)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('report_intelligence_snapshots' IN def) = 0 THEN
-    IF position('''contractor_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no contractor_rules anchor'; END IF;
-    def := replace(def, '''contractor_rules''', '''contractor_rules'', ''report_intelligence_snapshots''');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021254_report_intelligence_core).
+SELECT public.cat_reset_table_upsert('report_intelligence_snapshots', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021254_report_intelligence_core)');
 
 -- 8. Audit entities map to the reports module (1085 pattern) ------------------
 UPDATE public.settings s
