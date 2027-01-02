@@ -76770,6 +76770,71 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/stage-links:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteStageLinks
+      summary: The stage links drawn on the Gantt of a site
+      description: 0.15.2740. The approved links, in stage order. Needs `view` on `sites` for the region of the site (404 otherwise).
+      x-db-path: site_stage_links_list
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SiteStageLink' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/stage-link-proposals:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: proposeSiteStageLink
+      summary: Add or remove a link between two stages (a Change Control proposal)
+      description: |
+        0.15.2740. One Change Control draft (`Baseline Re-plan`, `field_item` `site.stage_link.<from>.<to>`, old and new value `none` or `linked`), entered by the caller as L1 like
+        `POST /sites/{site_id}/date-proposals`; the same rights and approval levels apply. The link is inserted or deleted only at the final approval and audited
+        (`stage_link_applied`); a withdrawn change changes nothing. Field codes: `/from_code` or `/to_code` `unknown_stage`, `/to_code` `not_later_stage`, `link_exists` or
+        `link_missing`, `/action` `invalid`, `/reason` `required`.
+      x-db-path: site_propose_stage_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_code, to_code, action, reason]
+              additionalProperties: false
+              properties:
+                from_code: { type: string, maxLength: 40 }
+                to_code: { type: string, maxLength: 40 }
+                action: { type: string, enum: [add, remove] }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record_id, change_id, from_code, to_code, action]
+                properties:
+                  record_id: { type: string, format: uuid }
+                  change_id: { type: string }
+                  from_code: { type: string }
+                  to_code: { type: string }
+                  action: { type: string, enum: [add, remove] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 components:
   securitySchemes:
     cookieAuth:
@@ -112394,3 +112459,10 @@ components:
         recipe:
           type: array
           items: {type: string}
+    SiteStageLink:
+      type: object
+      required: [from_code, to_code, created_at]
+      properties:
+        from_code: { type: string }
+        to_code: { type: string }
+        created_at: { type: string, format: date-time }
