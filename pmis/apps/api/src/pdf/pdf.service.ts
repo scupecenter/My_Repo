@@ -132,7 +132,7 @@ export class PdfService {
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The PDF engine could not render this report.' });
       });
-      const buf = await readFile(out).catch(() => null);
+      const buf = await readFile(out).catch((err: unknown) => { console.warn('[p1] pdf.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       if (!buf || buf.subarray(0, 4).toString() !== '%PDF') throw new ProblemException(502, 'internal_error', { detail: 'The PDF engine could not render this report.' });
       return buf;
     } finally {
@@ -171,6 +171,13 @@ export class PdfService {
       this.release();
     }
   }
+
+  /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
+    const bin = this.binary();
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+      const buf = await readFile(out).catch((err: unknown) => { console.warn('[p1] pdf.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
 
   private readonly logger = new Logger('PdfService');
 

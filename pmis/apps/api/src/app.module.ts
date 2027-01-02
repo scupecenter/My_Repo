@@ -369,6 +369,13 @@ import { PasskeyController } from './security/passkeys.controller';
 import { PasskeyService } from './auth/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './platform/ui-identity.service';
+import { UiIdentityService } from './settings/ui-identity.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportSharesController } from './reports/report-shares.controller';
+import { ReportSharesService } from './reports/report-shares.service';
+import { ReportsService } from './reports/reports.service';
+import { ReportSchedulesService } from './reports/report-schedules.service';
+import { ReportDesignsService } from './reports/report-designs.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
@@ -612,6 +619,8 @@ GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController,
+      ReportsController, ReportSharesController, // Report Center (own line: the long lines above conflict on every merge)
+      CapacityController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -764,6 +773,11 @@ StartChecklistService,
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+LinkTriggersService, 
+GuestAccessService,
+      ReportsService, ReportSharesService, ReportSchedulesService, ReportDesignsService, // Report Center (own line: the long lines above conflict on every merge; PdfService already registered below)
+      CapacityService, // main 0666 (own line, same reason)
+HealthChecks, 
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
