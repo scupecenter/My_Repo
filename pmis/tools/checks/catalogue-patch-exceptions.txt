@@ -33,3 +33,11 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
+# 202701012100_feat02_site_interventions: admin_merge_sites has no cat_*
+# catalogue row for its task-constraint deferral or intervention
+# repointing, so FEAT-02 patches it in place from its live definition
+# with strict anchors (dropped-constraint removal checked, hide-duplicate
+# anchor counted exactly once, both fail-closed on drift), because
+# copying its body into a new migration would fork it. Remove when
+# admin_merge_sites reads a catalogue row for merge repointing.
+202701012100_feat02_site_interventions

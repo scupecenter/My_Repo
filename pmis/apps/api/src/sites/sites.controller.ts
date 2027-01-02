@@ -34,7 +34,13 @@ export class SitesController {
   }
 
   @Get(':id')
-  async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+  async get(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    // FEAT-02: ?view=interventions reads the site's interventions (with the
+    // Settings cap) on this existing door; permission/scope checks are the
+    // intervention door's own (sites view in the site region/project).
+    if (query.view === 'interventions') {
+      return this.sites.interventions(auth, id) as Promise<Record<string, unknown>>;
+    }
     const site = await this.sites.get(auth, id);
     res.setHeader('ETag', etagHeader(site.version as number));
     return site;
@@ -45,6 +51,12 @@ export class SitesController {
   async update(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
   ): Promise<Record<string, unknown>> {
+    // FEAT-02: {intervention: {action: 'open'|'transition', ...}} opens or
+    // moves an intervention on this existing door (no If-Match: the
+    // intervention rows carry their own state, not the site version).
+    if (typeof body === 'object' && body !== null && 'intervention' in body) {
+      return this.sites.interventionPatch(auth, id, body) as Promise<Record<string, unknown>>;
+    }
     const site = await this.sites.update(auth, id, ifMatch, body);
     res.setHeader('ETag', etagHeader(site.version as number));
     return site;
@@ -86,4 +98,6 @@ export class SitesController {
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
   }
+
+
 }

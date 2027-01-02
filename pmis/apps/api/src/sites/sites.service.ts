@@ -1,4 +1,5 @@
 import { offsetPage } from './list-page';
+import { canOpenIntervention, effectiveMaxOpen, nextSeq, OPEN_STATUSES, type InterventionSettings } from './site-interventions';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -982,4 +983,110 @@ export class SitesService {
       ),
     );
   }
+
+  // FEAT-02 site interventions (independent rollout model). V14-02: every
+  // door first proves the sites action in the site's own region and the
+  // site/named project inside the caller's project scope (the database
+  // door repeats the same check); a contractors/vendors portal account
+  // never passes. An out-of-scope site answers 404, never a revealing 403.
+  private async requireInterventionSite(
+    auth: AuthContext, siteId: string, action: 'view' | 'edit', projectId?: string,
+  ): Promise<void> {
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use site interventions.' });
+    }
+    const regions = await this.access.requireRegions('sites', action);
+    if (!uuidSchema.safeParse(siteId).success) throw problems.notFound('The site does not exist or is not visible to you.');
+    const rows = await this.db.tx.$queryRaw<{ region_id: number; project_id: string | null }[]>(
+      Prisma.sql`SELECT region_id, project_id::text AS project_id FROM sites WHERE id = ${siteId}::uuid`);
+    const site = rows[0];
+    if (!site || (regions !== null && !regions.includes(site.region_id))) {
+      throw problems.notFound('The site does not exist or is not visible to you.');
+    }
+    if (site.project_id && !(await this.access.projectVisible(site.project_id, 'sites', action))) {
+      throw problems.notFound('The site does not exist or is not visible to you.');
+    }
+    if (projectId && !(await this.access.projectVisible(projectId, 'sites', action))) {
+      throw problems.notFound('The project does not exist or is not visible to you.');
+    }
+  }
+  async interventions(auth: AuthContext, siteId: string) {
+    await this.requireInterventionSite(auth, siteId, 'view');
+    return this.interventionsJson(siteId);
+  }
+  private async interventionsJson(siteId: string) {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_interventions_json(${siteId}::uuid) AS j`);
+    const j = r[0]!.j as { settings: InterventionSettings;
+      items: { seq_no: number; discipline: string; status: string }[] };
+    return { ...j, effective_max_open: effectiveMaxOpen(j.settings),
+      next_seq: nextSeq(j.items.map((i) => i.seq_no)), open_statuses: [...OPEN_STATUSES] };
+  }
+  /** FEAT-02 write door on PATCH /sites/:id: {intervention: {action:
+   *  'open', reason, discipline, scenario, planned_start, planned_finish,
+   *  ...}} opens; {intervention: {action: 'transition', id, status,
+   *  reason}} moves one. Both delegate to the doors below unchanged, so
+   *  permission, scope and Settings-cap checks are identical. */
+  async interventionPatch(auth: AuthContext, siteId: string, raw: unknown) {
+    const b = parse(z.object({
+      intervention: z.object({ action: z.enum(['open', 'transition']) }).passthrough(),
+    }).strict(), raw);
+    const { action, ...rest } = b.intervention as { action: string; id?: unknown };
+    if (action === 'open') return this.interventionOpen(auth, siteId, rest);
+    const { id, ...move } = rest;
+    if (typeof id !== 'string') {
+      throw problems.validation([{ path: '/intervention/id', code: 'required',
+        message: 'The intervention id is required for a transition.' }]);
+    }
+    return this.interventionTransition(auth, siteId, id, move);
+  }
+  async interventionOpen(auth: AuthContext, siteId: string, raw: unknown) {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      discipline: z.enum(['civil', 'power', 'rf', 'transmission', 'core', 'it', 'other']).default('other'),
+      scenario: z.enum(['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation', 'upgrade']).default('new_build'),
+      project_id: z.string().uuid().optional(), programme_id: z.string().uuid().optional(),
+      workflow_version_id: z.string().uuid().optional(), trigger_ref: z.string().max(200).optional(),
+      planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    await this.requireInterventionSite(auth, siteId, 'edit', b.project_id);
+    const cur = await this.interventionsJson(siteId);
+    const openFor = cur.items.filter((i) => i.discipline === b.discipline
+      && (OPEN_STATUSES as readonly string[]).includes(i.status)).length;
+    const verdict = canOpenIntervention(cur.settings, b.discipline, b.scenario, openFor);
+    if (!verdict.ok) {
+      throw problems.validation([{ path: '/discipline', code: 'invalid', message: verdict.message }]);
+    }
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_intervention_open(${siteId}::uuid, ${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async interventionTransition(auth: AuthContext, siteId: string, id: string, raw: unknown) {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      status: z.enum(['planned', 'open', 'on_air', 'handed_over', 'closed', 'cancelled']),
+    }).strict(), raw);
+    // A caller with no sites edit anywhere is refused 403 about their own
+    // permission before any row is read; an editor of another region then
+    // gets the same 404 as an unknown intervention (no existence leak).
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use site interventions.' });
+    }
+    await this.access.requireRegions('sites', 'edit');
+    if (!uuidSchema.safeParse(siteId).success || !uuidSchema.safeParse(id).success) {
+      throw problems.notFound('The intervention does not exist or is not visible to you.');
+    }
+    const owner = await this.db.tx.$queryRaw<{ site_id: string; project_id: string | null }[]>(
+      Prisma.sql`SELECT site_id::text AS site_id, project_id::text AS project_id FROM site_interventions WHERE id = ${id}::uuid AND site_id = ${siteId}::uuid`);
+    if (!owner[0]) throw problems.notFound('The intervention does not exist or is not visible to you.');
+    await this.requireInterventionSite(auth, owner[0].site_id, 'edit', owner[0].project_id ?? undefined);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_intervention_transition(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }

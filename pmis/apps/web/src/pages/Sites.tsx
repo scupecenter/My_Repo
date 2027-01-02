@@ -1,3 +1,4 @@
+import { SiteInterventionsPanel } from '@/components/SiteInterventionsPanel';
 import { makeSetParams } from "@/lib/searchParams";
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
@@ -534,6 +535,7 @@ function SitesList() {
         kind={menuTpl.template_kind === 'master' ? 'master' : 'stream'} onDone={(b) => { setUpMenu(false); toast(t('grid.uploaded')); nav(batchPath(b)); }} />}
       {upSites && newTpl && <TemplateUploadDialog open onClose={() => setUpSites(false)} templateId={newTpl.template_id} templateName={`${(i18n.language === 'ar' && newTpl.name_ar) || newTpl.name_en} · v${newTpl.current_version}`}
         kind="sites" onDone={(b) => { setUpSites(false); toast(t('grid.uploaded')); nav(batchPath(b)); }} />}
+      <SiteInterventionsPanel />
     </div>
   );
 }

@@ -709,6 +709,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| site_interventions | KEEP | FEAT-02 site intervention history: kept by a reset until data_reset_core reads delete order from cat_reset_table (no catalogue-patch exception). |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
