@@ -1,3 +1,7 @@
 {
-  "siteHealthWeights": {}
+  "siteHealthWeights": {
+    "title": "Site health weights",
+    "note": "How much the four factors count in a site's health score. A factor with no data for a site is left out and its weight is shared by the others. The colours use the health index bands above. Own save, reason and audit row; the score is live, so a change applies at once.",
+    "invalid": "Each weight is a whole number from 0 to 100 and at least one must be above 0."
+  }
 }

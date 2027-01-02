@@ -100,6 +100,7 @@
     "templates_title": "Templates",
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
-    "tab_media": "Media"
+    "tab_media": "Media",
+    "tab_knowledge": "Knowledge"
   }
 }

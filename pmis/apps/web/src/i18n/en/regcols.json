@@ -50,6 +50,7 @@
     "formula_expr_switch": "Write as an expression",
     "formula_expr": "Expression",
     "formula_expr_help": "Use + - * / and brackets, min(), max(), abs(), round(x, 2), if(test, a, b), tests = != > >= < <=, and(), or(), not(), days_between(), add_days(), year(), month(), day(), dow(), len(), lower(), concat(), date(\"2026-12-31\"). Columns: {{codes}}.",
+    "formula_err_type": "The parts do not fit: numbers, dates and text cannot be mixed, and the whole formula must give a number.",
     "formula_err_syntax": "The expression is not valid.",
     "formula_err_unknown_column": "\"{{name}}\" is not a column you can use here.",
     "formula_err_too_big": "The expression is too long or too deep (at most 40 parts, 6 levels).",
@@ -74,6 +75,11 @@
     "delete_hard": "No record ever held a value in this column: it is deleted for good.",
     "delete_deactivate_one": "{{count}} record holds a value: the column is deactivated (hidden, values kept) and can be reactivated.",
     "delete_deactivate_other": "{{count}} records hold a value: the column is deactivated (hidden, values kept) and can be reactivated.",
+    "dep_title": "Depends on this column",
+    "dep_computed": "Computed columns whose formula uses it: {{list}}",
+    "dep_derive": "Derive rules that read it: {{list}}",
+    "dep_triggers": "Link triggers that watch it: {{list}}",
+    "dep_template": "Carried by the current register template.",
     "deleted": "Deleted.",
     "deactivated": "Deactivated. The values are kept.",
     "added": "Column {{name}} added.",
@@ -129,6 +135,7 @@
     "type_document": "Document",
     "currency_code": "Currency code (optional)",
     "currency_note": "Three letters such as USD or LYD. A label only: values stay plain numbers and nothing is converted.",
+    "type_scan": "Scan code (barcode, QR, serial)",
     "type_auto_number": "Auto-number (read-only)",
     "autonum": "Numbering",
     "autonum_prefix": "Prefix",
@@ -162,6 +169,13 @@
     "prefill_title": "Prefill {{code}} from the latest record",
     "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "prefill_turn_on": "Switch on",
-    "prefill_turn_off": "Switch off"
+    "prefill_turn_off": "Switch off",
+    "warn_duplicates": "Duplicate warning",
+    "warn_duplicates_on": "On",
+    "warn_duplicates_edit": "Warn when another record has the same {{code}}",
+    "warn_duplicates_title": "Duplicate warning for {{code}}",
+    "warn_duplicates_note": "When on, the record form and the saved record show a soft note if another current record of this register holds the same value (trimmed, case-insensitive). It only warns: nothing is blocked and no record changes. Only text columns can be switched on.",
+    "warn_duplicates_turn_on": "Switch on",
+    "warn_duplicates_turn_off": "Switch off"
   }
 }

@@ -85,6 +85,8 @@ import { AssignmentsService } from './assignments/assignments.service';
 import { CalendarService } from './calendar/calendar.service';
 import { SearchController } from './search/search.controller';
 import { SearchService } from './search/search.service';
+import { EnginesController } from './engines/engines.controller';
+import { EnginesService } from './engines/engines.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
@@ -98,23 +100,22 @@ import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
 import { TemplatesService } from './templates/templates.service';
-import { UploadInterceptor } from './templates/upload.interceptor';
+import { UploadInterceptor } from './imports/upload.interceptor';
 import { RegistersController } from './registers/registers.controller';
 import { RegisterColumnsController, StructureProposalsController } from './registers/register-columns.controller';
 import { LinkFillsService } from './registers/link-fills.service';
 import { LinkDeriveService } from './registers/link-derive.service';
-import { TaskSourceRulesController } from './registers/task-source-rules.controller';
 import { TaskSourceRulesService } from './registers/task-source-rules.service';
 import { PendingDecisionsController } from './approvals/pending-decisions.controller';
 import { PendingDecisionsService } from './approvals/pending-decisions.service';
-import { RegisterLinksController } from './registers/register-links.controller';
-import { JobRegistryController } from './jobs/job-registry.controller';
 import { JobRegistryService } from './jobs/job-registry.service';
 import { SiteMergeService } from './sites/site-merge.service';
 import { RegisterRulesService } from './registers/register-rules.service';
 import { RegisterLinksService } from './registers/register-links.service';
 import { RegisterColumnsService } from './registers/register-columns.service';
 import { CustomRegistersController } from './custom-registers/custom-registers.controller';
+import { IntakeFormsController, PublicIntakeController } from './intake/intake.controller';
+import { IntakeFormsService, PublicIntakeService } from './intake/intake.service';
 import { CustomRegistersService } from './custom-registers/custom-registers.service';
 import { StructureProposalsService } from './registers/structure-proposals.service';
 import { RegistersService } from './registers/registers.service';
@@ -131,10 +132,14 @@ import { RecordTemplatesService } from './record-templates/record-templates.serv
 import { WikiController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
+import { AskController } from './ask/ask.controller';
+import { AskService } from './ask/ask.service';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
+import { PmoDashboardsController } from './pmo/pmo-dashboards.controller';
+import { PmoDashboardsService } from './pmo/pmo-dashboards.service';
 import { StageTimesController } from './insights/stage-times.controller';
 import { StageTimesService } from './insights/stage-times.service';
 import { PmoWbsController } from './pmo-wbs/pmo-wbs.controller';
@@ -147,6 +152,7 @@ import { NotificationsController } from './notifications/notifications.controlle
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
 import { NotificationsService } from './notifications/notifications.service';
+import { NotificationCenterService } from './notifications/notification-center.service';
 import { StatusUpdatesController } from './status-updates/status-updates.controller';
 import { WeeklyDraftController } from './status-updates/weekly-draft.controller';
 import { WeeklyDraftService } from './status-updates/weekly-draft.service';
@@ -168,20 +174,23 @@ import { ApiPerfService } from './perf/api-perf.service';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
+import { PmoReadOnlyGuard } from './registers/pmo-read-only.guard';
 import { SessionService } from './auth/session.service';
 import { StepUpService } from './auth/step-up.service';
 import { SyslogService } from './auth/syslog.service';
 import { PasswordResetService } from './auth/password-reset.service';
 import { TwoFactorService } from './auth/two-factor.service';
 import { UserStateService } from './auth/user-state.service';
-import { IdempotencyService } from './common/idempotency.service';
-import { ProblemFilter } from './common/problem.filter';
+import { IdempotencyService } from './db/idempotency.service';
+import { ProblemFilter } from './db/problem.filter';
 import { APP_CONFIG, AppConfig } from './config/config';
 import { DocumentsController, LibraryController } from './documents/documents.controller';
 import { DocumentsGridController } from './documents/grid.controller';
 import { DocsGridService } from './documents/grid.service';
 import { DocumentsService } from './documents/documents.service';
 import { LibraryService } from './documents/library.service';
+import { LegalHoldController } from './documents/legal-hold.controller';
+import { LegalHoldService } from './documents/legal-hold.service';
 import { StorageService } from './documents/storage.service';
 import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
@@ -200,7 +209,6 @@ import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { SchedulesService } from './schedules/schedules.service';
 import { TxInterceptor } from './auth/tx.interceptor';
-import { TxInterceptor } from './db/tx.interceptor';
 import { PmSchedulesController } from './registers/pm-schedules.controller';
 import { PmSchedulesService } from './registers/pm-schedules.service';
 import { DashboardController } from './dashboard/dashboard.controller';
@@ -210,12 +218,14 @@ import { DashboardCacheInvalidator, DashboardCacheService } from './dashboard/da
 import { DashboardSharesController } from './dashboard/dashboard-shares.controller';
 import { DashboardSharesService } from './dashboard/dashboard-shares.service';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
+import { PortfolioInsightController } from './portfolio-insight/portfolio-insight.controller';
+import { PortfolioInsightService } from './portfolio-insight/portfolio-insight.service';
 import { IssuesTrendController } from './dashboard/issues-trend.controller';
+import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { DashboardSiteComplexityService } from './dashboard/dashboard-site-complexity.service';
-import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { PortfolioController } from './dashboard/portfolio.controller';
@@ -224,7 +234,6 @@ import { ProjectsController } from './dashboard/projects.controller';
 import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
-import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { SlackService } from './integrations/slack.service';
@@ -232,7 +241,6 @@ import { M365FilesService } from './integrations/m365-files.service'; // 99966 s
 import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
 import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
-import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
 import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
 import { FeedbackController } from './integrations/self-healing/feedback.controller'; // 12702 (own line)
@@ -245,7 +253,6 @@ import { ErpFeedController, ErpOpsController } from './integrations/erp.controll
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
-import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
 import { ProgressCurveService } from './dashboard/progress-curve.service';
@@ -288,7 +295,7 @@ import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
 import { DashboardSparklinesService } from './dashboard/dashboard-sparklines.service';
-import { SiteMapService } from './dashboard/site-map.service';
+import { SiteMapService } from './sites/site-map.service';
 import { DashboardExtrasService } from './dashboard/dashboard-extras.service';
 import { DashboardOpsController } from './dashboard/dashboard-ops.controller';
 import { DashboardTargetPolicyService } from './dashboard/dashboard-target-policy.service';
@@ -297,6 +304,8 @@ import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
 import { TaskChecklistController } from './workflow/task-checklist.controller';
+import { TimeController } from './time/time.controller';
+import { TimeService } from './time/time.service';
 import { TaskChecklistService } from './workflow/task-checklist.service';
 import { ProjectStatusService } from './dashboard/project-status.service';
 import { WeightsService } from './dashboard/weights.service';
@@ -318,6 +327,10 @@ import { UpdaterMarketplaceRemoteService } from './settings/updater-marketplace-
 import { MarketplaceService } from './settings/marketplace.service';
 import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
+import { ReadyNotifyController } from './settings/ready-notify.controller';
+import { ReadyNotifyService } from './settings/ready-notify.service';
+import { ApprovalLimitsController } from './settings/approval-limits.controller';
+import { ApprovalLimitsService } from './settings/approval-limits.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
@@ -334,7 +347,6 @@ import { FileLimitsService } from './file-limits/file-limits.service';
 import { AskModelHostsService } from './ask/ask-model-hosts.service'; // SET-18 (202612310702)
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
-import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
@@ -342,7 +354,6 @@ import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { CodeIntegrityService } from './security/code-integrity.service'; // code integrity fingerprint (9656, own line)
 import { SecurityPagesService } from './security/security-pages.service';
-import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityLocksService } from './security/security-locks.service';
 import { DownloadLocksService } from './security/download-locks.service';
 import { SupportAccessController } from './security/support-access.controller';
@@ -368,7 +379,6 @@ import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
 import { PmoAllocationService } from './pmo-allocation/pmo-allocation.service';
-import { UiIdentityService } from './settings/ui-identity.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
@@ -378,11 +388,21 @@ import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
+import { MediaAnnotationsController } from './media/media-annotations.controller';
+import { MediaAnnotationsService } from './media/media-annotations.service';
 import { MediaGeoController } from './media/geo.controller';
-import { GeoService } from './media/geo.service';
+import { GeoService } from './documents/geo.service';
 import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
+import { CommitteePolicyController } from './reports/committee-policy.controller';
+import { CommitteePolicyService } from './reports/committee-policy.service';
+import { ProjectLinksController } from './projects/project-links.controller';
+import { ProjectLinksService } from './projects/project-links.service';
 import { SettingsScreensService } from './settings/settings-screens.service';
+import { AiWriteController } from './ai/ai-write.controller';
+import { Design48PlcExternal9Controller } from './ai-design48/plc-external9.controller';
+import { Design48PlcExternal9Service } from './ai-design48/plc-external9.service';
+import { AiWriteService } from './ai/ai-write.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { AutomationFlowsService } from './jobs/automation-flows.service';
@@ -407,8 +427,6 @@ import { SiteMasterColumnsService } from './site-master/site-master-columns.serv
 import { SiteMasterService } from './site-master/site-master.service';
 import { EnginesCatalogueController } from './engines/engines-catalogue.controller';
 import { EnginesCatalogueService } from './engines/engines-catalogue.service';
-import { EntityRelatedController } from './relations/entity-related.controller';
-import { EntityRelatedService } from './relations/entity-related.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -428,6 +446,7 @@ import { MySessionsService } from './me/my-sessions.service';
 import { NotifyAdminsService } from './me/notify-admins.service';
 import { EmailChangesService, PhoneChangesService, ProfileService } from './me/profile.service';
 import { MailPort } from './mail/mail.port';
+import { UserMailPort } from './common/user-mail.port';
 import { OutboxMail } from './mail/outbox-mail';
 import { MeService } from './me/me.service';
 import { PermissionsController } from './permissions/permissions.controller';
@@ -444,6 +463,8 @@ import { ConnectAdvancedService } from './connect-advanced/connect-advanced.serv
 import { MeetingsController } from './meetings/meetings.controller';
 import { MeetingsService } from './meetings/meetings.service';
 import { MessagesService } from './messages/messages.service';
+import { PortfoliosController } from './portfolios/portfolios.controller';
+import { PortfoliosService } from './portfolios/portfolios.service';
 import { SitesController } from './sites/sites.controller';
 import { SitesService } from './sites/sites.service';
 import { SiteLocksService } from './sites/site-locks.service';
@@ -456,13 +477,12 @@ import { InvitationsController, PublicInvitationsController } from './invitation
 import { InvitationsService } from './invitations/invitations.service';
 import { InvitationAcceptPort } from './common/invitation-accept.port';
 import { UsersRepo } from './me/users.repo';
-import { UsersRepo } from './users/users.repo';
 import { ApprovalsService } from './workflow/approvals.service';
 import { MyDayService } from './workflow/my-day.service';
 import { MyWorkService } from './workflow/my-work.service';
 import { OverridesService } from './workflow/overrides.service';
 import { TaskDetailService } from './workflow/task-detail.service';
-import { TaskViewService } from './workflow/task-view.service';
+import { TaskViewService } from './documents/task-view.service';
 import { TasksController } from './workflow/tasks.controller';
 import { WorkflowEditorController } from './workflow/workflow-editor.controller';
 import { WorkflowEditorService } from './workflow/workflow-editor.service';
@@ -475,9 +495,6 @@ import { HealthChecks } from './health/health-checks';
 import { JobRunsService } from './jobs/job-runs.service';
 import { DurableJobsService } from './jobs/durable-jobs.service';
 import { SiteApplicabilityController } from './scenario/scenario.controller';
-import { SecurityLogService } from './logs/security-log.service';
-import { JobRunsService } from './logs/job-runs.service';
-import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
 import { PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
 import { PmoDemandService } from './pmo-demand/pmo-demand.service';
@@ -538,10 +555,10 @@ import { PackVersionsService } from './reports/pmo-pack-versions.service';
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, PmoRequestsController } from './daily-plan/daily-plan.controller';
-import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
 import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
+import { PmoFinanceController } from './finance-hub/pmo-finance.controller';
 import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { PmoFinanceService } from './finance-hub/pmo-finance.service';
 import { PmoTailController } from './settings/pmo-tail.controller';
@@ -563,7 +580,11 @@ import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { MailboxController } from './mailbox/mailbox.controller';
+import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { SiteHealthController } from './dashboard/site-health.controller';
+import { SiteHealthService } from './dashboard/site-health.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -579,6 +600,7 @@ export function appModuleFor(config: AppConfig) {
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
+      MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
       PublicIntakeController,
@@ -609,20 +631,21 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       // 0.15.206 (own line: the restricted financial summary)
-      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      ...PMO_RISK_CONTROLLERS, // PMO risk + predictive (pmo-area.providers)
       TaskChecklistController, // 0.15.887 (own line)
+      TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
+      OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
+      VoiceController, // 0.15.2520 (own line)
+      MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538 + engines-hub completion
       // 0.15.430 (own line)
       // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
       // 0.15.4682 (own line)
-      DataQualityController, // 0.15.538
-      SnapshotWeekdayController, // 0.15.430 (own line)
-      DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       // 0.15.432 (own line)
@@ -670,15 +693,8 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       // 0.15.2772 (own line)
       PasskeyController, // S4
       // 0.15.893 (own line: N-050 security settings role access)
-      ProgressRagController, // 0.15.432 (own line)
-      ChangeLogController, // 0.15.433 (own line)
-      OutboundController, // 0.15.475 (own line)
-      ForecastMethodController, // 0.15.474 (own line)
-      CurveSourceController, // 0.15.1190 (own line)
-      ProgressCurveController, // 0.15.1190 (own line)
-      ForecastWindowController, // 0.15.431 (own line)
-      PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
+      PmoDashboardsController, // C1-8 (10285-10286) + hub tabs (12413)
       CspReportController, // SEC-3
       ClientErrorsController, // 9113 Report2 opportunity 5
       // 9612 server-side API performance measurement
@@ -689,8 +705,6 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
       MailController, HealthController, SecurityCompletionController,
-      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
-      MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ...CONTRACTORS_CONTROLLERS,
@@ -709,7 +723,6 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       // 0.15.8066 (FT-08 wiki settings)
       SearchController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
-      SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
       ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 12703 document engine
@@ -719,7 +732,6 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       PackVersionsController, // 10300 (C1-9): PMO pack versions and archive
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, PmoRequestsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7); PMO cycle requests (12527)
-      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
@@ -747,8 +759,11 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
       CustomRegistersService,
+      IntakeFormsService,
+      PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
-      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, UserStateService, StepUpService,
+      DbService,
+    DbCallService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
       { provide: InvitationAcceptPort, useExisting: InvitationsService },
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
@@ -771,16 +786,27 @@ GuestAccessService, PmoAllocationService, HealthChecks,
 TrainingModeService, LinkTriggersService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, PresenceSharingService, StartChecklistService,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, PresenceSharingService, OpsLimitsService, StartChecklistService, GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
+      SigninBlockService, // sign-in block (own line)
+      CodeIntegrityService, // code integrity fingerprint + immediate alert (9656, own line)
       TaskChecklistService, // 0.15.887 (own line)
+      TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      VoiceService, // 0.15.2520
       MediaService, // 0.15.292
+      MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
-      DataQualityService, // 0.15.538
+      DataQualityService, HubService, // 0.15.538 + engines-hub completion
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
+      PortfoliosService, // 0.15.4253 (own line)
+      DashboardSiteComplexityService, // 0.15.4682 (own line)
       StageTimesService, // 0.15.482 (own line)
+      KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
+      RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       SelfHealingService, // 12702 (own line)
@@ -797,6 +823,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       MarketplaceService, UpdaterMarketplaceRemoteService,
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
+      DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
@@ -827,6 +854,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },
+      { provide: UserMailPort, useExisting: MailService },
       MasterImportService, MappingService,
       ...CONTRACTORS_PROVIDERS,
       CompanyRecordsService, CompanyOnboardingService,
@@ -841,11 +869,11 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
+      WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, DocumentEngineService, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)
@@ -853,13 +881,19 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
+      FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
       AssetsService, // 999611
       PmoFinanceService, // 0.15.9613 (9613)
       PmoTailService, // 1D-C (202612310701-202612310705)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      ApiPerfService, // 9612 measurement buffer and flush
+      Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },
+      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
+      { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
+      { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: BuildGuardInterceptor }, // 99985: build-door rate limit + attempt audit (refusals audited on their own connection)

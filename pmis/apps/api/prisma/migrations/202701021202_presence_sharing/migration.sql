@@ -1,5 +1,5 @@
--- 0903_presence_sharing: opt-in online presence, visible to specified roles only (Settings > Security > Presence), off by default.
--- Mirror: db/sql/903_presence_sharing.sql (kept identical to prisma/migrations/0903_presence_sharing/migration.sql).
+-- 202701021202_presence_sharing: opt-in online presence, visible to specified roles only (Settings > Security > Presence), off by default.
+-- Mirror: db/sql/903_presence_sharing.sql (kept identical to prisma/migrations/202701021202_presence_sharing/migration.sql).
 --
 -- WHAT THIS ADDS. A person may share their online status (online / idle, nothing else — no location, no IP, no screen) with
 -- colleagues whose role a System Admin listed. Everything is off by default: nobody shares, and the door is disabled.

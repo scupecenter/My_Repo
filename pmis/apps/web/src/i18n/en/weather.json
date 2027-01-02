@@ -1,6 +1,25 @@
 {
   "weather": {
-    "cond": {},
-    "risk": {}
+    "title": "Weather",
+    "none_yet": "No forecast for this site yet. It appears after the next refresh.",
+    "panel_title": "Weather risk",
+    "panel_count": "{{risk}} of {{covered}} sites with a forecast cross a limit",
+    "all_clear": "No site crosses a rain, wind or heat limit in the next {{days}} days.",
+    "more": "{{n}} more sites not shown.",
+    "cond": {
+      "clear": "Clear",
+      "partly": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "rain": "Rain",
+      "storm": "Thunderstorm",
+      "snow": "Snow",
+      "dust": "Dust"
+    },
+    "risk": {
+      "rain": "Heavy rain",
+      "wind": "Strong wind",
+      "heat": "Heat"
+    }
   }
 }

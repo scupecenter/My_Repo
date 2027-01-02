@@ -1,3 +1,6 @@
 {
-  "notifyBundle": {}
+  "notifyBundle": {
+    "count": "×{{count}}",
+    "tip": "{{count}} إشعارات متشابهة، {{unread}} غير مقروءة. يقرأها الفتح كلها (عند تفعيل ذلك)."
+  }
 }

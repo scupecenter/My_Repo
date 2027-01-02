@@ -1,3 +1,16 @@
 {
-  "tts": {}
+  "tts": {
+    "title": "Time tracking",
+    "note": "The weekly timesheet in My Work. Off by default. A submitted or approved week is locked.",
+    "enabled": "Switch time tracking on",
+    "allow_timer": "Allow a start and stop timer",
+    "billable_flag": "Allow a billable mark on entries",
+    "require_note": "Require a note with every entry",
+    "week_start": "The week starts on",
+    "day_sat": "Saturday",
+    "day_sun": "Sunday",
+    "day_mon": "Monday",
+    "max_hours_per_day": "Most hours per person per day",
+    "lock_days": "Days after approval until the week cannot be reopened"
+  }
 }

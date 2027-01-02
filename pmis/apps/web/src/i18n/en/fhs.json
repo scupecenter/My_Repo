@@ -1,5 +1,9 @@
 {
   "fhs": {
+    "widget_controls": "Finance controls",
+    "match_tolerance": "3-way match tolerance (%)",
+    "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
+    "block_payment_hint": "Off by default: the match only warns. When on, an invoice cannot be saved as Paid while the match flags its order.",
     "title": "Finance hub settings",
     "widgets_title": "Cards of the page",
     "widgets_note": "Which cards the Finance hub shows. A card is also hidden when its register is not open to the person.",
@@ -11,6 +15,11 @@
     "thresholds_title": "Thresholds",
     "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days, 2 to 6)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   }
 }

@@ -1,3 +1,20 @@
 {
-  "contractorWatch": {}
+  "contractorWatch": {
+    "title": "Contractor watchlist",
+    "note": "Companies that need attention. Documents come from the compliance check, the score from the company score.",
+    "none": "No company needs attention.",
+    "csv": "Download CSV",
+    "company": "Company",
+    "score": "Score",
+    "late": "Late tasks",
+    "expired": "Expired",
+    "expiring": "Expiring",
+    "missing": "Missing",
+    "flags": "Flags",
+    "flag_expired": "Expired documents",
+    "flag_expiring": "Documents expiring soon",
+    "flag_missing": "Missing documents",
+    "flag_low_score": "Low score",
+    "flag_late_tasks": "Late tasks"
+  }
 }

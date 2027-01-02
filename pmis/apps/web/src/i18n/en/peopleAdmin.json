@@ -2,6 +2,7 @@
   "peopleAdmin": {
     "tab_roles_profiles": "Roles and profiles",
     "tab_users": "Users",
+    "tab_registry": "Staff registry",
     "tab_assignments": "Assignments",
     "tab_profiles": "Permission profiles"
   }

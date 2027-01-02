@@ -87,7 +87,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_pool": "Claim pool changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -124,7 +125,21 @@
       "save_estimate": "Save estimate",
       "suggested_weight": "Suggested weight from man-days: {{value}}% (advice only)"
     },
-    "ms_weight": {},
+    "ms_weight": {
+      "title": "Milestone weight",
+      "display_only": "Display only — it does not enter progress.",
+      "counts": "Counts in weight",
+      "value": "Weight %",
+      "group": "Weight group",
+      "task_sum": "Sum of the weights of its {{tasks}} counting tasks: {{sum}}%",
+      "warn_diff": "Milestone weight {{value}}% differs from the sum of its tasks' weights ({{sum}}%)",
+      "suggested": "Suggested weight: {{value}}% (sum of its counting tasks' weights)",
+      "advice_only": "Advice only — it is never applied automatically.",
+      "suggestion_diff": "Difference from the current weight: {{diff}}%",
+      "suggestion_over100": "The sum of its tasks' weights is {{sum}}%, over 100, so it cannot be applied as a milestone weight.",
+      "apply_suggestion": "Apply suggestion",
+      "save": "Save weight"
+    },
     "sla_edit": "Edit in Settings, SLA",
     "sla_min": "SLA min (working days)",
     "sla_max": "SLA max (working days)",

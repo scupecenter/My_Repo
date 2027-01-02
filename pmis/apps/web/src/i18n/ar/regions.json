@@ -1,3 +1,6 @@
 {
-  "regions": {}
+  "regions": {
+    "sites_count_one": "{{count}} موقع",
+    "sites_count_other": "{{count}} مواقع"
+  }
 }

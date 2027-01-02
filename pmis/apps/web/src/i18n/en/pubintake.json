@@ -1,3 +1,18 @@
 {
-  "pubintake": {}
+  "pubintake": {
+    "invalid_title": "This form is not available",
+    "invalid_text": "The link does not work. Ask the person who sent it to you.",
+    "thanks_title": "Received",
+    "thanks": "Thank you. We received it.",
+    "choose": "Choose",
+    "name": "Your name (optional)",
+    "contact": "Phone or email, so we can reach you (optional)",
+    "send": "Send",
+    "privacy": "Do not send passwords or private data. Plain text only.",
+    "error": "It could not be sent. Check the form and try again.",
+    "err_required": "Required.",
+    "err_invalid": "Check this value.",
+    "err_not_in_list": "Choose one of the options.",
+    "err_markup_not_allowed": "Write plain text."
+  }
 }

@@ -1,3 +1,16 @@
 {
-  "srch": {}
+  "srch": {
+    "title": "Chat search",
+    "note": "Search across Connect messages. Off by default: while off, the search boxes disappear and the search door refuses every request. Changes are audited with your reason.",
+    "enabled": "Search on",
+    "enabled_note": "People search their own threads and channels from the Messages header or inside a conversation.",
+    "fuzzy": "Approximate matching",
+    "fuzzy_note": "When no exact hit matches, an approximate pass (folds letters like ق/ك and tolerates typos) adds hits marked as approximate.",
+    "limits": "Limits",
+    "max_results": "Hits per page",
+    "min_query_length": "Shortest query",
+    "archived": "Archived channels",
+    "archived_note": "Also search messages in channels that were archived; their hits open read-only.",
+    "confirm": "Save the chat search settings? The change applies at once and is audited with your reason."
+  }
 }

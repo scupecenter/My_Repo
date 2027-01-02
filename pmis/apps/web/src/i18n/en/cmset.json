@@ -1,20 +1,107 @@
 {
   "cmset": {
+    "title": "Connect Mobile",
+    "note": "The one Connect Mobile settings screen: communication, employee services, auth and devices, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope and the Marketplace release cards. Capacitor is the one native wrapper (Android APK/AAB, iOS IPA). Off by default; the app files are downloadable only from the system's own App Marketplace.",
+    "confirm": "Save the Connect Mobile settings. The change is audited with your reason.",
+    "link_marketplace": "Open Marketplace approvals",
+    "link_notifications": "Central notifications unit",
+    "link_push": "Push settings",
+    "release_title": "Mobile app",
+    "release_intro": "The Connect Mobile native apps (Android and iOS). The two app files are published as Marketplace releases; download them below once a release is recorded.",
     "release_steps": "Builds register themselves: press Build Android or Build iOS above and the finished signed file is stored in the system and recorded automatically as an enabled App Marketplace release with its SHA-256 fingerprint — no hosting and no manual release record. An unsigned test build is recorded only and never enabled. Users then download and install from the cards below (turn Connect Mobile on, and Direct download for the Android APK).",
+    "release_note": "Android installs from the downloaded APK file directly; the iOS IPA is the unsigned build file, downloadable from the App Marketplace (an APK does not work on iPhone).",
+    "release_android": "Android app (APK / AAB)",
+    "release_ios": "iOS app (IPA)",
+    "release_download": "Download",
     "release_qr": "Install QR code",
     "release_qr_note": "Scan with the phone camera to download and install the app file from this system's App Marketplace. No external store is used; sign-in may be asked first.",
     "release_install_link": "Install link",
+    "release_not_published": "Not published yet — no Marketplace release recorded for this app.",
+    "release_version": "Version",
+    "release_status": "Status",
     "keygen": {
+      "title": "Generate Android signing key",
+      "warning": "Generate or import the signing keystore once: it is stored sealed on the server and reused to sign every build distributed through the system's own App Marketplace, so you do not enter it again. Export a backup copy and keep it with its password in a safe place.",
+      "password": "Keystore password",
+      "confirm": "Confirm password",
+      "reason": "Reason for generating",
+      "generate": "Generate and download keystore",
+      "generating": "Generating…",
+      "fingerprint": "Signing certificate SHA-256 fingerprint",
+      "success": "The signing keystore was generated, downloaded and stored for future builds. Keep the downloaded copy and its password safely.",
+      "mismatch": "The passwords do not match.",
+      "required": "Enter and confirm the keystore password.",
+      "reason_required": "Enter the reason for generating (at least 3 characters).",
+      "generate_title": "Generate a new signing key",
+      "state_alias": "Key alias",
+      "state_serial": "Certificate serial number",
+      "state_source": "Key source",
+      "state_persisted": "Stored on the server for all builds",
+      "state_none": "None yet",
+      "source_generated": "Generated here",
+      "source_imported": "Imported",
+      "persisted_yes": "Yes",
+      "persisted_no": "No",
+      "import_title": "Import an existing signing key",
+      "import_file": "Keystore file (.p12)",
+      "import_alias": "Key alias in the file",
+      "import_password": "Keystore password",
+      "import_button": "Import and store keystore",
+      "importing": "Importing…",
+      "import_success": "The signing keystore was imported and stored for future builds.",
+      "import_required": "Choose the .p12 file and enter its alias and password.",
+      "export_button": "Export stored keystore (backup)",
+      "exporting": "Exporting…",
+      "export_success": "The stored signing keystore was exported. Keep the backup with its password safely.",
       "delete_button": "Delete stored signing key",
       "deleting": "Deleting…",
       "delete_success": "The stored signing key was deleted. Later builds are unsigned test builds until a key is entered again.",
-      "delete_warning": "Deleting removes the sealed keystore and its metadata from the system; the signing test then fails closed and no build can sign with it. Export a backup first if you may need the same key again — a different key breaks updates for installed apps."
+      "delete_warning": "Deleting removes the sealed keystore and its metadata from the system; the signing test then fails closed and no build can sign with it. Export a backup first if you may need the same key again — a different key breaks updates for installed apps.",
+      "change_warning": "A signing key is already stored. Changing it breaks updates for installed apps: apps signed with the new key cannot update apps signed with the old key, so users would have to uninstall and reinstall.",
+      "confirm_change": "I understand changing the signing key breaks updates for installed apps and I want to replace the stored key.",
+      "confirm_required": "Confirm that you understand changing the signing key breaks updates for installed apps."
     },
     "section": {
+      "server": "Server",
+      "general": "General",
+      "distribution": "Distribution and Marketplace release cards",
+      "auth": "Authentication and devices",
+      "offline": "Offline briefcase",
+      "connect": "Communication",
+      "employee": "Employee services",
       "interfaces": "Role interfaces (field / contractor / reviewer / executive, off until enabled)",
-      "branding": "White-label app identity (name and colours stamped into the next Build)"
+      "notifications": "Push and notifications",
+      "capture": "Capture",
+      "location": "Location",
+      "accessibility": "Language and accessibility (Arabic / English / RTL)",
+      "lifecycle": "Lifecycle",
+      "bearer": "Bearer-token scope",
+      "attendance": "GPS clock-in / clock-out (attendance)",
+      "branding": "White-label app identity (name and colours stamped into the next Build)",
+      "release": "Android release signing and version"
     },
     "opt": {
+      "stable": "Stable",
+      "beta": "Beta",
+      "block": "Block",
+      "warn": "Warn",
+      "allow": "Allow",
+      "none": "None",
+      "thumbnails": "Thumbnails",
+      "full": "Full",
+      "off": "Off",
+      "check_in": "Check-in",
+      "shift": "Shift",
+      "live": "Live",
+      "optional": "Optional",
+      "forced": "Forced",
+      "silent": "Silent",
+      "built": "Built",
+      "test": "Test",
+      "manual_review": "Manual review",
+      "server_wins": "Server wins",
+      "client_wins": "Device wins",
+      "last_write_wins": "Last write wins",
       "automatic": "Automatic",
       "manual": "Manual",
       "default": "Default",
@@ -32,8 +119,27 @@
       "/steering-committee": "Steering Committee (/steering-committee)"
     },
     "f": {
-      "server": {},
-      "distribution": {},
+      "server": {
+        "productionUrl": "Production server URL (https)",
+        "apiPath": "API path",
+        "runtimeOverrideEnabled": "Allow on-device runtime server override"
+      },
+      "enabled": "Turn Connect Mobile on",
+      "killSwitch": "Emergency kill switch (stops sign-in, push and sync; keeps data and pending work)",
+      "installPrompt": "Show the install prompt inside Connect",
+      "distribution": {
+        "wrapper": "Native wrapper (one wrapper for both platforms)",
+        "androidCapacitor": "Android app — Capacitor (APK / AAB)",
+        "iosCapacitor": "iOS app — Capacitor (IPA)",
+        "androidCardKey": "Marketplace card — Android",
+        "iosCardKey": "Marketplace card — iOS",
+        "androidPackageTypes": "Android package types",
+        "iosPackageTypes": "iOS package types",
+        "bundleId": "Bundle / application id",
+        "directDownloadEnabled": "Direct download of the app file from the App Marketplace",
+        "mdmEnabled": "MDM distribution",
+        "updateChannel": "Update channel"
+      },
       "branding": {
         "enabled": "White-label identity on (off = built-in Connect Mobile name and colours)",
         "appNameEn": "App display name (English, empty = Connect Mobile)",
@@ -47,12 +153,70 @@
         "iconBackgroundColor": "Launcher icon background colour (#rrggbb, empty = built-in)",
         "statusBarStyle": "Status-bar icon style"
       },
-      "auth": {},
-      "offline": {
-        "conflictRule": {}
+      "auth": {
+        "biometricRequired": "Biometric unlock required",
+        "twoFactorRequired": "Two-factor authentication required",
+        "pinFallbackAllowed": "PIN fallback allowed",
+        "maxDevicesPerUser": "Maximum devices per user",
+        "sessionIdleLockMinutes": "Session idle lock (minutes)",
+        "deviceAttestationRequired": "Device attestation required",
+        "jailbreakResponse": "Jailbreak / root response"
       },
-      "connect": {},
-      "employee": {},
+      "offline": {
+        "enabled": "Offline briefcase enabled",
+        "briefcaseHorizonDays": "Briefcase horizon (days)",
+        "attachmentPolicy": "Offline attachment policy",
+        "maxBriefcaseMb": "Maximum briefcase size (MB)",
+        "wifiOnlySync": "Sync on Wi-Fi only",
+        "approvalsOnlineOnly": "Approvals are online-only (locked)",
+        "conflictRule": {
+          "rule": "Offline conflict rule",
+          "autoResolve": "Resolve conflicts automatically (off by default)",
+          "keepBothVersions": "Keep both versions on conflict",
+          "notifyOnConflict": "Notify on conflict"
+        }
+      },
+      "connect": {
+        "chatEnabled": "Chat",
+        "channelsEnabled": "Channels",
+        "voiceNotesEnabled": "Voice notes",
+        "callsEnabled": "Voice calls",
+        "videoCallsEnabled": "Video calls",
+        "meetingsEnabled": "Meetings",
+        "screenShareEnabled": "Screen share",
+        "presenceEnabled": "Presence",
+        "readReceiptsEnabled": "Read receipts",
+        "calendarEnabled": "Connect calendar",
+        "emailInEnabled": "Email in",
+        "emailOutEnabled": "Email out",
+        "whatsappEnabled": "WhatsApp channel (external, off by default)",
+        "smsEnabled": "SMS channel (external, off by default)",
+        "telegramEnabled": "Telegram channel (external, off by default)",
+        "callRecordingEnabled": "Call recording",
+        "messageEditWindowMinutes": "Message edit window (minutes)"
+      },
+      "employee": {
+        "tasksEnabled": "Tasks (open, assign, comment)",
+        "taskCreateEnabled": "Create tasks",
+        "approvalsEnabled": "Approvals inbox (deciding online-only)",
+        "notificationsInboxEnabled": "Notifications inbox (central notifications unit)",
+        "calendarEnabled": "Employee calendar",
+        "announcementsEnabled": "Announcements",
+        "documentsEnabled": "Documents",
+        "documentUploadEnabled": "Document upload",
+        "searchEnabled": "Search",
+        "dashboardEnabled": "Dashboard",
+        "myDayEnabled": "My day",
+        "delegationsEnabled": "Delegations",
+        "absenceRequestsEnabled": "Absence requests",
+        "dailyPlanEnabled": "Daily plan",
+        "issuesEnabled": "Issues",
+        "fieldFormsEnabled": "Field forms",
+        "sitesEnabled": "Sites",
+        "registersEnabled": "Registers",
+        "knowledgeEnabled": "Knowledge",
+        "weatherEnabled": "Weather"
+      },
       "interfaces": {
         "field": {
           "enabled": "Field: interface enabled",
@@ -88,6 +252,17 @@
         }
       },
       "notifications": {
+        "pushEnabled": "Push notifications",
+        "pushPayloadIdsOnly": "Push payloads carry IDs only (locked)",
+        "centralUnitTopics": "Topics and methods from the central notifications unit (locked)",
+        "quietHoursEnabled": "Quiet hours",
+        "dndEscalationBypass": "Escalations bypass do-not-disturb",
+        "fcmEnabled": "FCM for Android (off by default)",
+        "fcmProjectId": "FCM project id",
+        "apnsEnabled": "APNs for iOS (off by default)",
+        "apnsSandbox": "APNs sandbox environment",
+        "apnsTeamId": "APNs team id",
+        "apnsKeyId": "APNs key id",
         "googleServices": {
           "configured": "google-services.json stored sealed",
           "packageName": "google-services package name",
@@ -95,18 +270,85 @@
           "uploadedAt": "google-services entered at"
         }
       },
-      "capture": {},
-      "location": {},
-      "accessibility": {},
-      "lifecycle": {},
-      "bearer": {},
-      "attendance": {},
+      "capture": {
+        "gpsStampRequired": "GPS stamp required on capture",
+        "inAppCameraRequiredForProof": "In-app camera required for proof photos",
+        "photoMaxMb": "Maximum photo size (MB)",
+        "signatureRequired": "Signature required"
+      },
+      "location": {
+        "trackingMode": "Location tracking mode (off by default)",
+        "geofenceEnabled": "Geofence",
+        "retentionDays": "Location retention (days)"
+      },
+      "accessibility": {
+        "arabicEnabled": "Arabic",
+        "englishEnabled": "English",
+        "rtlEnabled": "Right-to-left layout",
+        "darkModeEnabled": "Dark mode",
+        "fontScaleMaxPercent": "Maximum font scale (%)"
+      },
+      "lifecycle": {
+        "minAppVersion": "Minimum app version",
+        "forcedUpgrade": "Forced upgrade below the minimum version",
+        "maintenanceMode": "Maintenance mode"
+      },
+      "bearer": {
+        "writeScopeEnabled": "Bearer-token write scope — briefcase and push only (off by default)"
+      },
+      "attendance": {
+        "enabled": "GPS clock-in / clock-out in Connect Mobile (off by default; the attendance module must also be on)",
+        "clockInEnabled": "Clock in enabled",
+        "clockOutEnabled": "Clock out enabled",
+        "geofenceCheckEnabled": "Geofence check on the device before the punch (the server re-checks)",
+        "radiusM": "Site radius (metres)",
+        "perSiteRadiusEnabled": "Per-site radius override",
+        "accuracyThresholdM": "GPS accuracy threshold (metres; worse readings are refused at clock-in)",
+        "offSiteClockEnabled": "Clock in/out away from the site — elsewhere (off by default)",
+        "offSiteReasonRequired": "Reason required for an off-site punch",
+        "offSiteApprovalRequired": "Admin approval required for an off-site punch",
+        "offlineQueueEnabled": "Queue punches offline and sync on reconnect",
+        "maxOfflineQueueAgeHours": "Oldest queued punch that still syncs (hours)",
+        "syncOnReconnect": "Sync queued punches when the connection returns",
+        "notificationsEnabled": "Attendance notifications (central notifications unit)",
+        "notifyApproverOnOffSite": "Notify approvers of an off-site punch waiting for a decision",
+        "notifyEmployeeOnDecision": "Notify the person when their off-site punch is decided",
+        "centralUnitTopics": "Notification topics and methods from the central unit (locked)",
+        "auditTrailEnabled": "Audit trail for every punch, decision and adjustment (locked)",
+        "readPermissionKey": "Permission that reads attendance reports (locked)",
+        "managePermissionKey": "Permission that manages attendance and decides off-site punches (locked)",
+        "historyEnabled": "My attendance history"
+      },
       "release": {
         "android": {
-          "keyGeneration": {}
+          "signingEnabled": "Android release signing (admin keystore, sealed as CI secrets)",
+          "keystoreAlias": "Release keystore key alias (metadata only)",
+          "signingCertSha256": "Release signing certificate SHA-256 fingerprint",
+          "keyGeneration": {
+            "enabled": "Allow generating the Android release signing key from this screen",
+            "keySizeBits": "Generated key size (bits)",
+            "validityYears": "Generated certificate validity (years)",
+            "notifyOnGenerate": "Notify admins when a signing key is generated",
+            "lastGeneratedAt": "Signing key last generated (recorded by the server)",
+            "lastFingerprint": "Last generated signing key SHA-256 fingerprint (recorded by the server)",
+            "lastSerial": "Stored signing certificate serial number (recorded by the server)",
+            "source": "Stored signing key source (recorded by the server)",
+            "persisted": "Signing key stored on the server and reused for all builds (recorded by the server)"
+          }
         },
-        "version": {},
-        "marketplace": {},
+        "version": {
+          "versionName": "Version name",
+          "versionCode": "Version code / build number",
+          "autoIncrementBuildNumber": "CI increments the build number on release builds",
+          "updateCheckEnabled": "Check for updates in the app",
+          "updatePromptMode": "Update prompt mode",
+          "releaseNotesAr": "Release notes (Arabic)",
+          "releaseNotesEn": "Release notes (English)"
+        },
+        "marketplace": {
+          "androidState": "Android marketplace card state",
+          "iosState": "iOS marketplace card state"
+        },
         "ios": {
           "certificate": {
             "configured": "iOS certificate stored sealed",

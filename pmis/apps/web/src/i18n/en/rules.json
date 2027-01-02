@@ -1,5 +1,7 @@
 {
   "rules": {
+    "versions_empty": "No published versions",
+    "versions_empty_hint": "Publish the first version to set the rule dates.",
     "col_version": "Version",
     "set_project_status": "Project Status",
     "set_health_index": "Health index",

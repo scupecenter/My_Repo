@@ -31,8 +31,7 @@
       "client": "Client",
       "contractor": "Contractor",
       "external": "Other external party",
-      "workspace": "Workspace",
-      "aljeel": "Aljeel"
+      "workspace": "Workspace"
     },
     "evidence": "Evidence (optional)",
     "status": {

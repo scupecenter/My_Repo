@@ -1,3 +1,34 @@
 {
-  "voice": {}
+  "voice": {
+    "title": "Voice notes",
+    "none": "No voice notes yet.",
+    "record": "Record a voice note",
+    "record_phone": "Record with the phone",
+    "recording": "Recording",
+    "stop": "Stop",
+    "save": "Save note",
+    "discard": "Discard",
+    "saved": "Voice note saved",
+    "mic_denied": "The microphone is not available. Allow it in the browser and try again.",
+    "unreadable": "This recording cannot be read.",
+    "too_long": "A voice note may be {{n}} seconds at most.",
+    "add_transcript": "Add transcript",
+    "edit_transcript": "Edit transcript",
+    "withdraw": "Withdraw",
+    "withdrawn": "Voice note withdrawn",
+    "dictate": "Dictate",
+    "dictation_placeholder": "Dictated text appears here; edit it before anything happens",
+    "dictation_unsupported": "Dictation is not supported in this browser; type instead.",
+    "read_aloud": "Read aloud",
+    "read_stop": "Stop reading",
+    "ask_confirm_first": "Ask this…",
+    "ask_confirm": "Confirm: ask",
+    "raw_zero_note": "Dictation audio is not stored (raw retention 0 by default). Nothing runs without your confirmation.",
+    "provider_unavailable": "Dictation is unavailable: the configured provider has no engine in this installation, so nothing is recognised, stored or sent anywhere. Choosing the browser provider instead means the browser's speech recogniser may send audio to the browser vendor's service for recognition.",
+    "raw_kept_note": "Raw dictation audio is never stored by this panel. The {{n}}-day raw retention applies only to a configured local/external engine; none is configured, so nothing is kept or sent. Nothing runs without your confirmation.",
+    "low_confidence": "Part of the dictation was unclear - check the text before confirming.",
+    "read_pause": "Pause reading",
+    "read_resume": "Resume reading",
+    "ask_impact_note": "This sends the question above to your private Ask. Nothing is posted, and any action Ask proposes still needs its own confirmation."
+  }
 }

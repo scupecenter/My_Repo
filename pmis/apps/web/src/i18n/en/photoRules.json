@@ -1,3 +1,9 @@
 {
-  "photoRules": {}
+  "photoRules": {
+    "title": "Snag photo camera rule",
+    "note": "The in-app camera rule for the fix photos of a QC snag. Every change is audited with a reason.",
+    "in_app": "Require the in-app camera",
+    "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
+    "confirm": "Save this photo rule?"
+  }
 }

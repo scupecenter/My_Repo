@@ -1,12 +1,39 @@
 {
   "dsc": {
+    "title": "Dashboard screen",
+    "note": "Where the display options of the dashboard are gathered: what they do now, their state, and a reset. The cards below change each option. A reset needs a reason and is recorded in the settings history.",
+    "preview": "Preview with the saved options (a count, a percentage and a missing figure)",
+    "on": "On",
+    "off": "Off",
+    "reset": "Reset dashboard options to defaults",
+    "reset_mine": "Reset my dashboard choices in this browser ({{n}})",
+    "confirm": "Yes, reset",
+    "mine_done": "Your dashboard choices in this browser are reset",
     "opt": {
-      "dash_number_format": {},
-      "dash_empty_state": {},
-      "dash_default_filter": {},
-      "dash_compare_all": {},
-      "dash_keyboard": {},
-      "dash_print": {}
+      "dash_number_format": {
+        "grouping": "Thousands separator",
+        "arabic_digits": "Arabic-Indic digits"
+      },
+      "dash_empty_state": {
+        "na_label": "Show n/a for a missing figure",
+        "empty_actions": "Empty result with Clear filters"
+      },
+      "dash_default_filter": {
+        "enabled": "Default filter per person",
+        "banner": "Default filter label"
+      },
+      "dash_compare_all": {
+        "all_cards": "Compare with on every headline card",
+        "remember": "Remember the compared period"
+      },
+      "dash_keyboard": {
+        "card_keys": "J / K between cards",
+        "still": "Still dashboard"
+      },
+      "dash_print": {
+        "filter_header": "Filter on printed pages and cards",
+        "card_csv": "One-card CSV"
+      }
     }
   }
 }

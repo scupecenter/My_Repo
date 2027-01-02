@@ -1,3 +1,5 @@
 {
-  "noAccess": {}
+  "noAccess": {
+    "line": "لا صلاحية"
+  }
 }

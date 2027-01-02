@@ -1,3 +1,11 @@
 {
-  "otherReminders": {}
+  "otherReminders": {
+    "title": "Reminders with their own settings",
+    "note": "These run today and are set on their own screens. They are shown here so every reminder is in one place. Nothing is changed by this list.",
+    "cert": "Team safety certificate",
+    "cert_value": "Noticed {{days}} days before the certificate ends, and again when it has ended. Recipients: the team lead and the roles {{roles}}.",
+    "cal": "Tentative holidays",
+    "cal_value": "The System Admins are reminded {{days}} days before a tentative holiday.",
+    "open": "Open where it is set"
+  }
 }

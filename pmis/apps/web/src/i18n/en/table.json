@@ -1,5 +1,9 @@
 {
   "table": {
+    "cols_search": "Find a column",
+    "cols_all": "All",
+    "cols_none": "None",
+    "cols_count": "{{shown}} of {{total}} columns shown",
     "columns": "Columns",
     "more": "More",
     "more_search": "Search the tools",
@@ -21,6 +25,8 @@
     "selected_other": "{{count}} selected",
     "scope": "of {{loaded}} rows loaded ({{total}} match the filters)",
     "clear_selection": "Clear selection",
+    "select_all_matching": "Select all {{total}} matching rows",
+    "select_all_capped": "Selected the first {{count}} of {{total}} matching rows (the limit in Settings > Screens > Tables).",
     "active_filters_one": "{{count}} active filter",
     "active_filters_other": "{{count}} active filters",
     "remove_filter": "Remove filter {{label}}",

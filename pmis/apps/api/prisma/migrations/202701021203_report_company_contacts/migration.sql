@@ -1,5 +1,5 @@
--- 1113_report_company_contacts (m166, contract 0.15.1113). Additive. Reports to company contacts: a guarded setting (off by default), a mail kind, and one send door.
--- Mirror: db/sql/1113_report_company_contacts.sql (kept byte-identical).
+-- 202701021203_report_company_contacts (m166, contract 0.15.1113). Additive. Reports to company contacts: a guarded setting (off by default), a mail kind, and one send door.
+-- Mirror: db/sql/202701021203_report_company_contacts.sql (kept byte-identical).
 --
 --   1. Setting `reports.company_contacts` = {"version": 0, "enabled": false, "reports": ["company_score"]}. enabled false means nothing can be sent. `reports` are the report codes
 --      an admin allows to go to contacts (closed catalogue report_contact_catalogue()). admin_save_report_contacts(): System Admin, reason, step-up, If-Match, audited.

@@ -23,7 +23,9 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "show_confirmations": "حوارات التأكيد",
+      "confirm_countdown": "العد التنازلي للتأكيد"
     },
     "opt": {
       "density": {
@@ -88,8 +90,21 @@
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
       },
-      "show_confirmations": {},
-      "confirm_countdown": {}
+      "show_confirmations": {
+        "on": "مفعّلة",
+        "off": "متوقفة",
+        "standard": "مفعّلة"
+      },
+      "confirm_countdown": {
+        "0": "بلا انتظار",
+        "3": "3 ثوانٍ",
+        "5": "5 ثوانٍ",
+        "8": "8 ثوانٍ",
+        "10": "10 ثوانٍ",
+        "15": "15 ثانية",
+        "30": "30 ثانية",
+        "standard": "5 ثوانٍ"
+      }
     }
   }
 }

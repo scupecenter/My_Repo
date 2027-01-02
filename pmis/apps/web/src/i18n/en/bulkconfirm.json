@@ -1,3 +1,7 @@
 {
-  "bulkconfirm": {}
+  "bulkconfirm": {
+    "title": "Confirm bulk action",
+    "go": "Continue",
+    "text": "{{what}} will be applied to {{count}} items. Continue?"
+  }
 }

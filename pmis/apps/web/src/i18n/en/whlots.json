@@ -1,3 +1,20 @@
 {
-  "whlots": {}
+  "whlots": {
+    "title": "Warehouse lots",
+    "note": "Lots with an expiry date per lot, and first-expiry-first. Off until you turn it on. While it is off the warehouse screens show nothing about lots. Nothing is deleted, no permission changes. You can turn it off again at any time.",
+    "enabled": "Track lots and expiry per lot",
+    "hint": "On: a receipt line (packing list or opening stock) and a delivery note line can carry lots with their expiry dates. The stock is read per lot, the expiry radar notices lots, and a delivery note is suggested the oldest expiry first.",
+    "enabled_note": "Item totals do not change. Lots are optional on every line: a line without lots works as before.",
+    "never": "Never changed: lots are off.",
+    "readonly": "Only a System Admin can change this option.",
+    "confirm": "Warehouse lots: {{state}}. Your password is asked again and the change is written to the audit log.",
+    "stock_title": "Stock per lot",
+    "stock_hint": "The lots a posted receipt brought, minus the lots delivery notes took. The oldest expiry is listed first.",
+    "stock_note": "Oldest expiry first. Issue from the top of the list first.",
+    "lot": "Lot",
+    "expiry": "Expiry",
+    "no_expiry": "No date",
+    "expired": "Expired",
+    "soon": "Within 30 days"
+  }
 }

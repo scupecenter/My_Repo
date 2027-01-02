@@ -1,5 +1,13 @@
 {
   "totals": {
+    "label": "Totals",
+    "sum": "Sum",
+    "avg": "Average",
+    "count": "Count",
+    "min": "Min",
+    "max": "Max",
+    "of_rows": "Total of {{count}} loaded rows",
+    "fn_for": "Function for the total of {{col}}",
     "bar_local": "Selected {{count}} of {{loaded}} loaded rows — local total, selected rows only",
     "bar_reference": "The server total over the {{filtered}} filtered rows is the reference figure; this bar totals the selection only.",
     "bar_pmo_reference": "PMO: this bar is a local total over the selected rows only. The server total over the {{filtered}} filtered rows is the decision reference.",

@@ -1,3 +1,6 @@
 {
-  "notifyBundle": {}
+  "notifyBundle": {
+    "count": "×{{count}}",
+    "tip": "{{count}} similar notices, {{unread}} unread. Opening reads them all (when set)."
+  }
 }

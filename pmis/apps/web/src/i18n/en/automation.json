@@ -21,6 +21,13 @@
     "use_note": "Creates the alert rule {{code}}, switched on. Say why you add it.",
     "added": "Automation added.",
     "runs": "Recent runs",
+    "dry": "Preview now",
+    "dry_tip": "Shows what this rule would send today. Nothing is sent and nothing is saved.",
+    "log": "Log",
+    "log_tip": "The last times this rule fired.",
+    "probe_failed": "Could not load. Try again.",
+    "dry_result": "Would notify {{count}} item(s), {{n}} notification(s). Nothing was sent.",
+    "log_empty": "This rule has not fired yet.",
     "runs_note": "Runs are made by the system, not by a person.",
     "col_time": "Time",
     "col_fired": "Targets",
@@ -33,6 +40,7 @@
     "when_kpi_threshold": "{{kpi}} goes {{op}} {{value}}",
     "when_advance_unsettled": "an advance stays unsettled for {{days}} days",
     "when_invoice_due_soon": "an invoice is due within {{days}} days",
+    "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   }
 }

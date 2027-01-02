@@ -1,5 +1,7 @@
 {
   "seq": {
+    "empty": "No number sequences",
+    "empty_hint": "Sequences appear here once a register or form uses numbering.",
     "title": "Numbering sequences",
     "note": "The next number of each document type and form. A change applies to the numbers issued from now on; issued numbers never change.",
     "col_key": "Key",

@@ -1,3 +1,6 @@
+import { InfoBanner } from '@/components/InfoBanner';
+import { useLibraryForms } from '@/api/library';
+import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, Radio, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -6,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
+import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
   type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useForgetAllMyTrustedDevices, useForgetMyTrustedDevice, useMyTrustedDevices, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
@@ -26,7 +30,7 @@ import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
 import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
-import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
+import { ADMIN_HEADING, applySidebarOverlay, BADGE_STYLES, isHideable, isMovable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
 import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
@@ -36,9 +40,8 @@ import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } f
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 import { Select } from '@/components/ui/Select';
 
-const REGION_NAMES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 
 function Section({ id, icon, title, children }: { id: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -223,14 +226,16 @@ function Details({ p }: { p: MyProfile }) {
   };
   const ar = i18n.language === 'ar';
   const ro = p.admin_owned;
-  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map((r) => REGION_NAMES[r] ?? String(r)).join(', ') : t('profile.none');
+  const regionList = useRegions().data;
+  const regionName = (r: number) => { const x = regionList?.find((q) => q.id === r); return (x && ((ar && x.name_ar) || x.name_en)) || String(r); };
+  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map(regionName).join(', ') : t('profile.none');
   return (
     <Section id="details" icon={<UserRound size={18} aria-hidden />} title={t('profile.details')}>
       <UnsavedGuard scope="inline" dirty={dirty && !bad.name} label={t('profile.details')} onSave={() => new Promise<boolean>((res) => { if (!dirty || bad.name) { res(false); return; } save.mutate({ version: p.version, patch }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-details-form">
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-name">{t('profile.display_name')}</label>
-          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} />
+          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} aria-describedby={bad.name ? 'pf-name-error' : undefined} />
           <Err id="pf-name-error" msg={bad.name ? t('profile.err_name') : null} />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -269,7 +274,7 @@ function Details({ p }: { p: MyProfile }) {
           <dt className="text-mute">{t('profile.department')}</dt><dd>{ro.department ? (ar && ro.department.name_ar) || ro.department.name_en : '—'}</dd>
           <dt className="text-mute">{t('profile.manager')}</dt><dd>{ro.manager?.display_name ?? '—'}</dd>
         </dl>
-        <p className="mt-2 text-xs text-mute">{t('profile.admin_owned_note')}</p>
+        <div className="mt-2"><InfoBanner tone="notice" inline testid="profile-locked-banner">{t('profile.admin_owned_note')}</InfoBanner></div>
       </div>
     </Section>
   );
@@ -295,7 +300,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     paint(shown);
     paintTheme(theme);
     return () => { paint(p.appearance); paintTheme(currentTheme()); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview paint keyed by the shown values and theme; cleanup restores the saved appearance
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {
     ...(JSON.stringify(draft) !== JSON.stringify(sanitizeAppearance(p.ui_prefs)) ? { ui_prefs: draft } : {}),
@@ -310,7 +315,6 @@ function AppearanceSection({ p }: { p: MyProfile }) {
       // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
       const ms = patch.ui_prefs?.menu_style;
       if (ms) { storePref('workspace.nav.icons', ms === 'rail'); storePref('workspace.nav.auto', ms === 'autohide'); }
-      if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
       toast(t('profile.saved'));
     } });
   };
@@ -380,6 +384,8 @@ function SidebarSection({ p }: { p: MyProfile }) {
     if (n.hidden?.length) o.hidden = n.hidden;
     if (n.order?.length) o.order = n.order;
     if (n.pins?.length) o.pins = n.pins;
+    if (n.moves && Object.keys(n.moves).length) o.moves = n.moves;
+    if (n.heading_order?.length) o.heading_order = n.heading_order;
     return o;
   };
   const saved = sanitizeUiNav(p.ui_prefs.sidebar ?? {});
@@ -391,17 +397,18 @@ function SidebarSection({ p }: { p: MyProfile }) {
   // the live preview: the cached /me carries the draft, so the menu draws it at once; on leave without Apply the saved set comes back
   useEffect(() => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: draft } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- live sidebar preview keyed by draftKey; qc/draft identity must not retrigger the cache write
   }, [draftKey]);
   useEffect(() => () => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: saved } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount-only restore of the saved sidebar prefs
   }, []);
 
-  const items = useMemo(() => visibleNavItems(me.data), [me.data]);
+  const libTemplates = useLibraryForms().data?.can_configure === true;
+  const items = useMemo(() => visibleNavItems(me.data).filter((n) => n.key !== 'library.templates' || libTemplates), [me.data, libTemplates]);
   const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
   const base = useMemo(() => resolveLayout(navQ.data?.layout ?? null), [navQ.data?.layout]);
-  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order }), [base, draft.order]);
+  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order, moves: draft.moves, heading_order: draft.heading_order }), [base, draft.order, draft.moves, draft.heading_order]);
   const flatKeys = (l: Layout): string[] => l.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
   const visibleOrder = useMemo(() => flatKeys(grouped).filter((k) => byKey.has(k)), [grouped, byKey]);
   const hiddenSet = new Set(draft.hidden ?? []);
@@ -416,6 +423,21 @@ function SidebarSection({ p }: { p: MyProfile }) {
     const inGroup = new Set(groupKeys);
     const it = gk[Symbol.iterator]();
     setDraft({ ...draft, order: visibleOrder.map((x) => (inGroup.has(x) ? it.next().value! : x)) });
+  };
+  // N6 part 2: a screen under another heading, and the order of the main headings (never the Admin heading, never an admin-only screen)
+  const headChoices = useMemo(() => grouped.headings.filter((h) => h.id !== ADMIN_HEADING && h.id !== 'home'), [grouped]);
+  const moveTo = (k: string, to: string) => {
+    const m = { ...(draft.moves ?? {}) };
+    const orig = base.headings.find((h) => h.children.some((c) => (typeof c === 'string' ? c === k : c.children.includes(k))))?.id;
+    if (!to || to === orig) delete m[k]; else m[k] = to;
+    setDraft({ ...draft, moves: m });
+  };
+  const moveHead = (id: string, d: -1 | 1) => {
+    const ids = headChoices.map((h) => h.id);
+    const i = ids.indexOf(id), j = i + d;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    setDraft({ ...draft, heading_order: ids });
   };
   const toggleHide = (k: string) => {
     const h = new Set(draft.hidden ?? []);
@@ -453,7 +475,13 @@ function SidebarSection({ p }: { p: MyProfile }) {
             if (!keys.length) return null;
             return (
               <div key={h.id} data-testid={`pf-sb-group-${h.id}`}>
-                <div className="px-1 text-xs font-semibold text-mute">{groupName(h.id, h.name_en, h.name_ar)}</div>
+                <div className="flex items-center gap-1 px-1 text-xs font-semibold text-mute">
+                  <span className="flex-1">{groupName(h.id, h.name_en, h.name_ar)}</span>
+                  {headChoices.some((x) => x.id === h.id) && (<>
+                    <button type="button" data-testid={`pf-sb-hup-${h.id}`} disabled={headChoices[0]?.id === h.id} aria-label={`${t('nav_side.heading_up')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, -1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
+                    <button type="button" data-testid={`pf-sb-hdown-${h.id}`} disabled={headChoices[headChoices.length - 1]?.id === h.id} aria-label={`${t('nav_side.heading_down')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, 1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
+                  </>)}
+                </div>
                 <ul className="mt-1 divide-y divide-line rounded-md border border-line">
                   {keys.map((k, i) => {
                     const off = hiddenSet.has(k);
@@ -537,7 +565,7 @@ function EmailSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-email-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-email">{t('profile.email_new')}</label>
-              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} />
+              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} aria-describedby={badEmail ? 'pf-new-email-error' : undefined} />
               <Err id="pf-new-email-error" msg={badEmail ? t('profile.err_email') : null} />
             </div>
             <div>
@@ -628,7 +656,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-phone-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-phone">{t('profile.phone_new')}</label>
-              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} />
+              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} aria-describedby={bad ? 'pf-new-phone-error' : undefined} />
               <p className="mt-1 text-xs text-mute">{t('profile.phone_hint')}</p>
               <Err id="pf-new-phone-error" msg={bad ? t('profile.err_phone') : null} />
             </div>

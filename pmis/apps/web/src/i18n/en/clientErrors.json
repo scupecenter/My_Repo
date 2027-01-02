@@ -1,3 +1,24 @@
 {
-  "clientErrors": {}
+  "clientErrors": {
+    "title": "Client errors",
+    "note": "Receiver, alert threshold, quotas, retention and admin notification. Channels follow the central notification policy.",
+    "enabled": "Receiver enabled",
+    "notify": "Notify admins on alert",
+    "alert_threshold": "Alert threshold (reports)",
+    "alert_window_minutes": "Alert window (minutes)",
+    "daily_quota": "Daily quota per user",
+    "per_user_per_minute": "Per user per minute",
+    "per_ip_per_minute": "Per address per minute",
+    "retention_days": "Retention days (empty = inherit System Log)",
+    "retention_inherit": "inherit",
+    "alerts": "Alerts",
+    "ack": "Acknowledge",
+    "saved": "Saved",
+    "confirm": "A reason is required and the change is audited.",
+    "escalation_enabled": "Escalate open alerts to admins",
+    "escalation_after_minutes": "Escalate after (minutes)",
+    "escalation_repeat_minutes": "Repeat escalation every (minutes)",
+    "escalation_max_repeats": "Maximum escalations",
+    "escalated": "escalated {{count}}×"
+  }
 }

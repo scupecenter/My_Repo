@@ -33,6 +33,8 @@
     "n_modules_other": "{{count}} modules",
     "all_regions": "All regions",
     "all_modules": "All modules",
-    "redelegate_on": "may re-delegate"
+    "redelegate_on": "may re-delegate",
+    "modules_limit": "Limit to modules (optional)",
+    "modules_hint": "A full delegation can be limited to the modules you tick: every action on those modules, nothing else. Leave all unticked for every module."
   }
 }

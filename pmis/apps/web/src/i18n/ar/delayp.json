@@ -31,8 +31,7 @@
       "client": "العميل",
       "contractor": "المقاول",
       "external": "طرف خارجي آخر",
-      "workspace": "المنصة",
-      "aljeel": "الجيل"
+      "workspace": "المنصة"
     },
     "evidence": "الدليل (اختياري)",
     "status": {

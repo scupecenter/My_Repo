@@ -2,6 +2,7 @@
   "scope": {
     "tab": "Scope",
     "rfi_title": "Site RFI",
+    "rfi_sham": "Workspace (scenario, then flags)",
     "rfi_master": "Master formula (comparison only)",
     "rfi_differs": "Differs from the Master",
     "applies": "Applies",
@@ -42,7 +43,6 @@
     "ev_closed": "closed",
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
-    "no_events": "No gate change recorded yet.",
-    "rfi_pmis": "Workspace (scenario, then flags)"
+    "no_events": "No gate change recorded yet."
   }
 }

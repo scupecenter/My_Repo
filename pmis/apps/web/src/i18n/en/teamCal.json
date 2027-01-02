@@ -1,3 +1,7 @@
 {
-  "teamCal": {}
+  "teamCal": {
+    "toggle": "Show the team's planned tasks",
+    "hint": "Open tasks with a planned date in your own regions, one colour per person.",
+    "unclaimed": "not claimed"
+  }
 }

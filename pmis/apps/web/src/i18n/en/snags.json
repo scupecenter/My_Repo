@@ -44,6 +44,8 @@
     "self_blocked": "You raised, found or fixed this snag: another approver must close it.",
     "votes": "Approvals {{done}} of {{needed}} (all members)",
     "pending_evidence": "Pending evidence (future date)",
+    "outside_geofence": "Outside geofence ({{m}} m)",
+    "outside_geofence_hint": "Taken more than {{radius}} m from the registered site point. Accepted; check it on review.",
     "evidence_accept": "Accept as proof",
     "evidence_reject": "Reject",
     "evidence_accept_prompt": "Why is this photo accepted as proof of the fix? (3 characters or more)",

@@ -1,5 +1,7 @@
 {
   "site": {
+    "no_coords": "بلا إحداثيات",
+    "no_coords_hint": "لا يملك هذا الموقع إحداثيات صحيحة فلا تُرسم على الخريطة. أضفها من تفاصيل الموقع.",
     "new_record": "سجل جديد",
     "not_found": "هذا الموقع غير موجود أو خارج مناطقك.",
     "cluster": "المجموعة {{code}}: {{at}} من {{total}} مواقع عند TE PAC (للعلم فقط)",
@@ -44,6 +46,14 @@
     "no_tasks": "لا توجد مهام في هذا العرض.",
     "weekly_draft": "مسودة الحالة الأسبوعية",
     "weekly_draft_chip": "مسودة",
+    "weekly_link_milestone": "المرحلة",
+    "weekly_link_progress": "التقدم",
+    "weekly_link_issue": "مشكلة مفتوحة",
+    "weekly_link_stopped": "توقف عند",
+    "weekly_draft_why_late": "متأخرة",
+    "weekly_draft_why_rejected": "مرفوضة",
+    "weekly_draft_why_suspended": "معلّقة",
+    "weekly_draft_blocking": "{{count}} مهمة معيقة",
     "weekly_draft_copy": "نسخ",
     "weekly_draft_copied": "تم النسخ",
     "weekly_draft_hint": "مجمّعة من بيانات الموقع الحالية. عدّلها قبل أي استخدام؛ لا يُحفَظ شيء ولا يُرسَل شيء."

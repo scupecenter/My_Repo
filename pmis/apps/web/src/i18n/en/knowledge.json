@@ -1,3 +1,22 @@
 {
-  "knowledge": {}
+  "knowledge": {
+    "title": "Knowledge base",
+    "site_title": "Lessons of this site",
+    "note": "The lessons of the project, from the Lessons Learned register. A card opens its record.",
+    "tab": "Lessons",
+    "search": "Search the lessons",
+    "categories": "Categories",
+    "all": "All",
+    "total": "{{count}} lessons",
+    "only_approved": "approved only",
+    "empty": "No lesson matches.",
+    "more": "Load more",
+    "add": "Add a lesson",
+    "open_all": "All lessons",
+    "recommendation": "Recommendation",
+    "what_happened": "What happened",
+    "applied_to": "Applied to",
+    "source": "Source",
+    "not_approved": "Not approved yet"
+  }
 }

@@ -1,5 +1,17 @@
 {
   "issueStopped": {
+    "title_one": "1 site is stopped",
+    "title_other": "{{count}} sites are stopped",
+    "uplink_count_one": "1 waits for an uplink site",
+    "uplink_count_other": "{{count}} wait for an uplink site",
+    "note": "Computed from the live data, never stored. A line closes by itself when its cause is gone: the task is done, or the uplink site is On-Air.",
+    "why_late": "A task is late",
+    "why_rejected": "A task was rejected",
+    "why_suspended": "A task is suspended",
+    "why_uplink_not_ready": "Uplink site not ready",
+    "uplink_of": "Uplink {{site}} is not On-Air",
+    "more_one": "1 more not shown.",
+    "more_other": "{{count}} more not shown.",
     "title_zero": "No sites are stopped",
     "title_two": "{{count}} sites are stopped",
     "title_few": "{{count}} sites are stopped",

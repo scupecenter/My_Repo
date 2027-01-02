@@ -1,5 +1,6 @@
 {
   "siteIdentity": {
+    "navigate": "الملاحة إلى الموقع",
     "title": "هوية الموقع",
     "site_id": "رقم الموقع",
     "immutable": "لا يتغيّر أبدًا",

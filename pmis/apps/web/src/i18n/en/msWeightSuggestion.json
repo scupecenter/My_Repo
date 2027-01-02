@@ -1,3 +1,10 @@
 {
-  "msWeightSuggestion": {}
+  "msWeightSuggestion": {
+    "title": "Milestone weight suggestion",
+    "note": "The workflow editor suggests a milestone weight equal to the sum of its counting task weights. It is advice only and is never applied automatically; applying is an explicit click through the existing weight endpoint (draft only, reason, audit). The milestone weight itself is display only and never enters progress. Own save, reason and audit row.",
+    "enabled": "Show the suggested weight in the workflow editor",
+    "show_difference": "Show the difference from the current weight",
+    "warn_over_100": "Warn when the sum of the task weights is over 100",
+    "allow_apply": "Offer the explicit apply action"
+  }
 }

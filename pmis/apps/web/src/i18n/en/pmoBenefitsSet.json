@@ -1,3 +1,8 @@
 {
-  "pmoBenefitsSet": {}
+  "pmoBenefitsSet": {
+    "title": "Benefits settings",
+    "note": "Benefits realization options in one clear place: review cadence and whether a benefit plan is required.",
+    "off_by_default": "Switches are off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "empty": "No benefit settings are available yet."
+  }
 }

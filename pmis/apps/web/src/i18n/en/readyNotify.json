@@ -1,3 +1,14 @@
 {
-  "readyNotify": {}
+  "readyNotify": {
+    "title": "Ready notices",
+    "note": "When a record of the first register is approved, the people who enter data in the next register are told that it can start. A rule can be limited to records where one field has a given value. Switched-off rules are proposals.",
+    "enabled": "On",
+    "source": "When a record of this register is approved",
+    "target": "Tell the entry holders of",
+    "when_field": "Only when this field",
+    "when_any": "Any approved record",
+    "when_equals": "equals",
+    "add": "Add a rule",
+    "remove": "Remove"
+  }
 }

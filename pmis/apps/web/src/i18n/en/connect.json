@@ -1,3 +1,11 @@
 {
-  "connect": {}
+  "connect": {
+    "title": "Connect",
+    "note": "One home for internal communication.",
+    "chat": "Chat",
+    "mail": "Mail",
+    "meetings": "Meetings",
+    "calls": "Calls",
+    "attendance": "Attendance"
+  }
 }

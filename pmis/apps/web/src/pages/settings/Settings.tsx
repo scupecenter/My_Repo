@@ -6,10 +6,31 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { AiSettings } from './AiSettings';
+import { VoiceSettings } from './VoiceSettings';
+import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
+import { EntityKindsSettings } from './EntityKindsSettings';
+import { LinkTypesSettings } from './LinkTypesSettings';
+import { FileSourcesSettings } from './FileSourcesSettings';
+import { LegalHoldsSettings } from './LegalHoldsSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { MessagingSettings } from './MessagingSettings';
+import { ChannelsSettings } from './ChannelsSettings';
+import { ReactionsSettings } from './ReactionsSettings';
+import { ConnectSearchSettings } from './ConnectSearchSettings';
+import { ConnectPinsSettings } from './ConnectPinsSettings';
+import { ConnectAdvancedSettings } from './ConnectAdvancedSettings';
+import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
+import { ConnectPresenceSettings } from './ConnectPresenceSettings';
+import { ConnectDraftsSettings } from './ConnectDraftsSettings';
+import { ConnectAskSettings } from './ConnectAskSettings';
+import { AskSettings } from './AskSettings';
+import { ConnectExternalSettings } from './ConnectExternalSettings';
+import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
+import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -19,6 +40,7 @@ import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
+import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
@@ -28,45 +50,66 @@ import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './M
 import { EmailChannelSettings } from './EmailChannelSettings';
 import { ReportContactsSettings } from './ReportContactsSettings';
 import { OutboundSettings } from './OutboundSettings';
+import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
 import { useChangedSections } from '@/api/settingsDefaults';
 import { readLastSettingsSection, useSettingsPrefs, writeLastSettingsSection } from '@/lib/settingsPrefs';
-import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
-import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
 import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { PartyTypeMap } from './PartyTypeMap';
 import { CompanyOnboardingItems } from './CompanyOnboardingItems';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
+import { MultiProjectSettings } from './MultiProjectSettings';
+import { RagThresholds } from './RagThresholds';
 import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
+import { LinkHealthPanel } from './LinkHealthPanel';
+import { FinalCheckPanel } from './FinalCheckPanel';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
+import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
+import { ApprovalLevelsScreen } from './ApprovalLevels';
+import { AdvancedOpsScreen } from './AdvancedOps';
 import { GecolHlcCounts } from './GecolHlcCounts';
 import { Lists } from './Lists';
 import StateKindColours from './StateKindColours'; // 0.15.99996 (own line)
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
+import { IntakeForms } from './IntakeForms';
 import { HistoricalWaiver } from './HistoricalWaiver';
 import { SequenceSettings } from './SequenceSettings';
 import { DataReset } from './DataReset';
 import { SystemHealth } from './SystemHealth';
+import { SettingsCoverage } from './SettingsCoverage';
+import { ClientErrorSettings } from './ClientErrorSettings';
+import { ApiPerfSettings } from './ApiPerfSettings';
 import { TrainingModeSettings } from './TrainingMode';
+import { AccessExplanationSettings } from './AccessExplanation';
+import { AccessReviewSettings } from './AccessReview';
+import { ProjectAuthoritySettings } from './ProjectAuthority';
+import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
 import { Imports, TemplateNoticeCard } from './Imports';
 import { DuplicateRowsCard } from './DuplicateRows';
+import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
+import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
-import { SiteMasterColumns } from './SiteMasterColumns';
+import { SiteHubRegistersSettings } from './SiteHubRegistersSettings';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
+import { PmoAdvancedSettings } from './PmoAdvancedSettings';
+import { PmoExportSettings } from './PmoExportSettings';
+import { PmoReportsSettings } from './PmoReportsSettings';
+import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { TrustSettings } from './TrustSettings';
@@ -87,6 +130,7 @@ import { SalesReadinessSettings } from './SalesReadinessSettings';
 import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { PresenceSettingsPage } from './Presence';
 import { OpsLimits } from './OpsLimits';
+import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
 import { UpdaterSettings } from '../UpdaterCentre';
 import { SupportCentre } from '../SupportCentre';
@@ -106,35 +150,57 @@ import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
+import { KnowledgeBaseSettings } from './KnowledgeBaseSettings';
 import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
+import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
+import { DraftRegion } from '@/components/DraftRegion';
+import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre, AutomationReliability } from './AutomationCentre';
 import { AutomationSuite } from '../AutomationSuite';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
-import { AutomationCentre } from './AutomationCentre';
 import { AlertSettingsPanel } from './AlertSettings';
-import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
+import { PEOPLE_TABS, peopleTabAllowed } from '@/lib/peopleTabs';
 import { TemplateMappingPanel } from '../TemplateMapping';
 import { LoginPageSettings } from './LoginPage';
+import { CapacitySettings } from './CapacitySettings';
+import { PmoDemandSettings } from './PmoDemandSettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
+import { PhotoProofSettingsCard } from './PhotoProofSettings';
+import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
+import { ConnectMobileSettings } from './ConnectMobileSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
+import { AttendanceSettings } from './AttendanceSettings';
+import { TimeTrackingSettings } from './TimeTrackingSettings';
+import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceBudgets } from './FinanceBudgets';
+import { PmoFinanceSettings } from './PmoFinanceSettings';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
+import { ContractLifecycleSettings } from './ContractLifecycleSettings';
+import { PmoIntegrationSettings } from './PmoIntegrationSettings';
 import { InterfaceSettings } from './InterfaceSettings';
+import { ExpiryRadar } from './ExpiryRadar';
+import { AlertsOverview } from './AlertsOverview';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { DashEmptyStateSettings } from './DashEmptyStateSettings';
 import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
 import { DashPrintSettings } from './DashPrintSettings';
+import { AcceptanceSettings } from './AcceptanceSettings';
+import { DashboardScreenSettings } from './DashboardScreenSettings';
+import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { BiFeed } from './BiFeed';
+import { MaskedFields } from './MaskedFields';
+import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SectionImpacts } from './SettingImpact';
 import { formatGroupValue, useGroupValues } from '@/api/settingsLiveValues';
@@ -218,6 +284,8 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   ddl: 'registers/lists',
   calendar: 'sla/calendar',
   weights: 'sla/weights',
+  // A-03: the old dashboard link /settings/weight-sets names the weight sets, not the `weights` key; keep it working.
+  'weight-sets': 'sla/weights',
   'scope-flags': 'sla/scope-flags',
   dashboard: 'screens/dashboard',
   display: 'screens/tables',
@@ -239,9 +307,6 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   // forms (/settings/automation, /settings/ai/write) reach these through the SettingsAlias in App.tsx.
   automation: 'alerts/automation',
   'ai/write': 'ai/config',
-  // W3 (2026-11-24): the SiteMaster tab is gone; its Master column menus live in Settings > Workflow > Columns, with the same rights.
-  site360: 'workflow/columns',
-  'site360-columns': 'workflow/columns',
 };
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
@@ -251,18 +316,6 @@ function RequireSecurity({ children }: { children: ReactNode }) {
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return <>{children}</>;
 }
-
-/** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-export function useSettingsMode() {
-  const q = useMyProfile();
-  const save = useUpdateMyProfile();
-  const toast = useToast();
-  const mode = (q.data?.appearance as { settings_mode?: string } | undefined)?.settings_mode === 'basic' ? 'basic' : 'advanced';
-  const set = (m: 'basic' | 'advanced') => {
-    if (!q.data) return;
-    save.mutate({ version: q.data.version, patch: { ui_prefs: { settings_mode: m } } }, { onError: () => toast(t('settings.mode_locked')) });
-  };
-  return { mode, set, busy: save.isPending };
 
 function Layout() {
   const { t } = useTranslation();
@@ -309,6 +362,7 @@ function Layout() {
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
   const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
   // "/" jumps to the search, unless the person is typing somewhere.
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -319,7 +373,6 @@ function Layout() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
@@ -337,8 +390,10 @@ function Layout() {
             <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={sysPrefs.showChangedDots ? changedTabs : new Set<string>()} />
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
               {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+            </button>
             <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid="settings-home-toggle" disabled={!prefs.data || save.isPending} aria-pressed={homeOn} onClick={() => savePrefs({ ...sidebar, home: homeOn ? 'default' : 'last_section' })}>
               {t('settingsSidebar.home_last_section')}
+            </button>
           </div>
           <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
         </aside>
@@ -348,15 +403,6 @@ function Layout() {
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
-      <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-          {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
-      </nav>
-      <Outlet />
     </div>
   );
 }
@@ -410,7 +456,6 @@ function TabFrame({ tab }: { tab: string }) {
   // A deep link to a setting of a section this role may not open shows the no-access notice and never the setting or its value.
   const sectionDef = def?.sections.find((s) => s.key === section);
   if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
-  const section = useLocation().pathname.split('/')[4] ?? '';
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
@@ -424,9 +469,6 @@ function TabFrame({ tab }: { tab: string }) {
           );
         })}
         {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
-    <div>
-      <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       {section && <span className="mb-3 flex flex-wrap items-start gap-2"><StarSection id={`${tab}/${section}`} /><CopySettingLinkButton group={tab} section={section} /></span>}
       <WhereUsed id={`${tab}/${section}`} />
@@ -434,7 +476,6 @@ function TabFrame({ tab }: { tab: string }) {
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
       <div className="mt-8"><SystemFooter surface="settings" /></div>
-      <Outlet />
     </div>
   );
 }
@@ -442,13 +483,15 @@ function TabFrame({ tab }: { tab: string }) {
 /** Keeps the search and hash of an old URL, so `register-columns?register=gecol` still opens that register. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
+  const [path, query] = to.split('?');
+  return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
 /** All settings: every tab with its sections, grouped under its hub (Core, Experience, Administration, PMO) so the whole catalogue reads by function, not as one flat row. Every visible tab sits in exactly one hub; system-admin-only sections are hidden from others. */
 function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCounts }) {
   const { t } = useTranslation();
   const me = useMe(true);
+  const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
   const values = useGroupValues();
@@ -471,9 +514,6 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
         const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
         if (tabs.length === 0) return null;
         const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, isAdmin), 0);
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).map((tab) => {
-        const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
           <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-group-${g.key}`}>
             <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold">
@@ -521,15 +561,6 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
               })}
             </div>
           </section>
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
-            <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
-            {sections.length > 0 && (
-              <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
-              </ul>
-            )}
-          </div>
         );
       })}
     </div>
@@ -599,7 +630,6 @@ export function SettingsRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<SettingsHomeRedirect />} />
-        <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="integration" element={<TabFrame tab="integration" />}>
           <Route index element={<Navigate to="global" replace />} />
@@ -614,6 +644,7 @@ export function SettingsRoutes() {
         <Route path="ai" element={<TabFrame tab="ai" />}>
           <Route index element={<Navigate to="config" replace />} />
           <Route path="config" element={<AiSettings />} />
+        </Route>
         <Route path="access" element={<AccessHub />} />
         <Route path="connect" element={<TabFrame tab="connect" />}>
           <Route index element={<Navigate to="messaging" replace />} />
@@ -641,21 +672,28 @@ export function SettingsRoutes() {
           <Route path="import" element={<ClientSetupMigrationImport />} />
           <Route path="checklist" element={<ClientSetupChecklist />} />
           <Route path="day0" element={<Day0Wizard />} />
-        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
+          <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
           <Route path="records" element={<OpenRecordSettings />} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
+          <Route path="knowledge-base" element={<KnowledgeBaseSettings />} />
           <Route path="goals" element={<GoalsSettings />} />
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />
           <Route path="motion" element={<MotionSettings />} />
           <Route path="perf" element={<Suspense fallback={null}><PerfSettings /></Suspense>} />
           <Route path="login" element={<LoginPageSettings />} />
-          <Route path="interface" element={<InterfaceSettings />} />
+          <Route path="capacity" element={<CapacitySettings />} />
+          <Route path="pmo-demand" element={<PmoDemandSettings />} />
+          <Route path="pmo-risk" element={<PmoRiskSettings />} />
+          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
+          <Route path="attendance" element={<AttendanceSettings />} />
+          <Route path="time-tracking" element={<TimeTrackingSettings />} />
+          <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="voice" element={<VoiceSettings />} />
           <Route path="projects" element={<MultiProjectSettings />} />
@@ -679,19 +717,20 @@ export function SettingsRoutes() {
           <Route path="advanced" element={<PmoAdvancedSettings />} />
           <Route path="cycle" element={<PmoCycleSettings />} />
           <Route path="methodology-agile" element={<MethodologySettings />} />
+        </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
           <Route path="module" element={<MailModuleSettings />} />
           <Route path="shared" element={<MailSharedSettings />} />
-          <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<><RowWhereUsed row="notifications-policy" /><Notifications /><NotifyAdminsCooldownCard /></>} />
-          <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
+          <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />
@@ -700,6 +739,7 @@ export function SettingsRoutes() {
           <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
+          <Route path="inbound" element={<InboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
@@ -710,13 +750,16 @@ export function SettingsRoutes() {
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
           <Route path="editor" element={<Studio />} />
-          <Route path="columns" element={<SiteMasterColumns />} />
+          <Route path="columns" element={<LegacyRedirect to="registers/columns?register=stream:design_acq" />} />
           <Route path="sequence" element={<SequenceSettings />} />
           <Route path="freeze" element={<Freeze />} />
           <Route path="idle" element={<Idle />} />
           <Route path="board" element={<KanbanWip />} />
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
+          <Route path="levels" element={<ApprovalLevelsScreen />} />
+          <Route path="approval-limits" element={<ApprovalLimits />} />
+          <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
           <Route index element={<Navigate to="rules" replace />} />
@@ -728,7 +771,9 @@ export function SettingsRoutes() {
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
           <Route path="columns" element={<RegisterColumns />} />
+          <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
+          <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
@@ -737,11 +782,16 @@ export function SettingsRoutes() {
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /><ContractorsPortalSettingsCard /></>} />
-          <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
+          <Route path="ready" element={<ReadyNotifyRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
+          <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
+          <Route path="entity-kinds" element={<EntityKindsSettings />} />
+          <Route path="link-types" element={<LinkTypesSettings />} />
+          <Route path="file-sources" element={<FileSourcesSettings />} />
+          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
           <Route index element={<Navigate to="types" replace />} />
@@ -749,14 +799,15 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
-          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /></>} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
+          <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
+          <Route path="legal-holds" element={<LegalHoldsSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />
-        </Route>
+          </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><DocumentEngineSettingsCard /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="engines-hub" element={<Suspense fallback={null}><EnginesHubPage /></Suspense>} />
           <Route path="historical" element={<HistoricalWaiver />} />
@@ -771,6 +822,10 @@ export function SettingsRoutes() {
           <Route path="quality" element={<DataQualityScreen />} />
           <Route path="reset" element={<DataReset />} />
           <Route path="health" element={<SystemHealth />} />
+          <Route path="pmo-metrics" element={<PmoMetricsSettings />} />
+          <Route path="coverage" element={<SettingsCoverage />} />
+          <Route path="client-errors" element={<ClientErrorSettings />} />
+          <Route path="api-perf" element={<ApiPerfSettings />} />
           <Route path="training" element={<TrainingModeSettings />} />
           <Route path="schedules" element={<SchedulesSettings />} />
           <Route path="file-limits" element={<FileLimitsSettings />} />
@@ -787,6 +842,12 @@ export function SettingsRoutes() {
           <Route path="system" element={<SettingsSystem />} />
           <Route path="updater" element={<UpdaterSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="pmo-export" element={<PmoExportSettings />} />
+                  <Route path="external-services" element={<ExternalServicesSettings />} />
+                  <Route path="settings-health" element={<SettingsHealth />} />
+                  <Route path="report-library" element={<ReportLibrarySettings />} />
+                  <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
+          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

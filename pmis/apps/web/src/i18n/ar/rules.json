@@ -1,5 +1,7 @@
 {
   "rules": {
+    "versions_empty": "لا توجد إصدارات منشورة",
+    "versions_empty_hint": "انشر أول إصدار لتحديد تواريخ القاعدة.",
     "col_version": "الإصدار",
     "set_project_status": "حالة المشروع",
     "set_health_index": "مؤشر الصحة",
