@@ -441,6 +441,29 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+/** Preventive-maintenance schedules (contract 0.15.161): the list in memory; "Create draft" only moves the next due date (the mock saves no record). */
+type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
+let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
+const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
+const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
+
+const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
+const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+const RD = { max_copies: 10, version: 1, updated_at: null as string | null };
+const recDupView = () => ({ max_copies: RD.max_copies, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+/** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
+const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, max_days: 90, max_per_user: 5, version: 1, updated_at: null, updated_by: null };
+const TOKEN_SCOPES = ['sites:read', 'registers:read', 'dashboard:read', 'reports:read', 'warehouse:read', 'as_built:read'];
+type TokRow = { id: string; owner_id: string; name: string; prefix: string; scopes: string[]; expires_at: string; created_at: string; last_used_at: string | null; revoked_at: string | null; revoke_reason: string | null };
+const tokRows: TokRow[] = [];
+const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
+const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
+  revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
+
+// N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
+// N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -477,6 +500,20 @@ export const settingsHandlers = [
     const i = coverageDoors.findIndex((d) => d.door === row.door);
     if (i >= 0) coverageDoors[i] = row; else coverageDoors.push(row);
     return HttpResponse.json({ backend: coverageView().backend });
+  }),
+  http.get(`${B}/settings/record-duplicate`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recDupView(), tag(RD.version)); }),
+  http.put(`${B}/settings/record-duplicate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ max_copies?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.max_copies) || (b.max_copies as number) < 1 || (b.max_copies as number) > 50) errs.push({ path: '/max_copies', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recDupView(), tag(RD.version));
   }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
