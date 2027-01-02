@@ -1,8 +1,8 @@
 /** Helpers of the comment box: slash commands and previews of links that point inside this workspace. Pure text, no server call. */
 
-export interface SlashCommand { cmd: string; key: string; text: (today: string) => string }
+interface SlashCommand { cmd: string; key: string; text: (today: string) => string }
 /** The slash commands; the label of each is the i18n key `slash.<cmd>`. */
-export const SLASH_COMMANDS: SlashCommand[] = [
+const SLASH_COMMANDS: SlashCommand[] = [
   { cmd: 'date', key: 'slash.date', text: (d) => d },
   { cmd: 'ack', key: 'slash.ack', text: () => 'Acknowledged. ' },
   { cmd: 'done', key: 'slash.done', text: () => 'Done: ' },
@@ -12,7 +12,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
 ];
 
 /** The word after a leading slash when the whole box holds only that word, else null. */
-export function slashQuery(text: string): string | null {
+function slashQuery(text: string): string | null {
   const m = /^\/([a-z]{0,12})$/.exec(text);
   return m ? (m[1] as string) : null;
 }
@@ -27,7 +27,7 @@ export function splitQuote(text: string): { quote: string | null; rest: string }
   return m ? { quote: m[1] as string, rest: m[2] as string } : { quote: null, rest: text };
 }
 
-export interface LinkPart { text: string; href?: string; label?: string }
+interface LinkPart { text: string; href?: string; label?: string }
 const SEG: Record<string, string> = { sites: 'Site', registers: 'Register', tasks: 'Task', projects: 'Project', reports: 'Report', plans: 'Plan' };
 const title = (s: string) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 /** A link that stays inside this workspace (a path, or an address on the same origin) becomes a preview chip; any other text, other sites included, stays text. */

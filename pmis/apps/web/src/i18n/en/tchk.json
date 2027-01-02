@@ -1,0 +1,12 @@
+{
+  "tchk": {
+    "tab": "Checklist",
+    "title": "Checklist",
+    "count": "{{done}} of {{total}} done",
+    "none": "No items yet.",
+    "placeholder": "New item",
+    "add": "Add item",
+    "remove": "Remove item",
+    "ticked_by": "Ticked by {{name}} {{at}}"
+  }
+}

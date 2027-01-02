@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
 const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
-export type CalView = 'month' | 'week' | 'day' | 'agenda';
+type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

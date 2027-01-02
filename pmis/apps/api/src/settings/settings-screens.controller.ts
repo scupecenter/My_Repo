@@ -15,6 +15,22 @@ export class SettingsScreensController {
     return this.screens.dlp();
   }
 
+  @Get('credential-rotation-health')
+  credentialRotationHealth() {
+    return this.screens.credentialRotationHealth();
+  }
+
+  @Get('security/preflight')
+  securityPreflight() {
+    return this.screens.securityPreflight();
+  }
+
+  @Post('credential-rotation/record')
+  @HttpCode(200)
+  recordCredentialRotation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.screens.recordCredentialRotation(auth, body);
+  }
+
   @Post('dlp/versions')
   @HttpCode(201)
   publishDlp(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -77,6 +93,35 @@ export class SettingsScreensController {
     return r;
   }
 
+  /** K-4 (10600): the one-click grant switch, off by default; System Admin only, a reason, a step-up and If-Match. */
+  @Get('one-click-grant')
+  async oneClickGrant(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.oneClickGrant();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('one-click-grant')
+  async setOneClickGrant(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setOneClickGrant(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Get('due-date-escalation')
+  async dueDateEscalation(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.dueDateEscalation();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('due-date-escalation')
+  async setDueDateEscalation(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setDueDateEscalation(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('notification-policy/catalogue')
   catalogue() {
     return this.screens.catalogue();
@@ -108,19 +153,33 @@ export class SettingsScreensController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+  /** m209 (migration 10602): the committee policy link report settings (review cadence, change notice, mobile); System Admin only. */
+  @Get('committee-policy-links')
+  async committeePolicyLinks(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.committeePolicyLinks();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('committee-policy-links')
+  async setCommitteePolicyLinks(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setCommitteePolicyLinks(ifMatch, body);
+
+  /** m205 (migration 10602): the multi-project layer settings (mobile, link notice); System Admin only. */
+  @Get('project-register-links')
+  async projectRegisterLinks(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.projectRegisterLinks();
+
+  @Put('project-register-links')
+  async setProjectRegisterLinks(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setProjectRegisterLinks(ifMatch, body);
 
   /** REP2-F1 (migration 10601): the M365 gap report settings (review cadence, reopen notice); System Admin only. */
   @Get('m365-gap-report')
   async m365GapReport(@Res({ passthrough: true }) res: Response) {
     const r = await this.screens.m365GapReport();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 
   @Put('m365-gap-report')
   async setM365GapReport(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setM365GapReport(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

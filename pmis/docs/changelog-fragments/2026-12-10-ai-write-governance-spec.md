@@ -1,3 +1,3 @@
-## 2026-12-10: تصميم حوكمة الكتابة عبر وصلة الذكاء الاصطناعي (spec فقط)
+## 2026-12-10: Designing write governance through the AI connector (spec only)
 
-**إضافة:** `docs/spec/ai-write-governance.md` — طبقة الحوكمة فوق جانب الكتابة (2020) والأساس (1661): دورة حياة النطاقات (off/pilot/general)، سياسة المزوّد والموديل لكل نطاق، دورة حياة المفاتيح وتدويرها، حوكمة حق ai.write ومراجعته الدورية، إيقاف الشذوذ التلقائي، إيقاع المراجعة والأدلة، كسر الزجاج، وضبط التغيير عبر باب الإعدادات الكامل. لا سطح منتج جديد، كل شيء مطفأ افتراضياً، ولا تفعيل قبل إجابات المالك.
+**Added:** `docs/spec/ai-write-governance.md` — the governance layer over the write side (2020) and the foundation (1661): scope lifecycle (off/pilot/general), provider and model policy per scope, key lifecycle and rotation, governance of the ai.write right and its periodic review, automatic anomaly stop, review cadence and evidence, break-glass, and change control through the full settings door. No new product surface, everything off by default, and no activation before the owner's answers.

@@ -1,0 +1,16 @@
+# arc20-order: 81
+  /file-sources:
+    get:
+      tags: [settings]
+      operationId: listFileSources
+      summary: The owner tables of stored files (0.15.923)
+      description: |
+        0.15.923 (FR-4). One catalogue of where files are owned: per source the names, the kind of record that owns the files, the permission module that governs reading them, the active flag and the order. Holds no files. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The sources, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileSourceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

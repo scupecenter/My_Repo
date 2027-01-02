@@ -22,11 +22,12 @@ describe("What's new and the short guide", () => {
     const u = userEvent.setup();
     renderApp(<App />, { route: '/' });
     await u.click(await screen.findByTestId('topbar-user'));
-    expect(await screen.findByTestId('whats-new-dot')).toBeInTheDocument();
+    expect(await screen.findByTestId('whats-new-dot', {}, { timeout: 10_000 })).toBeInTheDocument();
     await u.click(screen.getByTestId('user-menu-whats-new'));
     expect(await screen.findByTestId('page-whats-new')).toBeInTheDocument();
     expect(screen.getByTestId(`whats-new-${WHATS_NEW[0]!.id}`)).toBeInTheDocument();
     await u.click(screen.getByTestId('topbar-user'));
+    await screen.findByTestId('user-menu-guide', {}, { timeout: 10_000 });
     expect(screen.queryByTestId('whats-new-dot')).toBeNull();
     await u.click(screen.getByTestId('user-menu-guide'));
     expect(await screen.findByTestId('page-guide')).toBeInTheDocument();

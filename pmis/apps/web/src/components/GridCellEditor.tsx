@@ -21,7 +21,7 @@ export function GridCellEditor({ field, value, onSave, onClose }: { field: Regis
     onClose();
   };
   return (
-    <div ref={box} className="min-w-0" data-testid={`grid-edit-${field.code}`} onClick={(e) => e.stopPropagation()} onBlur={() => finish(true)}
+    <div ref={box} className="min-w-0" role="presentation" data-testid={`grid-edit-${field.code}`} onClick={(e) => e.stopPropagation()} onBlur={() => finish(true)}
       onKeyDown={(e) => {
         if (e.key === 'Escape') { e.preventDefault(); finish(false); }
         else if (e.key === 'Enter' && e.target instanceof HTMLInputElement) { e.preventDefault(); finish(true); }
