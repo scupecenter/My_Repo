@@ -977,18 +977,10 @@ END $$;
 
 -- Data reset coverage: inbound events are an append-only log (KEEP, like
 -- inbound_requests/outbound_deliveries). data_reset_plan() patched in place.
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021236_custom_webhooks_audit_completion).
+SELECT public.cat_reset_table_upsert('outbound_inbound_events', 'log', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021236_custom_webhooks_audit_completion)');
 DO $$
-DECLARE def text; anchor text := '''mail_outbox'', ';
 BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('outbound_inbound_events' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list was not found'; END IF;
-    def := replace(def, anchor, anchor || '''outbound_inbound_events'', ');
-    EXECUTE def;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;
-  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;
   END IF;
