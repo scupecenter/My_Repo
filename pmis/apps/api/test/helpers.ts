@@ -13,7 +13,7 @@ import { parseMasterKeys } from '../src/config/file-crypto';
 
 export const API = '/api/v1';
 /** Local-disk document storage of the test run (one directory per process; the object keys are random). */
-const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
+export const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
 /** 32 bytes, test only. */
 export const TEST_TOTP_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 /** 32 bytes, test only (the envelope master key of stored files). */

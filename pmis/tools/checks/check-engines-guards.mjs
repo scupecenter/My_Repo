@@ -83,6 +83,9 @@ export const BASELINES = {
   distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
   controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
   // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
+  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
+  distinctTriggers: 425, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit + 1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count
+  controllerRoutes: 3130, // 3091 measured on main a50341c8334f (3067 + 24 #3345 Marketplace/Updater doors) + 27 pre-guard #3898 backup/storage settings routes + 12 #4545 architecture-ops doors (incl. ARC-21 GET/PUT /settings/release-signing), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count
 };
 
 function walk(dir, exts, out = []) {

@@ -36,4 +36,54 @@ describe('backup_missing_check()', () => {
       '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`);
     expect((await db.query(`SELECT backup_missing_check() AS n`)).rows[0].n).toBe(0);
   });
+  it('sees a successful Settings activation backup through the one last-success source (12422)', async () => {
+    const before = (await db.query(`SELECT value FROM settings WHERE key = 'backup.activation'`)).rows[0]?.value as unknown;
+    try {
+      const at = new Date(Date.now() + 60_000).toISOString();
+      await db.query(
+        `INSERT INTO settings (key, value, description, updated_at)
+         VALUES ('backup.activation', $1::jsonb, 'test', now())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify({ enabled: true, destination: 'local', last_run: { ok: true, at, destination: 'local', location: '/tmp/backup-test.dump', size_bytes: 123, checksum: 'a'.repeat(64) } })]);
+      const last = (await db.query(`SELECT backup_last_success() AS j`)).rows[0].j as { source: string; mode: string; type: string; repos: string };
+      expect(last.source).toBe('settings');
+      expect(last.mode).toBe('settings');
+      expect(last.type).toBe('dump');
+      expect(last.repos).toBe('local');
+      // The alert reads the same source: a fresh Settings backup silences it.
+      expect((await db.query(`SELECT backup_missing_check() AS n`)).rows[0].n).toBe(0);
+    } finally {
+      if (before === undefined) {
+        await db.query(`DELETE FROM settings WHERE key = 'backup.activation'`);
+      } else {
+        await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'backup.activation'`, [JSON.stringify(before)]);
+      }
+    }
+  });
+  it('does not count a Settings run without its proof (checksum, size above zero, destination)', async () => {
+    const before = (await db.query(`SELECT value FROM settings WHERE key = 'backup.activation'`)).rows[0]?.value as unknown;
+    try {
+      const at = new Date(Date.now() + 120_000).toISOString();
+      for (const last_run of [
+        { ok: true, at, destination: 'local', location: '/tmp/backup-test.dump', size_bytes: 123 },
+        { ok: true, at, destination: 'local', location: '/tmp/backup-test.dump', size_bytes: 0, checksum: 'a'.repeat(64) },
+        { ok: true, at, size_bytes: 123, checksum: 'a'.repeat(64) },
+      ]) {
+        await db.query(
+          `INSERT INTO settings (key, value, description, updated_at)
+           VALUES ('backup.activation', $1::jsonb, 'test', now())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+          [JSON.stringify({ enabled: true, destination: 'local', last_run })]);
+        const last = (await db.query(`SELECT backup_last_success() AS j`)).rows[0].j as { source: string } | null;
+        expect(last?.source).not.toBe('settings');
+      }
+    } finally {
+      if (before === undefined) {
+        await db.query(`DELETE FROM settings WHERE key = 'backup.activation'`);
+      } else {
+        await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'backup.activation'`, [JSON.stringify(before)]);
+      }
+    }
+  });
+
 });

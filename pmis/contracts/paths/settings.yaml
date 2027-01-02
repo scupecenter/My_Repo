@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20287,603 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/backup:
+    get:
+      tags: [settings]
+      operationId: getBackupSettings
+      summary: Read the backup status
+      description: '0.15.999952. System Admin or an all-regions delegate of `admin.settings` (view). Every backup copy (pg_dump destination, pgBackRest point-in-time, restic stored files) is prepared, activated and scheduled only in Settings > Backup and run by the one API scheduler; the schedule, retention and objectives read those screen settings. `last_success` is the one unified source (`backup_last_success()`: the newest of the screen-provisioned pgBackRest base backup and a successful Settings pg_dump backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy checklist names screen fields only, never values. ETag carries the version.'
+      responses:
+        '200':
+          description: The backup status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2682
+  /settings/backup/activation:
+    get:
+      tags: [settings]
+      operationId: getBackupActivation
+      summary: Read the backup activation settings (DELETE on this path deletes the connection completely, 999950)
+      description: '0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.'
+      responses:
+        '200':
+          description: The activation settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupActivation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setBackupActivation
+      summary: Change the backup activation settings
+      description: '0.15.12422. `admin.settings` edit; a reason and If-Match are required; audited `backup_activation_update` (the audit row never carries the secret). Enabling requires a passing destination test with the exact values being saved. `secret_key` seals a new secret, `clear_secret` wipes it; enabling false disables the schedule.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BackupActivationSave' }
+      responses:
+        '200':
+          description: The new activation settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupActivation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [settings]
+      operationId: deleteBackupActivation
+      summary: Delete the backup connection completely
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Purges point-in-time backup through the provisioning helper first (nothing is deleted when the purge fails), removes the stored-files SFTP identity, then deletes the connection and its sealed secrets completely. The POST /settings/backup/activation/delete alias is the same door for clients that cannot send a DELETE body.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2683
+  /settings/backup/activation/test:
+    post:
+      tags: [settings]
+      operationId: testBackupActivation
+      summary: Test the backup destination
+      description: '0.15.12422. `admin.settings` edit. A real round trip to the candidate destination (local folder or S3/MinIO, with the stored sealed secret when none is typed), the `pg_dump` tool check, and the read-only scratch-database capability (`CREATEDB`) the restore drill needs. Nothing is saved.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BackupActivationTest' }
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupConnectionTest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2684
+  /settings/backup/activation/run:
+    post:
+      tags: [settings]
+      operationId: runBackupActivation
+      summary: Run a backup now
+      description: '0.15.12422. `admin.settings` edit; a reason is required. A real `pg_dump` custom-format backup to the activated destination, SHA-256 checksummed, retention-pruned to this system''s own objects only, recorded as `last_run` (success and failure alike). Refused while activation is off or a backup is already running.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The completed backup run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2685
+  /settings/backup/activation/sync:
+    post:
+      tags: [settings]
+      operationId: syncBackupActivationObjects
+      summary: Sync destination backup objects to the local mirror
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Walks every page of the destination listing (Drive pageToken, S3 continuation token, local directory; no page-count ceiling) and applies each object to the local mirror through the field mapping and conflict policy.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Sync counts by outcome.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2686
+  /settings/backup/activation/objects:
+    get:
+      tags: [settings]
+      operationId: listBackupActivationObjects
+      summary: List mirrored destination backup objects
+      description: '999950 (package 28). `admin.settings` view. Limit/offset paging over the whole mirror with total; no fixed 100-row ceiling.'
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: One page of mirrored objects with total.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2687
+  /settings/backup/activation/delete:
+    post:
+      tags: [settings]
+      operationId: deleteBackupActivationAlias
+      summary: Delete the backup connection completely (alias)
+      description: '999950 (package 28). Same door as DELETE /settings/backup/activation for clients that cannot send a DELETE body.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2688
+  /settings/backup/activation/drill/enable:
+    post:
+      tags: [settings]
+      operationId: enableBackupRestoreDrill
+      summary: Enable the restore drill capability
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Records the restore-drill grant through the backup_drill_grant door and answers with the scratch-database capability (`CREATEDB`) read back, so the screen can show whether a drill can actually run.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The drill grant result with the scratch-database capability.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2689
+  /settings/backup/restore/test:
+    post:
+      tags: [settings]
+      operationId: testRestoreArchive
+      summary: Verify an uploaded backup archive
+      description: '0.15.12422. `admin.settings` edit. Multipart `file` (a `pg_dump` custom-format archive, 2 GB at most, streamed to a private temporary file and always deleted): verified readable with `pg_restore --list`, and the scratch-database capability a drill would need is reported read-only. Nothing is restored.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The archive verification result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2690
+  /settings/backup/restore/run:
+    post:
+      tags: [settings]
+      operationId: runRestoreDrill
+      summary: Run the restore drill into a scratch database
+      description: '0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason, confirm]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm: { type: string, enum: [RESTORE] }
+      responses:
+        '200':
+          description: The completed restore drill.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2691
+  /settings/backup/restore/live:
+    post:
+      tags: [settings]
+      operationId: runLiveRestore
+      summary: Run the restore drill into a scratch database
+      description: '0.15.12422. `admin.settings` edit; a reason and the `RESTORE LIVE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason, confirm]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm: { type: string, enum: [RESTORE LIVE] }
+      responses:
+        '200':
+          description: The completed restore drill.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2692
+  /settings/backup/archiving:
+    get:
+      tags: [settings]
+      operationId: getArchivePolicies
+      summary: Read the archiving and retention policies
+      description: '0.15.12431. `admin.settings` view. One policy per domain (notifications, mail, audit), disabled by default; `schedule_enabled` and `schedule_hour` carry the daily scheduled run.'
+      responses:
+        '200':
+          description: The archiving policies.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ArchivePolicy' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2693
+  /settings/backup/archiving/{domain}:
+    put:
+      tags: [settings]
+      operationId: setArchivePolicy
+      summary: Change one archiving policy
+      description: '0.15.12431. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_save`. Retention floors: notifications 30, mail 7, audit 365 days. `schedule_enabled` with `schedule_hour` makes the system run the policy once a day at or after that hour.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArchivePolicySave' }
+      responses:
+        '200':
+          description: The new policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchivePolicy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2694
+  /settings/backup/archiving/{domain}/test:
+    post:
+      tags: [settings]
+      operationId: testArchivePolicy
+      summary: Dry-run one archiving policy
+      description: '0.15.12430. `admin.settings` edit. Counts the rows due under the saved policy; nothing is changed.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+      responses:
+        '200':
+          description: The dry-run result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchiveDryRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2695
+  /settings/backup/archiving/{domain}/run:
+    post:
+      tags: [settings]
+      operationId: runArchivePolicy
+      summary: Run one archiving policy now
+      description: '0.15.12430. `admin.settings` edit; a reason is required. Archives first when the policy says so, then deletes read notifications or terminal mail (at most 5000 rows); the audit domain copies into the audit archive only. A legal hold or a disabled policy refuses.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The completed archiving run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchiveRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2696
+  /settings/backup/archiving/{domain}/reset:
+    post:
+      tags: [settings]
+      operationId: resetArchivePolicy
+      summary: Reset one archiving policy to its disabled default
+      description: '0.15.12430. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_reset`.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The reset policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchivePolicy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2697
+  /settings/storage:
+    get:
+      tags: [settings]
+      operationId: getStorageSettings
+      summary: Read the file-storage settings
+      description: '0.15.12322. `admin.settings` view. The S3-compatible storage entered in Settings (migration 12322), the effective driver and its source (settings or local); Settings is the only S3 source and the server environment never activates it; the secret key is sealed and never returned (`has_secret` only). ETag carries the version.'
+      responses:
+        '200':
+          description: The storage settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStorageSettings
+      summary: Change the file-storage settings
+      description: '0.15.12322. `admin.settings` edit; a reason and If-Match are required; audited in the database door. Enabling requires a passing connection test with the exact values being saved; the runtime switches without a restart and existing objects stay readable across the switch. `secret_key` seals a new secret, `clear_secret` wipes it.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageSettingsSave' }
+      responses:
+        '200':
+          description: The new storage settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2698
+  /settings/storage/test:
+    post:
+      tags: [settings]
+      operationId: testStorageSettings
+      summary: Test the storage connection
+      description: '0.15.12322. `admin.settings` edit. One real round trip to the candidate bucket (head, write a probe object, read it back, delete it), with the stored sealed secret when none is typed. Nothing is saved.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageSettingsTest' }
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectionTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2699
+  /settings/storage-driver:
+    get:
+      tags: [settings]
+      operationId: getStorageDriver
+      summary: Read the effective file-storage driver
+      description: '0.15.9637 on #3898. `admin.settings` view. The effective driver from Settings (migration 12322 is the only S3 source; local disk while S3 is off), its variant, endpoint, bucket, region, local directory and key status (set or not set, never values). Read-only; the driver is switched in Settings > Data > Storage, never here.'
+      responses:
+        '200':
+          description: The effective storage driver.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2700
+  /settings/storage-driver/requests:
+    get:
+      tags: [settings]
+      operationId: listStorageDriverRequests
+      summary: List storage driver change requests
+      description: '0.15.9637. `admin.settings` view. Newest first; `status` filters pending, applied, withdrawn or all.'
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, applied, withdrawn, all] } }
+      responses:
+        '200':
+          description: The change requests.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/StorageDriverRequest' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [settings]
+      operationId: createStorageDriverRequest
+      summary: File a storage driver change request
+      description: '0.15.9637. `admin.settings` view, step-up and a reason; audited `storage_driver_requested`. The target is validated in the API and again in the database door (an S3 target needs endpoint and bucket, both or neither; a local target takes no S3 fields; no keys are ever accepted). At most one request waits at a time: a second pending request is refused 422. Filing a request changes nothing by itself.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageDriverRequestInput' }
+      responses:
+        '201':
+          description: The filed request id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverRequestCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2701
+  /settings/storage-driver/requests/{id}/withdraw:
+    post:
+      tags: [settings]
+      operationId: withdrawStorageDriverRequest
+      summary: Withdraw a pending storage driver change request
+      description: '0.15.9637. The requester or a System Admin, step-up; audited `storage_driver_withdrawn`. Only a pending request can be withdrawn (409 otherwise).'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { type: boolean, enum: [true] } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 2702
+  /settings/storage-driver/requests/{id}/mark-applied:
+    post:
+      tags: [settings]
+      operationId: markStorageDriverRequestApplied
+      summary: Mark a storage driver change request applied
+      description: '0.15.9637. A System Admin other than the requester, step-up, a reason and If-Match; audited `storage_driver_applied`. Records the governed switch and object migration; it never flips the driver by itself. The requester marking an own request, or a non-pending request, is 409; a stale version is 412.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The applied request summary; ETag carries the new row version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverRequestApplied' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2703
+  /settings/storage-protection:
+    get:
+      tags: [settings]
+      operationId: getStorageProtection
+      summary: Read the download-link and retention settings
+      description: '0.15.12243. `admin.settings` view. Signed download link lifetime and one-time use, retention and auto-delete of unreferenced stored objects (setting `storage.protection`); defaults keep prior behaviour (15-minute reusable links, auto-delete off, retention 0 = keep forever). ETag carries the version.'
+      responses:
+        '200':
+          description: The protection settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageProtection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStorageProtection
+      summary: Change the download-link and retention settings
+      description: '0.15.12243. `admin.settings` edit; a reason and If-Match are required; audited `storage_protection_update`. Bounds are validated by the API and again by the database door. Auto-delete only ever removes unreferenced, quarantined or stale unscanned objects older than the retention period; referenced files and legal holds are never deleted by age.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageProtectionSave' }
+      responses:
+        '200':
+          description: The new protection settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageProtection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

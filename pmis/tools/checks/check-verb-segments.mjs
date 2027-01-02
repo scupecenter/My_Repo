@@ -52,7 +52,7 @@ export const BASELINE = {
   dismiss: 1,
   dispatch: 3,
   dissolve: 1,
-  download: 19,
+  download: 20,
   enable: 1,
   end: 2,
   enrol: 4,
@@ -146,7 +146,7 @@ export const BASELINE = {
   verify: 5,
   wipe: 1,
   void: 3,
-  withdraw: 4,
+  withdraw: 5,
   invite: 1,
 };
 export const CANDIDATE_VERBS = new Set([

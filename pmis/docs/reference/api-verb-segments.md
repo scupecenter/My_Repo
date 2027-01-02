@@ -7,6 +7,7 @@ Re-measured 2026-12-30 on carrier #4557 (all-methodologies ceremonies/linkage): 
 Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
+Re-measured 2026-12-29 on carrier #3898 (backup settings) unioned with main eec552edaf34: the grown segments (`download` 19 -> 20, `withdraw` 4 -> 5 on `POST /settings/storage-driver/requests/:id/withdraw`) keep the classification of their existing rows below — the same file-transfer and workflow-transition actions — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-29 on carrier #4545 unioned with main a50341c8334f (#3345 merged): the grown segment `test` 8 -> 11 (`POST /settings/siem-export/test` on #4545 plus `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` on #3345) and `transition` 28 -> 29 (`POST /settings/privacy/requests/{id}/transition` on #4545) keep the classification of their existing rows below, and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4545 unioned with main 2cbcc43baa7a: the grown segments `test` 8 -> 9, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-29 on carrier #3345 (FT-32 app marketplace) unioned with main eec552edaf34: the grown segment (`test` 8 -> 10 on `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test`) keeps the classification of its existing row below — the same job/operation verification actions on the marketplace resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
@@ -38,7 +39,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `complete` | 1 | `POST /contract-lifecycle/:id/renewal/complete` |
 | `close` | 1 | `POST /incident-investigations/close` |
 | `open` | 2 | `GET /field-trips/open` |
-| `withdraw` | 4 | `POST /messages/task-proposals/:id/withdraw` |
+| `withdraw` | 5 | `POST /messages/task-proposals/:id/withdraw` |
 | `void` | 3 | `POST /library/generated/:id/void` |
 | `escalate` | 1 | `POST /field-trips/escalate` |
 | `acknowledge` | 1 | `POST /reports/data-quality/anomalies/:id/acknowledge` |
@@ -76,7 +77,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 12 | `GET /engines/import/profiles` |
-| `download` | 19 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
+| `download` | 20 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
 | `upload` | 2 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches

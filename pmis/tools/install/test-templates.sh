@@ -19,17 +19,16 @@ render_template "$T/nginx-site.conf.tpl" "$O/site2" HTTP_PORT=80 HTTPS_PORT=443 
 grep -q 'proxy_pass http://api:1;' "$O/site2" && ok "nginx site: the API host is a value (a container name works)" || bad "api host"
 ! grep -q 'location /tiles/' "$O/site2" && ok "nginx site: no tiles location without TILES_DIR" || bad "tiles location without TILES_DIR"
 render_template "$T/nginx-acme.conf.tpl" "$O/acme" HTTP_PORT=80 SERVER_NAME=a ACME_ROOT=/a && ! grep -q '@@' "$O/acme" && ok "nginx ACME site" || bad "acme"
-render_template "$T/api.service.tpl" "$O/api" CONF_DIR=/etc/example SERVICE_USER=example SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_ENV_FILE_NAME=example.env API_AFTER=" x.service" API_ROOT=/opt/a STORAGE_DIR=/s ANCHOR_DIR=/an
+render_template "$T/api.service.tpl" "$O/api" CONF_DIR=/etc/example SERVICE_USER=example SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_ENV_FILE_NAME=example.env API_AFTER=" x.service" API_ROOT=/opt/a STORAGE_DIR=/s ANCHOR_DIR=/an PROVISION_DIR=/p
 grep -q '^Description=PMO/PMIS API$' "$O/api" && grep -q '^EnvironmentFile=/etc/example/example.env$' "$O/api" && grep -q '^After=network.target postgresql@16-main.service x.service$' "$O/api" && grep -q '^ExecStart=/usr/bin/node /opt/a/dist/main.js$' "$O/api" && ok "api unit" || bad "api unit"
 render_template "$T/minio.service.tpl" "$O/minio" CONF_DIR=/etc/example SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_MINIO_USER=example-minio MINIO_BIN=/usr/local/bin/minio MINIO_DIR=/m
 grep -q 'ExecStart=/usr/local/bin/minio server $MINIO_OPTS $MINIO_VOLUMES' "$O/minio" && ok "minio unit keeps systemd variables" || bad "minio unit"
-render_template "$T/files-backup.service.tpl" "$O/fb" SERVICE_USER=u CONF=/c BACKUP_ENV=/b SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_API_UNIT=example-api SYSTEM_LIB_DIR=/usr/local/lib/example SYSTEM_CONF_DIR=/etc/example SYSTEM_STAGING_DIR=/var/tmp/example-files-staging SYSTEM_STATE_DIR=/var/lib/example && render_template "$T/files-backup.timer.tpl" "$O/fbt" SYSTEM_DESCRIPTION=PMO/PMIS && grep -q '^ReadOnlyPaths=/usr/local/lib/example /etc/example$' "$O/fb" && grep -q '^ReadWritePaths=-/var/tmp/example-files-staging -/var/lib/example$' "$O/fb" && ok "file backup units" || bad "file backup units"
-render_template "$T/db-job.service.tpl" "$O/dj" DESCRIPTION=x PG_VER=16 PG_CLUSTER=main ENV_FILE=/e LIB=/l EXEC="db-backup.sh full" SYSTEM_DESCRIPTION=PMO/PMIS
-grep -q '^After=postgresql@16-main.service$' "$O/dj" && grep -q '^ExecStart=/bin/bash /l/db-backup.sh full$' "$O/dj" && ok "db job service" || bad "db job service"
-render_template "$T/db-job.timer.tpl" "$O/djt" DESCRIPTION=x ONCALENDAR='*:0/15' && grep -q '^OnCalendar=\*:0/15$' "$O/djt" && ok "db job timer" || bad "db job timer"
-{ render_template "$T/pgbackrest-global.conf.tpl" - DATE=now; render_template "$T/pgbackrest-stanza.conf.tpl" - STANZA=example PG_VER=16 PG_CLUSTER=main DB_PORT=5432; } > "$O/pgbr"
-grep -q '^\[example\]$' "$O/pgbr" && grep -q '^pg1-port=5432$' "$O/pgbr" && ok "pgBackRest config" || bad "pgbackrest"
-
+render_template "$T/api.service.tpl" "$O/api2" CONF_DIR=/etc/example SERVICE_USER=example SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_ENV_FILE_NAME=example.env API_AFTER= API_ROOT=/opt/a STORAGE_DIR=/s ANCHOR_DIR=/an PROVISION_DIR=/var/lib/example/backup-provision
+grep -q '^ReadWritePaths=-/s -/an -/var/lib/example/backup-provision$' "$O/api2" && ok "api unit provision dir" || bad "api unit provision dir"
+render_template "$T/backup-provision.service.tpl" "$O/bp" SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_LIB_DIR=/usr/local/lib/example SYSTEM_STATE_DIR=/var/lib/example PROVISION_DIR=/var/lib/example/backup-provision SYSTEM_STANZA=example DB_PORT=5432 DB_NAME=example SERVICE_USER=example
+grep -q '^ExecStart=/usr/bin/python3 /usr/local/lib/example/backup-provision.py --request-dir /var/lib/example/backup-provision' "$O/bp" && grep -q -- '--stanza example --db-port 5432 --db-name example --service-user example$' "$O/bp" && ok "backup provision service" || bad "backup provision service"
+render_template "$T/backup-provision.path.tpl" "$O/bpp" SYSTEM_DESCRIPTION=PMO/PMIS PROVISION_DIR=/var/lib/example/backup-provision SYSTEM_SLUG=example
+grep -q '^PathExists=/var/lib/example/backup-provision/request.json$' "$O/bpp" && grep -q '^Unit=example-backup-provision.service$' "$O/bpp" && ok "backup provision path" || bad "backup provision path"
 echo keep > "$O/keep"
 if render_template "$T/nginx-acme.conf.tpl" "$O/keep" HTTP_PORT=80 SERVER_NAME=a 2>/dev/null; then bad "missing value accepted"; else [[ $(cat "$O/keep") == keep ]] && ok "a missing value stops the render and leaves the destination alone" || bad "destination changed"; fi
 echo "templates: all checks passed"

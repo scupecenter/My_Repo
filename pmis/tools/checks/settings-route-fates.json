@@ -7,6 +7,10 @@
     "DELETE /settings/automation-reliability/conflict-policies/{}": {
       "fate": "ui"
     },
+    "DELETE /settings/backup/activation": {
+      "fate": "api-only",
+      "reason": "other-surface: production caller is the shared connectmobile backup module (pmis/apps/connectmobile/src/backup.ts) imported by apps/web/src/api/backupSettings.ts, outside this gate's apps/web/src caller scan"
+    },
     "DELETE /settings/engine/value": {
       "fate": "ui"
     },
@@ -188,6 +192,20 @@
       "fate": "ui"
     },
     "GET /settings/automation-tower": {
+      "fate": "ui"
+    },
+    "GET /settings/backup": {
+      "fate": "ui"
+    },
+    "GET /settings/backup/activation": {
+      "fate": "api-only",
+      "reason": "other-surface: production caller is the shared connectmobile backup module (pmis/apps/connectmobile/src/backup.ts) imported by apps/web/src/api/backupSettings.ts, outside this gate's apps/web/src caller scan"
+    },
+    "GET /settings/backup/activation/objects": {
+      "fate": "api-only",
+      "reason": "other-surface: production caller is the shared connectmobile backup module (pmis/apps/connectmobile/src/backup.ts) imported by apps/web/src/api/backupSettings.ts, outside this gate's apps/web/src caller scan"
+    },
+    "GET /settings/backup/archiving": {
       "fate": "ui"
     },
     "GET /settings/bi-feed": {
@@ -1072,6 +1090,18 @@
     "GET /settings/state-kind-colours": {
       "fate": "ui"
     },
+    "GET /settings/storage": {
+      "fate": "ui"
+    },
+    "GET /settings/storage-driver": {
+      "fate": "ui"
+    },
+    "GET /settings/storage-driver/requests": {
+      "fate": "ui"
+    },
+    "GET /settings/storage-protection": {
+      "fate": "ui"
+    },
     "GET /settings/structural-freeze": {
       "fate": "ui"
     },
@@ -1345,6 +1375,41 @@
       "fate": "ui"
     },
     "POST /settings/automation-tower/silent-scan": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/activation/delete": {
+      "fate": "api-only",
+      "reason": "contract: alias of DELETE /settings/backup/activation for clients that cannot send a DELETE body; the Settings screen uses the DELETE door through the shared connectmobile backup module"
+    },
+    "POST /settings/backup/activation/drill/enable": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/activation/run": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/activation/sync": {
+      "fate": "api-only",
+      "reason": "other-surface: production caller is the shared connectmobile backup module (pmis/apps/connectmobile/src/backup.ts) imported by apps/web/src/api/backupSettings.ts, outside this gate's apps/web/src caller scan"
+    },
+    "POST /settings/backup/activation/test": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/archiving/{}/reset": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/archiving/{}/run": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/archiving/{}/test": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/restore/live": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/restore/run": {
+      "fate": "ui"
+    },
+    "POST /settings/backup/restore/test": {
       "fate": "ui"
     },
     "POST /settings/build-guard/verify-token": {
@@ -1908,6 +1973,18 @@
     "POST /settings/sso/test-connection": {
       "fate": "ui"
     },
+    "POST /settings/storage-driver/requests": {
+      "fate": "ui"
+    },
+    "POST /settings/storage-driver/requests/{}/mark-applied": {
+      "fate": "ui"
+    },
+    "POST /settings/storage-driver/requests/{}/withdraw": {
+      "fate": "ui"
+    },
+    "POST /settings/storage/test": {
+      "fate": "ui"
+    },
     "POST /settings/structural-freeze/lift": {
       "fate": "ui"
     },
@@ -2034,6 +2111,12 @@
       "fate": "ui"
     },
     "PUT /settings/automation-tower/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/backup/activation": {
+      "fate": "ui"
+    },
+    "PUT /settings/backup/archiving/{}": {
       "fate": "ui"
     },
     "PUT /settings/bi-feed": {
@@ -2642,6 +2725,12 @@
       "fate": "ui"
     },
     "PUT /settings/state-kind-colours": {
+      "fate": "ui"
+    },
+    "PUT /settings/storage": {
+      "fate": "ui"
+    },
+    "PUT /settings/storage-protection": {
       "fate": "ui"
     },
     "PUT /settings/structural-freeze": {

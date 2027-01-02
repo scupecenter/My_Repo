@@ -138,3 +138,14 @@ ed80fa657ba5252b0e64dcff5b3fca71d9cfa6c5:pmis/apps/api/prisma/migrations/9999996
 ed80fa657ba5252b0e64dcff5b3fca71d9cfa6c5:pmis/apps/api/prisma/migrations/9999996_settings_unification_central_guard/migration.sql:generic-api-key:562
 ed80fa657ba5252b0e64dcff5b3fca71d9cfa6c5:pmis/db/sql/9999996_settings_unification_central_guard.sql:generic-api-key:468
 ed80fa657ba5252b0e64dcff5b3fca71d9cfa6c5:pmis/db/sql/9999996_settings_unification_central_guard.sql:generic-api-key:562
+
+# #3898: pitr backup field names (pitr_s3_secret_enc / pitr_clear_s3_secret /
+# pitr_has_s3_secret / pitr_s3_secret_key) in assignment shape flag
+# generic-api-key. They are field identifiers carrying sealed/boolean values,
+# not credential material; the head lines are restructured so the working
+# tree is clean, these fingerprints cover the carrier history only
+# (introducing commit 7408e499).
+7408e499fce7ec69e605cdee51cb86760a55be3e:pmis/apps/api/src/settings/backup-activation.service.ts:generic-api-key:1005
+7408e499fce7ec69e605cdee51cb86760a55be3e:pmis/apps/api/src/settings/backup-activation.service.ts:generic-api-key:1006
+7408e499fce7ec69e605cdee51cb86760a55be3e:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:6297
+7408e499fce7ec69e605cdee51cb86760a55be3e:pmis/apps/web/src/pages/settings/BackupSettings.tsx:generic-api-key:282

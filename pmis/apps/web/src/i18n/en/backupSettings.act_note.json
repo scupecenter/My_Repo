@@ -1,0 +1,3 @@
+{
+  "backupSettings.act_note": "Choose the destination, the daily hour and how many copies to keep, and enable the point-in-time and stored-files copies below. Test first; saving prepares the server from these values and the scheduler runs every enabled copy. Secrets are sealed and never shown again."
+}

@@ -173,6 +173,16 @@ export const documentHandlers = [
     if (doc) return new HttpResponse('mock blank form\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${doc.code}_BLANK-FORM.pdf"` } });
     return problem(404, 'not_found', 'File not found');
   }),
+  // Signed download links (storage protection): mint needs the download right; redeem is token-only.
+  http.post(`${B}/files/:id/download-link`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ url: `/files/download?token=mock.${String(params.id)}`, expires_at: new Date(Date.now() + 15 * 60_000).toISOString(), one_time: false });
+  }),
+  http.get(`${B}/files/download`, ({ request }) => {
+    const token = new URL(request.url).searchParams.get('token') ?? '';
+    if (!token.startsWith('mock.')) return problem(404, 'not_found', 'Link not found or expired');
+    return new HttpResponse('mock file via signed link\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="mock-file.pdf"' } });
+  }),
   http.post(`${B}/exports/zip`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;

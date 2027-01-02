@@ -58056,6 +58056,526 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the backup status
+         * @description 0.15.999952. System Admin or an all-regions delegate of `admin.settings` (view). Every backup copy (pg_dump destination, pgBackRest point-in-time, restic stored files) is prepared, activated and scheduled only in Settings > Backup and run by the one API scheduler; the schedule, retention and objectives read those screen settings. `last_success` is the one unified source (`backup_last_success()`: the newest of the screen-provisioned pgBackRest base backup and a successful Settings pg_dump backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy checklist names screen fields only, never values. ETag carries the version.
+         */
+        get: operations["getBackupSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the backup activation settings (DELETE on this path deletes the connection completely, 999950)
+         * @description 0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.
+         */
+        get: operations["getBackupActivation"];
+        /**
+         * Change the backup activation settings
+         * @description 0.15.12422. `admin.settings` edit; a reason and If-Match are required; audited `backup_activation_update` (the audit row never carries the secret). Enabling requires a passing destination test with the exact values being saved. `secret_key` seals a new secret, `clear_secret` wipes it; enabling false disables the schedule.
+         */
+        put: operations["setBackupActivation"];
+        post?: never;
+        /**
+         * Delete the backup connection completely
+         * @description 999950 (package 28). `admin.settings` edit; a reason is required. Purges point-in-time backup through the provisioning helper first (nothing is deleted when the purge fails), removes the stored-files SFTP identity, then deletes the connection and its sealed secrets completely. The POST /settings/backup/activation/delete alias is the same door for clients that cannot send a DELETE body.
+         */
+        delete: operations["deleteBackupActivation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the backup destination
+         * @description 0.15.12422. `admin.settings` edit. A real round trip to the candidate destination (local folder or S3/MinIO, with the stored sealed secret when none is typed), the `pg_dump` tool check, and the read-only scratch-database capability (`CREATEDB`) the restore drill needs. Nothing is saved.
+         */
+        post: operations["testBackupActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a backup now
+         * @description 0.15.12422. `admin.settings` edit; a reason is required. A real `pg_dump` custom-format backup to the activated destination, SHA-256 checksummed, retention-pruned to this system's own objects only, recorded as `last_run` (success and failure alike). Refused while activation is off or a backup is already running.
+         */
+        post: operations["runBackupActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync destination backup objects to the local mirror
+         * @description 999950 (package 28). `admin.settings` edit; a reason is required. Walks every page of the destination listing (Drive pageToken, S3 continuation token, local directory; no page-count ceiling) and applies each object to the local mirror through the field mapping and conflict policy.
+         */
+        post: operations["syncBackupActivationObjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List mirrored destination backup objects
+         * @description 999950 (package 28). `admin.settings` view. Limit/offset paging over the whole mirror with total; no fixed 100-row ceiling.
+         */
+        get: operations["listBackupActivationObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the backup connection completely (alias)
+         * @description 999950 (package 28). Same door as DELETE /settings/backup/activation for clients that cannot send a DELETE body.
+         */
+        post: operations["deleteBackupActivationAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/drill/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable the restore drill capability
+         * @description 999950 (package 28). `admin.settings` edit; a reason is required. Records the restore-drill grant through the backup_drill_grant door and answers with the scratch-database capability (`CREATEDB`) read back, so the screen can show whether a drill can actually run.
+         */
+        post: operations["enableBackupRestoreDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/restore/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify an uploaded backup archive
+         * @description 0.15.12422. `admin.settings` edit. Multipart `file` (a `pg_dump` custom-format archive, 2 GB at most, streamed to a private temporary file and always deleted): verified readable with `pg_restore --list`, and the scratch-database capability a drill would need is reported read-only. Nothing is restored.
+         */
+        post: operations["testRestoreArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/restore/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the restore drill into a scratch database
+         * @description 0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.
+         */
+        post: operations["runRestoreDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/restore/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the restore drill into a scratch database
+         * @description 0.15.12422. `admin.settings` edit; a reason and the `RESTORE LIVE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.
+         */
+        post: operations["runLiveRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the archiving and retention policies
+         * @description 0.15.12431. `admin.settings` view. One policy per domain (notifications, mail, audit), disabled by default; `schedule_enabled` and `schedule_hour` carry the daily scheduled run.
+         */
+        get: operations["getArchivePolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change one archiving policy
+         * @description 0.15.12431. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_save`. Retention floors: notifications 30, mail 7, audit 365 days. `schedule_enabled` with `schedule_hour` makes the system run the policy once a day at or after that hour.
+         */
+        put: operations["setArchivePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run one archiving policy
+         * @description 0.15.12430. `admin.settings` edit. Counts the rows due under the saved policy; nothing is changed.
+         */
+        post: operations["testArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one archiving policy now
+         * @description 0.15.12430. `admin.settings` edit; a reason is required. Archives first when the policy says so, then deletes read notifications or terminal mail (at most 5000 rows); the audit domain copies into the audit archive only. A legal hold or a disabled policy refuses.
+         */
+        post: operations["runArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one archiving policy to its disabled default
+         * @description 0.15.12430. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_reset`.
+         */
+        post: operations["resetArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the file-storage settings
+         * @description 0.15.12322. `admin.settings` view. The S3-compatible storage entered in Settings (migration 12322), the effective driver and its source (settings or local); Settings is the only S3 source and the server environment never activates it; the secret key is sealed and never returned (`has_secret` only). ETag carries the version.
+         */
+        get: operations["getStorageSettings"];
+        /**
+         * Change the file-storage settings
+         * @description 0.15.12322. `admin.settings` edit; a reason and If-Match are required; audited in the database door. Enabling requires a passing connection test with the exact values being saved; the runtime switches without a restart and existing objects stay readable across the switch. `secret_key` seals a new secret, `clear_secret` wipes it.
+         */
+        put: operations["setStorageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the storage connection
+         * @description 0.15.12322. `admin.settings` edit. One real round trip to the candidate bucket (head, write a probe object, read it back, delete it), with the stored sealed secret when none is typed. Nothing is saved.
+         */
+        post: operations["testStorageSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the effective file-storage driver
+         * @description 0.15.9637 on #3898. `admin.settings` view. The effective driver from Settings (migration 12322 is the only S3 source; local disk while S3 is off), its variant, endpoint, bucket, region, local directory and key status (set or not set, never values). Read-only; the driver is switched in Settings > Data > Storage, never here.
+         */
+        get: operations["getStorageDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List storage driver change requests
+         * @description 0.15.9637. `admin.settings` view. Newest first; `status` filters pending, applied, withdrawn or all.
+         */
+        get: operations["listStorageDriverRequests"];
+        put?: never;
+        /**
+         * File a storage driver change request
+         * @description 0.15.9637. `admin.settings` view, step-up and a reason; audited `storage_driver_requested`. The target is validated in the API and again in the database door (an S3 target needs endpoint and bucket, both or neither; a local target takes no S3 fields; no keys are ever accepted). At most one request waits at a time: a second pending request is refused 422. Filing a request changes nothing by itself.
+         */
+        post: operations["createStorageDriverRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a pending storage driver change request
+         * @description 0.15.9637. The requester or a System Admin, step-up; audited `storage_driver_withdrawn`. Only a pending request can be withdrawn (409 otherwise).
+         */
+        post: operations["withdrawStorageDriverRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests/{id}/mark-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a storage driver change request applied
+         * @description 0.15.9637. A System Admin other than the requester, step-up, a reason and If-Match; audited `storage_driver_applied`. Records the governed switch and object migration; it never flips the driver by itself. The requester marking an own request, or a non-pending request, is 409; a stale version is 412.
+         */
+        post: operations["markStorageDriverRequestApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the download-link and retention settings
+         * @description 0.15.12243. `admin.settings` view. Signed download link lifetime and one-time use, retention and auto-delete of unreferenced stored objects (setting `storage.protection`); defaults keep prior behaviour (15-minute reusable links, auto-delete off, retention 0 = keep forever). ETag carries the version.
+         */
+        get: operations["getStorageProtection"];
+        /**
+         * Change the download-link and retention settings
+         * @description 0.15.12243. `admin.settings` edit; a reason and If-Match are required; audited `storage_protection_update`. Bounds are validated by the API and again by the database door. Auto-delete only ever removes unreferenced, quarantined or stale unscanned objects older than the retention period; referenced files and legal holds are never deleted by age.
+         */
+        put: operations["setStorageProtection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{file_id}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint a short signed download link for one file
+         * @description 0.15.12243. Creation needs the same download right and region visibility as the download itself; the link never widens access. The token binds the file id, an expiry from the storage.protection setting and a recorded nonce under HMAC; the storage key never appears in it.
+         */
+        post: operations["createDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Redeem a signed download link
+         * @description 0.15.12243. Public: the signed token (HMAC, expiry and the recorded nonce, one-time when the setting says so) is the authority, no session. Unknown, expired, tampered and already-used one-time links all answer the same 404. The file is served as an attachment with nosniff, no-store, sandbox CSP and no-referrer headers.
+         */
+        get: operations["downloadByLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -90017,6 +90537,503 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description Settings > Data > Backup status. Read-only: the screen schedule/retention/objectives, the unified last successful backup, the Drive destination state (derived from the screen activation only) and its screen provisioning checklist, and the backup alert rules. */
+        BackupSettings: {
+            version: number;
+            drive: {
+                enabled: boolean;
+                keep_copies: number;
+                /** Format: date-time */
+                updated_at: string | null;
+                updated_by: components["schemas"]["SettingsActor"];
+            };
+            base: {
+                schedule: {
+                    name: string;
+                    when: string;
+                    run: string;
+                    optional: boolean;
+                    /** @enum {string} */
+                    source: "settings";
+                }[];
+                retention_full: {
+                    daily: number;
+                    weekly: number;
+                    monthly: number;
+                    /** @enum {string} */
+                    source: "settings";
+                };
+                objectives: {
+                    rpo_minutes: number;
+                    rto_hours: number;
+                    wal_archive_minutes: number;
+                    /** @enum {string} */
+                    source: "settings";
+                };
+                /** @description The one unified last-successful-backup source: `pitr` is the screen-provisioned pgBackRest base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination). */
+                last_success: {
+                    /** Format: date-time */
+                    at: string;
+                    mode: string;
+                    type: string;
+                    repos: string;
+                    /** @enum {string} */
+                    source: "pitr" | "settings";
+                } | null;
+                last_job: components["schemas"]["BackupJobRun"];
+                within_24h: boolean;
+            };
+            drive_copy: {
+                last_job: components["schemas"]["BackupJobRun"];
+                /** Format: date-time */
+                last_log_at: string | null;
+                ever_succeeded: boolean;
+                /** @enum {string} */
+                provisioning: "never_run" | "configured" | "last_run_failed";
+                required: {
+                    code: string;
+                    screen: string;
+                    label_en: string;
+                    label_ar: string;
+                }[];
+            };
+            alerts: {
+                missing_window_hours: number;
+                missing_rule: string;
+                late_rule: string;
+                check_every_hours: number;
+            };
+        };
+        BackupJobRun: {
+            name: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @enum {string} */
+            outcome: "ok" | "failed" | "running" | "skipped";
+            error: string | null;
+        } | null;
+        SettingsActor: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            employee_id: string | null;
+        } | null;
+        ArchivePolicy: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            enabled: boolean;
+            retention_days: number;
+            archive_before_delete: boolean;
+            legal_hold: boolean;
+            schedule_enabled: boolean;
+            schedule_hour: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            last_run?: {
+                [key: string]: unknown;
+            } | null;
+            archived_total: number;
+        };
+        ArchivePolicySave: {
+            enabled: boolean;
+            retention_days: number;
+            archive_before_delete: boolean;
+            legal_hold: boolean;
+            schedule_enabled: boolean;
+            schedule_hour: number;
+            reason: string;
+        };
+        ArchiveDryRun: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            enabled: boolean;
+            legal_hold: boolean;
+            retention_days: number;
+            due: number;
+            /** @enum {boolean} */
+            dry_run: true;
+        };
+        ArchiveRunResult: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            archived: number;
+            deleted: number;
+            retention_days: number;
+            /** @enum {string} */
+            trigger: "manual" | "scheduled";
+            ok: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description Backup activation settings (0.15.12422). The S3 secret is sealed and never returned; `last_run` and `last_restore` are the recorded outcomes of the last backup run and restore drill, or null. */
+        BackupActivation: {
+            enabled: boolean;
+            /** @enum {string} */
+            destination: "local" | "s3" | "drive";
+            schedule_hour: number;
+            retention_copies: number;
+            endpoint: string;
+            bucket: string;
+            region: string;
+            access_key: string;
+            has_secret: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+            last_run: {
+                [key: string]: unknown;
+            } | null;
+            last_restore: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Read-only probe merged into the read: whether the application database role may create the isolated scratch database a restore drill needs (PostgreSQL CREATEDB), so the screen shows it before any archive is uploaded. Never stored. */
+            restore_drill_available: boolean;
+            /** @description The capability explanation, naming the remedy when CREATEDB is missing; the live database is never touched by the probe. */
+            restore_drill_detail: string;
+            /** @description Point-in-time backup (pgBackRest) enabled on this screen (999952). */
+            pitr_enabled?: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_has_s3_secret?: boolean;
+            /** @description Mandatory SFTP host fingerprint per repository (keys 1-4); a repository without its own pinned fingerprint is refused. */
+            pitr_sftp_host_fingerprints?: {
+                [key: string]: string;
+            };
+            /** @description Last provisioning outcome from the root helper, including SFTP public keys; never a secret. */
+            pitr_provisioned?: {
+                [key: string]: unknown;
+            } | null;
+            last_pitr_run?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Stored-files backup (restic) enabled on this screen (999952). */
+            files_enabled?: boolean;
+            files_repository?: string;
+            files_s3_access_key?: string;
+            files_has_password?: boolean;
+            files_has_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
+            /** @description Last stored-files preparation outcome, including the SFTP public key; never a secret. */
+            files_provisioned?: {
+                [key: string]: unknown;
+            } | null;
+            last_files_run?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Field mapping local -> provider, custom fields first-class (999950). */
+            backup_field_mapping?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Inbound conflict policy (999950).
+             * @enum {string}
+             */
+            backup_conflict_policy?: "manual" | "external_wins" | "local_wins";
+            /** @description Fresh-test proof: configuration fingerprint + expiry, never the secret (999950). */
+            test_proof?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** @description Save the backup activation settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing destination test with these exact values. */
+        BackupActivationSave: {
+            enabled: boolean;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            destination: "local" | "s3" | "drive";
+            /** @default 2 */
+            schedule_hour: number;
+            /** @default 14 */
+            retention_copies: number;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            /** @description Sealed secret: an S3 secret key, or the Drive service-account private key (PEM) when destination is drive. */
+            secret_key?: string;
+            clear_secret?: boolean;
+            /** @default false */
+            pitr_enabled: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_s3_secret_key?: string;
+            pitr_clear_s3_secret?: boolean;
+            /** @description Mandatory SFTP host fingerprint per repository (keys 1-4). */
+            pitr_sftp_host_fingerprints?: {
+                [key: string]: string;
+            };
+            /** @default false */
+            files_enabled: boolean;
+            files_repository?: string;
+            files_password?: string;
+            files_clear_password?: boolean;
+            files_s3_access_key?: string;
+            files_s3_secret_key?: string;
+            files_clear_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
+            backup_field_mapping?: {
+                [key: string]: string;
+            };
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            backup_conflict_policy: "manual" | "external_wins" | "local_wins";
+            reason: string;
+        };
+        /** @description Candidate screen backup values to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set. `enabled` says whether the pg_dump destination itself is being enabled (default true); with it false only the point-in-time / stored-files values are validated. */
+        BackupActivationTest: {
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            destination: "local" | "s3" | "drive";
+            schedule_hour?: number;
+            retention_copies?: number;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            /** @description Sealed secret: an S3 secret key, or the Drive service-account private key (PEM) when destination is drive. */
+            secret_key?: string;
+            clear_secret?: boolean;
+            /** @default false */
+            pitr_enabled: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_s3_secret_key?: string;
+            pitr_clear_s3_secret?: boolean;
+            /** @description Mandatory SFTP host fingerprint per repository (keys 1-4). */
+            pitr_sftp_host_fingerprints?: {
+                [key: string]: string;
+            };
+            /** @default false */
+            files_enabled: boolean;
+            files_repository?: string;
+            files_password?: string;
+            files_clear_password?: boolean;
+            files_s3_access_key?: string;
+            files_s3_secret_key?: string;
+            files_clear_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
+            /** @description Field mapping local -> provider, custom fields first-class (999950); part of the tested configuration fingerprint. */
+            backup_field_mapping?: {
+                [key: string]: string;
+            };
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            backup_conflict_policy: "manual" | "external_wins" | "local_wins";
+        };
+        /** @description Whether the application database role may create the isolated scratch database the restore drill needs (PostgreSQL `CREATEDB`, granted by the installer), probed read-only; the live database is never touched by the probe. */
+        ScratchDatabaseCapability: {
+            can_create: boolean;
+            detail: string;
+        };
+        BackupConnectionTest: {
+            ok: boolean;
+            detail: string;
+            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
+        };
+        ConnectionTestResult: {
+            ok: boolean;
+            detail: string;
+        };
+        ReasonInput: {
+            reason: string;
+        };
+        /** @description A completed Settings backup run: a real `pg_dump` archive at `location` with its SHA-256 `checksum`. */
+        BackupRunResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            destination: "local" | "s3" | "drive";
+            location: string;
+            size_bytes: number;
+            checksum: string;
+            reason: string;
+        };
+        RestoreTestResult: {
+            ok: boolean;
+            detail: string;
+            entries: number;
+            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
+        };
+        /** @description A completed restore drill: the archive was restored into an isolated scratch database, `tables` public tables were counted, and the scratch database was dropped. */
+        RestoreRunResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            at: string;
+            tables: number;
+            reason: string;
+            detail: string;
+        };
+        /** @description File-storage settings (0.15.12322). The secret key is sealed and never returned; `effective` is the driver actually in force and where it came from. */
+        StorageSettings: {
+            enabled: boolean;
+            endpoint: string;
+            bucket: string;
+            region: string;
+            access_key: string;
+            has_secret: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["SettingsActor"];
+            effective: {
+                /** @enum {string} */
+                driver: "s3" | "local";
+                /** @enum {string} */
+                source: "settings" | "local";
+                bucket: string | null;
+                endpoint: string | null;
+            };
+        };
+        /** @description Save the file-storage settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing connection test with these exact values. */
+        StorageSettingsSave: {
+            enabled: boolean;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+            reason: string;
+        };
+        /** @description Candidate storage connection to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set. */
+        StorageSettingsTest: {
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+        };
+        /** @description The effective file-storage driver (0.15.9637 on #3898). Settings is the only S3 source; key values are never returned, only set-or-not-set flags. */
+        StorageDriverStatus: {
+            /** @enum {string} */
+            driver: "local" | "s3";
+            /** @enum {string} */
+            variant: "local" | "minio" | "aws-s3" | "s3-compatible";
+            endpoint: string | null;
+            bucket: string | null;
+            region: string | null;
+            local_dir: string;
+            access_key_set: boolean;
+            secret_key_set: boolean;
+            /** @enum {string} */
+            configured_from: "settings" | "local";
+            switchable_at_runtime: boolean;
+            valid: boolean;
+            problems: {
+                path: string;
+                message: string;
+            }[];
+        };
+        /** @description One governed storage-driver change request (0.15.9637). At most one is pending at a time. */
+        StorageDriverRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            requested_driver: "local" | "s3";
+            endpoint: string | null;
+            bucket: string | null;
+            region: string | null;
+            local_dir: string | null;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "applied" | "withdrawn";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            requested_by: string;
+            requester_name: string;
+            /** Format: uuid */
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /** Format: uuid */
+            applied_by: string | null;
+            applier_name: string | null;
+            /** Format: date-time */
+            applied_at: string | null;
+            row_version: number;
+        };
+        /** @description A requested storage target, never keys. An S3 target needs endpoint and bucket, both or neither; a local target takes no S3 fields. */
+        StorageDriverRequestInput: {
+            /** @enum {string} */
+            driver: "local" | "s3";
+            endpoint?: string | null;
+            bucket?: string | null;
+            region?: string | null;
+            local_dir?: string | null;
+            reason: string;
+        };
+        StorageDriverRequestCreated: {
+            /** Format: uuid */
+            id: string;
+        };
+        StorageDriverRequestApplied: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "applied";
+            row_version: number;
+        };
+        /** @description Download-link and retention settings (0.15.12243, setting `storage.protection`). */
+        StorageProtection: {
+            download_link_ttl_minutes: number;
+            download_link_one_time: boolean;
+            auto_delete_enabled: boolean;
+            retention_days: number;
+            purge_batch: number;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["SettingsActor"];
+            ranges?: {
+                [key: string]: unknown;
+            };
+        };
+        StorageProtectionSave: {
+            reason: string;
+            download_link_ttl_minutes: number;
+            download_link_one_time: boolean;
+            auto_delete_enabled: boolean;
+            retention_days: number;
+            purge_batch: number;
+        };
+        /** @description A short signed download link (0.15.12243); the storage key never appears in it. */
+        DownloadLinkCreated: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
         };
     };
     responses: {
@@ -189617,6 +190634,855 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activation settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupActivation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setBackupActivation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupActivationSave"];
+            };
+        };
+        responses: {
+            /** @description The new activation settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupActivation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deleteBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupActivationTest"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupConnectionTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The completed backup run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncBackupActivationObjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Sync counts by outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listBackupActivationObjects: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of mirrored objects with total. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteBackupActivationAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    enableBackupRestoreDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The drill grant result with the scratch-database capability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testRestoreArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The archive verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runRestoreDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                    /** @enum {string} */
+                    confirm: "RESTORE";
+                };
+            };
+        };
+        responses: {
+            /** @description The completed restore drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runLiveRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                    /** @enum {string} */
+                    confirm: "RESTORE LIVE";
+                };
+            };
+        };
+        responses: {
+            /** @description The completed restore drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getArchivePolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archiving policies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ArchivePolicy"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setArchivePolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchivePolicySave"];
+            };
+        };
+        responses: {
+            /** @description The new policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testArchivePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dry-run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveDryRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runArchivePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The completed archiving run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetArchivePolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The reset policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStorageSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageSettingsSave"];
+            };
+        };
+        responses: {
+            /** @description The new storage settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageSettingsTest"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStorageDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The effective storage driver. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listStorageDriverRequests: {
+        parameters: {
+            query?: {
+                status?: "pending" | "applied" | "withdrawn" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createStorageDriverRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageDriverRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The filed request id. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequestCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawStorageDriverRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    markStorageDriverRequestApplied: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The applied request summary; ETag carries the new row version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequestApplied"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStorageProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The protection settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageProtection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStorageProtection: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageProtectionSave"];
+            };
+        };
+        responses: {
+            /** @description The new protection settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageProtection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed link and its expiry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadByLink: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
 }

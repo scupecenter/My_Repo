@@ -5,8 +5,8 @@ MinIO download). For a customer server with no internet:
 
 1. On a connected machine with the same Ubuntu release and architecture, from the repo root:
    `pmis/tools/install/offline-bundle.sh build /path/bundle`
-   This collects the full dependency closure of every package the installer and its
-   sub-installers name (base, PostgreSQL 16, ClamAV, restic, pgBackRest, fail2ban,
+   This collects the full dependency closure of every package the installer
+   names (base, PostgreSQL 16, ClamAV, restic, pgBackRest, fail2ban,
    unattended-upgrades, certbot, ufw) as `.deb` files, the pinned Node >= 24 tarball, an
    npm cache warmed with the exact tarballs every app lockfile (api, web, connectmobile)
    resolves to, and the MinIO binary (plus `mc` when the build machine has it). It writes
@@ -26,7 +26,8 @@ MinIO download). For a customer server with no internet:
    architecture) before any change, then apt installs the bundled .debs in one
    `--no-download` transaction, Node unpacks from the tarball to `/usr`, PostgreSQL comes
    from the bundle, npm runs `--offline` against the bundled cache and MinIO/`mc` come
-   from `bin/`. The ClamAV and backup sub-installers read the same variable. No step
+   from `bin/`. The ClamAV sub-installer reads the same variable; backup needs
+   no sub-installer (Settings > Backup prepares it from the bundled tools). No step
    falls back to the network silently: a missing part or package aborts by name. Notes:
    Let's Encrypt (ACME) needs the network, so choose own/self-signed/existing certificate
    offline; ClamAV signatures are not updated offline; periodic unattended-upgrades

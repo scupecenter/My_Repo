@@ -14,6 +14,7 @@ import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
+import { effectiveStorage, s3Fingerprint, settingsS3, type S3RuntimeConfig } from './storage-runtime';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -100,14 +101,14 @@ export class S3Storage implements ObjectStorage {
   }
   async put(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async putFile(key: string, path: string, size: number): Promise<void> {
     await this.putStream(key, createReadStream(path), size);
   }
   async putStream(key: string, body: Readable, size: number): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async get(key: string): Promise<Readable> {
     checkKey(key);
@@ -121,8 +122,116 @@ export class S3Storage implements ObjectStorage {
   }
 }
 
+
+/**
+ * The live driver (direct activation): Settings S3/MinIO is the only S3 source while enabled
+ * and complete, otherwise local disk - re-read on every operation, so activation, deactivation
+ * and wipe in Settings take effect with no restart and no server-environment edit. The server
+ * environment never activates S3. Reads fall back across the settings store and local disk so
+ * objects written before a switch stay readable; remove clears both stores.
+ */
+class DynamicStorage implements ObjectStorage {
+  private readonly local: LocalStorage;
+  private s3Cache: { fingerprint: string; store: S3Storage } | null = null;
+  constructor(private readonly env: AppConfig['storage']) { this.local = new LocalStorage(env.localDir); }
+  private s3(cfg: NonNullable<AppConfig['storage']['s3']>): S3Storage {
+    const fingerprint = s3Fingerprint(cfg);
+    if (!this.s3Cache || this.s3Cache.fingerprint !== fingerprint) this.s3Cache = { fingerprint, store: new S3Storage(cfg) };
+    return this.s3Cache.store;
+  }
+  private stores(): ObjectStorage[] {
+    const eff = effectiveStorage();
+    // De-duplicate by configuration identity, not object identity: the effective
+    // and settings halves describe the same bucket, and reading or removing
+    // through it twice only multiplies failures and latency.
+    const seen = new Set<string>();
+    const ordered: ObjectStorage[] = [];
+    for (const cfg of [eff.s3, settingsS3()]) {
+      if (!cfg) continue;
+      const fingerprint = s3Fingerprint(cfg);
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      ordered.push(this.s3(cfg));
+    }
+    ordered.push(this.local);
+    return ordered;
+  }
+  get driver(): 's3' | 'local' { return effectiveStorage().driver; }
+  async put(key: string, body: Buffer): Promise<void> { return this.stores()[0]!.put(key, body); }
+  async putFile(key: string, path: string, size: number): Promise<void> { return this.stores()[0]!.putFile(key, path, size); }
+  async putStream(key: string, body: Readable, size: number, replace?: boolean): Promise<void> {
+    return this.stores()[0]!.putStream(key, body, size, replace);
+  }
+  async get(key: string): Promise<Readable> {
+    let last: unknown;
+    for (const store of this.stores()) { try { return await store.get(key); } catch (e) { last = e; } }
+    throw last instanceof Error ? last : new Error('object not found in any configured store');
+  }
+  async remove(key: string): Promise<void> {
+    const results = await Promise.allSettled(this.stores().map((store) => store.remove(key)));
+    if (results.every((r) => r.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
+  }
+}
+
 export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
   return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3) : new LocalStorage(cfg.localDir);
+}
+
+export interface StorageMigrationResult { copied: number; already_present: number; total: number }
+
+const storageLog = new Logger('Storage');
+
+/**
+ * Copy every enveloped object from the source stores into the target store when the storage
+ * driver switches (Settings > Data > Storage): the raw ciphertext moves unchanged (same key,
+ * same envelope, only the recorded driver follows the target), each copy is byte-counted
+ * against the envelope size before the envelope is updated, and the source object is kept so
+ * a failed or reversed switch stays readable. Objects already in the target are left as they
+ * are, so re-running the migration is idempotent. A copy that cannot be read from any source
+ * or does not match its envelope size aborts the migration with the key named.
+ */
+export async function migrateStoredObjects(
+  sources: ObjectStorage[], target: ObjectStorage, meta: MetaStore,
+): Promise<StorageMigrationResult> {
+  let copied = 0, alreadyPresent = 0, total = 0;
+  let after: string | null = null;
+  for (;;) {
+    const rows = await meta.list(after, 200);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      total++;
+      let present: boolean;
+      try { const s = await target.get(row.storage_key); s.destroy(); present = true; } catch { present = false; }
+      if (!present) {
+        let last: unknown;
+        let done = false;
+        for (const source of sources) {
+          let stream: Readable;
+          try { stream = await source.get(row.storage_key); } catch (e) { last = e; continue; }
+          let bytes = 0;
+          const count = new Transform({ transform(c: Buffer, _e, cb) { bytes += c.length; cb(null, c); } });
+          stream.once('error', (e) => count.destroy(e));
+          await target.putStream(row.storage_key, stream.pipe(count), row.size_bytes, true);
+          if (bytes !== row.size_bytes) {
+            await target.remove(row.storage_key).catch((e: Error) => { storageLog.warn(`removing size-mismatched migrated object ${row.storage_key} failed: ${e.message}`); });
+            throw new Error(`storage migration: ${row.storage_key} copied ${bytes} bytes, envelope records ${row.size_bytes}`);
+          }
+          done = true;
+          break;
+        }
+        if (!done) {
+          throw new Error(`storage migration: ${row.storage_key} is not readable from the previous store (${last instanceof Error ? last.message : 'not found'})`);
+        }
+        copied++;
+      } else {
+        alreadyPresent++;
+      }
+      if (row.driver !== target.driver) await meta.put({ ...row, driver: target.driver }, true);
+    }
+    after = rows[rows.length - 1]!.storage_key;
+    if (rows.length < 200) break;
+  }
+  return { copied, already_present: alreadyPresent, total };
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
@@ -159,6 +268,12 @@ export interface MetaStore {
   malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void>;
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
+  /**
+   * Keys the retention purge may delete (file protection item 9, migration 12243): envelopes older than
+   * the retention period that no record references. The SQL selector never returns a referenced object
+   * or one under legal hold.
+   */
+  retentionCandidates?(retentionDays: number, limit: number): Promise<string[]>;
   attachmentEnqueue?(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null>;
   attachmentEngineRegister?(pattern: string, sourceId: string, storageKey: string,
     originalName: string | null, mimeType: string | null, sizeBytes: number | null,
@@ -245,6 +360,11 @@ export class DbMetaStore implements MetaStore {
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
   }
+  async retentionCandidates(retentionDays: number, limit: number): Promise<string[]> {
+    const rows = await this.db.client.$queryRaw<{ storage_retention_candidates: string }[]>(
+      Prisma.sql`SELECT storage_retention_candidates(${retentionDays}::int, ${limit}::int)`);
+    return rows.map((r) => r.storage_retention_candidates);
+  }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();
     for (let i = 0; i < keys.length; i += 5000) {
@@ -322,7 +442,7 @@ export class ProtectedStorage implements ObjectStorage {
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await this.raw.remove(key).catch(() => undefined);
+      if (!replace) await this.raw.remove(key).catch((e: Error) => { this.log.warn(`removing object ${key} after envelope failure failed: ${e.message}`); });
       throw e;
     }
   }
@@ -564,13 +684,43 @@ export class StorageService {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
-  constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig, db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.store = new ProtectedStorage(new DynamicStorage(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
   }
+
+  /**
+   * Migrate the stored objects for a storage switch: from the previous effective store
+   * (and local disk, where pre-switch objects may still live) into the next one. Called by
+   * Settings > Data > Storage before the new configuration is saved, so a switch that
+   * cannot carry its objects is refused with nothing changed. The same endpoint and bucket
+   * (a key rotation only) needs no copy.
+   */
+  async migrateObjects(previous: S3RuntimeConfig | null, next: S3RuntimeConfig | null): Promise<StorageMigrationResult> {
+    const identity = (cfg: S3RuntimeConfig | null): string => (cfg ? `s3:${cfg.endpoint}|${cfg.bucket}` : 'local');
+    if (identity(previous) === identity(next)) return { copied: 0, already_present: 0, total: 0 };
+    const local = new LocalStorage(this.config.storage.localDir);
+    const sources: ObjectStorage[] = previous ? [new S3Storage(previous), local] : [local];
+    const target: ObjectStorage = next ? new S3Storage(next) : local;
+    const result = await migrateStoredObjects(sources, target, this.meta);
+    this.logger.log(`storage switch object migration: ${result.copied} copied, ${result.already_present} already present, ${result.total} total`);
+    return result;
+  }
+
+  /**
+   * Complete the object migration into the store that is effective now (the governed
+   * mark-applied step): local objects move into the activated S3 store; when local disk is
+   * effective the objects were already migrated there by the switch itself.
+   */
+  async migrateObjectsToEffective(): Promise<StorageMigrationResult> {
+    const eff = effectiveStorage();
+    if (eff.driver !== 's3' || !eff.s3) return { copied: 0, already_present: 0, total: 0 };
+    return this.migrateObjects(null, eff.s3);
+  }
 }
+
 

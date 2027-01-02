@@ -65,6 +65,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MilestoneWeightSuggestionSettings.tsx',
   // shared shells that register the guard for the pages using them (jscpd wave 3)
   'CompanyCodeList.tsx', 'DashSwitchSettings.tsx', 'RagSettingsShell.tsx', 'VersionedSelectSetting.tsx',
+  'BackupSettings.tsx',
   'GlobalSettings.tsx', 'LinkPolicies.tsx', 'Ownership.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [

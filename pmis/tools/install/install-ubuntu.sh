@@ -9,7 +9,7 @@
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
-#   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
+#   - optional: ClamAV virus scan of uploads (install-clamav.sh). Backup activation and scheduling are not done here: Settings > Backup owns them
 #   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
@@ -62,8 +62,8 @@ die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 # every package, Node, npm and MinIO step below is served from the bundle and NO step falls
 # back to the network silently: a missing part aborts with the part named. The bundle is
 # verified (fingerprints, required parts, Ubuntu release and architecture) before any change.
-# Unset = the normal online install, unchanged. The sub-installers (ClamAV, file/db backup)
-# read the same variable from the environment this script exports.
+# Unset = the normal online install, unchanged. The ClamAV sub-installer
+# reads the same variable from the environment this script exports.
 OFFLINE_BUNDLE=${OFFLINE_BUNDLE:-}
 OFFLINE_APT_DONE=0
 if [[ -n $OFFLINE_BUNDLE ]]; then
@@ -492,7 +492,7 @@ fi
 say "Installing base packages"
 export DEBIAN_FRONTEND=noninteractive
 apt_update
-apt_install curl ca-certificates gnupg lsb-release git python3 nginx openssl
+apt_install curl ca-certificates gnupg lsb-release git python3 nginx openssl pgbackrest restic
 
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
   if [[ -n $OFFLINE_BUNDLE ]]; then
@@ -590,6 +590,9 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]];
   printf 'CREATE ROLE pmis_app NOLOGIN;\n' | psql_su >/dev/null
   echo "Role pmis_app created (NOLOGIN)."
 fi
+
+# The Settings restore drill CREATEDB grant is applied by migration 999951
+# and re-appliable from Settings > Backup; the installer grants nothing.
 
 DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
@@ -796,6 +799,11 @@ case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
 service_dir "$ANCHOR_DIR" 700
+# The backup provisioning request folder is the fixed sibling of the
+# document store; the API derives the same place and no environment value
+# moves it. The path unit below watches exactly this folder.
+[[ $STORAGE_DIR == /* && $STORAGE_DIR != / ]] || die "The documents directory must be an absolute path below / (got: $STORAGE_DIR)"
+PROVISION_DIR="$(dirname "$STORAGE_DIR")/backup-provision"
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
@@ -835,14 +843,13 @@ umask 022
 # Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
 sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
-sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
-sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
+service_dir "$PROVISION_DIR" 700
 render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
-  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" PROVISION_DIR="$PROVISION_DIR" || die "Could not write the API service."
 render_template "$TEMPLATES/worker.service.tpl" /etc/systemd/system/${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the worker service."
 systemctl daemon-reload
@@ -872,8 +879,40 @@ if (( NEED_ADMIN )); then
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SYSTEM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
 fi
 
-# ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
-# Each step asks once; an update keeps the answer (the settings it wrote stay in $SYSTEM_ENV_FILE_NAME and backup.env).
+# ---------------------------------------------------------------- optional: virus scan of uploads (owner answer Q134)
+# Backup is prepared, activated and scheduled only in Settings > Backup:
+# destination, schedule hour, retention, the pgBackRest repositories, the
+# restic stored-files repository, test, run, delete and the restore drill
+# live there, and the one API scheduler runs what an admin enabled. This
+# installer only places the dormant tools: the pgbackrest/restic packages
+# (base packages above), the root provisioning helper and its path unit,
+# and the base-backup scripts the helper runs as postgres. It writes no
+# repository, no key, no WAL setting and no timer, and reads no backup
+# choice: nothing backs up until an admin enables it on the screen.
+say "Placing the dormant backup tools (nothing is activated here)"
+install -d -m 750 -o root -g "$SERVICE_USER" "$SYSTEM_LIB_DIR"
+install -m 750 -o root -g root "$SYSTEM_DIR/infra/backup/backup-provision.py" "$SYSTEM_LIB_DIR/backup-provision.py"
+for f in db-common.sh db-backup.sh db-backup-check.sh db-restore.sh db-restore-test.sh; do
+  install -m 750 -o root -g postgres "$SYSTEM_DIR/infra/backup/$f" "$SYSTEM_LIB_DIR/$f"
+done
+# Weekly restore-test tools (#841) are placed dormant the same way: the
+# in-system scheduler in Settings > Backup owns the cadence, no timer here.
+install -m 750 -o root -g "$SERVICE_USER" "$SYSTEM_DIR/infra/backup/files-restore-test.sh" "$SYSTEM_LIB_DIR/files-restore-test.sh"
+# An existing server keeps the pgBackRest stanza it already has; a new one
+# gets the derived stanza. The helper receives it from this unit, never
+# from the screen request.
+BACKUP_STANZA=$(sed -n 's/^DB_BACKUP_STANZA=//p' /etc/pgbackrest/provisioned.conf 2>/dev/null | head -n 1 | tr -d '"' || true)
+[[ -n $BACKUP_STANZA ]] || BACKUP_STANZA=$(awk '/^\[[^]]+\]/{name=substr($0,2,length($0)-2); if (name != "global") {print name; exit}}' /etc/pgbackrest/pgbackrest.conf 2>/dev/null || true)
+[[ $BACKUP_STANZA =~ ^[A-Za-z0-9_]+$ ]] || BACKUP_STANZA=$SYSTEM_STANZA_DEFAULT
+render_template "$TEMPLATES/backup-provision.service.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.service \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" PROVISION_DIR="$PROVISION_DIR" \
+  SYSTEM_STANZA="$BACKUP_STANZA" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" SERVICE_USER="$SERVICE_USER" \
+  || die "Could not write the backup provisioning service."
+render_template "$TEMPLATES/backup-provision.path.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.path \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" PROVISION_DIR="$PROVISION_DIR" SYSTEM_SLUG="$SYSTEM_SLUG" \
+  || die "Could not write the backup provisioning path unit."
+systemctl daemon-reload
+systemctl enable -q --now $SYSTEM_SLUG-backup-provision.path
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
 # says so: SHAM_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in $SYSTEM_ENV_FILE_NAME (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$SYSTEM_ENV_FILE"; then CLAM_ON=1
@@ -883,11 +922,7 @@ elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_S
   echo "Virus scan of uploads: OFF by the owner's choice (SHAM_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
 if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR/tools/install/install-clamav.sh"; fi
-if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1; elif (( AUTO )); then BACKUP_ON=0; elif ask_yes "Back up the stored files every night with restic (encrypted, 14 daily, 8 weekly, 12 monthly)?"; then BACKUP_ON=1; else BACKUP_ON=0; fi
-if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SYSTEM_DIR/tools/install/install-file-backup.sh"; fi
-if [[ -r /etc/pgbackrest/db-backup.env ]]; then DBBACKUP_ON=1; elif (( AUTO )); then DBBACKUP_ON=0; elif ask_yes "Back up the database with pgBackRest (point-in-time restore, WAL every 5 minutes, encrypted, a copy in another building)?"; then DBBACKUP_ON=1; else DBBACKUP_ON=0; fi
-if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SYSTEM_DIR/tools/install/install-db-backup.sh"; fi
-
+say "Backup: enable and schedule it in Settings > Backup (nothing is activated here)"
 # ---------------------------------------------------------------- web app
 say "Building the web app"
 cd "$WEB_DIR"
@@ -1079,6 +1114,7 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $SYSTEM_ENV_FILE (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
+Backup:          enable, schedule and drill it in Settings > Backup (not activated by this script)
 EOF
 cat <<EOF
 
@@ -1090,8 +1126,6 @@ data and every user signs up for two-factor again. The values are in $SYSTEM_ENV
   - TOTP_ENC_KEY        encrypts the two-factor secrets
   - INTEGRATION_ENC_KEY encrypts the external-integration secrets
   - PMIS_CONTEXT_KEY    signs each database session
-When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
-cannot be read without them.
 Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
 Rotate the keys as docs/ops/key-rotation.md describes.
 EOF

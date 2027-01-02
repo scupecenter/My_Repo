@@ -26,6 +26,7 @@ chmod 755 "$WORK"
 chown postgres:postgres "$WORK"   # the scripts run as postgres and create the scratch cluster here
 CREATED=0
 cleanup() {
+  rm -f "$ENVF"
   runuser -u postgres -- /usr/lib/postgresql/16/bin/pg_ctl -D "$WORK/restore" -m immediate stop >/dev/null 2>&1 || true
   if (( CREATED )); then pg_dropcluster --stop 16 "$CLUSTER" >/dev/null 2>&1 || true; fi
   rm -rf "$WORK"
@@ -33,7 +34,10 @@ cleanup() {
 trap cleanup EXIT
 
 CFG="$WORK/pgbackrest.conf"
-ENVF="$WORK/db-backup.env"
+# The scripts read only the fixed generated record; the test installs its
+# own there and removes it again, refusing to touch a real installation.
+ENVF=/etc/pgbackrest/provisioned.conf
+[[ ! -e $ENVF ]] || { echo "refusing: $ENVF exists (a prepared installation); run this test on a throw-away machine" >&2; exit 1; }
 CHECK_STATE="$WORK/state/check.state"
 cat >"$CFG" <<EOF
 [global]
@@ -55,13 +59,14 @@ mkdir -p "$WORK/repo1" "$WORK/log" "$WORK/state"
 chown -R postgres:postgres "$WORK/repo1" "$WORK/log" "$WORK/state"
 chown root:postgres "$CFG"
 chmod 640 "$CFG"
+install -d -m 750 -o root -g postgres /etc/pgbackrest
 cat >"$ENVF" <<EOF
 PGBACKREST_CONFIG=$CFG
 PGBACKREST_INCLUDE=$WORK/conf.d
 DB_BACKUP_STANZA=sham
 DB_BACKUP_REPOS="1"
-SHAM_DB_PORT=$TEST_PORT
-SHAM_DB_NAME=pmis
+DB_PORT=$TEST_PORT
+DB_NAME=pmis
 DB_LIVE_PGDATA=/var/lib/postgresql/16/$CLUSTER
 DB_CHECK_STATE=$CHECK_STATE
 EOF
@@ -102,8 +107,8 @@ CREATE TABLE evidence (batch int, n int);
 INSERT INTO evidence SELECT 1, g FROM generate_series(1, 1000) g;
 SQL
 
-run_as_pg() { as_pg env DB_BACKUP_ENV="$ENVF" bash "$@"; }
-late_check() { as_pg env DB_BACKUP_ENV="$ENVF" BACKUP_LATE_HOURS=0 bash "$HERE/db-backup-check.sh"; }
+run_as_pg() { runuser -u postgres -- bash "$@"; }
+late_check() { as_pg bash "$HERE/db-backup-check.sh" --late-hours 0; }
 
 run_as_pg "$HERE/db-backup.sh" full >"$WORK/full.out" 2>&1 || { cat "$WORK/full.out"; die "full backup failed"; }
 [[ $(sqlt "SELECT count(*) FROM job_runs WHERE name='db_basebackup' AND outcome='ok'") == 1 ]] || die "job_runs row for the full backup missing"
@@ -111,6 +116,24 @@ ok "full backup recorded in job_runs"
 [[ $(sqlt "SELECT count(*) FROM system_log WHERE source='backup' AND level='info' AND context->>'script'='db-backup' AND context->>'event'='backup_ok' AND context->>'type'='full' AND context->>'repos'='1'") == 1 ]] \
   || die "the successful full backup did not write its System Log row (source backup, event backup_ok)"
 ok "full backup recorded in the System Log (the precondition of the data reset in Settings)"
+
+# Inherited environment is scrubbed: poisoned PG*/PGBACKREST_*/DB_* values
+# cannot redirect the backup, and with the generated record removed they
+# cannot stand in for it either.
+as_pg env PATH=/tmp/evil PGHOST=evil.example PGPASSWORD=evil \
+  PGBACKREST_CONFIG=/tmp/evil.conf DB_PORT=1 DB_NAME=evil \
+  LD_PRELOAD=/tmp/evil.so bash "$HERE/db-backup.sh" diff >"$WORK/poison.out" 2>&1 \
+  || { cat "$WORK/poison.out"; die "poisoned environment redirected db-backup.sh"; }
+ok "inherited environment cannot redirect db-backup.sh"
+mv "$ENVF" "$ENVF.away"
+if as_pg env PGBACKREST_CONFIG="$CFG" PGBACKREST_INCLUDE="$WORK/conf.d" \
+    DB_BACKUP_STANZA=evil DB_BACKUP_REPOS=1 DB_PORT="$TEST_PORT" DB_NAME=pmis \
+    bash "$HERE/db-backup.sh" full >"$WORK/inherited.out" 2>&1; then
+  mv "$ENVF.away" "$ENVF"
+  die "db-backup.sh accepted configuration from the inherited environment"
+fi
+mv "$ENVF.away" "$ENVF"
+ok "configuration is never read from the inherited environment"
 
 sqlt "INSERT INTO evidence SELECT 2, g FROM generate_series(1, 500) g; SELECT pg_switch_wal();" >/dev/null
 sleep 1
@@ -122,7 +145,7 @@ sqlt "SELECT pg_switch_wal();" >/dev/null
 sleep 2
 ok "rows written before and after the target time $TARGET"
 
-# The check: archiving is fresh, but no full backup is older than BACKUP_LATE_HOURS=0, so it must alert once and then stay quiet.
+# The check: archiving is fresh, but no full backup is older than --late-hours 0, so it must alert once and then stay quiet.
 if late_check >"$WORK/check1.out" 2>&1; then
   die "the check should report a late backup"
 fi
@@ -144,7 +167,7 @@ ok "restore refuses port 5432 and the live data directory"
 VERIFY="$WORK/verify.sql"
 printf '%s\n' "SELECT count(*) AS rows, max(batch) AS last_batch FROM evidence;" "SELECT 'archive_mode=' || current_setting('archive_mode');" >"$VERIFY"
 chmod 644 "$VERIFY"
-as_pg bash -c "DB_BACKUP_ENV='$ENVF' bash '$HERE/db-restore.sh' --pgdata '$WORK/restore' --port $RESTORE_PORT --target-time '$TARGET' --verify-sql '$VERIFY'" \
+as_pg bash "$HERE/db-restore.sh" --pgdata "$WORK/restore" --port "$RESTORE_PORT" --target-time "$TARGET" --verify-sql "$VERIFY" \
   >"$WORK/restore.out" 2>&1 || { cat "$WORK/restore.out"; die "point-in-time restore failed"; }
 grep -q '^1500|2$' "$WORK/restore.out" || { cat "$WORK/restore.out"; die "restored rows are not the 1500 rows before the target"; }
 ok "point-in-time restore to $TARGET returned 1500 rows (batches 1 and 2; batch 3 excluded)"

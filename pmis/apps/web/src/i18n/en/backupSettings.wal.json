@@ -1,0 +1,3 @@
+{
+  "backupSettings.wal": "WAL archive every {{minutes}} minutes"
+}

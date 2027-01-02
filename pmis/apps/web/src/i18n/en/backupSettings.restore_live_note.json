@@ -1,0 +1,3 @@
+{
+  "backupSettings.restore_live_note": "The live restore overwrites the actual database after taking a safety dump of it; type RESTORE LIVE to confirm."
+}

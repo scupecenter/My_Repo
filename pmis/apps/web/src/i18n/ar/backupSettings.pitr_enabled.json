@@ -1,0 +1,3 @@
+{
+  "backupSettings.pitr_enabled": "النسخ الاحتياطي لنقطة زمنية (pgBackRest، أرشفة WAL كل 5 دقائق)"
+}

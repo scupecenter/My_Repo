@@ -19,7 +19,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 673 blank-after: 1
+# arc20-order: 673
   /files/{file_id}/download:
     get:
       tags: [tasks]
@@ -82,3 +82,36 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2704
+  /files/{file_id}/download-link:
+    post:
+      tags: [documents]
+      operationId: createDownloadLink
+      summary: Mint a short signed download link for one file
+      description: '0.15.12243. Creation needs the same download right and region visibility as the download itself; the link never widens access. The token binds the file id, an expiry from the storage.protection setting and a recorded nonce under HMAC; the storage key never appears in it.'
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: The signed link and its expiry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DownloadLinkCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2705
+  /files/download:
+    get:
+      tags: [documents]
+      operationId: downloadByLink
+      summary: Redeem a signed download link
+      description: '0.15.12243. Public: the signed token (HMAC, expiry and the recorded nonce, one-time when the setting says so) is the authority, no session. Unknown, expired, tampered and already-used one-time links all answer the same 404. The file is served as an attachment with nosniff, no-store, sandbox CSP and no-referrer headers.'
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The file bytes.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }

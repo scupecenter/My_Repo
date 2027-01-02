@@ -1,0 +1,3 @@
+{
+  "backupSettings.files_note": "Repository: an absolute path on another disk, sftp:user@host:/path in another building, or s3:https://host/bucket. The document store and the log anchors are snapshotted daily at the hour above; the repository is created on the first run with the password below."
+}

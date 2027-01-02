@@ -38,6 +38,8 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // Backup Drive destination (12434): the external provider keeps its own name in its settings label; not our product naming.
+  'backupSettings.act_drive',
   // External tracker sync (9625, #4303): provider labels for the external tracker; it keeps its own name, not our product naming.
   'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
   'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',

@@ -85,8 +85,8 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (975 files) |
-| Web App | API Clients | src/api (242 files) + generated schema.d.ts from OpenAPI |
+| Web App | Pages | src/pages (960 files) |
+| Web App | API Clients | src/api (236 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
@@ -95,20 +95,20 @@ flowchart TB
 | API | PMO Layer | pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-tail, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack |
 | API | PMIS Execution | sites, site-master, workflow (17), registers (29), assets, contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15) |
 | API | Engines | engines (10) + engines-hub (3) + excel (4: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine (2) + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern |
-| API | Settings Engine | settings (248 files); settings controllers confined inside settings/ (0 outside) |
+| API | Settings Engine | settings (245 files); settings controllers confined inside settings/ (0 outside) |
 | API | Central Notifications | notifications (16): notification-center.service is the 1 writer; channel-registry; escalation; dedupe |
 | API | Report Center | reports (37) + pmo-reports (6) + bi (11) + dashboard (71) + exports (17) + insights (4) |
 | API | AI / Ask | ai (31) + ask (10) + connect-ask (3) + ai-design48 (46) + ai-governance52 (3) + ai-qal22 (3) |
-| API | Documents & Media | document-lifecycle, documents (27), library, media, file-limits |
+| API | Documents & Media | document-lifecycle, documents (30), library, media, file-limits |
 | API | Integrations | integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (12): in-process timers, hourly policy tick; no Redis/BullMQ on main |
 | API | DB Access | db (10): DbService ratchet baseline 304 files (measured 304 on 2026-12-31 after ai-qal22 and ai-governance52 surface services moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 243 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (5), push (2), connect-advanced (2), connect-ask (3) |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1198 migrations + 1198 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1143 migrations + 1143 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2680 paths, 3301 operations, 6.15 MB |
-| Shared Contracts Package | - | pmis/packages/contracts: 18 files, src/index.ts 11 KB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2569 paths, 3181 operations, 6.12 MB |
+| Shared Contracts Package | - | pmis/packages/contracts: 19 files, src/index.ts 11 KB |
 
 ## Relationships
 

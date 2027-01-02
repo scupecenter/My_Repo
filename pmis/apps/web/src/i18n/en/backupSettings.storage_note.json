@@ -1,0 +1,3 @@
+{
+  "backupSettings.storage_note": "Enter an S3-compatible endpoint (MinIO or AWS S3), test it, then enable. Settings is the only S3 source; while it is off, local disk decides. The secret key is sealed and never shown again."
+}
