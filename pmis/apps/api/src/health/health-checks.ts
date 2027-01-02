@@ -91,10 +91,6 @@ export class HealthChecks {
       SELECT split_part(s, '=', 2) AS v
         FROM pg_db_role_setting r, unnest(r.setconfig) s
        WHERE r.setrole = 0 AND r.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
-         AND (s LIKE 'workspace.migration_level=%' OR s LIKE 'sham.migration_level=%'
-              OR s LIKE 'gsdn.migration_level=%')
-       ORDER BY (s LIKE 'workspace.migration_level=%') DESC,
-                (s LIKE 'sham.migration_level=%') DESC LIMIT 1`);
          AND s LIKE 'sham.migration_level=%'
        LIMIT 1`);
     return migrationsWord(rows[0]?.v ?? null, shippedMigrationLevel());

@@ -13,8 +13,6 @@ import { parseCookie } from './session.service';
 import { productName } from '../settings/product-name';
 import {
   base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep,
-  normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
-} from '../common/totp';
   normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_PERIOD_S,
 } from './totp';
 
