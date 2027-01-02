@@ -292,7 +292,7 @@ describe('external integrations and releases (4296)', () => {
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `erp-${TAG}`)).toBe(true);
   });
 
-  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (96311)', async () => {
+  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9626)', async () => {
     const { api } = await adminApi(app, db);
     // (a) The gate: enabling ERP without a company code is refused, like Jira without a project key.
     expect((await api.call('put', '/settings/integrations/external/erp', {
@@ -301,20 +301,24 @@ describe('external integrations and releases (4296)', () => {
       secret: SECRET, reason,
     })).status).toBe(422);
     // Turning it off without a code still works.
+    expect((await api.call('put', '/settings/integrations/external/erp', {
       enabled: false, config: {}, reason,
     })).status).toBe(200);
 
     const saved = await api.call('put', '/settings/integrations/external/erp', {
+      enabled: true,
       config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', sync_interval_minutes: 5 },
+      secret: SECRET, reason,
     });
     expect(saved.status).toBe(200);
 
     const link = await api.call('post', '/settings/integrations/external/erp/sync/links', {
       entity_type: 'invoice', local_id: `inv-tick-${TAG}`, external_id: `erp-tick-${TAG}`, reason,
+    });
     expect(link.status).toBe(201);
 
     // The manual run pushes the due link (the 127.0.0.1 provider URL is refused, so the failure is recorded).
-    const run = await api.call('post', '/settings/integrations/external/erp/sync-runs', { reason });
+    const run = await api.call('post', '/settings/integrations/external/erp/sync/run', { reason });
     expect(run.status).toBe(201);
     expect(run.body.system).toBe('erp');
     expect(((run.body.results as Record<string, unknown>[]) ?? [])
@@ -334,15 +338,9 @@ describe('external integrations and releases (4296)', () => {
     expect(first?.system).toBe('erp');
     expect(first?.skipped).toBeNull();
     const afterTick = await db.query(
+      "SELECT count(*)::int AS n FROM sync_events WHERE link_id = $1 AND direction = 'outbound'", [link.body.id]);
     expect(afterTick.rows[0].n).toBe(1);
   });
-
-  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9626)', async () => {
-
-
-
-    const run = await api.call('post', '/settings/integrations/external/erp/sync/run', { reason });
-
 
   it('release management: create, items, hub, released releases no longer change', async () => {
     const { api } = await adminApi(app, db);
