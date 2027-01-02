@@ -521,6 +521,8 @@ import { ContractorPerformanceService } from './contractors/contractor-performan
 import { ExportsController } from './exports/exports.controller';
 import { TrustConditionalController } from './trust/trust-conditional.controller';
 import { TrustConditionalService } from './trust/trust-conditional.service';
+import { QrLabelsController } from './trust/qr-labels.controller';
+import { QrLabelsService } from './trust/qr-labels.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -581,6 +583,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       TrustConditionalController, // trust conditional 4,6,7,20,21
+      QrLabelsController, // trust 19 signed QR labels
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
@@ -730,6 +733,7 @@ GuestAccessController,
     ],
     providers: [
       TrustConditionalService, // trust conditional 4,6,7,20,21
+      QrLabelsService, // trust 19 signed QR labels
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
