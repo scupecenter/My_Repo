@@ -647,3 +647,22 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2690
+  /integrations/schedule/webhook:
+    post:
+      tags: [settings]
+      operationId: scheduleWebhook
+      summary: Inbound schedule webhook (HMAC-signed, deduped)
+      description: |
+        0.15.9622. Public; X-Signature sha256=HMAC-SHA256 of the raw body with the sealed webhook secret, X-Delivery-Id dedupes. Applies tasks locally; delete propagation only when enabled in Settings.
+      parameters:
+        - {name: x-signature, in: header, required: true, schema: {type: string}}
+        - {name: x-delivery-id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Applied or duplicate., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}

@@ -315,6 +315,23 @@ export class GoogleMeetWebhookController {
   }
 }
 
+/** Inbound schedule webhook (public, HMAC-signed with the sealed webhook secret; migration 9622). */
+@Controller('integrations/schedule')
+export class ScheduleWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest,
+    @Headers('x-signature') signature: string | undefined,
+    @Headers('x-delivery-id') delivery: string | undefined) {
+    return this.svc.scheduleWebhook(req.rawBody, signature, delivery,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {

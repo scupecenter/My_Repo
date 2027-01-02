@@ -78,6 +78,7 @@ migrations are documented exceptions below, not renames.
 | 9614 | pmo_integration_wiring | #3875 |
 | 9616 | erp_template_packs | #3790 |
 | 9619 | external_integrations_teams | main |
+| 9622 | external_integrations_schedule | #3886 schedule-only rebuild on main (item 83; slack cumulative part already on main as 9986, calendar stays in #3884) |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
@@ -630,3 +631,4 @@ historical exceptions so the gate can run on any tree.
 | 202612311240 | wave0_engine_steps | Wave 0 CORE-02: register alert_rules/notif_policy engine steps unconditionally and raise on unregistered engine; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311240_wave0_engine_steps.sql byte-identical |
 | 202612311241 | wave0_dom34_settings | Wave 0 DOM-34: perf settings on unified domain store, settings coverage doors and backend-door registry; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311241_wave0_dom34_settings.sql byte-identical |
 | 202612311242 | wave0_grants_rls | Wave 0 CORE-05/CORE-04: EXECUTE grants for API-called functions and actor read/write RLS policies for directly-read tables; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311242_wave0_grants_rls.sql byte-identical |
+| 999662 | schedule_registry_guard | #4421 (package 36: settings_registry declaration for integrations.schedule, seeded by 9622 before 9639 creates the registry; sorts after 999661 and before the 9997 policy sweep and 9998 definer patch; defines no function, table or policy; mirror db/sql/202701021334_schedule_registry_guard.sql byte-identical) |

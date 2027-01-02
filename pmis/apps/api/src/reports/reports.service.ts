@@ -86,7 +86,7 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
-      const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
+      const mod = r.source === 'company_score' ? 'contractors' : r.source === 'schedule_sync' ? 'admin.settings' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
@@ -339,6 +339,7 @@ export class ReportsService {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
     const module = def.source === 'company_score' ? 'contractors'
+      : def.source === 'schedule_sync' ? 'admin.settings'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
     if (!module) throw problems.notFound();
@@ -495,6 +496,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'schedule_sync') base = await this.scheduleSyncRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -677,6 +679,34 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /**
+   * Schedule sync runs (package 36, point 9 Report Center): rows are the
+   * schedule_runs log behind the admin-settings definer door
+   * (schedule_links_json), the same figures the schedule settings screen
+   * shows. No token, no payload body.
+   */
+  private async scheduleSyncRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const data = await this.door.queryRows<{ r: { runs?: Item[]; total?: number; runs_total?: number } }[]>(
+      Prisma.sql`SELECT schedule_links_json(NULL::text, NULL::text, 500::int, 0::int) AS r`);
+    const runs = data[0]?.r.runs ?? [];
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'project_key', label_en: 'Project', label_ar: 'المشروع', kind: 'text' },
+      { code: 'direction', label_en: 'Direction', label_ar: 'الاتجاه', kind: 'text' },
+      { code: 'state', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'attempts', label_en: 'Attempts', label_ar: 'المحاولات', kind: 'number' },
+      { code: 'file_ref', label_en: 'File', label_ar: 'الملف', kind: 'text' },
+      { code: 'created_at', label_en: 'Received at', label_ar: 'وقت الاستلام', kind: 'date' },
+    ];
+    const rows: Item[] = runs.map((r) => ({
+      provider: r.provider ?? '', project_key: r.project_key ?? '',
+      direction: r.direction ?? '', state: r.status ?? '',
+      attempts: r.attempts ?? null, file_ref: r.file_ref ?? '',
+      created_at: r.received_at ?? '',
+    }));
+    return this.finish(def, p, by, columns, rows, (data[0]?.r.runs_total ?? rows.length) > rows.length);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready
