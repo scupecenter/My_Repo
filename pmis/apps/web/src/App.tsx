@@ -200,16 +200,20 @@ function DismantleRedirect() {
   // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
   if (record === 'new') return <RegisterPage registerKey="dismantle" />;
   return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
+}
 
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
 /** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
 export function LegacyDataHubRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
   return <Navigate to={{ pathname: to, search }} replace />;
+}
 
 /** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
 function SteeringCommitteeAlias() {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
+}
 
 /**
  * 143: internal/development surfaces (design48, plc-*, qal, complete, ask29, ai-report22)
@@ -227,18 +231,27 @@ function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
   if (specialist.data && specialist.data.enabled !== true) return <Navigate to={to} replace />;
   if (!me.data.is_system_admin) return <Navigate to={to} replace />;
   return <>{children}</>;
+}
 const spec = (to: string, el: ReactNode) => <SpecialistGate to={to}>{el}</SpecialistGate>;
 
 /** A functional AI surface linked for ai.view holders (Ask draft): gated by that grant, not System Admin. */
 function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return <ScreenSkeleton />;
   if (!canViewModule(me.data, 'ai')) return <Navigate to={to} replace />;
+  return <>{children}</>;
+}
 
 /** An old settings door landing on its canonical home, keeping the query string and hash. */
 function DoorRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
   return <Navigate to={{ pathname: to, search, hash }} replace />;
+}
 
 export function MappingRedirect() {
+  const { search } = useLocation();
   return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
+}
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
@@ -495,6 +508,7 @@ function staffRoutes(me: Me) {
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
+        <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
