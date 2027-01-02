@@ -1,0 +1,71 @@
+# arc20-order: 2681
+  /sub-tasks/{kind}/{parent_id}:
+    parameters:
+      - {name: kind, in: path, required: true, description: 'The parent: `task`, or `record` (a register record, named by its logical `entity_id`).', schema: {type: string, enum: [task, record]}}
+      - {name: parent_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [tasks]
+      operationId: listSubTasks
+      summary: Sub-tasks of a task or a register record, with the roll-up (0.15.626)
+      description: 0.15.626 (migration 0626). The sub-tasks that are not removed, oldest first, and the roll-up (how many, how many done, mean progress). Whoever may view the parent (module `sites` for a task, the register's module for a record, in its region) reads. `can_edit` tells whether the caller holds the entry level there. The roll-up is information only and never changes the parent. 404 for a parent the caller cannot see; 422 for a global record (no region, no sub-tasks).
+      x-db-path: sub_tasks_json
+      responses:
+        '200':
+          description: The sub-tasks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [tasks]
+      operationId: createSubTask
+      summary: Add a sub-task (0.15.626)
+      description: Needs the entry level of the parent's module in its region. The owner (optional) must be an active user who can see that region and module. A progress of 100 means done; above 0 on an open sub-task means doing. Audit `sub_task_create`.
+      x-db-path: sub_task_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubTaskInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /sub-tasks/{kind}/{parent_id}/{sub_task_id}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [task, record]}}
+      - {name: parent_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: sub_task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: updateSubTask
+      summary: Change or remove a sub-task (0.15.626)
+      description: If-Match is the sub-task `version` (412 when it moved). The entry level of the parent's module and region may change anything; the sub-task's own owner may change only `state` and `progress`. Sending removed true hides it (never deleted). Audit `sub_task_update` or `sub_task_remove`.
+      x-db-path: sub_task_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubTaskInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
