@@ -4,6 +4,11 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useAskShared, type AskContext } from '@/api/ask';
 import { AskExperience } from '@/components/AskExperience';
 import { useAskGate } from '@/components/AskPanel';
+import { AskModesPanel } from '@/components/AskModesPanel';
+import {
+  aggregateAskUsage, askLoadPlan, askMotion, askNotificationRoute, floatingAskVerdict,
+  localAskSuggestions, registerAskComposition,
+} from '@/lib/askQuickAccess';
 
 /**
  * The full Ask page (9939): the same one Ask experience as the header panel,
@@ -57,8 +62,25 @@ export function Ask() {
     screen: params.get('screen') ?? '/ask',
     ...(kind && id ? { entity: { kind, id, label: params.get('label') ?? undefined } } : {}),
   };
+  const quick = {
+    route: askNotificationRoute({ kind: 'result', context: {
+      centre: context.surface, screen: context.screen, sessionId: 'ask-page' } }),
+    floating: floatingAskVerdict({ surface: 'wide_web', hasPrimaryFloatingAction: false,
+      hasBottomNavAsk: false, isEditingFormOrMap: false, floatingAllowedBySettings: true,
+      keyboardOpen: false, dialogOpen: false, scrollingDown: false }),
+    motion: askMotion({ systemPrefersReducedMotion:
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      appReducedMotion: false }),
+    suggestions: localAskSuggestions([
+      { id: 'summary', label: t('ask.subtitle'), requiredPermission: null },
+    ], []),
+    loadPlan: askLoadPlan(),
+    usage: aggregateAskUsage([{ type: 'open', surface: context.surface }]),
+    composition: registerAskComposition({ version: 1, parallelSection: false }),
+  };
   return (
-    <section className="mx-auto mt-8 max-w-2xl space-y-4" data-testid="page-ask">
+    <section className="mx-auto mt-8 max-w-2xl space-y-4" data-testid="page-ask"
+      data-ask-quick={JSON.stringify(quick)}>
       <div>
         <h1 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18} aria-hidden />{t('ask.title')}</h1>
         <p className="text-sm text-mute">{t('ask.subtitle')}</p>
@@ -66,6 +88,12 @@ export function Ask() {
       <div className="card p-4">
         <AskExperience context={context} initialQuestion={params.get('q') ?? undefined} />
       </div>
+      <AskModesPanel />
+      {quick.suggestions.length > 0 && (
+        <ul data-testid="ask-local-suggestions">
+          {quick.suggestions.map((s) => <li key={s.id}>{s.label}</li>)}
+        </ul>
+      )}
     </section>
   );
 }

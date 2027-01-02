@@ -6,6 +6,7 @@ import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Switch, Select } from '@/components/ui';
+import { RegisterLinkOrphanBadge } from '@/components/RegisterLinkOrphanBadge';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | { k: 'erp'; version: number; links: RegisterLinkEntry[]; index: number } | null;
@@ -60,7 +61,7 @@ export function RegisterLinksPanel() {
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
                 <td className="p-2">{nameOf(l.from_register)}</td>
-                <td className="p-2"><code>{l.field}</code></td>
+                <td className="p-2"><code>{l.field}</code><RegisterLinkOrphanBadge register={l.from_register} field={l.field} /></td>
                 <td className="p-2">{nameOf(l.to_register)}</td>
                 <td className="p-2 text-mute">{l.target_state}{l.target_record_type ? ` / ${l.target_record_type}` : ''}</td>
                 {(['enabled', 'enforce', 'same_site'] as const).map((f) => (

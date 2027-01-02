@@ -20,7 +20,7 @@ import { useToast } from '@/components/Toast';
 import { enqueue, labelOf, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { fieldStoreFor } from '@/lib/fieldStore';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
-import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
+import { conflictInboxItem, offlineRetryDelaySeconds, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -256,7 +256,12 @@ export function Field() {
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
-  async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
+  async function retryAction(a: FieldAction) {
+    if (!store) return;
+    const delay = offlineRetryDelaySeconds(null, a.tries ?? 0);
+    if (delay === null) return;
+    await requeue(store, a); await reload(); if (online) void sync();
+  }
   /** 8431: per-field conflict inbox for a queued record edit whose server version moved on.
    *  The person chooses keep-mine / keep-theirs / merge per field on the CURRENT server
    *  version; nothing is overwritten silently and a missing choice holds the whole edit.

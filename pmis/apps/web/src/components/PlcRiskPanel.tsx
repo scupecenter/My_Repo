@@ -9,6 +9,7 @@ import {
   PLC_RISK_DOOR_DEFAULTS,
   PLC_RISK_DOOR_KEYS,
   plcRiskContextLabel,
+  sortPlcRiskSurfaceRows,
   type PlcRiskDoorSettings,
   type PlcRiskLinkRow,
 } from "@/lib/pmoRisk";
@@ -59,7 +60,12 @@ export function PlcRiskPanel() {
     role: "pmo_controlling", action: "assure", category: "schedule", expires_at: today });
   if (!settingsQuery.data) return null;
   const st = settingsQuery.data.settings;
-  const items = linksQuery.data?.items ?? [];
+  const rawItems = linksQuery.data?.items ?? [];
+  const items = sortPlcRiskSurfaceRows(rawItems.map((row) => ({
+    ...row, title: row.title, origin_issue_id: null, evidence_ref: null,
+    evidence_masked: false, blocking: false, excepted: false,
+    overdue_response: false,
+  }))).map((sorted) => rawItems.find((row) => row.risk_id === sorted.risk_id)!);
   return (
     <section
       className="space-y-3 rounded-lg border border-line bg-card p-4"

@@ -16,6 +16,8 @@ import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
 import { UpdaterReportPanel } from '@/components/UpdaterSurfacesPanel';
+import { CreateSignedEmbed, SignedEmbeds } from '@/components/ReportSignedEmbed';
+import { CertificationPanel, SourceIndex } from '@/components/ReportSourceIndex';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -121,6 +123,10 @@ export function ReportCenter() {
       </section>
 
       <UpdaterReportPanel />
+      {!!key && <CertificationPanel reportKey={key} lang={ar ? 'ar' : 'en'} />}
+      <SourceIndex />
+      <SignedEmbeds />
+      {!!key && <CreateSignedEmbed reportViewId={key} />}
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (

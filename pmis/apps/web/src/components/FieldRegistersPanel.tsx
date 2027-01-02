@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { entryFields, entryProblems, entrySupported } from '@/lib/fieldRegisters';
-import { fieldLabel, FieldInput } from './RegisterFields';
+import { EntityForm } from './EntityForm';
 import { Tip } from './Tip';
 import { Select } from '@/components/ui/Select';
 
@@ -51,16 +51,11 @@ export function FieldRegistersPanel({ siteId, keys, defs, entries, onQueue, load
           {def && (
             <div className="space-y-3" data-testid="field-reg-body">
               {edit && <p className="text-sm text-mute" data-testid="field-reg-editing">{t('field.reg_editing')}</p>}
-              {entryFields(def).map((f) => {
-                const err = tried && bad.includes(f.code);
-                return (
-                  <div key={f.code}>
-                    <span className="block text-xs font-semibold text-mute">{fieldLabel(f, i18n.language)}{f.required ? ' *' : ''}</span>
-                    <FieldInput field={f} value={data[f.code]} onChange={(v) => setData({ ...data, [f.code]: v })} invalid={err} />
-                    {err && <p role="alert" id={`reg-field-${f.code}-error`} className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
-                  </div>
-                );
-              })}
+              <EntityForm fields={entryFields(def)} data={data}
+                onChange={(code, v) => setData({ ...data, [code]: v })}
+                issues={tried ? Object.fromEntries(bad.map((code) => [code, { code: 'required' }])) as never : undefined}
+                testid="field-reg-entity-form" />
+              {tried && bad.length > 0 && <p role="alert" className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
               <div className="flex gap-2">
                 <button type="button" className="btn btn-accent gap-1" data-testid="field-reg-queue" onClick={() => void submit()}><Send size={14} aria-hidden />{t('field.reg_queue')}</button>
                 {edit && <button type="button" className="btn" data-testid="field-reg-cancel-edit" onClick={reset}>{t('common.cancel')}</button>}

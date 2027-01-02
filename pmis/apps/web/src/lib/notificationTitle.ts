@@ -151,6 +151,7 @@ const PATTERNS: [RegExp, string][] = [
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
   if (lang.startsWith('en')) return title;
+  if (!isMappedTitleLiteral(title)) return title;
   const key = EXACT[title];
   if (key) return t(`inbox.${key}`);
   for (const [re, k] of PATTERNS) {

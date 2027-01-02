@@ -2,6 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { useCredentialRotationHealth, useRecordCredentialRotation, useSecurityPreflight, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
 import { useSettingsHealthRun, useSettingsHealthStates } from '@/api/pmoTail';
+import { BUNDLE_EXCLUDED_REASONS, PMO_SETTINGS_INDEX } from '@/lib/settingsDefaults';
+import { SITE_DATA_SCREENS } from '@/lib/siteDataScreens';
+import { SITE_HUB_SETTINGS_CATALOGUE } from '@/lib/siteMasterMenus';
+import { mobilePerfReport } from '@/lib/mobilePerf';
 
 /**
  * Settings > Data > Settings health: completeness of the settings registry at a glance —
@@ -24,6 +28,7 @@ export function SettingsHealth() {
   const offDefault = bools.filter((i) => i.default === false).length;
   const pct = (n: number, d: number) => (d === 0 ? 100 : Math.round((n / d) * 100));
   const screenLess = items.filter((i) => !i.screen).map((i) => i.key);
+  const perf = mobilePerfReport();
   return (
     <section className="card space-y-3 p-4" data-testid="page-settings-health">
       <div>
@@ -100,6 +105,26 @@ export function SettingsHealth() {
         {(states.data?.items ?? []).filter((i) => i.state !== 'off').map((i) => (
           <li key={String(i.key)} className="mono">{String(i.key)} — {String(i.state)}{i.last_check_error ? ` · ${String(i.last_check_error)}` : ''}</li>))}
       </ul>
+      <div data-testid="settings-health-catalogues">
+        <h3 className="font-semibold">Catalogues</h3>
+        <p className="text-sm text-mute" data-testid="settings-health-mobile-perf">
+          Mobile perf: {perf.samples} samples, p95 {perf.p95Ms ?? '—'} ms
+          {perf.overBudget ? ' (over budget)' : ''}
+        </p>
+        <ul className="text-sm" data-testid="settings-health-pmo-index">
+          {PMO_SETTINGS_INDEX.map((e) => <li key={e.id}>{e.titleEn} — {e.reason}</li>)}
+        </ul>
+        <ul className="text-sm" data-testid="settings-health-bundle-excluded">
+          {Object.entries(BUNDLE_EXCLUDED_REASONS).map(([k, v]) => <li key={k}>{k}: {v}</li>)}
+        </ul>
+        <p className="text-sm" data-testid="settings-health-site-screens">
+          Site data screens: {SITE_DATA_SCREENS.length}
+          ({SITE_DATA_SCREENS.filter((s) => s.state === 'done').length} done)
+        </p>
+        <ul className="text-sm" data-testid="settings-health-site-hub-catalogue">
+          {SITE_HUB_SETTINGS_CATALOGUE.map((e) => <li key={e.key}>{e.key} — {e.reader}</li>)}
+        </ul>
+      </div>
     </section>
   );
 }
