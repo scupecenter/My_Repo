@@ -1,0 +1,32 @@
+{
+  "right": {
+    "unlock": "فك القفل",
+    "skip": "تخطي",
+    "mark_na": "وسم لا ينطبق",
+    "accept_without_document": "قبول دون مستند",
+    "accept_without_workflow": "قبول دون مسار",
+    "reopen": "إعادة فتح",
+    "edit_date": "تعديل أي تاريخ",
+    "reassign": "إعادة إسناد المهام",
+    "users.edit": "تعديل المستخدمين",
+    "assignments.edit": "تعديل الإسنادات",
+    "groups.edit": "تعديل المجموعات",
+    "matrix.edit": "تعديل المصفوفة",
+    "roles.edit": "تعديل الأدوار",
+    "profiles.edit": "تعديل الملفات",
+    "settings.edit": "تعديل الإعدادات",
+    "integrations.view": "عرض التكاملات",
+    "settings.view": "عرض الإعدادات",
+    "documents.edit": "تعديل المستندات",
+    "templates.edit": "تعديل القوالب",
+    "fields.edit": "تعديل الحقول",
+    "workflow.edit": "تعديل المسار",
+    "workflow.publish": "نشر المسار",
+    "workflow.migrate": "ترحيل المواقع",
+    "warehouse.items.edit": "تعديل أصناف المخزن",
+    "users.two_factor": "تفعيل التحقق الثنائي أو إيقافه للمستخدمين",
+    "views.share": "مشاركة العروض المحفوظة",
+    "views.manage": "إدارة العروض المشتركة للجميع",
+    "sites.edit_site_code": "تغيير رمز الموقع (مع مدير النظام)"
+  }
+}

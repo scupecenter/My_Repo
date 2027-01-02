@@ -91,6 +91,14 @@ describe('the link of a source', () => {
     expect(siteMasterSourceHref(SITE, { ...base, kind: 'derived' })).toBeNull();
     expect(siteMasterSourceHref(SITE, { ...base, kind: 'not_tracked', value: null, origin: null })).toBeNull();
   });
+  it('a broken or incomplete relation opens nothing and is never redirected to another source', () => {
+    // broken register relation: no fallback to the site, the task or a feeding record carried alongside
+    expect(siteMasterSourceHref(SITE, { ...base, kind: 'register', register_key: 'dismantle', record_id: 'r1', broken: true, hidden: true, task_id: 't1', fed_by: { register_key: 'rf_design', record_id: 'f1' } })).toBeNull();
+    // a register value without its record, and a task value without its task, open nothing (no site fallback)
+    expect(siteMasterSourceHref(SITE, { ...base, kind: 'register', register_key: 'dismantle', fed_by: { register_key: 'rf_design', record_id: 'f1' } })).toBeNull();
+    expect(siteMasterSourceHref(SITE, { ...base, kind: 'task', record_id: 'r1', register_key: 'dismantle' })).toBeNull();
+    expect(siteMasterSourceHref(SITE, { ...base, kind: 'baseline', baseline_version: 3, record_id: 'r1', register_key: 'dismantle' })).toBeNull();
+  });
 
   it('the details show the baseline version and the rule', async () => {
     await signIn('pm');

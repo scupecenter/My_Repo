@@ -1,0 +1,11 @@
+{
+  "cancelImpact": {
+    "title": "Open work of this site",
+    "lead": "The site will leave the execution scope. This is the work still open on it.",
+    "lead_site": "{{code}} will leave the execution scope. This is the work still open on it.",
+    "none": "No open tasks, issues or register records.",
+    "tasks": "open tasks",
+    "issues": "open issues and snags",
+    "note": "For information. Nothing is blocked or unlinked."
+  }
+}
