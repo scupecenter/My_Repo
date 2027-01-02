@@ -106,7 +106,7 @@ const PERSONAL = /landlord|contact|phone|e-?mail/i;
 
 /**
  * The register sheet in its Master layout. With a register map (the Master import's `register-maps`, read in reverse): the mapped columns in the map's
- * order under their Master header (the first alias), then the template columns the map does not name; header and data rows as the map says, matching
+ * order under their Excel workbook header (the first alias), then the template columns the map does not name; header and data rows as the map says, matching
  * the layout the system itself issues for that register. Without a map: the template columns in order, header in row 1.
  * Personal columns (landlord, contact person, phone, e-mail; decision Q469) keep their header and stay empty.
  */

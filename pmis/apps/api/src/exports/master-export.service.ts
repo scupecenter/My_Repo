@@ -639,8 +639,8 @@ export class MasterExportService extends ExportJobService {
   }
 
   /**
-   * The Master sheet of a full or partial export: a read-only sheet the system generates from its own catalogue — the 187 columns of master_columns in
-   * catalogue order with their header rows, plus the site custom fields with a Master export column — with values read from site_master_values. Every
+   * The Excel workbook sheet of a full or partial export: a read-only sheet the system generates from its own catalogue — the 187 register columns in
+   * catalogue order with their header rows, plus the site custom fields with an Excel workbook export column — with values read from the site register values. Every
    * column is kept; a part not chosen, or not exportable in the site's region, stays empty. The sheet defines no structure and is not an import template.
    */
   private async masterSheet(wb: ReturnType<typeof workbookWriter>, auth: AuthContext, parts: PartKey[], regionsOf: Map<PartKey, number[] | null>): Promise<SheetCount> {

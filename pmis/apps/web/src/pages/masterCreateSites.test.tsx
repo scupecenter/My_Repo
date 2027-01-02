@@ -11,7 +11,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
 /**
- * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in Telecom ALM from the Master" of the Master import apply
+ * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in Telecom ALM from the Excel workbook" of the Master import apply
  * dialog. Offered by the server (`create_sites_offer`), disabled with its reason otherwise; it sends `create_sites`; the outcome lists the created and skipped
  * sites; the background apply shows the creation phase with its progress; the "Not in Telecom ALM" rows name the option.
  */
@@ -45,7 +45,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     await u.click(await screen.findByTestId('mi-run-run-0001'));
     await u.click(await screen.findByTestId('mi-apply'));
     const box = await screen.findByTestId('mi-create-sites');
-    expect(screen.getByTestId('mi-create-sites-option')).toHaveTextContent('Create the sites that are not in Telecom ALM from the Master');
+    expect(screen.getByTestId('mi-create-sites-option')).toHaveTextContent('Create the sites that are not in Telecom ALM from the Excel workbook');
     expect(box).toBeEnabled();
     expect(box).not.toBeChecked();
     expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('1 Site ID of this file is not in Telecom ALM');
@@ -120,7 +120,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     expect(screen.getByTestId('mi-applying-bar')).toHaveAttribute('aria-valuenow', '25');
     const row = await screen.findByTestId('mi-diff-diff-3');
     expect(row).toHaveAttribute('data-reason', 'site_not_in_pmis');
-    expect(within(row).getByTestId('mi-diff-create-hint')).toHaveTextContent('Create the sites that are not in Telecom ALM from the Master');
+    expect(within(row).getByTestId('mi-diff-create-hint')).toHaveTextContent('Create the sites that are not in Telecom ALM from the Excel workbook');
   });
 
   it('the mock follows the API, and the texts exist in English and Arabic', async () => {

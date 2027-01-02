@@ -67,7 +67,7 @@ interface RunRow {
   applied_before_id: string | null; applied_before_at: Date | null;
 }
 
-/** 0155: who may use the option "Create the sites that are not in Telecom ALM from the Master" (mcs_offer, decided by the database). */
+/** 0155: who may use the option "Create the sites that are not in Telecom ALM from the Excel workbook" (mcs_offer, decided by the database). */
 interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]; reason: string | null }
 
 interface DiffRow {
@@ -144,7 +144,7 @@ export class MasterImportService extends DoorService {
     });
     const wb = new OoxmlWorkbook(extracted.read);
     if (wb.sheetNames.includes(TPL_SHEET)) {
-      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Telecom ALM (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Telecom ALM (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Excel workbook only.', ctx);
     }
     if (!wb.sheetNames.includes('Master')) {
       // DI-6 free-layout reader: name the tables this file actually holds, so
@@ -524,8 +524,8 @@ export class MasterImportService extends DoorService {
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
       { header: 'Site ID', key: 'site', width: 14 }, { header: 'Region', key: 'region', width: 12 }, { header: 'Source (Sheet!row)', key: 'src', width: 16 },
-      { header: 'Master column', key: 'col', width: 10 }, { header: 'Field', key: 'field', width: 40 }, { header: 'Telecom ALM field', key: 'pfield', width: 24 },
-      { header: 'Master value', key: 'mv', width: 22 }, { header: 'Telecom ALM value', key: 'pv', width: 22 }, { header: 'Kind', key: 'kind', width: 16 },
+      { header: 'Excel workbook column', key: 'col', width: 10 }, { header: 'Field', key: 'field', width: 40 }, { header: 'Telecom ALM field', key: 'pfield', width: 24 },
+      { header: 'Excel workbook value', key: 'mv', width: 22 }, { header: 'Telecom ALM value', key: 'pv', width: 22 }, { header: 'Kind', key: 'kind', width: 16 },
       { header: 'Reason', key: 'reason', width: 20 }, { header: 'Applicable', key: 'appl', width: 10 }, { header: 'Resolution', key: 'res', width: 16 },
       { header: 'Resolution note', key: 'note', width: 30 }, { header: 'Resolved by', key: 'by', width: 20 }, { header: 'Resolved at', key: 'at', width: 20 },
     ];

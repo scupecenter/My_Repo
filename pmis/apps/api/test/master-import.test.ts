@@ -175,7 +175,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const wb = await load(x.buffer);
     const ws = wb.getWorksheet('Differences')!;
     const head = (ws.getRow(1).values as unknown[]).slice(1);
-    expect(head).toEqual(['Site ID', 'Region', 'Source (Sheet!row)', 'Master column', 'Field', 'Telecom ALM field', 'Master value', 'Telecom ALM value', 'Kind', 'Reason', 'Applicable',
+    expect(head).toEqual(['Site ID', 'Region', 'Source (Sheet!row)', 'Excel workbook column', 'Field', 'Telecom ALM field', 'Excel workbook value', 'Telecom ALM value', 'Kind', 'Reason', 'Applicable',
       'Resolution', 'Resolution note', 'Resolved by', 'Resolved at']);
     const txt = (v: unknown): string => (v && typeof v === 'object' && 'richText' in (v as object) ? (v as { richText: { text: string }[] }).richText.map((t) => t.text).join('') : String(v ?? ''));
     let found = false;

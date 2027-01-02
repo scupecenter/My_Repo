@@ -843,9 +843,9 @@ export class TemplatesService {
     ins.getColumn(1).width = 110;
     const lines = isSite
       ? [
-        `Telecom ALM approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
+        `Telecom ALM approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Excel workbook)' : ` (stream ${t.stream_code})`}.`,
         t.kind === 'master'
-          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Telecom ALM. Do not rename, move or delete the columns you use, and do not change the header row.'
+          ? 'Fill the Excel workbook sheet (one row per site, in workbook column order) and the register sheets, and upload the same file in Telecom ALM. Do not rename, move or delete the columns you use, and do not change the header row.'
           : 'Fill the sheet "Data" (one row per site) and upload the same file in Telecom ALM. Do not rename, move, add or delete columns, and do not change the header row: Telecom ALM refuses a changed file.',
         'Files from an older version of the template are refused: download the template again when Telecom ALM issues a new version.',
         'Grey columns are calculated, set by the workflow (submitted and approved dates), or owned by a register (for example As-Built): they are shown for information and are never read. Enter register data in its register.',
