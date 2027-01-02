@@ -73,3 +73,20 @@ quickly reachable, and must not cover the work; RTL and accessibility are part o
   the 9639-9938 registry migrations, avoiding migration-number conflicts.
 - `11986_ask_additions` creates `ask_saved_chats` before altering it, so a fresh database
   applying migrations in lexical order does not fail.
+
+## One Ask door, three interfaces (item 33)
+
+Asking belongs to the one Ask module (`AskService`); the surfaces are
+consumption interfaces over that single logical door, declared in
+`pmis/apps/api/src/common/ask-door.ts` (`ASK_DOOR_INTERFACES`):
+
+- direct: `POST /ask` (AskController),
+- connect: `POST /connect/ask/questions` (Connect surface; queues, then
+  answers through the door),
+- ai: `POST /ai/ask` (AI record-reader interface; its connect-thread
+  door delegates back through the same door).
+
+Both delegating interfaces resolve the door through the one guarded
+`loadAskDoor` loader. While the Ask carrier is absent it returns null
+and the caller answers with its plain unavailable reason — no interface
+invents its own answering path or reaches a model directly.

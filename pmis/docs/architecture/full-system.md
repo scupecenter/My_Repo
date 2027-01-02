@@ -113,6 +113,8 @@ flowchart TB
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
 | Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | - |
 | Connect, notifications, AI, settings | Mobile signed release via App Marketplace | merged | #4066 |
+| Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | #4301 |
+| Connect, notifications, AI, settings | Mobile signed release via App Marketplace | open | #4066 |
 | Connect, notifications, AI, settings | Notifications central unit, retention and archive policy | merged | - |
 | Connect, notifications, AI, settings | Settings gateway, one owner per setting | merged | #3977 |
 | Connect, notifications, AI, settings | Secure payment, sealed keys, 3D Secure | open | #4067 |

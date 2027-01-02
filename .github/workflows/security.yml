@@ -50,6 +50,18 @@ jobs:
       # flagging pre-existing content. With complete history the
       # HEAD^1..HEAD range below contains exactly the pull request commits.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+      # Full history (fetch-depth: 0) for every event: a shallow checkout
+      # makes boundary commits look like roots, so the pull request range
+      # scan diffs their whole tree and reports pre-existing values outside
+      # the pull request as leaks (proven on #1812, repeated on #4089).
+      # No allowlist or baseline change: the scan range itself stays exact.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: github.event_name == 'merge_group'
+      - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         with:
           persist-credentials: false
           fetch-depth: 0
