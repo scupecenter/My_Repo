@@ -76728,6 +76728,66 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /reports/contact-notices/companies/{companyId}/contacts:
+    get:
+      tags: [reports]
+      operationId: reportContactNoticesListCompanyContacts
+      summary: List Company Contacts (ReportContactNoticesController)
+      description: Served by ReportContactNoticesController.listCompanyContacts in apps/api/src/reports/report-contact-notices.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: companyId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: List Company Contacts result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /reports/contact-notices/deliveries/{id}/contacts:
+    get:
+      tags: [reports]
+      operationId: listNotices
+      summary: List Notices (ReportContactNoticesController)
+      description: Served by ReportContactNoticesController.listNotices in apps/api/src/reports/report-contact-notices.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: List Notices result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /reports/contact-notices/send:
+    post:
+      tags: [reports]
+      operationId: send
+      summary: Send (ReportContactNoticesController)
+      description: Served by ReportContactNoticesController.send in apps/api/src/reports/report-contact-notices.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Send result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /reports/contact-notices/{contactId}/opt-in:
+    post:
+      tags: [reports]
+      operationId: optIn
+      summary: Opt In (ReportContactNoticesController)
+      description: Served by ReportContactNoticesController.optIn in apps/api/src/reports/report-contact-notices.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: contactId, in: path, required: true, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Opt In result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
