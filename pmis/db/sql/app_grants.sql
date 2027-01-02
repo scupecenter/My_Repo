@@ -98,6 +98,20 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON matrix_cells, matrix_cell_assignees, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movements, wh_movement_lines, wh_movement_lots, warehouse_item_need_rules, warehouse_items, warehouse_serials, warehouse_site_qty, as_built_items FROM sham_app, pmis_app;  -- 0026, 0027: warehouse and As-Built items only through admin_save_* and wh_* / reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notifications FROM sham_app, pmis_app;  -- 0031: rows are created only by the definer functions; the owner of a row changes only read_at and snoozed_until (RLS limits them to their own rows)
 GRANT UPDATE (read_at, snoozed_until) ON notifications TO sham_app;
+  announcement_targets, announcement_recipients, announcement_responses FROM pmis_app;  -- 010: only through idm_*, msg_*, ann_*
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM pmis_app;  -- 014: the approval engine writes only through wf_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON time_entries, timesheet_weeks FROM pmis_app;  -- 1452: written only through time_entry_set / time_timer_start / time_timer_stop / time_week_submit / time_week_decide (read through the row-level policies)
+REVOKE ALL ON company_score_history FROM pmis_app;  -- 1181: frozen company scores are written only through admin_company_score_freeze / company_score_freeze_write and read through company_score_history_json
+REVOKE ALL ON mail_attachments FROM pmis_app;  -- 8630: attachment bytes are written only through report_company_mail_result and read by the mail worker through mail_attachment_of
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources, procurement_records, gecol_records, hlc_records, permit_records FROM pmis_app;  -- 0019: register records and their approved projections only through reg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON holidays, work_calendars, sla_rules, sla_rule_sets, sla_rule_set_items, permit_types FROM pmis_app;  -- 0017: calendar and SLA configuration only through admin_save_holiday, admin_delete_holiday, admin_save_weekend_days and the admin_*_sla_rule_set functions (audited, with a reason)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON structure_proposals FROM pmis_app;  -- 0560: written only through the admin_structure_proposal_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_gate_state FROM pmis_app;  -- 0018: written only by calc_gate_watch (the calculation layer, owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON matrix_cells, matrix_cell_assignees, matrix_state FROM pmis_app;  -- 0020: the Responsibility Matrix is written only through matrix_save (audited, with a reason, If-Match)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movements, wh_movement_lines, wh_movement_lots, warehouse_item_need_rules, warehouse_items, warehouse_serials, warehouse_site_qty, as_built_items FROM pmis_app;  -- 0026, 0027: warehouse and As-Built items only through admin_save_* and wh_* / reg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notifications FROM pmis_app;  -- 0031: rows are created only by the definer functions; the owner of a row changes only read_at and snoozed_until (RLS limits them to their own rows)
 GRANT UPDATE (read_at, snoozed_until) ON notifications TO pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON watches, status_updates FROM sham_app, pmis_app;  -- 0031: only through x_follow, x_unfollow, x_status_post and x_status_edit
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON template_definitions, template_versions, import_batches, import_batch_rows FROM sham_app, pmis_app;  -- 0037: templates, versions, batches and rows are written only by tpl_sync*, imp_stage_batch, imp_submit_batch and imp_decide_batch
@@ -299,7 +313,6 @@ REVOKE ALL ON report_templates, report_template_versions, report_template_uses, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
 REVOKE ALL ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: the AI foundation tables are reached only through its SECURITY DEFINER functions (admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish, owner pmis_definer)
 REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: ask sessions only through the ai_ask_session_* / ai_ask_turn_append / ai_ask_memory_tick definer doors (owner pmis_definer); RLS forced with a definer-only policy, so the app role holds nothing on the tables
-REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: ask sessions only through the ai_ask_session_* / ai_ask_turn_append / ai_ask_memory_tick definer doors (owner pmis_definer); RLS forced with a definer-only policy, so the app role holds nothing on the tables
 REVOKE ALL ON ai_saved_answers FROM sham_app, pmis_app;  -- 9589: saved AI answers only through ai_answer_save / ai_answer_list / ai_answer_get / ai_answer_delete
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
@@ -319,7 +332,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_moderation_actions FROM sham_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: writes only through the definer doors (owner pmis_definer); SELECT stays for the invoker readers (entity_ref, record_links_of, files_of run as the caller) under row-level security: the catalogues are global, a record_links row shows only when both ends are readable
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON attendance_entries, attendance_adjustments FROM sham_app, pmis_app;  -- 9416: punches and adjustments are written only through attendance_clock_in / attendance_clock_out / attendance_approvals / attendance_decide / attendance_adjust (owner pmis_definer) ; reads stay row-scoped
 
--- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources FROM sham_app, pmis_app; -- 0019: register records and their approved projections only through reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_mobile_devices, connect_mobile_sync_actions FROM sham_app, pmis_app; -- 9732: Connect Mobile devices and the sync ledger only through the mobile_* definer doors; SELECT stays (RLS own rows)
 REVOKE ALL ON connect_mobile_push_secrets FROM sham_app, pmis_app; -- 9732: the sealed APNs/FCM provider keys only through mobile_push_key_set / mobile_push_keys_state / mobile_push_secrets_for_sender (owner pmis_definer)
@@ -342,7 +354,6 @@ DO $$ BEGIN
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
   -- 9343/9643: project_portfolios / project_portfolio_projects are adapter views over pmo_portfolios; written only through the definer doors.
   EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM sham_app, pmis_app';
-END $$;
 REVOKE ALL ON pmo_business_cases FROM sham_app, pmis_app;  -- 11624: business case register only through the pmo_business_case_* / admin_set_pmo_business_case_settings definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_ai_drafts FROM sham_app, pmis_app;  -- 11624: AI drafts only through the pmo_ai_draft_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9669: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)
@@ -373,11 +384,7 @@ BEGIN
     'plc22_steering_members','plc22_steering_meetings','plc22_steering_attendance',
     'plc22_steering_votes','plc22_initiation_decisions','plc22_initiation_ai_drafts']
   LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
 -- 12083: explicit function grants for the plc22 initiation AI draft door (not left on the
 -- PostgreSQL PUBLIC default); the caller check inside the body (plc22_initiation_actor) is the gate.
 REVOKE ALL ON FUNCTION public.plc22_initiation_ai_draft_save(uuid, jsonb, jsonb, integer, text) FROM PUBLIC;
@@ -404,14 +411,11 @@ GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summ
 
 -- 9998: the context signing key is the migration/installer session's alone. Re-tightened on every deployment so a
 -- later blanket grant cannot hand app_ctx_key_install / app_ctx_key_purge back to the application role.
-DO $$ BEGIN
   IF to_regprocedure('public.app_ctx_key_install(text,interval)') IS NOT NULL THEN
     REVOKE EXECUTE ON FUNCTION public.app_ctx_key_install(text, interval) FROM PUBLIC, sham_app, pmis_app;
   END IF;
   IF to_regprocedure('public.app_ctx_key_purge(interval)') IS NOT NULL THEN
     REVOKE EXECUTE ON FUNCTION public.app_ctx_key_purge(interval) FROM PUBLIC, sham_app, pmis_app;
-  END IF;
-END $$;
 
 -- 9998 reader doors, re-tightened on every deployment: the 110 suspected reader SECURITY DEFINER functions
 -- (46 user / 23 producer / 41 signed, classified in db/sql/9998_definer_doors_strix.sql) keep their door even
@@ -436,23 +440,18 @@ DO $reader_guard$ BEGIN
         ELSIF p_kind IN ('signed', 'internal', 'producer') THEN
           IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN
             RAISE EXCEPTION '%: signed context required', p_name USING ERRCODE = 'insufficient_privilege';
-          END IF;
         ELSE
           RAISE EXCEPTION 'definer_door_guard: unknown kind %', p_kind;
         END IF;
       END $body$
     $guard$;
-  END IF;
 END $reader_guard$;
 REVOKE EXECUTE ON FUNCTION public.definer_door_guard(text, text) FROM PUBLIC;
 DO $guard_grants$
 DECLARE r text;
-BEGIN
   FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer', 'sham_migrator', 'pmis_migrator', 'sham_reset_owner', 'pmis_reset_owner', 'sham_identity_owner', 'pmis_identity_owner'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.definer_door_guard(text, text) TO %I', r);
-    END IF;
-  END LOOP;
 END $guard_grants$;
 
 DO $reader_retighten$
@@ -467,7 +466,6 @@ DECLARE
   patched integer := 0;
   skipped integer := 0;
   locked integer := 0;
-BEGIN
   FOR tier IN
     SELECT * FROM (VALUES
       ('user', ARRAY[
@@ -490,7 +488,6 @@ BEGIN
     'msg_external_expire_due', 'my_day_push_due', 'push_due', 'qc_notify_level', 'reg_notify_admins',
     'sec_log_session_expired', 'sla_escalation_notify', 'task_due_notify', 'weekly_digest_notify',
     'wf_notify_admins'
-      ]),
       ('signed', ARRAY[
     'approval_limit_holder', 'automation_flow_action_errs', 'automation_flow_recipients',
     'automation_notify_targets', 'automation_rule_errs', 'calc_stage_leads', 'client_setup_existing_id',
@@ -504,7 +501,6 @@ BEGIN
     'pmo_pack_setting_int'
       ])
     ) AS t(kind, names)
-  LOOP
     FOR f IN
       SELECT p.oid, p.proname, p.oid::regprocedure AS sig, l.lanname, p.prosecdef
       FROM pg_proc p
@@ -518,10 +514,8 @@ BEGIN
         EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
           EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f.sig);
-        END IF;
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
           EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
-        END IF;
         locked := locked + 1;
         CONTINUE;
       END IF;
@@ -543,7 +537,6 @@ BEGIN
             E'\n  -- door rule (9998, tighten only): a signed context (only the API process can sign one) or the migration session; a bare session is refused.'
             || E'\n  IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN'
             || format(E'\n    RAISE EXCEPTION ''%s: signed context required'' USING ERRCODE = ''insufficient_privilege'';', f.proname)
-            || E'\n  END IF;'
         END;
         IF f.lanname = 'plpgsql' THEN
           -- the first BEGIN of the body (after AS $function$): exact, indented and same-line shapes all occur
@@ -564,24 +557,17 @@ GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions
           newdef := left(newdef, pos + 4) || door || substr(newdef, pos + 5);
         ELSIF f.lanname = 'sql' THEN
           -- a sql body cannot raise: the guard helper runs as its first statement, the original statement follows
-          pos := position('AS $function$' IN newdef);
-          IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
           body := substr(newdef, pos + length('AS $function$'));
           body := left(body, length(body) - length(E'\n$function$'));
           newdef := left(newdef, pos - 1) || 'AS $function$'
                  || format(E'\n  -- door rule (9998, tighten only): guard first, original statement after.\n  SELECT public.definer_door_guard(%L, %L);', tier.kind, f.proname)
                  || body || E'\n$function$';
-        ELSE
           RAISE EXCEPTION '%: language % cannot carry the door rule', f.proname, f.lanname;
-        END IF;
         patched := patched + 1;
-      END IF;
       IF newdef <> def THEN
         EXECUTE newdef;
-      END IF;
       EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
     END LOOP;
-  END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
 REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
@@ -589,20 +575,13 @@ REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is re
 
 -- 12708: contractors/vendors gateway tables only through the definer doors; the blanket
 -- grant above must not reopen them (guarded: absent before 12708).
-DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['external_identities','external_invitations',
                            'external_assignments','external_submissions'] LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
 
 -- ARC-03/08/19 (99999991-99999993): catalogue rows are migration-written only, the 13
 -- directly-writable ARC-08 tables write through their definer doors, and the RLS /
 -- definer-owner sweeps re-run on every deployment so a later carrier cannot reopen
 -- either hole (guarded: absent before those migrations).
-DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['cat_ui_feature','cat_ops_limit','cat_enum_item',
                            'cat_reset_table','cat_setting_key','engine_step',
                            'my_day_prefs','my_day_push_prefs','report_alert_conditions',
@@ -610,16 +589,9 @@ DO $$ DECLARE t text; BEGIN
                            'structural_lock_settings','entity_lock_kind_registers',
                            'record_suggestions','record_presence_settings',
                            'workflow_register_steps','wf_register_step_links'] LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
-      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
-DO $$ BEGIN
   IF to_regprocedure('public.rls_closure_sweep()') IS NOT NULL THEN PERFORM public.rls_closure_sweep(); END IF;
   IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN PERFORM public.definer_owner_sweep(); END IF;
   IF to_regprocedure('public.rls_classification_sweep()') IS NOT NULL THEN PERFORM public.rls_classification_sweep(); END IF;
-END $$;
 
 -- ARC-20: apply cat_table_grant rows (guarded: absent before 99999991).
 -- to_regclass skips a row whose table a later carrier dropped (ARC-08/#4505
@@ -629,27 +601,19 @@ DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT tbl FROM public.cat_table_grant WHERE revoke_writes ORDER BY tbl LOOP
       IF to_regclass('public.' || r.tbl) IS NOT NULL THEN
         EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', r.tbl);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
 
 -- 99999987: settings_changed single owner, scoped layer. Fresh-install order
 -- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
 -- is re-asserted here on every deployment once both the table and the
 -- trigger function exist. Idempotent; a no-op before 99999987/9152.
-DO $$ BEGIN
   -- 99999987: re-assert the emit door stays closed to PUBLIC on databases that
   -- applied the migration before the REVOKE landed in it (trigger-internal).
   IF to_regprocedure('public.automation_settings_changed_emit(text,jsonb,jsonb,text,text,text,text)') IS NOT NULL THEN
     EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC';
-  END IF;
   IF to_regclass('public.settings_scoped') IS NOT NULL
      AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
-  END IF;
-END $$;
 
 -- Wave 0 0B (202612311242, Gemini ruling): the blanket grant above must not
 -- reopen the closed tables or the unchecked originals. Definer doors with
@@ -667,8 +631,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'automation_event_outbox','pmo_content_library','intfw_connections'] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-      END IF;
-    END LOOP;
     FOREACH f IN ARRAY ARRAY[
       'public.notif_escalation_tick(timestamptz)',
       'public.automation_flow_conditions_match(uuid,uuid)',
@@ -680,9 +642,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.wbs_templates_json()','public.pmo_content_library_json(text)'] LOOP
       IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, sham_app, pmis_app', f);
-      END IF;
-    END LOOP;
-    FOREACH f IN ARRAY ARRAY[
       'public.log_audit_write_job(text,text,text,jsonb,jsonb,text)',
       'public.dashboard_target_policy_state()','public.pmo_plc_governance_settings_state()',
       'public.notifications_retention_tick()','public.activation_setting_json(text)',
@@ -704,10 +663,22 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.report_subscription_count_json(uuid[])',
       'public.mail_send_guard(text)','public.meeting_carry_actions(uuid)',
       'public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)'] LOOP
-      IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
+-- below is SECURITY DEFINER (checked in its migration), so a REVOKE from pmis_app removes no used path (0 direct writes in apps/api/src).
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auth_passkey, auth_passkey_challenge FROM pmis_app;  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guest_accounts FROM pmis_app;  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations, outbound_deliveries FROM pmis_app;  -- 612 / 5066 / 860: outbound targets and deliveries only through admin_save_outbound_destination, admin_archive_outbound_destination and outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_locks, entity_column_locks FROM pmis_app;  -- 564: edit and column locks only through ent_lock_set / ent_column_lock_set and the register mirror lock_mirror_register_record (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_links, register_table_links FROM pmis_app;  -- 409 / 712 / 1088 / 1089: link declarations only through admin_register_link_catalogue_save, register_table_links_def and table_link_options (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON company_score_adjustments, company_score_config, company_score_custom FROM pmis_app;  -- 878 / 1180: the company score only through company_score_set_adjustment, admin_set_company_score_config and admin_set_company_score_custom (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ui_assets, workflow_version_archive FROM pmis_app;  -- 242 / 574: workspace assets and archived workflow versions only through admin_put_ui_asset / admin_set_ui_asset_display / admin_set_ui_asset_enabled and admin_wf_delete_version / admin_wf_restore_version (owner pmis_definer)
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON access_requests, calendar_feed_tokens, dashboard_share_links FROM pmis_app;  -- 873 / 599 / 560: access requests, calendar feed tokens and share links only through me_request_access / access_request_decide, calendar_feed_set / calendar_feed_revoke / calendar_feed_events and dashboard_share_create / dashboard_share_resolve / dashboard_share_revoke (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON company_contacts, company_document_types, company_documents, company_onboarding, company_onboarding_items FROM pmis_app;  -- 744 / 745: company master data and onboarding only through company_contact_save, company_document_save, admin_save_company_doc_types, admin_save_company_onboarding_items and company_onboarding_apply (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_user_layouts, dash_user_templates, home_view_pins, user_default_views, user_labels, user_label_links, user_record_templates FROM pmis_app;  -- 716 / 343 / 654 / 739 / 740: personal settings only through dash_my_layout_save / dash_my_layout_reset / dash_my_template_save / dash_my_template_delete / dash_my_template_apply, home_pin_view / home_unpin_view, default_view_set / default_view_clear, label_save / label_archive / label_assign and record_tpl_save / record_tpl_archive (all SECURITY DEFINER, checked)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON data_reset_archives, entity_aliases, intake_staged, register_header_aliases, site_weather FROM pmis_app;  -- 370 / 930 / 1629 / 1621 / 2770: only through admin_data_reset_archive_*, imp_entity_alias_save, intake_stage / intake_decide, imp_header_alias_save and weather_store / weather_due_json (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner pmis_definer)
+REVOKE ALL ON report_deliveries, report_delivery_recipients, report_schedules, report_delivery_contacts, report_shares FROM pmis_app;  -- 8621 / 8622 / 8627 / 8628 / 8629: the delivery log, its recipients, the schedules, the notice contacts and the public report links only through the report doors (owner pmis_definer, forced row security, audited); RLS policies are TO pmis_definer only and 0 direct reads in apps/api/src

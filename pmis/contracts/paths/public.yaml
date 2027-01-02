@@ -93,3 +93,23 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
         '429': { description: 'Rate limit per IP and token.' }
+# arc20-order: 2695
+  /public/reports/{token}:
+    get:
+      tags: [reports]
+      operationId: openReportShare
+      summary: Open a report link, no sign-in (0.15.614)
+      description: |
+        0.15.614. Public. Returns an HTML page with the saved figures of one run, read-only. The same 404 for a wrong secret, a revoked or expired link and a switch that is OFF. 429 above 30 per minute per address.
+        The response is never cached (`Cache-Control: no-store`), carries `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow` and a Content-Security-Policy that allows no script and no outside load.
+      security: []
+      parameters:
+      - {name: token, in: path, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      responses:
+        '200':
+          description: The saved report.
+          content:
+            text/html:
+              schema: {type: string}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}

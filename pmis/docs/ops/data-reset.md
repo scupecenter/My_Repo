@@ -691,6 +691,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
+| report_schedules | KEEP | Report Center schedules (8622): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
+| report_deliveries | KEEP | The Report Center delivery log (8621): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8621); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8627; forced row security 8629 and 8631), with the address as it was when sent; part of the same evidence. |
+| report_designs | KEEP | Saved Report Center designs (8626): the options of one report, kept like saved views. |
+| report_shares | KEEP | Report Center public links (8628): the saved snapshot and the expiring link of a report; evidence of what was shared, never deleted by a reset. |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
@@ -747,6 +753,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8630; door policy and forced row security 8631); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 
 ### MIXED
 

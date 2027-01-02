@@ -5,6 +5,27 @@ The product is the Telecom Asset Lifecycle Management (ALM) Platform: Steering C
 > These guides describe the installed product and its activation from Settings. A feature that needs an external account, link, or key stays off until an administrator enters the data on its Settings screen, passes the connection test, and activates it; no server setup or extra code is needed afterwards.
 
 ## Available now
+| الملف | الوصف | Description |
+|---|---|---|
+| [01-system-overview.md](01-system-overview.md) | وثيقة وصف النظام | System overview: scope, roles, workflow, visibility, registers, documents, sign-in, configuration, NFRs, rollout |
+| [02-change-log-for-customer.md](02-change-log-for-customer.md) | سجل التعديلات للعميل (منذ 2026-10-24) | Customer change log grouped by topic, with decision codes |
+| [05-training-ar.md](05-training-ar.md) | مادة التدريب | Arabic training material per role |
+| [06-admin-guide-ar.md](06-admin-guide-ar.md) | دليل مدير النظام | Arabic administrator guide |
+| [03-architecture-and-data.md](03-architecture-and-data.md) | البنية ومخطط البيانات | Architecture, authentication, authorization/RLS, data entities, audit, backups, integrations, IT needs |
+| [05-field-mode.md](05-field-mode.md) | وضع الميدان (دون اتصال)، المرحلة 1 | Field mode (offline), phase 1: what is stored, the queue, sync and conflict rules |
+| [09-handover-open-items-warning.md](09-handover-open-items-warning.md) | تحذير البنود المفتوحة عند تسليم الجاهزية | Readiness handover: open items warning |
+| [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | حدود إعادة الطلب ومرتجعات الموردين | Reorder limits and supplier returns (tracking only, no stock effect) |
+| [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
+| [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
+| [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
+| [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
+| [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
+| [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
+| [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
+| [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| [bi-feed.md](bi-feed.md) | تغذية BI: توصيل أداة التقارير | BI feed: connect Power BI, Tableau, Excel and other reporting tools (off by default) |
+| [bi-feed-ar.md](bi-feed-ar.md) | تغذية BI: توصيل أداة التقارير (بالعربية) | BI feed connect guide (Arabic) |
 
 | File | Description |
 |---|---|
@@ -80,6 +101,10 @@ Sources: `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/open
 | `pinned-rows.md` | Pinned tasks and sites on My Work and the Daily Plan |
 | `company-ranking-by-trade.md` | Company ranking by trade |
 | `table-paste-limit.md` | Paste limit for tables |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
+| [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
+| [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
+| [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
 | [dash-compare-finance-ops.md](dash-compare-finance-ops.md) | Dashboard "Compare with" on the finance and operations cards |
 | `dash-compare-map-since.md` | Dashboard map: sites that reached a milestone since the earlier date |
 | `report-center.md` | Report Center |

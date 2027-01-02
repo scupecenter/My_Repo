@@ -141,10 +141,9 @@ export class PdfService {
     }
   }
 
-  /** A PNG picture of the same page, made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
-  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}, config: PdfEngineConfig = {}): Promise<Buffer> {
-    if (config.enabled === false) throw new ProblemException(503, 'internal_error', { detail: PDF_DISABLED_DETAIL });
-    const bin = this.binary(config);
+  /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
+    const bin = this.binary();
     if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
     await this.slot();
     const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
@@ -156,31 +155,20 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
-        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs(config)), `file://${src}`,
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
-        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: CHILD_PATH, HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       });
-      const buf = await readFile(out).catch(() => null);
+      const buf = await readFile(out).catch((err: unknown) => { console.warn('[p1] pdf.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       if (!buf || buf.subarray(1, 4).toString() !== 'PNG') throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       return buf;
     } finally {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
-  }
-
-  private readonly logger = new Logger('PdfService');
-
-  private noSandboxArgs(config: PdfEngineConfig): string[] {
-    if (!pdfChromiumNoSandbox(config)) return [];
-    if (!this.warnedNoSandbox) {
-      this.warnedNoSandbox = true;
-      this.logger.warn(PDF_NO_SANDBOX_WARNING);
-    }
-    return ['--no-sandbox'];
   }
 
   private wrap(body: string, opts: PdfOptions): string {
