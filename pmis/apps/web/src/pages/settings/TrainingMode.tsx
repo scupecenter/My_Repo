@@ -1,4 +1,5 @@
 import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
 /**
- * Settings > Data > Training mode (N-095, a reading to confirm with Ahmed; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
+ * Settings > Data > Training mode (N-095, a reading to confirm with the owner; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
  * with an optional text in English and Arabic. It changes nothing else: no data is separated, no mail or notification is changed, no permission moves. A System Admin
  * changes it with a reason and a step-up (audited).
  */
@@ -33,6 +34,7 @@ export function TrainingModeSettings() {
     <section className="card space-y-4 p-4" data-testid="page-training-mode">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><GraduationCap size={16} aria-hidden />{t('training.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
       <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />

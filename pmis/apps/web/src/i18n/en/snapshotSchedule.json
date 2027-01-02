@@ -1,0 +1,7 @@
+{
+  "snapshotSchedule": {
+    "title": "Weekly snapshot day",
+    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
+    "weekday": "Day of the week"
+  }
+}

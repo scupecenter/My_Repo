@@ -4,13 +4,13 @@ import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
 type Region = Dashboard["regions"]["items"][number];
-type Level = "ok" | "amber" | "red" | "insufficient";
+type Level = "green" | "amber" | "red" | "none";
 
 const TONE: Record<Level, string> = {
-  ok: "bg-card2",
+  green: "bg-card2",
   amber: "bg-lateBg text-lateInk",
   red: "bg-lateBg text-lateInk font-bold",
-  insufficient: "bg-card2 text-mute",
+  none: "bg-card2 text-mute",
 };
 
 /**
@@ -35,6 +35,7 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.compare_regions")}</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="dash-compare-regions">
+              <caption className="sr-only">{t('dash.ops.compare_title')}</caption>
               <thead>
                 <tr className="text-start text-mute">
                   <th className="py-1 text-start font-semibold">{t("dash.ops.compare_region")}</th>
@@ -79,6 +80,7 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="dash-compare-contractors">
+              <caption className="sr-only">{t('dash.ops.compare_title')}</caption>
                   <thead>
                     <tr className="text-mute">
                       <th className="py-1 text-start font-semibold">{t("dash.ops.compare_party")}</th>

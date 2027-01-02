@@ -20,15 +20,15 @@ export function useSettingsStars(): [string[], (id: string) => void] {
     let live = true;
     const hear = (s: string[]) => { if (live) setStars(s); };
     listeners.add(hear);
-    void getDraft(KEY).then((d) => announce(clean(d?.payload?.stars))).catch((err: unknown) => { console.warn('[p1] settingsStars.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    void getDraft(KEY).then((d) => announce(clean(d?.payload?.stars))).catch(() => undefined);
     return () => { live = false; listeners.delete(hear); };
   }, []);
   const toggle = (id: string) => {
     const cur = cache ?? stars;
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-MAX);
     announce(next);
-    if (next.length === 0) void discardDraft(KEY).catch((err: unknown) => { console.warn('[p1] settingsStars.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
-    else void getDraft(KEY).then((d) => saveDraft(KEY, { stars: next }, d ? d.version : null)).catch((err: unknown) => { console.warn('[p1] settingsStars.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    if (next.length === 0) void discardDraft(KEY).catch(() => undefined);
+    else void getDraft(KEY).then((d) => saveDraft(KEY, { stars: next }, d ? d.version : null)).catch(() => undefined);
   };
   return [stars, toggle];
 }

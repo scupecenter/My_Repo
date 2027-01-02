@@ -6,6 +6,7 @@ import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/ce
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
 import { SettingRow } from "@/components/ChangedBadge";
 import { Toggle } from "@/components/Toggle";
+import { SaveModelNote } from "@/components/SaveModelNote";
 import { useToast } from "@/components/Toast";
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
@@ -29,16 +30,18 @@ export function MotionSettings() {
   };
   const flip = (which: "swipe" | "celebrate", on: boolean) => {
     if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
-    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), on ? "enabled" : "disabled");
+    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), "ok");
   };
+    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), on ? "enabled" : "disabled");
   return (
     <section className="card space-y-4 p-4" data-testid="page-motion-settings">
       <h2 className="font-bold">{t("motion.title")}</h2>
+      <SaveModelNote model="instant" />
       <p className="text-sm text-mute">{t("motion.note")}</p>
       <fieldset className="space-y-2" data-testid="motion-choices">
         <legend className="sr-only">{t("motion.title")}</legend>
         {CHOICES.map((c) => (
-          <label key={c} className="flex items-start gap-2 text-sm">
+          <label key={c} aria-label={t(`motion.${c}`)} className="flex items-start gap-2 text-sm">
             <input
               type="radio"
               name="motion"
@@ -59,16 +62,13 @@ export function MotionSettings() {
       </SettingRow>
       <SettingRow label={t("motion.celebrate_label")} hint={t("motion.celebrate_note")} value={celebrate} def={true} format={(v) => t(v ? "common.yes" : "common.no")} onReset={() => flip("celebrate", true)} testid="motion-celebrate-row">
         <Toggle checked={celebrate} onChange={(v) => flip("celebrate", v)} ariaLabel={t("motion.celebrate_label")} testid="motion-celebrate" />
-      </SettingRow>
+      <label aria-label={t('motion.onair_board_label')} className="flex items-start gap-2 text-sm">
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
         <span><b>{t("motion.swipe_label")}</b><span className="block text-mute">{t("motion.swipe_note")}</span></span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
         <span><b>{t("motion.celebrate_label")}</b><span className="block text-mute">{t("motion.celebrate_note")}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
         <span><b>{t("motion.onair_board_label")}</b><span className="block text-mute">{t("motion.onair_board_note")}</span></span>
       </label>

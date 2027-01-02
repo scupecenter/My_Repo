@@ -1,0 +1,15 @@
+{
+  "dpTriage": {
+    "pending": "بانتظار المراجعة",
+    "accepted": "مقبولة",
+    "deferred": "مؤجلة",
+    "claim": "استلام",
+    "release": "تحرير",
+    "accept": "قبول",
+    "defer": "تأجيل",
+    "claimed_by": "استلمها {{name}}",
+    "note": "ملاحظة",
+    "title": "مراجعة الخطة، {{region}}، {{date}}",
+    "done": "تم الحفظ."
+  }
+}
