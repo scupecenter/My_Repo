@@ -17,12 +17,14 @@ import {
   citationsForRun, csvCell, customDefinitionSchema, dataChangeDecisionAllowed, dataChangeNeedsMakerChecker,
   dataChangeProblem, diffDefinitions, drillRows, exportAppendix, mobileMini, narrativeFromRun, nextCronRun,
   PLC_SURFACES, correctionRoute, officialReportRows, permissionMatrix,
-  plcOfflineProblems, plcReportVersionProblems, plcSurfaceVisible, plcWebhookPayload,
+  plcExportAllowed, plcGateApprovalAllowed, plcOfflineProblems, plcReportVersionProblems,
+  plcRetentionDecision, plcShareLinkUsable, plcSurfaceVisible, plcSyncPlan, plcWebhookPayload,
   qcRun, quarantineQueue, queryPlan, resultDiff,
   type CustomDefinition, type CustomSettings, type ReportPermission,
 } from './report-custom.rules';
 import { dueObligationAlerts } from './contract-field-ai.rules';
-import { coverageResult, photoQcSignals } from './report-ai-evidence.rules';
+import { coverageResult, evidenceGate, fieldSyncDecision, photoQcSignals } from './report-ai-evidence.rules';
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const settingsBody = z.object({
   custom_enabled: z.boolean(), ask_visible: z.boolean(), ask_contextual: z.boolean(),
   ask_position: z.enum(['auto', 'header', 'navigation']).default('auto'),
@@ -44,7 +46,8 @@ const settingsBody = z.object({
 }).strict();
 const saveBody = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120),
   definition: customDefinitionSchema, shared: z.boolean().default(false), note: z.string().max(500).optional() }).strict();
-const previewBody = z.object({ definition: customDefinitionSchema,
+const previewBody = z.object({ mirror_preview: z.record(z.string(), z.unknown()).optional(),
+  definition: customDefinitionSchema,
   version: z.number().int().min(1).optional(), lang: z.enum(['ar','en']).default('ar'),
   parameters: z.record(z.string().max(60),
     z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
@@ -305,6 +308,15 @@ export class ReportCustomService {
       coverage_result: b.coverage
         ? coverageResult(b.coverage, new Date().toISOString()) : null,
       export_appendix: cfg.export_appendix ? exportAppendix(run, citations, executedPlan) : null,
+      mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
+        fieldSyncDecision: 'fieldSyncDecision' in mp ? mirrorOk(fieldSyncDecision(...(mp.fieldSyncDecision as never[]))) : null,
+        evidenceGate: 'evidenceGate' in mp ? mirrorOk(evidenceGate(...(mp.evidenceGate as never[]))) : null,
+        plcRetentionDecision: 'plcRetentionDecision' in mp ? mirrorOk(plcRetentionDecision(...(mp.plcRetentionDecision as never[]))) : null,
+        plcGateApprovalAllowed: 'plcGateApprovalAllowed' in mp ? mirrorOk(plcGateApprovalAllowed(...(mp.plcGateApprovalAllowed as never[]))) : null,
+        plcShareLinkUsable: 'plcShareLinkUsable' in mp ? mirrorOk(plcShareLinkUsable(...(mp.plcShareLinkUsable as never[]))) : null,
+        plcSyncPlan: 'plcSyncPlan' in mp ? mirrorOk(plcSyncPlan(...(mp.plcSyncPlan as never[]))) : null,
+        plcExportAllowed: 'plcExportAllowed' in mp ? mirrorOk(plcExportAllowed(...(mp.plcExportAllowed as never[]))) : null,
+      }; })() : null,
       kind_label: def.kind, approval_kind: null };
   }
   /** Visible query plan before execution (heavy/sensitive runs are reviewed first). */

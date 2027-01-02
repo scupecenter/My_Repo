@@ -4,7 +4,7 @@ import {
 } from './automation';
 import type { AutomationDefinition, OpsPlan, RunLog, RunMode } from './automation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
-import { AUTOMATION_SURFACE, OPERATIONS_SURFACE, progressReport, surfaceVisible, validateAutomationDef, validateRunLog } from '../automation-ops/ai-automation-ops.rules';
+import { AUTOMATION_SURFACE, OPERATIONS_SURFACE, modeTransition, planRun, progressReport, serviceMayRun, stopOperationsTask, surfaceVisible, validateAutomationDef, validateRunLog, type AutomationDef, type RunMode as OpsRunMode } from '../automation-ops/ai-automation-ops.rules';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -55,7 +55,7 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
       // The AI-05.01 definition contract judged on the same definition:
       // registered tools only, named owner/scope/trigger, positive limits.
       const slug = def.name.toLowerCase().replace(/[^a-z0-9_.]+/g, '_').replace(/^_+|_+$/g, '');
-      errors.push(...validateAutomationDef({
+      const rulesDef: AutomationDef = {
         key: /^[a-z]/.test(slug) ? slug : `a_${slug || 'automation'}`,
         version: def.version, owner: def.ownerId,
         scope: def.scope.projectIds.length ? def.scope.projectIds.join(',') : 'tenant',
@@ -67,7 +67,8 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         limits: { max_actions_per_day: def.bounds.maxRunsPerDay * def.bounds.maxActionsPerRun,
           max_records_per_run: def.bounds.maxActionsPerRun },
         enabled: def.enabled,
-      }, REGISTERED_TOOLS));
+      };
+      errors.push(...validateAutomationDef(rulesDef, REGISTERED_TOOLS));
       if (errors.length) throw new Error(errors.join('; '));
       const record = await store.saveRecord({ item: 'AI-05.01', kind: 'automation', title: def.name,
         payload: { definition: def }, project: optStr(body, 'project') ?? null, status: 'active' });
@@ -77,7 +78,9 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         automation_surface: { ...AUTOMATION_SURFACE,
           visible: surfaceVisible(AUTOMATION_SURFACE, settings.enabled !== false, ctx.grants) },
         operations_surface: { ...OPERATIONS_SURFACE,
-          visible: surfaceVisible(OPERATIONS_SURFACE, settings.enabled !== false, ctx.grants) } };
+          visible: surfaceVisible(OPERATIONS_SURFACE, settings.enabled !== false, ctx.grants) },
+        service_may_run: serviceMayRun({ automation_engine: settings.enabled !== false }, 'automation_engine'),
+        plan_run: planRun(rulesDef, false) };
     }
     case 'promote-mode': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -88,10 +91,15 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         if (a.status !== 'approved') throw new Error('approval record is not approved');
         approval = { by: a.owner_id, at: a.updated_at, note: a.title };
       }
+      const opsMode = (m: string): OpsRunMode => m === 'simulate' ? 'dry_run'
+        : m === 'approve-each' ? 'approval_each_time' : 'automatic_within_limits';
+      const transition = modeTransition(opsMode(def.mode), opsMode(str(body, 'mode')),
+        approval ? { approved_by: approval.by, note: approval.note } : undefined);
+      if (!transition.ok) throw new Error(transition.reason);
       const next = promoteMode(def, str(body, 'mode') as RunMode, approval);
       const record = await store.saveRecord({ item: 'AI-05.02', kind: 'automation', id: rec.id, title: rec.title,
         payload: { definition: next, approval: approval ?? null }, status: rec.status });
-      return { definition: next, record };
+      return { definition: next, record, mode_transition: transition };
     }
     case 'run': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -166,7 +174,12 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
       const rec = await store.getRecord(str(body, 'recordId'));
       const { plan, report } = stopOpsPlan(rec.payload.plan as OpsPlan);
       const record = await store.transition(rec.id, 'stopped', str(body, 'reason'), { plan, report, needsRollback: report.notDone });
-      return { plan, report, record };
+      return { plan, report, record,
+        stop_operations_task: stopOperationsTask(plan.tasks.map((t, i) => ({
+          key: t.id, title: t.title, owner: t.ownerId, due: t.dueAt,
+          depends_on: i === 0 ? [] : [plan.tasks[i - 1]!.id],
+          state: t.state === 'done' ? 'done' as const : 'pending' as const,
+          evidence_ids: [] }))) };
     }
     case 'dispatch-action': {
       let approved = false;

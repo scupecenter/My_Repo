@@ -6,7 +6,9 @@ import type { AuthContext } from "../auth/auth.types";
 import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES, trendDelta, trendDirection, validatePmoRiskSettings } from "./pmo-risk.rules";
 import { ProblemException } from "../common/problem";
 import {
+  assertPlcRiskLinkConsistent,
   assessPlcGateRisks,
+  bindPlcRiskToRegister,
   buildPlcRiskAiProposal,
   closePlcIssueByVerification,
   realisePlcRisk,
@@ -15,12 +17,15 @@ import {
 } from "./plc-risk";
 import {
   INITIATION_RISK_PERMISSIONS, INITIATION_RISK_ROLE_MATRIX, assessInitiationRaid,
-  assessInitiationRiskPlan, assessInitiationRiskRoleHolders, buildInitiationRiskAiDraft,
+  assertInitiationRiskDraftApproved, assessInitiationRiskPlan, assessInitiationRiskRoleHolders,
+  buildInitiationRiskAiDraft, transitionInitiationRiskAiDraft,
   effectiveInitiationRiskSettings, initiationRiskAuthority,
   type InitiationRaidEntry, type InitiationRiskPlan,
 } from "./initiation-risk.rules";
 import {
   assertPlcRiskDoorAccess,
+  assertPlcRiskMobileDraft,
+  buildPlcRiskEvent,
   effectivePlcRiskDoorSettings,
   mergePlcRiskDoorSettings,
   plcRiskDashboardRows,
@@ -28,6 +33,7 @@ import {
   type PlcRiskDoorKey,
 } from "./plc-risk-doors";
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 // PMO-05 (0.15.9905): thin service over the 9794 SQL functions. The SQL
 // does the reading, the visibility check and the writing; this layer only
 // passes the caller's regions and shapes the answers.
@@ -341,6 +347,14 @@ export class PmoRiskService {
         overdue_response_risk_ids: verdict.overdueResponseRiskIds,
         reasons: verdict.reasons,
         rows: plcRiskDashboardRows({ risks, verdict, surface: "api", permissions: [] }),
+        mirror_preview: body.mirror_preview ? (() => { const mp = body.mirror_preview as Record<string, unknown>; return {
+          transitionInitiationRiskAiDraft: 'transitionInitiationRiskAiDraft' in mp ? mirrorOk(transitionInitiationRiskAiDraft(...(mp.transitionInitiationRiskAiDraft as never[]))) : null,
+          assertInitiationRiskDraftApproved: 'assertInitiationRiskDraftApproved' in mp ? mirrorOk(assertInitiationRiskDraftApproved(...(mp.assertInitiationRiskDraftApproved as never[]))) : null,
+          buildPlcRiskEvent: 'buildPlcRiskEvent' in mp ? mirrorOk(buildPlcRiskEvent(...(mp.buildPlcRiskEvent as never[]))) : null,
+          assertPlcRiskMobileDraft: 'assertPlcRiskMobileDraft' in mp ? mirrorOk(assertPlcRiskMobileDraft(...(mp.assertPlcRiskMobileDraft as never[]))) : null,
+          assertPlcRiskLinkConsistent: 'assertPlcRiskLinkConsistent' in mp ? mirrorOk(assertPlcRiskLinkConsistent(...(mp.assertPlcRiskLinkConsistent as never[]))) : null,
+          bindPlcRiskToRegister: 'bindPlcRiskToRegister' in mp ? mirrorOk(bindPlcRiskToRegister(...(mp.bindPlcRiskToRegister as never[]))) : null,
+        }; })() : null,
       };
     });
   }
