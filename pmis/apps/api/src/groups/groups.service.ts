@@ -41,7 +41,6 @@ interface GroupRow {
   is_active: boolean;
   member_count: bigint;
   matrix_cell_count: bigint;
-  members_key: string | null;
 }
 
 export interface GroupDto {
@@ -69,8 +68,7 @@ export interface BulkResultDto {
 
 const GROUP_SELECT = Prisma.sql`g.id::text AS id, g.name, g.description, g.is_system_admins, g.is_active,
   (SELECT count(*) FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
-  (SELECT count(DISTINCT a.cell_id) FROM matrix_cell_assignees a WHERE a.kind = 'group' AND a.ref_id = g.id) AS matrix_cell_count,
-  (SELECT string_agg(gm.user_id::text, ',' ORDER BY gm.user_id) FROM group_members gm WHERE gm.group_id = g.id) AS members_key`;
+  (SELECT count(DISTINCT a.cell_id) FROM matrix_cell_assignees a WHERE a.kind = 'group' AND a.ref_id = g.id) AS matrix_cell_count`;
 
 const toGroup = (r: GroupRow): GroupDto => ({
   id: r.id,
@@ -80,8 +78,11 @@ const toGroup = (r: GroupRow): GroupDto => ({
   is_active: r.is_active,
   member_count: Number(r.member_count),
   matrix_cell_count: Number(r.matrix_cell_count),
-  // groups have no version column: the version is derived from what can change (name, description, active, members)
-  version: contentVersion([r.name, r.description, r.is_active, r.members_key]),
+  // groups have no version column: the version is derived from the fields PATCH can change
+  // (name, description, active). Membership is deliberately excluded: adding or removing a
+  // member (for the System Admins group, every newly bootstrapped admin) must not stale an
+  // ETag a client just read, or a refused deactivation answers 412 instead of 409 last_admin.
+  version: contentVersion([r.name, r.description, r.is_active]),
 });
 
 @Injectable()
