@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { resetQcMocks, siteProposals } from '@/mocks/handlers.qc';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Site } from './Site';
 
 /**
@@ -85,7 +85,7 @@ describe('Q473: Propose a change on the site page', () => {
     expect(within(form).getByTestId('site-identity-note')).toHaveTextContent('System Admin approves');
     const region = within(form).getByTestId('site-identity-region_id') as HTMLSelectElement;
     expect(region.value).toBe('3');
-    await u.selectOptions(region, '5');
+    await pickSelect(u, region, '5');
     expect(await within(form).findByTestId('site-identity-move')).toHaveTextContent('moves from');
     await u.type(within(form).getByTestId('site-identity-reason'), 'the Master lists it in Benghazi');
     await u.click(within(form).getByTestId('site-identity-send'));

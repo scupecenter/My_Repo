@@ -37,7 +37,7 @@ describe('Settings > Screens > Field mode', () => {
     await u.type(await screen.findByTestId('fps-dialog-reason'), 'imperial team');
     await u.click(screen.getByTestId('fps-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
-    expect((screen.getByTestId('fps-show-distance') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByTestId('fps-show-distance')).toHaveAttribute('aria-checked', 'false');
   });
   it('is read only for a user who cannot edit display defaults', async () => {
     await signIn('reviewer');

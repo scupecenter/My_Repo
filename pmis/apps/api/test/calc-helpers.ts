@@ -1,5 +1,5 @@
 import type { Client as PgClient } from 'pg';
-import { Site, makeSite, makeTask, taskDef } from './wf-helpers';
+import { Site, makeSite, taskDef } from './wf-helpers';
 
 /** Helpers for the calculation suites: tasks written straight into the database as the superuser, so the triggers of migration 0017 run. */
 
@@ -28,9 +28,6 @@ export async function taskRow(db: PgClient, site: Site, code: string): Promise<R
       sla_target_date::text AS sla_target_date, due_date::text AS due_date, sla_end_date::text AS sla_end_date, sla_elapsed_wd, sla_rule_id, lock_reason, values
     FROM task_instances WHERE site_id = $1 AND task_def_id = $2`, [site.id, td.id]))[0]!;
 }
-
-/** A locked task (no clock yet). */
-export const locked = (db: PgClient, site: Site, code: string): Promise<string> => makeTask(db, site, code, 'locked');
 
 /** Opens a locked task, the way the engine does when its predecessors are approved (this fires the statement trigger). */
 export async function open(db: PgClient, id: string): Promise<void> {

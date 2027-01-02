@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingRow } from './ChangedBadge';
-import { Toggle } from './Toggle';
+import { Toggle } from './ui/Toggle';
 
 /**
  * One on/off setting as the redesign shows it: the label, the shared switch, and (when the default is known) the yellow "changed" badge with a per-row

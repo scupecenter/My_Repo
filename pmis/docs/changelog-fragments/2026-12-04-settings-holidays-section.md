@@ -1,0 +1,2 @@
+## Work calendar table on the calendar page
+The "Calendar" page under Settings then SLA now shows the work calendar table for the displayed year: days of each month, weekend days, holidays falling on working days, and working days, with a totals row. It is computed in the browser from the weekend days and holiday dates the page already reads, and a holiday coinciding with a weekend day is counted once. Display only; all edits stay where they are. No new tables or permissions.

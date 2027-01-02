@@ -12,7 +12,7 @@ export const NEED_TONE: Record<string, string> = {
   not_applicable: 'bg-lockBg text-lockInk',
 };
 
-export function DispatchSummary({ d }: { d: Dispatch }) {
+function DispatchSummary({ d }: { d: Dispatch }) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="dispatch-summary">
