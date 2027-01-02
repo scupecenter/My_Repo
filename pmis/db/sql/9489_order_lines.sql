@@ -119,3 +119,4 @@ BEGIN
   END IF;
 END $$;
 GRANT SELECT, UPDATE ON public.order_lines TO pmis_reset_owner;
+ALTER TABLE public.order_lines FORCE ROW LEVEL SECURITY;
