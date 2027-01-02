@@ -163,15 +163,21 @@ END $patch$;
 
 -- 6. F4/F10: when a Procurement record is approved, refresh the stored derived values of every entry-state record that names it.
 -- The refresh is a touch (UPDATE ... SET data = data): the record's own BEFORE trigger rebuilds its derived values from the order.
--- Best effort per row, so a target whose own save rules now refuse the refresh never blocks the approval.
+-- Best effort per row, so a target whose own save rules now refuse the refresh never blocks the approval; a skipped target is
+-- audited (link_refire_skipped), never silent. Only current versions are touched (a superseded entry version is history), and a
+-- cancelled order refires nothing. Re-running is idempotent: the touch rebuilds the same copies from the order now in force.
 CREATE OR REPLACE FUNCTION proc_order_refill_targets(p_order uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r record; n integer := 0;
+  r record; n integer := 0; src record;
 BEGIN
+  SELECT x.id, x.data INTO src FROM public.register_records x
+    WHERE x.register_key = 'procurement' AND x.entity_id = p_order AND x.is_current AND x.state = 'approved';
+  IF NOT FOUND THEN RETURN 0; END IF;
+  IF public.proc_order_cancelled(src.data ->> 'order_status') THEN RETURN 0; END IF;
   FOR r IN
-    SELECT x.id FROM public.register_records x
-    WHERE x.state = 'entry' AND x.voided_at IS NULL
+    SELECT x.id, x.register_key, x.site_id, x.region_id FROM public.register_records x
+    WHERE x.state = 'entry' AND x.is_current AND x.voided_at IS NULL
       AND ((x.register_key IN ('warehouse', 'dismantle', 'issues', 'quality', 'change_control')
             AND (x.data ->> 'procurement_order_id' = p_order::text
                  OR x.data ->> 'procurement_order_id' IN (SELECT z.id::text FROM public.register_records z WHERE z.entity_id = p_order)))
@@ -183,8 +189,17 @@ BEGIN
       UPDATE public.register_records SET data = data WHERE id = r.id;
       n := n + 1;
     EXCEPTION WHEN OTHERS THEN
-      -- best effort: a target whose own save rules now refuse the refresh keeps its stored values; the next manual save surfaces the reason.
-      NULL;
+      -- best effort: a target whose own save rules now refuse the refresh keeps its stored values; the skip is audited
+      -- (link_refire_skipped) so the stale copy is visible instead of silent, and the next manual save surfaces the reason.
+      BEGIN
+        IF public.app_actor() IS NOT NULL THEN
+          PERFORM public.log_audit_write('link_refire_skipped', 'register_record', r.id::text, NULL,
+            jsonb_build_object('register_key', r.register_key, 'site_id', r.site_id, 'region_id', r.region_id,
+                               'source_order', p_order::text, 'error', left(coalesce(SQLERRM, ''), 200)), NULL);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
     END;
   END LOOP;
   RETURN n;

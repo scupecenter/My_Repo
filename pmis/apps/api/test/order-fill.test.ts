@@ -152,5 +152,9 @@ describe('re-fire on source approval (F4/F10)', () => {
     await approveAll({ ...proc, site: proc.site }, v2.body.id, patched.body.version);
     expect((await stored('meetings', rec.id)).order_pr_no).toBe('PR-F7B');
     expect((await stored('meetings', rec.id)).order_po_wo_no).toBe('PO-F7');
+    // F4 completion: re-running the refill by hand is idempotent and keeps the fresh copies
+    const refill = await db.query(`SELECT proc_order_refill_targets($1::uuid) AS n`, [order]);
+    expect(refill.rows[0].n).toBeGreaterThanOrEqual(1);
+    expect((await stored('meetings', rec.id)).order_pr_no).toBe('PR-F7B');
   });
 });
