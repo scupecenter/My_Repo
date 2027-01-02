@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS register_record_merges (
 );
 REVOKE ALL ON register_record_merges FROM PUBLIC;
 
--- the table is definer-only behind row-level security (1406 form); the data reset reads it through pmis_reset_owner (9401 pattern)
+-- the table is definer-only behind row-level security (1406 form); the data reset reads it through sham_reset_owner (9401 pattern)
 ALTER TABLE register_record_merges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE register_record_merges FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS register_record_merges_definer ON register_record_merges;
@@ -48,16 +48,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON register_record_merges TO sham_definer;
 
 -- Data reset coverage: the merge history is KEEP (append-only like the audit log, classified in docs/ops/data-reset.md).
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''register_record_merges''' IN def) = 0 THEN
-    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
-    def := replace(def, '''access_requests''', '''access_requests'', ''register_record_merges''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021332_register_record_merge).
+SELECT public.cat_reset_table_upsert('register_record_merges', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021332_register_record_merge)');
 
 GRANT SELECT, UPDATE ON public.register_record_merges TO sham_reset_owner;
 
