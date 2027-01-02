@@ -51,7 +51,7 @@ export class MaintenanceService {
   async active(): Promise<boolean> {
     if (this.own > 0) return true;
     if (Date.now() - this.cached.at < CHECK_EVERY_MS) return this.cached.on;
-    let on = false;
+    let on: boolean;
     try {
       const r = await this.db.client.$queryRaw<{ m: boolean }[]>`SELECT data_reset_maintenance() AS m`;
       on = r[0]?.m === true;

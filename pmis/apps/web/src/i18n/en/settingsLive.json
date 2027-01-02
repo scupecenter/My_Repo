@@ -1,0 +1,21 @@
+{
+  "settingsLive": {
+    "expiry_registers": "{{on}} of {{total}} expiry sources on",
+    "retention_days": "Security log kept {{days}} days",
+    "ui_sections": "{{count}} interface sections",
+    "registers_enabled": "{{count}} registers enabled",
+    "active_users": "{{count}} active users",
+    "settings_keys": "{{global}} settings, {{scoped}} scoped values",
+    "identity_brand": "Brand: {{brand}}",
+    "mail_kinds_on": "Mail on: {{on}} of {{total}} kinds",
+    "mail_kinds_off": "Mail off",
+    "sla_rule_sets": "{{total}} SLA rule sets ({{published}} published)",
+    "workflow_versions": "{{count}} workflow versions",
+    "document_types": "{{total}} document types ({{review}} need review)",
+    "inherited": "inherited",
+    "overridden": "overridden",
+    "no_project_overrides": "No project overrides this setting; every project inherits the portfolio value.",
+    "more_projects": "{{count}} more projects",
+    "gates": "Gates"
+  }
+}

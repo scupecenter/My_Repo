@@ -1,0 +1,35 @@
+# Reviewed exceptions to check-catalogue-patches.mjs (ARC-03), one migration name per line.
+# 12930_settings_credential_rotation_record: merged on main via #4535 before
+# this guard existed there. Its data_reset_plan keep-list entry is an
+# idempotent anchor patch (position check + anchor existence raise), and
+# data_reset_plan does not read cat_reset_table yet; 12930 also writes the
+# guarded cat_reset_table keep row for when the catalogue exists. Alias
+# roles were removed in carrier #4536 (ARC-04). Remove this exception when
+# data_reset_plan reads cat_reset_table.
+12930_settings_credential_rotation_record
+# 202612302101_all_methodologies_ceremonies_guard: data_reset_core still
+# reads its ord/cascaded arrays from stored text, so the five methodology
+# linkage tables need the idempotent cascaded-anchor patch (5067 pattern)
+# beside their cat_reset_table delete rows. Remove when the core reads
+# delete order from cat_reset_table.
+202612302101_all_methodologies_ceremonies_guard
+# 202612310706_pmo_settings_tail_closure: data_reset_core still reads its
+# ord/cascaded arrays from stored text, so pmo_milestone_ledger_links needs
+# the idempotent delete-order anchor patch beside its cat_reset_table
+# delete row. Remove when the core reads delete order from cat_reset_table.
+202612310706_pmo_settings_tail_closure
+# 202612311243_wave0_phase2_link01_outbox_job: the four automation door
+# guards are widened in place from their live definitions with one strict
+# anchor each (fail-closed on drift), because the doors have no cat_*
+# catalogue row for their signed-job guard and copying their bodies into
+# a new migration would fork them. Remove when the guard reads a
+# catalogue row.
+202612311243_wave0_phase2_link01_outbox_job
+# 202612311245_wave0_phase2_link12_asset_disposal: the dismantle branch of
+# asset_register_event and the dismantle-record reuse query of
+# asset_disposal_decide_json are narrowed in place from their live
+# definitions with one strict anchor each (fail-closed on drift), because
+# neither has a cat_* catalogue row and copying their bodies into a new
+# migration would fork them. Remove when those branches read catalogue
+# rows.
+202612311245_wave0_phase2_link12_asset_disposal
