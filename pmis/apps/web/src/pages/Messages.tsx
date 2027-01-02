@@ -440,7 +440,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}
@@ -961,7 +961,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           if (!suppressed.length) return;
           const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
           if (!mine) return;
-          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => undefined);
+          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         },
       });
     } finally {
@@ -1164,7 +1164,7 @@ function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: 
 }
 
 /** Highlight the hit line with the door's match ranges (offsets into the raw body, 8068). */
-function SearchSnippet({ body, ranges }: { body: string; ranges: [number, number][] }) {
+function SearchSnippet({ body, ranges }: { body: string; ranges: number[][] }) {
   if (!ranges.length) return <>{body}</>;
   const parts: React.ReactNode[] = [];
   let pos = 0;

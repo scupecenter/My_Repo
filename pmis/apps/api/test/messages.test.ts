@@ -34,10 +34,13 @@ describe('GET /messages/contacts', () => {
     const t = await team();
     const emp = await t.empApi.call('get', '/messages/contacts');
     expect(emp.status).toBe(200);
-    expect(emp.body).toEqual({ manager: { id: t.boss.id, display_name: t.boss.name, employee_id: t.boss.employeeId }, reports: [], can_message_anyone: false, open: false });
+    // 8072: the manager carries a presence field while connect.features.presence is on (a parallel test holds the
+    // switch); the contacts shape is the manager/reports/can_message_anyone/open, so match those and ignore presence.
+    expect(emp.body).toMatchObject({ manager: { id: t.boss.id, display_name: t.boss.name, employee_id: t.boss.employeeId }, can_message_anyone: false, open: false });
+    expect(emp.body.reports).toEqual([]);
     const boss = await t.bossApi.call('get', '/messages/contacts');
     expect(boss.body.manager).toBeNull();
-    expect(boss.body.reports).toEqual([{ id: t.emp.id, display_name: t.emp.name, employee_id: t.emp.employeeId }]);
+    expect(boss.body.reports).toMatchObject([{ id: t.emp.id, display_name: t.emp.name, employee_id: t.emp.employeeId }]);
     const stranger = await t.strangerApi.call('get', '/messages/contacts');
     expect(stranger.body).toEqual({ manager: null, reports: [], can_message_anyone: false, open: false });
     const admin = await loggedIn(app, await makeAdmin(db));

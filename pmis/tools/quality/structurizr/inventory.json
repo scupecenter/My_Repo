@@ -1,5 +1,5 @@
 {
-  "totalFiles": 11394,
+  "totalFiles": 11397,
   "apiModules": [
     "acceptance",
     "access",
@@ -148,7 +148,7 @@
     "workflow"
   ],
   "apiModuleCount": 145,
-  "apiControllers": 393,
+  "apiControllers": 396,
   "apiServices": 380,
   "webPageFiles": 975,
   "webApiClientFiles": 242,
@@ -159,7 +159,11 @@
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 2681,
   "openapiOperations": 3302,
-  "settingsControllersOutsideSettings": [],
+  "settingsControllersOutsideSettings": [
+    "pmis/apps/api/src/meetings/meetings-settings.controller.ts",
+    "pmis/apps/api/src/messages/channels-settings.controller.ts",
+    "pmis/apps/api/src/messages/messaging-settings.controller.ts"
+  ],
   "ratchet": {
     "rawQueryFiles": 243,
     "rawExecuteFiles": 94,

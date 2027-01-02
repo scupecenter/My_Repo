@@ -266,6 +266,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/connect-presence'],
   ['put', '/settings/connect-search'],
   ['put', '/settings/messaging-reactions'],
+  // Connect (the 2026-12-02 communication program; contracts 0.15.8056, 0.15.2110, 0.15.2120, 0.15.9878): the messages and meetings
+  // controllers and their settings screens. Without these the hybrid build answers the Connect routes from the mocks.
+  ['delete', '/messages/threads/:id/members/:userId'],
+  ['get', '/messages/threads/:id/attachments/:attachmentId'],
+  ['get', '/meetings/site/:siteId/minutes'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],
