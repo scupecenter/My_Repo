@@ -1289,7 +1289,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo-baseline/plc-tolerance/settings:
     get:
       tags: [settings]
@@ -5452,7 +5451,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AskFeatures' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
   /auth/login:
     get:
       tags: [auth]
@@ -5624,7 +5622,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -6250,7 +6247,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /settings/knowledge-base:
     get:
       tags: [settings]
@@ -6335,7 +6331,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -14520,7 +14515,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -15064,7 +15058,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -16351,7 +16344,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -16426,7 +16418,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -19677,7 +19668,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -22486,7 +22476,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -36276,7 +36265,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -45130,7 +45118,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -47782,7 +47769,6 @@ paths:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /pmo-business-cases/leakage-register:
     get:
       tags: [pmo]
@@ -50238,7 +50224,6 @@ paths:
       responses:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
-
   /pmo/plc-foundation/surface:
     get:
       tags: [pmo]
@@ -59047,7 +59032,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
-
   /gis/overview:
     get:
       tags: [gis]
@@ -59769,6 +59753,87 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs:
+    get:
+      tags: [me]
+      operationId: getMyTablePrefs
+      summary: The caller's own table preferences by screen (0.15.1401)
+      description: "0.15.1401 (migration 1401, UX-13 phase 2). Column order, hidden columns, widths, density and display options per screen. Personal: only the caller's rows."
+      x-db-path: my_table_prefs
+      responses:
+        '200':
+          description: Preferences by screen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prefs]
+                properties:
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/table-prefs/import:
+    post:
+      tags: [me]
+      operationId: importMyTablePrefs
+      summary: One-time move of the table preferences kept in the browser (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). Idempotent: a screen that already has server preferences is skipped (the server copy wins); empty or invalid entries are skipped and counted. At most 200 screens."
+      x-db-path: my_table_prefs_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Counts and the preferences after the import.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, prefs]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs/{screen}:
+    parameters:
+      - {name: screen, in: path, required: true, schema: {type: string, maxLength: 80}}
+    put:
+      tags: [me]
+      operationId: saveMyTablePrefs
+      summary: Save or remove the caller's preferences of one screen (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). An empty object removes the screen's preferences. At most 16 kB; a larger or non-object value answers 422 `validation_failed`."
+      x-db-path: my_table_pref_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The saved preferences (null after a removal).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen, prefs]
+                properties:
+                  screen: {type: string}
+                  prefs: {type: [object, 'null'], additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
