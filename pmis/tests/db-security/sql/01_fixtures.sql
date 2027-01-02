@@ -116,6 +116,10 @@ INSERT INTO secsuite_ids SELECT 'MTG_SITE',
     'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
 SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
 
+-- Meetings (8059): the module is switched on for the fixture, Alice meets Bob, Carol is not part of it.
+
+-- 8063: a second meeting of Alice and Bob, linked to the region-1 site and with minutes, for the site-level read cases.
+
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
 INSERT INTO secsuite_ids SELECT 'ANN_A', ann_send('Synthetic notice A', 'Synthetic body A', false,

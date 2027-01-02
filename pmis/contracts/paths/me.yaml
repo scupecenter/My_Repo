@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -379,7 +379,7 @@
       tags: [meetings]
       operationId: setMyPresence
       summary: Set my availability status
-      description: '0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).'
+      description: '0.15.8059 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).'
       x-db-path: presence_set
       requestBody:
         required: true
@@ -397,6 +397,8 @@
         '204': { description: Set. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+
+# ------------------------------------------------------------------ announcements (0.4.0)
 # arc20-order: 523
   /me/announcements/pending:
     get:
