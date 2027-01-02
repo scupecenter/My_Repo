@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
@@ -259,6 +260,8 @@ export function MapSettings() {
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || googleBad || (keyDirty && !keyQ.data)} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f && !keyDirty} onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={(!!f || keyDirty) && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={async (reason) => {
@@ -273,6 +276,7 @@ export function MapSettings() {
         if (!f) return true;
         return new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }));
       }} />
+      <UnsavedGuard scope="settings" dirty={!!f && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="maps-dialog" title={t('maps.title')} busy={save.isPending || saveKey.isPending}
           error={(saveKey.isError ? errText(saveKey.error, t) : null) ?? (save.isError && !Object.keys(errs).length ? errText(save.error, t) : null)}

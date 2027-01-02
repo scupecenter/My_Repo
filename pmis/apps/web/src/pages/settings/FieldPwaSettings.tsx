@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegisterDefs } from '@/api/registers';
@@ -114,6 +115,7 @@ export function FieldPwaSettings() {
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={(!!f || fk !== null) && can} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { setF(null); setFk(null); res(true); }, onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={dirty && can} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { setF(null); setFk(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />

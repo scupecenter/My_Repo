@@ -86,6 +86,8 @@ describe('F19: Settings tabs and old routes', () => {
     expect(screen.queryByTestId('settings-section-workflow-columns')).toBeNull();
     expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
+    expect(screen.getByTestId('settings-tab-workflow')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('btn-accent');
     expect(screen.getByTestId('page-settings')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
   });
 

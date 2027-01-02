@@ -150,6 +150,9 @@
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
   /* Tailwind 4 changed the default border colour to currentColor and the default

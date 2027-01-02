@@ -611,6 +611,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-05 (MB-02 server stamp, migration 7224): a BEFORE INSERT trigger on snag_photos fills stamp_meta from the database for an in-app photo with no client stamp (site, registered coordinates, engineer, task); a client stamp keeps its device fields but its site fields, engineer and task are overwritten by the server before storing. The snag photo DTO always carries stamp (null when none). Test: apps/api/test/snag-photo-stamp.test.ts.
 
 - 2026-12-04 (a11y, stacked on #598): the IntakeForms site-search input had only a div caption and a placeholder; added aria-label. intakeForms.test.tsx 7/7, eslint clean.
+- 2026-12-01 (pin item 5, front end only, no migration, no contract change): a Settings page pins into Favourites (`set.<slug>` keys of the profile pin list `ui_prefs.sidebar.pins`; the 0242 `ui_nav_check` is a format check the keys pass, cap 20 unchanged). The pin button sits on the Settings page (StarSection); the sidebar Favourites render the pinned pages with a remove button; the targets resolve from SETTINGS_TABS (`lib/settingsPins.ts`). Test `pages/settings/settingsPins.test.tsx`. No table, grant or permission. The phase-6 section stars are a separate mechanism, untouched.
 
 > **AH-32 (2026-12-05):** no third-party platform or product names in UI text, EN and AR (and the server messages the UI shows); guard test `genericNames.test.ts`. Spec `docs/specs/generic-names.md`.
 
