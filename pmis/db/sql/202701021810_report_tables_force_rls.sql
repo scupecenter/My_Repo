@@ -1,6 +1,6 @@
 -- 7221_report_tables_force_rls: row security forced on the Report Center door tables (migrations 1631 and 1632).
 -- Additive and idempotent. report_deliveries, report_delivery_recipients and report_schedules already have row security ON and one
--- policy for pmis_definer (the owner of the door functions). FORCE makes the table owner obey the same policies, so only the definer
+-- policy for sham_definer (the owner of the door functions). FORCE makes the table owner obey the same policies, so only the definer
 -- functions reach the rows. No grant, role, permission or visibility change; the doors and their audit lines are untouched.
 -- Mirror: db/sql/7221_report_tables_force_rls.sql (kept identical).
 

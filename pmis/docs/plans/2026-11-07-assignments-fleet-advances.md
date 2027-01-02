@@ -1,6 +1,6 @@
 # Field assignments in Procurement, Car Dispatcher and Financial Advances (plan, 2026-11-07)
 
-Status: **approved by the product owner on 2026-11-07** (decisions Q495 to Q516). Documents updated; implementation not started yet. Planned: migration 0076, contract 0.15.0.
+Status (checked against main 2026-12-09): 54 of 54 points executed, 0 open.
 
 ## 0. Hard limits (owner instruction)
 - **No change** to the 10 milestones, the 9 phase gates, their conditions, stage order, Project Status weights, the SLA of existing tasks, or the Master-format export (the PR-PO sheet keeps its 15 columns).
@@ -89,3 +89,10 @@ New matrix rows (B11): `car_dispatcher`, `financial_advances` (holders empty in 
 
 ## Hardening layer 2 (contract 0.15.406, no migration)
 Extending a booking (`POST /registers/car_dispatcher/records/{id}/extend`) and topping up an advance (`POST /registers/financial_advances/records/{id}/top-up`) now use the two mechanisms every other financial or destructive action already uses: `If-Match` with the version of the record read (428 without it, 412 when stale, `common/etag.checkIfMatch`) and a recent step-up (401 `step_up_required`, `StepUpService.require`). The checks run after the module/region rights and the body validation, before the database function. The web sends the record version; the existing step-up dialog handles the 401. No new mechanism, no setting.
+
+## Done (verified 2026-12-09)
+
+- migration 0076_assignments_fleet_advances (vehicle_reservations with overlap exclusion, car_dispatcher, financial_advances, MOB-1/2/5 tasks, new scope values, readiness fields)
+- 0173_proc_scope_flat_16
+- fleet.controller.ts (extend and top-up with version check)
+- readiness read in dashboard-extras.service.ts

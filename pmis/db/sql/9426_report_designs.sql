@@ -22,6 +22,7 @@ CREATE INDEX IF NOT EXISTS report_designs_by_report ON report_designs (report_ke
 CREATE INDEX IF NOT EXISTS report_designs_by_owner ON report_designs (owner_id) WHERE removed_at IS NULL;
 COMMENT ON TABLE report_designs IS 'Report Center saved designs (contract 0.15.609): options of one report, private or shared read-only. No figures. Door table; hidden, never deleted.';
 ALTER TABLE report_designs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_designs FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_designs' AND policyname = 'report_designs_door') THEN
     CREATE POLICY report_designs_door ON report_designs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);

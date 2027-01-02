@@ -378,9 +378,9 @@ import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 import { ReportsController } from './reports/reports.controller';
+import { ReportDesignsService } from './reports/report-designs.service';
 import { ReportsService } from './reports/reports.service';
 import { ReportSchedulesService } from './reports/report-schedules.service';
-import { ReportDesignsService } from './reports/report-designs.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -444,6 +444,7 @@ SystemValuesController, // 0.15.2785 (own line)
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
+      ReportsController,
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
@@ -469,6 +470,9 @@ SystemValuesController, // 0.15.2785 (own line)
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      OnAirBoardController, // 0.15.896 (own line)
+      DashboardFlowController,
+      DashboardFlowSettingsController,
       ReportsController,
     ],
     providers: [
@@ -496,8 +500,12 @@ LinkTriggersService,
 GuestAccessService,
       ReportsService, ReportSchedulesService, ReportDesignsService,
       CapacityService, HealthChecks,
+      ReportsService, ReportSchedulesService, ReportDesignsService,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
+      ReportsService,
+      ReportSchedulesService,
+      ReportDesignsService,
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
