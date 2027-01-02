@@ -52290,27 +52290,20 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
   /reports/library:
     get:
-      tags: [reports]
-      operationId: listReportLibrary
-      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
+      tags: [registers]
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (Report Center)
       description: |
-        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
-        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
-        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
-        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
-        from the caller's home pins. A report the caller may not read never appears, in any count or list.
-      parameters:
-      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+        0.15.9602. The ready reports of the Report Center (plan `docs/plans/2026-11-28-report-center.md`), grouped: `groups` (key, label_en, label_ar) and
+        `items` (key, register group, titles, default `group_by` and `default_view`). A report whose register the caller may not view in at least one region
+        is not offered. Reads only.
       responses:
         '200':
-          description: Folders, tags and reports.
+          description: The library.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ReportLibrary'}
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/library/suggest:
     get:
       tags: [reports]
@@ -57487,7 +57480,6 @@ paths:
                 type: object
         '404':
           description: No such metric.
-
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -76728,6 +76720,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /reports/{key}/run:
+    post:
+      tags: [registers]
+      operationId: runReport
+      summary: Run one ready report (read only, computed)
+      description: |
+        0.15.9602. 404 `not_found` for an unknown key. The run reads the register through the register screen's own read path, so the caller's view grant,
+        regions and row rules are the screen's own: a report never shows more than the screen. Optional filters `region_id`, `from`, `to` (YYYY-MM-DD on the
+        created day), `company_id` and `group_by` (`state`, `region`, `record_type`, `site_code`); a body key outside these is 422 `validation_failed`. Rows
+        are capped at 5000 with `truncated` true when more matched; voided records never count. The result carries `columns`, `rows`, `groups`, `totals` and
+        a `chart` series, stamped `as_of` with `freshness` `live`. Nothing is stored.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                region_id: {type: integer, minimum: 1, maximum: 99}
+                from: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                to: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                company_id: {type: string, format: uuid}
+                group_by: {type: string, enum: [state, region, record_type, site_code]}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/pdf:
+    post:
+      tags: [registers]
+      operationId: runReportPdf
+      summary: The report as an A4 PDF (admin export lock applies)
+      description: |
+        0.15.9602. The same run as `POST /reports/{key}/run` (same body, same rules, 404 `not_found` for an unknown key), rendered by the server PDF engine
+        as an A4 landscape PDF (`Content-Disposition` attachment, `Cache-Control: no-store`). A file out of the system, so the admin export lock applies:
+        403 `action_forbidden` while the lock holds.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                region_id: {type: integer, minimum: 1, maximum: 99}
+                from: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                to: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                company_id: {type: string, format: uuid}
+                group_by: {type: string, enum: [state, region, record_type, site_code]}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

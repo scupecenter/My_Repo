@@ -19,6 +19,11 @@ export type PdfWord = PdfHealthWord | 'unknown';
 export type SealWord = 'ok' | 'locked';
 /** RUN-01: ok = a currently active vendor key; missing = packages refused, API still boots. */
 export type TrustWord = TrustBundleWord;
+/** ok: a Chromium binary was found. missing: none found (the PDF engine is optional). */
+export type PdfWord = 'ok' | 'missing' | 'off';
+
+/** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
+export const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
@@ -106,7 +111,6 @@ export class HealthChecks {
 
   trust(): TrustWord {
     return trustBundleWord(this.config.trustAnchors?.trustBundle ?? null);
-  }
 
   async pdf(): Promise<PdfWord> {
     // DIRECT-ACT-48: the same central pmo_exports activation every PDF consumer reads, through the
@@ -116,6 +120,14 @@ export class HealthChecks {
       return pdfHealthWord(await loadPdfEngineConfig(this.db));
     } catch {
       return 'unknown';
+  pdf(): PdfWord {
+    if (process.env.PDF_ENGINE === 'off') return 'off';
+    const own = process.env.PDF_CHROMIUM_PATH?.trim();
+    for (const p of own ? [own, ...PDF_CHROMIUM_CANDIDATES] : PDF_CHROMIUM_CANDIDATES) {
+      try {
+        accessSync(p, constants.X_OK);
+        return 'ok';
+      } catch { /* next */ }
     }
   }
 }

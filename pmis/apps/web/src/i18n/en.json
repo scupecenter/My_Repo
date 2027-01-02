@@ -9223,7 +9223,14 @@
     "rs_rotation": "Rotation days",
     "rs_fingerprint": "Public key SHA-256 fingerprint",
     "rs_saved": "Release signing saved",
-    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty."
+    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty.",
+    "c_migrations": "Migrations",
+    "c_storage": "File storage",
+    "c_pdf": "PDF engine (Chromium)",
+    "v_missing": "Not installed",
+    "v_off": "Off",
+    "v_behind": "Behind",
+    "v_unmanaged": "Unmanaged"
   },
   "healthBands": {
     "title": "Health index bands",
@@ -18016,7 +18023,10 @@
     "join_left": "All rows of this report",
     "join_inner": "Matches only",
     "join_add": "Join",
-    "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})"
+    "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})",
+    "pdf": "PDF",
+    "pdf_hint": "Makes an A4 PDF on the server with the same options. Needs the PDF engine to be installed.",
+    "pdf_failed": "The PDF could not be made. The PDF engine may not be installed, or export is switched off."
   },
   "reportDesigner": {
     "template": "Template",
