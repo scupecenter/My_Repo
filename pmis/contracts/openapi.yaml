@@ -35923,7 +35923,6 @@ paths:
       summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
       description: |
         0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-        reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
         only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
         instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
       x-db-path: hlc_legacy_to_drafts
@@ -76728,6 +76727,60 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /registers/new-counts:
+    get:
+      tags: [registers]
+      operationId: listRegisterNewCounts
+      summary: Records changed since the caller last opened each register (menu counters)
+      description: 0.15.1459 (ENG-17). Per register the caller may view, the number of current, non-voided records the caller may read whose `updated_at` is later than the moment the caller last opened that register. A register never opened counts 0. Read under the caller's own rights; changes nothing.
+      responses:
+        '200':
+          description: One entry per visible register.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, count]
+                      properties:
+                        register_key: { type: string }
+                        count: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /registers/new-counts/seen:
+    post:
+      tags: [registers]
+      operationId: markRegisterSeen
+      summary: The caller opened this register (clears its menu counter)
+      description: 0.15.1459 (ENG-17). Sets the caller's own marker for the register named by `register_key` in the body to now. Needs the view right of the register; 404 for a register the caller cannot see. Writes only the caller's own row of `register_seen` through `reg_mark_seen`. The path sits under `new-counts` so it never reads as a register key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register_key]
+              additionalProperties: false
+              properties:
+                register_key: { type: string }
+      responses:
+        '200':
+          description: Marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, seen]
+                properties:
+                  register_key: { type: string }
+                  seen: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     cookieAuth:
@@ -81880,7 +81933,7 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://workspace.example.internal/problems/note_required'] }
+        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -89963,6 +90016,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        nav_counts: { $ref: '#/components/schemas/UiNavCounts' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
@@ -89978,7 +90032,6 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
@@ -89986,7 +90039,6 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
@@ -90004,6 +90056,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        nav_counts: { $ref: '#/components/schemas/UiNavCounts' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
@@ -90019,7 +90072,6 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
@@ -90027,7 +90079,6 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:
@@ -91942,8 +91993,6 @@ components:
         site_scoped: { type: boolean, description: 'false = global rows (risks, meetings, project-wide change requests). 0.15.69: only a site-scoped register offers the map layout (its records carry a site and its coordinates).' }
         multiple_per_site: { type: boolean }
         record_types: { type: array, items: { type: string }, description: 'For example pr, po, wo for procurement.' }
-        site_optional_types: { type: array, items: { type: string }, description: '0.15.999711. Record types that carry no site (global rows).' }
-        site_link: { type: string, enum: [required, optional, none], description: '0.15.999711. required/optional/none site link.' }
         approval_levels: { type: integer, const: 2, description: 'Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.' }
         triage_enabled: { type: boolean, description: '0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision.' }
         fields: { type: array, items: { $ref: '#/components/schemas/RegisterField' }, description: 'Base fields plus active custom fields visible to the caller.' }
@@ -91972,7 +92021,6 @@ components:
       required: [id, register_key, state, data, version]
       properties:
         derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
-        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object
           additionalProperties: false
@@ -92073,7 +92121,6 @@ components:
         version: { type: integer, description: 'ETag (If-Match).' }
     HlcPurchaseRequests:
       type: object
-      description: '0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name.'
       required: [linked_explicitly, complete, required, approved_by_hlc, items, candidates]
       properties:
         linked_explicitly: { type: boolean }
@@ -96515,11 +96562,9 @@ components:
       properties:
         available: {type: boolean, description: False when the caller may not see the register; the other fields are then null.}
         in_scope: {type: [integer, 'null'], description: 'The active, not cancelled sites with the scope.'}
-        powered: {type: [integer, 'null'], description: 'power only: power_on_date set; null in the fiber part.'}
         in_service: {type: [integer, 'null'], description: 'HLC only: in_service_date set; null in the GECOL part.'}
         waiting: { anyOf: [{ $ref: '#/components/schemas/DashboardOpsAging' }, { type: 'null' }] }
         no_record: {type: [integer, 'null'], description: In-scope sites with no record of the register at all.}
-        civil_ready_no_power: {type: [integer, 'null'], description: 'power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part.'}
         installed_not_in_service: {type: [integer, 'null'], description: 'HLC only: installation_date set but not in service yet; null in the GECOL part.'}
     DashboardOpsApprovals:
       type: object
@@ -112352,3 +112397,10 @@ components:
         recipe:
           type: array
           items: {type: string}
+    UiNavCounts:
+      type: object
+      description: '0.15.1459: ENG-17: the "new since you last looked" counter beside each register in the menu (Settings > Screens). Off by default.'
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }

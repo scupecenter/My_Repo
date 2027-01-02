@@ -88,7 +88,6 @@
       summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
       description: |
         0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-        reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
         only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
         instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
       x-db-path: hlc_legacy_to_drafts
@@ -2738,3 +2737,59 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /registers/new-counts:
+    get:
+      tags: [registers]
+      operationId: listRegisterNewCounts
+      summary: Records changed since the caller last opened each register (menu counters)
+      description: 0.15.1459 (ENG-17). Per register the caller may view, the number of current, non-voided records the caller may read whose `updated_at` is later than the moment the caller last opened that register. A register never opened counts 0. Read under the caller's own rights; changes nothing.
+      responses:
+        '200':
+          description: One entry per visible register.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, count]
+                      properties:
+                        register_key: { type: string }
+                        count: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2682
+  /registers/new-counts/seen:
+    post:
+      tags: [registers]
+      operationId: markRegisterSeen
+      summary: The caller opened this register (clears its menu counter)
+      description: 0.15.1459 (ENG-17). Sets the caller's own marker for the register named by `register_key` in the body to now. Needs the view right of the register; 404 for a register the caller cannot see. Writes only the caller's own row of `register_seen` through `reg_mark_seen`. The path sits under `new-counts` so it never reads as a register key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register_key]
+              additionalProperties: false
+              properties:
+                register_key: { type: string }
+      responses:
+        '200':
+          description: Marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, seen]
+                properties:
+                  register_key: { type: string }
+                  seen: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }

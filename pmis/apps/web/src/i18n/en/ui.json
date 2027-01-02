@@ -218,6 +218,9 @@
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
     "ce_enabled": "Use the shared comment engine",
     "extra_health_chip": "Health score chip",
-    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
+    "nc_title": "Register counters in the menu",
+    "nc_note": "Each register in the side menu shows how many of its records changed since you last opened it, and a folded group shows the sum. Opening the register clears it. Everyone sees only the records they can already read. Off by default.",
+    "nc_enabled": "Show the new-since-last-visit counters on register menu items"
   }
 }

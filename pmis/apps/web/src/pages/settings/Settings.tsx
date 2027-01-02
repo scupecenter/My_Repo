@@ -146,6 +146,7 @@ import { IntegrationOwnership } from './integration/Ownership';
 import { IntegrationMapping } from './integration/Mapping';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
+import { NavCountsSettings } from './NavCountsSettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
 import { KnowledgeBaseSettings } from './KnowledgeBaseSettings';
@@ -662,7 +663,7 @@ export function SettingsRoutes() {
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
           <Route path="pmo-risk" element={<PmoRiskSettings />} />
-          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
+          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /><NavCountsSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="attendance" element={<AttendanceSettings />} />
