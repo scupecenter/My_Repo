@@ -90018,6 +90018,42 @@ export interface components {
             pat_expires_at: string | null;
             recipe: string[];
         };
+        /** @description 0.15.3272. The retention windows of the non-security logs (Settings deep review item 27), read only. */
+        LogRetentionOverview: {
+            /** @description Recycle bin of voided register records (30 to 730; edited in Settings > Registers > Recycle bin). */
+            recycle_bin_days: number;
+            /** @description Mail outbox (7 to 365; edited here, PUT /settings/mail-outbox-retention). */
+            mail_outbox_days: number;
+            /** @description The If-Match version of the mail outbox retention. */
+            mail_outbox_version: number;
+            /** @description Notification inbox (edited in Settings > Alerts > Policy, thresholds.retention_days). */
+            inbox_days: number;
+            /** @description System Log (edited in Security > Retention; read-only here). */
+            system_log_days: number;
+            /**
+             * @description The who-viewed log lives in the Audit Log: 10 years, never purged, not settable.
+             * @constant
+             */
+            view_log_years: 10;
+            /**
+             * @description A browser push is a transient signal; nothing is logged.
+             * @constant
+             */
+            push_logged: false;
+            /**
+             * @description A push subscription is dropped after this many failed sends.
+             * @constant
+             */
+            push_subscription_failures: 10;
+        };
+        MailOutboxRetention: {
+            retention_days: number;
+            version: number;
+        };
+        MailOutboxRetentionInput: {
+            reason: components["schemas"]["Reason"];
+            retention_days: number;
+        };
     };
     responses: {
         /** @description Malformed request. */

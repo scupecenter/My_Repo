@@ -723,6 +723,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/mail/status'],
   ['get', '/admin/mail/transport'],
   ['put', '/admin/mail/transport'],
+  ['get', '/settings/log-retention-overview'], // 0.15.3272 (Settings deep review item 27)
+  ['put', '/settings/mail-outbox-retention'], // 0.15.3272
   ['post', '/admin/mail/test'],
   ['get', '/admin/mail/outbox'],
   ['post', '/admin/mail/outbox/:id/retry'],
