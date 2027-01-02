@@ -125,9 +125,10 @@ export class FinanceBudgetService {
     if (sites.length) {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('pmis.dash_sites', ${sites.join(',')}::text, true)`);
       try {
-        const r = await this.db.tx.$queryRaw<{ r: { rows?: { key?: string; progress_pct?: number | string | null }[] } }[]>(Prisma.sql`
+        const r = await this.db.tx.$queryRaw<{ r: { ps?: { rows?: { key?: string; progress_pct?: number | string | null }[] } } }[]>(Prisma.sql`
           SELECT dash_project_status(NULL::date, NULL::int, NULL::uuid, 'site'::text, NULL::uuid, false::boolean) AS r`);
-        for (const row of r[0]?.r?.rows ?? []) if (row.key && row.progress_pct != null) progress.set(String(row.key), Number(row.progress_pct));
+        // the engine answers `{ps: {card, rows}}` (038_dashboard.sql dash_core); grouped by site the rows sit under ps.rows, keyed by site code
+        for (const row of r[0]?.r?.ps?.rows ?? []) if (row.key && row.progress_pct != null) progress.set(String(row.key), Number(row.progress_pct));
       } finally {
         await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('pmis.dash_sites', '', true)`);
       }

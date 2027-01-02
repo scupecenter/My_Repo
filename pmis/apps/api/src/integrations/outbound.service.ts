@@ -256,6 +256,67 @@ export function requestPinnedHttps(
   });
 }
 
+/**
+ * The same pinned request as requestPinnedHttps, returning the response body
+ * (capped at 1 MiB; larger bodies are rejected, never buffered unbounded).
+ * Redirects are never followed: a 3xx comes back as the status for the caller
+ * to refuse. No Accept-Encoding is sent, so the body is identity-encoded.
+ */
+export function requestPinnedHttpsBody(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+): Promise<{ status: number; body: Buffer }> {
+  const { url: u, host, addresses } = target;
+  const body = opts.body ?? "";
+  const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
+  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+    let settled = false;
+    const done = (fn: () => void) => {
+      if (!settled) {
+        settled = true;
+        fn();
+      }
+    };
+    const req = httpsRequest(
+      {
+        protocol: "https:",
+        hostname: host,
+        port: u.port ? Number(u.port) : 443,
+        path: `${u.pathname}${u.search}`,
+        method: opts.method,
+        agent: false,
+        servername: isIP(host) ? undefined : host,
+        rejectUnauthorized: true,
+        lookup: pinnedLookup(addresses) as unknown as LookupFunction,
+        signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
+        headers: {
+          "user-agent": "sham-outbound/1.0",
+          ...opts.headers,
+          host: hostHeader,
+          "content-length": String(Buffer.byteLength(body)),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > 1024 * 1024) {
+            res.destroy();
+            done(() => reject(new Error("provider response too large")));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => done(() => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) })));
+        res.on("error", (e) => done(() => reject(e)));
+      },
+    );
+    req.on("error", (e) => done(() => reject(e)));
+    req.end(body);
+  });
+}
+
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
 export function signPayload(secret: string, timestamp: string, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
