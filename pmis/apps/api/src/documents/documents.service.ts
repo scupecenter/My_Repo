@@ -16,15 +16,15 @@ import { TaskViewService, UserRefDto } from './task-view.service';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
-import { formatAllowed, sniff } from './sniff';
+import { formatAllowed, sniff, sniffFile } from './sniff';
+import { storeUploaded, uploadedBytes, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 
 export const SITE_DOCS = 'sites.documents';
-/** The largest file any document may allow (the library caps max_size_mb at 200); the multipart parser stops there. */
-export const HARD_MAX_BYTES = 200 * 1024 * 1024 + 1024;
+/** ARCH46-24 (12624): no fixed parser ceiling here any more; the admin's upload_max_mb setting (0 = removed) bounds the streamed upload, and each slot's own max_size_mb still applies below. */
 
 export interface DocumentFileDto {
   id: string;
@@ -596,7 +596,7 @@ export class DocumentsService {
   }
 
   async uploadRecord(
-    auth: AuthContext, key: string, recordId: string, slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    auth: AuthContext, key: string, recordId: string, slotId: string, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined,
   ): Promise<DocumentFileDto> {
     const { r, slot } = await this.recordSlotOf(auth, key, recordId, slotId);
     const owner = await this.recordOwner(auth, r);
@@ -667,7 +667,7 @@ export class DocumentsService {
   }
 
   /** POST /photo-slots/daily-plan/files (multipart: region_id, date, site_id, file): makes the row and the slot on first use, then the same upload checks. */
-  async uploadDailyPlanPhoto(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  async uploadDailyPlanPhoto(file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const b = parse(photoBody, body ?? {});
     if (b.region_id === undefined || b.date === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'region_id and date are needed.' }]);
     const sid = await this.call(async () => (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_dp_photo_slot(${b.region_id}::int, ${b.date}::date, ${b.site_id}::uuid, 'PHOTO_DAILY_PLAN')::text AS id`))[0]!.id);
@@ -675,14 +675,14 @@ export class DocumentsService {
   }
 
   /** POST /photo-slots/status-update/files (multipart: update_id, site_id, file). */
-  async uploadStatusUpdatePhoto(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  async uploadStatusUpdatePhoto(file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const b = parse(photoBody, body ?? {});
     if (b.update_id === undefined) throw problems.validation([{ path: '/update_id', code: 'required', message: 'update_id is needed.' }]);
     const sid = await this.call(async () => (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_su_photo_slot(${b.update_id}::uuid, ${b.site_id}::uuid, 'PHOTO_STATUS_UPDATE')::text AS id`))[0]!.id);
     return this.uploadPhoto('status_update', sid, file, body);
   }
 
-  private async uploadPhoto(kind: 'daily_plan' | 'status_update', slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  private async uploadPhoto(kind: 'daily_plan' | 'status_update', slotId: string, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const { owner } = await this.photoOwnerOf(kind, slotId);
     const reload = () => this.slotDtos(owner);
     const slot = (await reload()).find((x) => x.id === slotId);
@@ -704,7 +704,7 @@ export class DocumentsService {
   // ----------------------------------------------------------------------------------------------------------------- upload
 
   async upload(
-    auth: AuthContext, taskId: string, slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    auth: AuthContext, taskId: string, slotId: string, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined,
   ): Promise<DocumentFileDto> {
     const { task, slot } = await this.slotOf(auth, taskId, slotId);
     const closed = !this.takesFiles(task) ? `Documents can be uploaded only while the task is pending or ongoing (it is ${task.state}).` : null;
@@ -714,7 +714,7 @@ export class DocumentsService {
 
   /** The upload checks and the store, for a slot of a task or of a register record (same rules, ADR 0008). */
   async uploadInto(
-    owner: SlotOwner, slot: DocumentSlotDto, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    owner: SlotOwner, slot: DocumentSlotDto, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined,
     reload: () => Promise<DocumentSlotDto[]>,
   ): Promise<DocumentFileDto> {
     const slotId = slot.id;
@@ -728,10 +728,11 @@ export class DocumentsService {
       throw new ProblemException(403, 'not_eligible_holder', { detail: `You are not a holder of the level the ${owner.kind === 'task' ? 'task' : owner.kind === 'record' ? 'record' : 'screen'} is at.` });
     }
     const limit = slot.max_size_mb * 1024 * 1024;
-    if (file.buffer.length > limit) {
+    const fileSize = uploadedSize(file);
+    if (fileSize > limit) {
       throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = file.path ? await sniffFile(file.path, fileSize, file.originalname) : sniff(file.buffer!, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (!formatAllowed(sn, slot.formats)) {
       const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
@@ -743,7 +744,7 @@ export class DocumentsService {
         const msg = `Photos must be ${pr.formats.join(', ')}.`;
         throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: pr.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
       }
-      if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
+      if (pr.maxMb && fileSize > pr.maxMb * 1024 * 1024) {
         throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
       }
     }
@@ -752,29 +753,32 @@ export class DocumentsService {
       const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
     }
-    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
+    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(await uploadedHead(file, 1024 * 1024)) : null;
     // MB-02: the stamp of the in-app camera (photo slots) is stored with the file and drawn on the image; the capture date above came from the original bytes
     const parsedStamp = parseStamp(body?.stamp);
     if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
-    let bytes = file.buffer;
+    // ARCH46-24: the stamp burn is the one transform that needs the image in memory; it runs only under a
+    // bounded size, and a larger photo is stored streamed, unstamped, exactly as a failed burn was before.
+    let burnedBytes: Buffer | null = null;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp && slot.kind === 'photo') {
       // the site fields and the engineer are written from the database, never taken from the client
       const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code, { taskId: owner.kind === 'task' ? owner.key : null, fallback: null });
-      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
+      const burned = sn.image && fileSize <= 32 * 1024 * 1024 ? await burnStamp(await uploadedBytes(file), sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= limit;
-      if (usable) bytes = burned;
+      if (usable) burnedBytes = burned;
       stampMeta = { ...trusted, burned_in: usable };
     }
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const storedSize = burnedBytes ? burnedBytes.length : fileSize;
+    const sha256 = burnedBytes ? createHash('sha256').update(burnedBytes).digest('hex') : await uploadedSha256(file);
     const key = newObjectKey('docs');
     const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
-    await this.storage.store.put(key, bytes);
+    if (burnedBytes) await this.storage.store.put(key, burnedBytes); else await storeUploaded(this.storage.store, key, file);
     let fileId: string;
     try {
       const meta = {
         storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
-        size_bytes: bytes.length, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
+        size_bytes: storedSize, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
       fileId = await this.call(async () => {
@@ -786,7 +790,7 @@ export class DocumentsService {
       throw e;
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
-    if (sn.image) await this.geo.record('document_file', fileId, bytes, sn.mime);
+    if (sn.image) await this.geo.record('document_file', fileId, burnedBytes ?? await uploadedHead(file, 1024 * 1024), sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {

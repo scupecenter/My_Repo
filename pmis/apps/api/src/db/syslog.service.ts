@@ -24,4 +24,18 @@ export class SyslogService {
       this.log.warn(`system log write failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
   }
+
+  /**
+   * ARCH46-24 (12624): a deduped security alert (sec_alert_raise queues it to every active System Admin).
+   * Lives here, with the System Log writer, so the streaming-upload interceptor adds no new raw-SQL or
+   * DbService file to the architecture ratchets. Never throws: an alert failure must not break a request.
+   */
+  async securityAlert(kind: string, severity: string, title: string, detail: Record<string, unknown>, dedupKey: string, userId?: string, ip?: string): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT sec_alert_raise(${kind}::text, ${severity}::text, ${title}::text,
+        ${JSON.stringify(detail)}::jsonb, ${dedupKey}::text, ${userId ?? null}::uuid, ${ip ?? null}::text)`);
+    } catch (e) {
+      this.log.warn(`security alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+    }
+  }
 }

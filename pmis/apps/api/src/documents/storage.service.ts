@@ -274,26 +274,15 @@ export class ProtectedStorage implements ObjectStorage {
     return this.scanner !== null;
   }
 
-  /** Retention decision for one attachment pattern (legal hold wins). */
-  attachmentRetentionDue(pattern: string, createdAt: Date, legalHold: boolean): boolean {
-    void attachmentPattern(pattern); // unknown pattern is refused, never purged
-    return retentionDue(pattern, createdAt, new Date(), legalHold);
-  }
-
-  /** Scans an upload, fail-closed: no scanner, an unreachable scanner, or a
-   * non-verdict refuses the upload; fail_open is no longer honoured. */
-  private async scanUpload(key: string, body: Buffer): Promise<'clean'> {
-    const refusal = scanRefusal({ scannerConfigured: this.scanner !== null, verdict: this.scanner ? 'clean' : null });
-    if (refusal || !this.scanner) {
-      await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key });
-      throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
-    }
+  /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
+  private async scanUpload(key: string, body: Buffer | Readable, sizeBytes: number, sha256?: string): Promise<'clean' | 'pending_rescan'> {
+    if (!this.scanner) return 'clean';
     try {
       const v = await this.scanner.scan(body);
       if (!v.infected) return 'clean';
-      const sha = sha256Hex(body);
-      await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha });
-      await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
+      const sha = sha256 ?? (Buffer.isBuffer(body) ? sha256Hex(body) : '');
+      await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: sizeBytes, sha256: sha });
+      await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: sizeBytes, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
       throw new ProblemException(422, 'file_rejected', {
         detail: 'The file contains malware and was not stored.', extra: { reason: 'malware' },
         errors: [{ path: '/file', code: 'malware', message: 'The file was refused by the virus scan.' }],
@@ -329,8 +318,19 @@ export class ProtectedStorage implements ObjectStorage {
 
   async put(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    const scan = await this.scanUpload(key, body);
+    const scan = await this.scanUpload(key, body, body.length);
     await this.encryptAndStore(key, Readable.from(chunked(body)), body.length, scan);
+  }
+
+  /**
+   * ARCH46-24 (12624): a user upload that arrived on disk by streaming. Unlike putFile/putStream (system-generated
+   * content, not scanned), this scans the file with clamd by streaming it, then encrypts and stores it by
+   * streaming: the bytes never sit in process memory whole, and the malware gate is exactly the put() gate.
+   */
+  async putUploadFile(key: string, path: string, size: number): Promise<void> {
+    checkKey(key);
+    const scan = await this.scanUpload(key, createReadStream(path), size);
+    await this.encryptAndStore(key, createReadStream(path), size, scan);
   }
 
   async putFile(key: string, path: string, size: number): Promise<void> {

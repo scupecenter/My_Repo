@@ -1,16 +1,14 @@
 import {
   Body, Controller, Get, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { StepUpService } from '../auth/step-up.service';
-import { HARD_MAX_BYTES } from '../documents/documents.service';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { PortalService } from './portal.service';
 
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+type Uploaded = UploadedStreamFile | undefined;
 
 /**
  * Contractors/vendors portal workspace (carrier 2, migration 12730): the one
@@ -63,9 +61,10 @@ export class PortalController {
 
   @Post('portal/tasks/:id/documents/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(FileInterceptor('file', {
-    storage: memoryStorage(), limits: { fileSize: HARD_MAX_BYTES, files: 1, fields: 10, parts: 12 },
-  }))
+  // ARCH46-24 (12624): stream to disk under the admin upload limits and gate,
+  // exactly like the internal document upload; never buffer the file in memory.
+  @UseInterceptors(StreamingUploadInterceptor)
+  @StreamingUpload({ routeCapBytes: null, fields: 10, parts: 12 })
   upload(
     @Param('id') id: string, @Param('slotId') slotId: string,
     @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined,

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { fileLimit } from '../file-limits/file-limits';
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { likePattern } from "../common/cursor";
@@ -44,13 +45,14 @@ const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).str
 const dataQualityBody = z.object({ scope: z.literal("sites") }).strict();
 
 const DOC_MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
-/** 10 MB decoded; base64 carries about 4/3 of that. */
-const DOC_MAX_BYTES = 10 * 1024 * 1024;
+/** ARCH46-24 (12624): the decoded cap follows the ai_doc_json_max_mb setting (base64 carries about 4/3 of the
+ * decoded bytes, so the default 15 MB on the wire is the former 10 MB decoded). Raising the setting raises both. */
+const docMaxBytes = (): number => Math.floor(fileLimit("ai_doc_json_max_mb") * 1024 * 1024 * 2 / 3);
 const docBody = z
   .object({
     filename: z.string().trim().min(1).max(200),
     mime: z.enum(DOC_MIMES),
-    content_base64: z.string().min(8).max(14_000_000),
+    content_base64: z.string().min(8), // length bounded by the ai_doc_json_max_mb parser cap (app.factory), decoded size checked below
     instruction: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -253,14 +255,12 @@ export class AiFeaturesService {
     const parsed = docBody.safeParse(body);
     if (!parsed.success) {
       // An upload over the size cap is a 400, not a 422: the base64 length cap in the schema fires before the decoded-size check below.
-      const oversizeOnly = parsed.error.issues.every((i) => i.code === "too_big" && i.path.join(".") === "content_base64");
-      if (oversizeOnly) throw problems.badRequest("The file is empty or over 10 MB.");
       parse(docBody, body); // throws the standard 422 with field-level errors
-      throw problems.badRequest("The file is empty or over 10 MB."); // unreachable: parse above always throws here
+      throw problems.badRequest("The file is empty or too large."); // unreachable: parse above always throws here
     }
     const b = parsed.data;
     const decoded = Buffer.from(b.content_base64, "base64");
-    if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    if (decoded.length < 8 || decoded.length > docMaxBytes()) throw problems.badRequest(`The file is empty or over ${Math.round(docMaxBytes() / 1024 / 1024)} MB. An admin can raise the limit in Settings > Data > Files and exports limits.`);
     if (b.mime === "application/pdf") return this.pdfReading(b.filename, b.instruction, decoded);
     // SEC-05: the bytes must really be the declared image type; a disguised file never reaches a model.
     if (!imageMagicOk(b.mime, decoded)) throw problems.badRequest("The file content does not match its declared image type.");

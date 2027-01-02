@@ -12,9 +12,9 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskViewService } from './task-view.service';
-import { createHash } from 'node:crypto';
 import { cleanOriginalName } from './naming';
-import { sniff } from './sniff';
+import { sniff, sniffFile } from './sniff';
+import { storeUploaded, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from './storage.service';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -240,22 +240,22 @@ export class LibraryService {
   }
 
   /** The optional blank form to download: saved to the draft, live on the next publish. */
-  async attachBlankForm(auth: AuthContext, rawId: string, ifMatch: string | undefined, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined) {
+  async attachBlankForm(auth: AuthContext, rawId: string, ifMatch: string | undefined, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined) {
     const version = parseIfMatch(ifMatch);
     await this.access.requireAdmin('document_types', 'edit');
     await this.read(rawId);
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const why = typeof body?.reason === 'string' && body.reason.trim().length >= 3 ? body.reason.trim() : 'blank form uploaded';
-    if (file.buffer.length > 20 * 1024 * 1024) throw new ProblemException(413, 'file_too_large', { detail: 'A blank form may be 20 MB at most.' });
-    const sn = sniff(file.buffer, file.originalname);
+    if (uploadedSize(file) > 20 * 1024 * 1024) throw new ProblemException(413, 'file_too_large', { detail: 'A blank form may be 20 MB at most.' });
+    const sn = file.path ? await sniffFile(file.path, uploadedSize(file), file.originalname) : sniff(file.buffer!, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (!['pdf', 'jpg', 'png', 'docx', 'xlsx'].includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a word-processor or a spreadsheet file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
     }
     const key = newObjectKey('forms');
-    await this.storage.store.put(key, file.buffer);
+    await storeUploaded(this.storage.store, key, file);
     try {
-      const meta = { storage_key: key, original_name: cleanOriginalName(file.originalname) || 'form', mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex') };
+      const meta = { storage_key: key, original_name: cleanOriginalName(file.originalname) || 'form', mime_type: sn.mime, ext: sn.ext, size_bytes: uploadedSize(file), sha256: await uploadedSha256(file) };
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_blank_form_attach(${rawId}::uuid, ${version}::int, ${JSON.stringify(meta)}::jsonb, ${why}::text)`));
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);

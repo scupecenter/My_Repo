@@ -1,6 +1,4 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -9,10 +7,12 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
-const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
-const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+// ARCH46-24 (12624): streamed to disk under the admin's upload limits; the chat caps still apply in the service.
+const attachmentUpload = () => StreamingUpload({ routeCapBytes: 100 * 1024 * 1024, fields: 2, parts: 4 });
+const chatUpload = () => StreamingUpload({ routeCapBytes: CHAT_MAX_FILE_BYTES, fields: 10, parts: 12 });
+type Uploaded = UploadedStreamFile | undefined;
 
 @Controller('messages')
 export class MessagesController {
@@ -26,7 +26,8 @@ export class MessagesController {
   /** FT-10: stage a file for the first message of a thread not yet started (no thread id yet). */
   @Post('attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @chatUpload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadStaged(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, null, file);
   }
@@ -94,7 +95,8 @@ export class MessagesController {
 
   @Post('uploads')
   @HttpCode(201)
-  @UseInterceptors(attachmentUpload())
+  @attachmentUpload()
+  @UseInterceptors(StreamingUploadInterceptor)
   upload(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.upload(auth, file);
   }
@@ -257,7 +259,8 @@ export class MessagesController {
   /** FT-10: upload a file for this thread; the reply or the first message then links it with attachment_ids. */
   @Post('threads/:id/attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @chatUpload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, id, file);
   }

@@ -1,7 +1,6 @@
 import { ExportAction } from '../security/export-lock';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -81,8 +80,9 @@ export class LibraryMenuController {
   /** multipart/form-data: the HTML file in `file` (3 MB at most), the other fields as text, `bindings` as JSON text. */
   @Post('library/form-templates')
   @HttpCode(201)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3_000_000, files: 1, fields: 18, parts: 20, fieldSize: 20_000 } }))
-  saveTemplate(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
+  @StreamingUpload({ routeCapBytes: 3_000_000, fields: 18, parts: 20, fieldSize: 20_000 })
+  @UseInterceptors(StreamingUploadInterceptor)
+  saveTemplate(@UploadedFile() file: UploadedStreamFile | undefined, @Body() body: Record<string, unknown> | undefined) {
     return this.lib.saveTemplateUpload(file, body);
   }
 
