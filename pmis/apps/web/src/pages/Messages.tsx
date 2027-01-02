@@ -440,7 +440,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch((err: unknown) => { console.warn('[p1] Messages.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}
