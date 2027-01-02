@@ -2372,6 +2372,7 @@ export const settingsHandlers = [
       if (cap === 0) return { capacity_days: 0, demand_days: dem, load_pct: null, status: 'over' as const };
       const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
     };
+
     const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
     const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const regions = ids.map((id) => {

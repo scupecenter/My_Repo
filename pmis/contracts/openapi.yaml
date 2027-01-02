@@ -52954,8 +52954,8 @@ paths:
     get:
       tags: [insights]
       operationId: getWorkload
-      summary: Open and late tasks per holder (0.4.10, X5)
-      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+      summary: Open and late tasks per holder (0.4.10, X5; effort weight 0.15.731)
+      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.731 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
@@ -57487,7 +57487,6 @@ paths:
                 type: object
         '404':
           description: No such metric.
-
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -76728,6 +76727,27 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /capacity/levelling:
+    get:
+      tags: [insights]
+      operationId: getCapacityLevelling
+      summary: Suggested moves of open tasks out of over-capacity weeks (0.15.868)
+      description: Read only. For each region and skill with a week above its capacity, the open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week. Nothing is changed; the person applies a move through the task plan date. Uses the same crews, skills and efforts as the plan.
+      x-db-path: task_instances
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema: { $ref: '#/components/schemas/RegionId' }
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityLevelling'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -102061,7 +102081,7 @@ components:
           type: array
           items:
             type: object
-            required: [holder, team, open, late, by_level]
+            required: [holder, team, open, late, by_level, days, unestimated]
             properties:
               holder: {$ref: '#/components/schemas/UserRef'}
               team: {type: string, enum: [cw, te, both, none]}
@@ -102073,12 +102093,16 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              days: {type: number, description: '0.15.731. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry.'}
+              unestimated: {type: integer, description: '0.15.731. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added.'}
         no_holder:
           type: object
-          required: [open, late]
+          required: [open, late, days, unestimated]
           properties:
             open: {type: integer}
             late: {type: integer}
+            days: {type: number, description: '0.15.731. As items.days, for the tasks no one can hold.'}
+            unestimated: {type: integer, description: '0.15.731. As items.unestimated, for the tasks no one can hold.'}
     BlockedBy:
       type: object
       required: [task_id, state, blocked, items]
@@ -112352,3 +112376,40 @@ components:
         recipe:
           type: array
           items: {type: string}
+    CapacityLevelling:
+      type: object
+      required: [weeks, regions]
+      properties:
+        weeks: { type: array, items: { type: string, format: date } }
+        regions:
+          type: array
+          items:
+            type: object
+            required: [region_id, code, skills]
+            properties:
+              region_id: { type: integer }
+              code: { type: string }
+              skills:
+                type: array
+                items:
+                  type: object
+                  required: [skill, name_en, name_ar, moves]
+                  properties:
+                    skill: { type: string }
+                    name_en: { type: string }
+                    name_ar: { type: string }
+                    moves:
+                      type: array
+                      items:
+                        type: object
+                        required: [task_id, site_id, site_code, task_code, from_week, to_week, days, from, to]
+                        properties:
+                          task_id: { type: string, format: uuid }
+                          site_id: { type: string, format: uuid }
+                          site_code: { type: string }
+                          task_code: { type: string }
+                          from_week: { type: integer }
+                          to_week: { type: integer }
+                          days: { type: number }
+                          from: { type: string, format: date }
+                          to: { type: string, format: date }

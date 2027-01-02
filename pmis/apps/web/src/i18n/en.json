@@ -2822,7 +2822,11 @@
     "no_crew": "No crew",
     "cell_tip": "Needs {{demand}} days, crews can give {{capacity}} days.",
     "unest": "Not estimated",
-    "unest_tip": "Tasks of a definition with no effort in the settings. They add no load."
+    "unest_tip": "Tasks of a definition with no effort in the settings. They add no load.",
+    "levelling_title": "Suggested moves",
+    "levelling_hint": "Weeks above capacity. These tasks could move to a later week with room. Nothing changes until you set the plan date on the task.",
+    "levelling_move": "{{site}} · {{task}} · {{days}} days: {{from}} to {{to}}",
+    "levelling_none": "No week is over capacity, nothing to move."
   },
   "capset": {
     "title": "Capacity planning",
@@ -24198,7 +24202,11 @@
     "no_holder": "No holder: nobody can act on these",
     "empty": "No open tasks in your scope.",
     "reassign_hint": "Reassign opens the lead decision for the person: the SLA and the stage progress do not change.",
-    "no_reassign_hint": "Reassigning needs the reassign right for the region."
+    "no_reassign_hint": "Reassigning needs the reassign right for the region.",
+    "load": "Load (days)",
+    "load_tip": "The open tasks weighted by the effort per task of Settings > Screens > Capacity planning.",
+    "unestimated": "{{n}} not estimated",
+    "unest_tip": "Open tasks with no effort entry in the capacity plan: they carry no days yet."
   },
   "wps": {
     "title": "Web push (device alerts)",

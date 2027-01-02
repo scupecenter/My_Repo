@@ -20,3 +20,25 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /capacity/levelling:
+    get:
+      tags: [insights]
+      operationId: getCapacityLevelling
+      summary: Suggested moves of open tasks out of over-capacity weeks (0.15.868)
+      description: Read only. For each region and skill with a week above its capacity, the open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week. Nothing is changed; the person applies a move through the task plan date. Uses the same crews, skills and efforts as the plan.
+      x-db-path: task_instances
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema: { $ref: '#/components/schemas/RegionId' }
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityLevelling'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

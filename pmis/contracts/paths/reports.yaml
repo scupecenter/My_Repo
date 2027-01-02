@@ -1934,8 +1934,8 @@
     get:
       tags: [insights]
       operationId: getWorkload
-      summary: Open and late tasks per holder (0.4.10, X5)
-      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+      summary: Open and late tasks per holder (0.4.10, X5; effort weight 0.15.731)
+      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.731 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
@@ -2109,7 +2109,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1953 blank-after: 1
+# arc20-order: 1953
   /reports/visibility/metrics/{key}/value:
     get:
       summary: One metric's value through the single engine

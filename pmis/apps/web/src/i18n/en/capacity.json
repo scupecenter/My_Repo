@@ -14,6 +14,10 @@
     "no_crew": "No crew",
     "cell_tip": "Needs {{demand}} days, crews can give {{capacity}} days.",
     "unest": "Not estimated",
-    "unest_tip": "Tasks of a definition with no effort in the settings. They add no load."
+    "unest_tip": "Tasks of a definition with no effort in the settings. They add no load.",
+    "levelling_title": "Suggested moves",
+    "levelling_hint": "Weeks above capacity. These tasks could move to a later week with room. Nothing changes until you set the plan date on the task.",
+    "levelling_move": "{{site}} · {{task}} · {{days}} days: {{from}} to {{to}}",
+    "levelling_none": "No week is over capacity, nothing to move."
   }
 }

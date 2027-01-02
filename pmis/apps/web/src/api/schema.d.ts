@@ -39416,8 +39416,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Open and late tasks per holder (0.4.10, X5)
-         * @description A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+         * Open and late tasks per holder (0.4.10, X5; effort weight 0.15.731)
+         * @description A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.731 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
          */
         get: operations["getWorkload"];
         put?: never;
@@ -58048,6 +58048,26 @@ export interface paths {
          * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
          */
         get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity/levelling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested moves of open tasks out of over-capacity weeks (0.15.868)
+         * @description Read only. For each region and skill with a week above its capacity, the open tasks that could move to a later week of the horizon with room, never past the task due date and never overloading the target week. Nothing is changed; the person applies a move through the task plan date. Uses the same crews, skills and efforts as the plan.
+         */
+        get: operations["getCapacityLevelling"];
         put?: never;
         post?: never;
         delete?: never;
@@ -83349,10 +83369,18 @@ export interface components {
                     review?: number;
                     approve?: number;
                 };
+                /** @description 0.15.731. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry. */
+                days: number;
+                /** @description 0.15.731. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added. */
+                unestimated: number;
             }[];
             no_holder: {
                 open: number;
                 late: number;
+                /** @description 0.15.731. As items.days, for the tasks no one can hold. */
+                days: number;
+                /** @description 0.15.731. As items.unestimated, for the tasks no one can hold. */
+                unestimated: number;
             };
         };
         BlockedBy: {
@@ -90017,6 +90045,33 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        CapacityLevelling: {
+            weeks: string[];
+            regions: {
+                region_id: number;
+                code: string;
+                skills: {
+                    skill: string;
+                    name_en: string;
+                    name_ar: string;
+                    moves: {
+                        /** Format: uuid */
+                        task_id: string;
+                        /** Format: uuid */
+                        site_id: string;
+                        site_code: string;
+                        task_code: string;
+                        from_week: number;
+                        to_week: number;
+                        days: number;
+                        /** Format: date */
+                        from: string;
+                        /** Format: date */
+                        to: string;
+                    }[];
+                }[];
+            }[];
         };
     };
     responses: {
@@ -189617,6 +189672,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCapacityLevelling: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityLevelling"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

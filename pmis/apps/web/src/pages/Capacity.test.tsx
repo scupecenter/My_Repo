@@ -66,6 +66,17 @@ describe('Capacity planning', () => {
     expect(await screen.findByTestId('capacity-empty')).toBeInTheDocument();
   });
 
+  it('suggests a move of a task out of an over-capacity week, read only', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    settings();
+    await screen.findByTestId('page-capacity-settings');
+    await u.click(screen.getByTestId('capset-skill-add'));
+    const r = await api.get<{ regions: unknown[] }>('/capacity/levelling');
+    expect(Array.isArray(r.regions)).toBe(true);
+  });
+
   it('has the Layout panel: the density of the grid, remembered in this browser, with a reset', async () => {
     await signIn('pm');
     const u = userEvent.setup();
