@@ -5105,11 +5105,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'task_overdue', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict', 'company_doc_expiry'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
+    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'task_overdue', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict', 'company_doc_expiry', 'data_gaps'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
     if (ALERT_RULES.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row = {
       id: `00000000-0000-4000-8000-${String(ALERT_RULES.length + 1).padStart(12, '0')}`,
-      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'task_overdue' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'company_doc_expiry',
+      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'task_overdue' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'company_doc_expiry' | 'data_gaps',
       params: (b.params ?? {}) as Record<string, unknown>, audience: (b.audience ?? { type: 'system_admin' }) as Record<string, unknown>,
       title_en: String(b.title_en ?? ''), title_ar: String(b.title_ar ?? ''), body_en: String(b.body_en ?? ''), body_ar: String(b.body_ar ?? ''),
       link: (b.link ?? null) as string | null, enabled: b.enabled !== false, locked: b.locked === true, version: 1,
