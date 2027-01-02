@@ -349,7 +349,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at)
 VALUES
-  ('data_gaps.engine', 'data', 'json', '{"enabled":true}'::jsonb, 'admin_set_data_gaps', '/settings/data/data-gaps',
+  ('data_gaps.engine', 'data', 'object', '{"enabled":true}'::jsonb, 'admin_set_data_gaps', '/settings/data/data-gaps',
    'Data gaps engine: scheduled and event scans, SLA, waiver and snooze ceilings, domains and rule types.', '202701021245 data_gaps engine', now())
 ON CONFLICT (key) DO NOTHING;
 DROP TRIGGER IF EXISTS b_settings_data_gaps ON public.settings;
