@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +7,6 @@ import { SlotList } from './DocSlots';
 import { MentionBox } from './Comments';
 
 const upload = vi.fn(async () => ({}));
-const qc = new QueryClient();
 vi.mock('@/api/documents', () => ({
   downloadDocument: vi.fn(),
   suggestSlots: vi.fn(async () => []),
@@ -32,7 +30,7 @@ const slot = (formats: string[] | null): DocumentSlot => {
   } as unknown as DocumentSlot;
 };
 
-const list = (s: DocumentSlot) => render(<QueryClientProvider client={qc}><SlotList slots={[s]} target={{ target: 'task', ref: 'T1' } as never} edit /></QueryClientProvider>);
+const list = (s: DocumentSlot) => render(<SlotList slots={[s]} target={{ target: 'task', ref: 'T1' } as never} edit />);
 
 describe('field capture on document slots (item 14 widened)', () => {
   it('offers annotate and video on an unrestricted slot', () => {
@@ -59,7 +57,7 @@ describe('field capture on document slots (item 14 widened)', () => {
     expect(screen.queryByTestId(`slot-annotate-open-${s.id}`)).not.toBeInTheDocument();
     expect(screen.queryByTestId(`slot-video-${s.id}`)).not.toBeInTheDocument();
     unmount();
-    render(<QueryClientProvider client={qc}><SlotList slots={[s]} target={{ target: 'task', ref: 'T1' } as never} edit={false} /></QueryClientProvider>);
+    render(<SlotList slots={[s]} target={{ target: 'task', ref: 'T1' } as never} edit={false} />);
     expect(screen.queryByTestId(`slot-annotate-open-${s.id}`)).not.toBeInTheDocument();
     expect(screen.queryByTestId(`slot-video-${s.id}`)).not.toBeInTheDocument();
   });
@@ -97,7 +95,7 @@ describe('voice capture on the comment box (item 14 widened)', () => {
     const a = { ...slot(['jpg']), photo_min_count: 3, photos_missing: 2 } as DocumentSlot;
     const b = { ...slot(['jpg']), photo_min_count: 3, photos_missing: 0 } as DocumentSlot;
     const c = { ...slot(['jpg']), photo_min_count: null, photos_missing: null } as DocumentSlot;
-    render(<QueryClientProvider client={qc}><SlotList slots={[a, b, c]} target={{ target: 'task', ref: 'T1' } as never} edit /></QueryClientProvider>);
+    render(<SlotList slots={[a, b, c]} target={{ target: 'task', ref: 'T1' } as never} edit />);
     expect(screen.getByTestId(`slot-photos-missing-${a.id}`)).toHaveTextContent('2');
     expect(screen.getByTestId(`slot-photos-missing-${a.id}`)).toHaveTextContent('3');
     expect(screen.queryByTestId(`slot-photos-missing-${b.id}`)).not.toBeInTheDocument();

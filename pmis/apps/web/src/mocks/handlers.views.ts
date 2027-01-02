@@ -94,7 +94,7 @@ const GROUPS: Record<string, { key: string; label_en: string; label_ar: string }
   fields: { key: 'fields', label_en: 'Register fields', label_ar: 'حقول السجل' },
 };
 const withGroup = (items: FF[], fallback: string) => items.map((f) => ({ ...f, group: GROUPS[f.group ?? GROUP_OF[f.key] ?? fallback] }));
-/** A site-master menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
+/** A site360 menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
 const MENU_FIELDS: FF[] = [
   { key: 'c:project_phase', label_en: 'Project Phase', label_ar: 'مرحلة المشروع', type: 'enum', options: ['Phase 1', 'Phase 2'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
   { key: 'c:cw_delivery_model', label_en: 'CW Delivery Model', label_ar: 'نموذج تسليم الأعمال المدنية', type: 'enum', options: ['outsourced', 'internal'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
