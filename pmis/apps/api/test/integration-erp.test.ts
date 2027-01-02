@@ -17,7 +17,7 @@ beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id
 afterAll(async () => { await db.end(); });
 
 const NEW_TABLES = ['integration_links', 'integration_identities', 'integration_value_maps', 'integration_conflicts', 'integration_runs',
-  'integration_record_refs', 'integration_field_provenance', 'integration_outbox', 'integration_deliveries', 'integration_edi_templates',
+  'integration_record_refs', 'integration_field_provenance', 'integration_deliveries', 'integration_edi_templates',
   'integration_attachments', 'integration_subscriptions'];
 
 describe('ERP linkage, the Integration backend (9569-9580)', () => {
@@ -34,6 +34,12 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect(rls).toBe(NEW_TABLES.length);
     const plan = (await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`)).rows[0].d as string;
     for (const t of NEW_TABLES) expect(plan, `reset plan lists ${t}`).toContain(`'${t}'`);
+    // D10: integration_outbox is a view on the one automation_event_outbox
+    // (RLS-forced); the reset plan still lists the view name.
+    expect(plan).toContain(`'integration_outbox'`);
+    const obKind = (await db.query(`SELECT c.relkind FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relname = 'integration_outbox'`)).rows[0].relkind;
+    expect(obKind).toBe('v');
 
     // global settings: a validated whole save with a reason
     const g0 = (await db.query(`SELECT integrations_global_json() AS j`)).rows[0].j as J;

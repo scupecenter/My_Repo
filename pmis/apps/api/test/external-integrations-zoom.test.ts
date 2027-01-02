@@ -303,13 +303,12 @@ describe('zoom integration (99988)', () => {
       `SELECT is_active FROM job_registry WHERE code = 'zoom_sync'`);
     expect(reg.rows).toHaveLength(1);
     expect(reg.rows[0].is_active).toBe(true);
-    // The same decision enqueued twice (trigger replay / two paths) is one queue row.
-    for (let i = 0; i < 2; i++) {
-      await db.query(
-        `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-         VALUES ('decision_link', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
-        [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
-    }
+    // D22: zoom_sync_queue is a view on the one automation_event_outbox;
+    // enqueue dedup is proven through zoom_queue_enqueue in the D10/D22 suite.
+    await db.query(
+      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
+       VALUES ('decision_link', $1::jsonb, $2)`,
+      [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
     const rows = await db.query(
       `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
     expect(rows.rows).toHaveLength(1);
@@ -369,7 +368,7 @@ describe('zoom integration (99988)', () => {
     await db.query(`DELETE FROM zoom_sync_queue WHERE status IN ('queued', 'processing')`);
     await db.query(
       `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-       VALUES ('create_meeting', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+       VALUES ('create_meeting', $1::jsonb, $2)`,
       [JSON.stringify({
         topic: `Retry ${TAG}`, agenda: '',
         starts_at: new Date(Date.now() + 7200_000).toISOString(),

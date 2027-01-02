@@ -49,12 +49,12 @@ import { fileURLToPath } from 'node:url';
 export const BASELINES = {
   outboxTables: [
     'ai48_outbox', 'automation_event_outbox', 'integration_deliveries',
-    'integration_outbox', 'm365_decision_queue', 'mail_outbox',
+    'm365_decision_queue', 'mail_outbox',
     'mail_outbox_attachments', 'outbound_deliveries', 'perf57_outbox',
     'plc15_outbox', 'plc22_outbox', 'plc28_outbox', 'plc_governance_outbox',
     'pmo_demand_project_queue', 'pmo_gate_decision_deliveries',
     'pmo_gate_execution_queue', 'steering_connect_alert_deliveries',
-    'support_ticket_deliveries', 'zoom_sync_queue',
+    'support_ticket_deliveries',
   ],
   setIntervalFiles: 27,
   setIntervalCalls: 34,
