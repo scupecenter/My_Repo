@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,61 +27,35 @@ const BINARY_DIRS = ['/usr/bin', '/usr/local/bin', '/snap/bin', '/opt/google/chr
 const BINARY_NAMES = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome', 'chrome-headless-shell', 'headless_shell'];
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
-const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) was not found. A System Admin can enter its path, test it and activate it in Settings > PMO export.';
-const PDF_DISABLED_DETAIL = 'The PDF engine is switched off. A System Admin can activate it in Settings > PMO export.';
+const PROBE_TIMEOUT_MS = 20_000;
+/** One probe result per binary path for the life of the process: a binary that is found but cannot print a page (no sandbox rights, missing libraries) counts as not installed. */
+const probed = new Map<string, boolean>();
 
-/**
- * DIRECT-ACT-48: the PDF engine activation an admin sets from the screen (setting pmo_exports,
- * migration 99975). No server environment: enabled is the activate/deactivate switch, path is the
- * admin-entered Chromium binary in a standard server location (null or empty auto-detects the usual paths), and
- * noSandbox is the explicit admin switch that turns the Chromium sandbox off.
- */
-export interface PdfEngineConfig {
-  enabled?: boolean;
-  path?: string | null;
-  noSandbox?: boolean;
+function printArgs(dir: string, src: string, out: string, noSandbox: string[]): string[] {
+  return [
+    '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
+    '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--no-pdf-header-footer', '--run-all-compositor-stages-before-draw',
+    `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...noSandbox, `file://${src}`,
+  ];
 }
 
-/** The binary a config resolves to, or null: an admin-entered standard location must exist; otherwise the usual paths. */
-export const pdfChromiumBinary = (config: PdfEngineConfig = {}, exists: (p: string) => boolean = existsSync): string | null => {
-  const own = config.path?.trim();
-  if (own) {
-    const dir = BINARY_DIRS.find((d) => own.startsWith(`${d}/`));
-    const name = dir ? BINARY_NAMES.find((n) => own === `${dir}/${n}`) : undefined;
-    if (!dir || !name) return null;
-    const resolved = `${dir}/${name}`;
-    return exists(resolved) ? resolved : null;
+/** Prints a one-line page with the binary; true only when a PDF comes out. */
+function probeBinary(bin: string): boolean {
+  const dir = mkdtempSync(join(tmpdir(), 'pmis-pdfprobe-'));
+  try {
+    const src = join(dir, 'in.html');
+    const out = join(dir, 'out.pdf');
+    writeFileSync(src, '<!doctype html><html><body>probe</body></html>', 'utf8');
+    const r = spawnSync(bin, printArgs(dir, src, out, pdfChromiumNoSandbox() ? ['--no-sandbox'] : []), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
+    if (r.error || r.status !== 0) return false;
+    try { return readFileSync(out).subarray(0, 4).toString() === '%PDF'; } catch { return false; }
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  return CANDIDATES.find((p) => exists(p)) ?? null;
-};
-
-/** True only for the explicit admin switch; unset and false keep the sandbox on. */
-export const pdfChromiumNoSandbox = (config: PdfEngineConfig = {}): boolean => config.noSandbox === true;
-
-/** The engine fields of the one central setting (pmo_exports, migration 99975), as the doors return them. */
-export interface PdfEngineSettings {
-  pdf_engine_enabled?: boolean | null;
-  pdf_chromium_path?: string | null;
-  pdf_no_sandbox?: boolean | null;
 }
-
-/** The one mapping from the central pmo_exports setting to the engine config every PDF consumer passes. */
-export const pdfEngineConfigFromSettings = (settings: PdfEngineSettings | null | undefined): PdfEngineConfig => ({
-  enabled: settings?.pdf_engine_enabled ?? true,
-  path: settings?.pdf_chromium_path ?? null,
-  noSandbox: settings?.pdf_no_sandbox ?? false,
-});
-
-/** ok: the configured binary is executable. missing: none is (a missing admin-entered path never falls back). disabled: switched off in Settings > PMO export. */
-export type PdfHealthWord = 'ok' | 'missing' | 'disabled';
-
-export const pdfHealthWord = (
-  config: PdfEngineConfig = {},
-  canExecute: (p: string) => boolean = (p) => { try { accessSync(p, constants.X_OK); return true; } catch { return false; } },
-): PdfHealthWord => {
-  if (config.enabled === false) return 'disabled';
-  return pdfChromiumBinary(config, canExecute) ? 'ok' : 'missing';
-};
+export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
@@ -102,9 +78,14 @@ export class PdfService {
   private warnedNoSandbox = false;
   private waiting: (() => void)[] = [];
 
-  /** The browser binary for a config, or null when none is found. */
-  binary(config: PdfEngineConfig = {}): string | null {
-    return pdfChromiumBinary(config);
+  /** The browser binary, or null when none is installed or the one found cannot print a page (probed once per process). */
+  binary(): string | null {
+    const own = process.env.PDF_CHROMIUM_PATH?.trim();
+    const found = own ? (existsSync(own) ? own : null) : (CANDIDATES.find((p) => existsSync(p)) ?? null);
+    if (!found) return null;
+    let ok = probed.get(found);
+    if (ok === undefined) { ok = probeBinary(found); probed.set(found, ok); }
+    return ok ? found : null;
   }
 
   available(config: PdfEngineConfig = {}): boolean {
@@ -127,6 +108,7 @@ export class PdfService {
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--no-pdf-header-footer', '--run-all-compositor-stages-before-draw',
         `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(this.noSandboxArgs(config)), `file://${src}`,
       ];
+      const args = printArgs(dir, src, out, this.noSandboxArgs());
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: CHILD_PATH, HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {

@@ -85,6 +85,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_pins FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_previews FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_store
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_link_hides FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_hide
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_drafts FROM sham_app, pmis_app;  -- 8077: only through msg_draft_put
+REVOKE ALL ON mail_attachments FROM sham_app, pmis_app;  -- 8405: attachment bytes are written only through report_company_mail_result and read by the mail worker through mail_attachment_of
+REVOKE ALL ON report_deliveries, report_delivery_recipients, report_delivery_contacts, report_schedules FROM sham_app, pmis_app;  -- 8401, 8402, 8404: the delivery log, its recipients and contacts and the schedules only through their definer doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM sham_app, pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove

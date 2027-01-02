@@ -124,4 +124,19 @@ Sources: `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/open
 | `register-counters.md` | New since your last visit: register counters |
 | `sla-clocks-warnings.md` | SLA clocks per register, warnings and escalation |
 | `status-update-teams.md` | Status update teams as a Settings list |
+| [search-and-comments.md](search-and-comments.md) | Search and comments |
+| [calendar-feed-and-sync.md](calendar-feed-and-sync.md) | Calendar feed and sync |
+| [company-page.md](company-page.md) | One page per company |
+| [due-reminders-and-follow.md](due-reminders-and-follow.md) | Due date reminders and following items |
+| [live-updates.md](live-updates.md) | Live updates in lists and records |
+| [money-format.md](money-format.md) | One money format on screen (LYD) |
+| [personal-labels-more.md](personal-labels-more.md) | Personal labels on snags, companies and warehouse items |
+| [public-report-link.md](public-report-link.md) | Report Center: expiring read only public link |
+| [recently-removed.md](recently-removed.md) | Recently removed index in the recycle bin |
+| [record-checklists.md](record-checklists.md) | Checklists inside records, with progress |
+| [recurring-records-due-notice.md](recurring-records-due-notice.md) | Recurring records: automatic due notice |
+| [register-counters.md](register-counters.md) | New since your last visit: register counters |
+| [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
+| [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |

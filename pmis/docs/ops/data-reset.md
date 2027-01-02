@@ -696,6 +696,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| report_schedules | KEEP | Report Center schedules (8402): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 | report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
 | report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
@@ -747,6 +748,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404), with the address as it was when sent; part of the same evidence. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 
 ### MIXED
 
