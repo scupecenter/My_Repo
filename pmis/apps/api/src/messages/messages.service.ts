@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, StreamableFile } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -7,6 +9,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { resolveMentions } from '../db/mentions';
 import { ProblemException, problems } from '../common/problem';
+import { resolveMentions } from '../common/mentions';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
@@ -26,6 +29,7 @@ import { MailService } from '../mail/mail.service';
 import { PasswordService } from '../auth/password.service';
 import { passwordPolicyErrors } from '../auth/password.policy';
 import type { UserRef } from '../me/users.repo';
+import type { UserRef } from '../users/users.repo';
 
 /** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -57,6 +61,11 @@ const extrasSchema = {
 };
 const proposeTaskSchema = z.object({ title: z.string().trim().min(1).max(200).optional() }).strict();
 const linkTaskSchema = z.object({ task_id: z.guid() }).strict();
+
+// M1 (8056): record chips of a message - a site, a register, or one record of a register.
+  z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
+  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
+  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
 const startSchema = z.object({
   to_user_id: z.guid(),
   subject: z.string().trim().min(1).max(200),
@@ -71,7 +80,14 @@ const channelStartSchema = z.object({
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
   external: z.boolean().optional(), // 8078: an external channel, irreversible (the door checks the switch and the right)
-  ...extrasSchema,
+const memberSchema = z.object({ user_id: z.guid() }).strict();
+const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
+const archiveSchema = z.object({ archived: z.boolean() }).strict();
+const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional(), notify: z.enum(['all', 'first_unread']).optional() }).strict();
+// Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
+const featuresBody = z.object({
+  reason: z.string().trim().min(3).max(500),
+  value: z.record(z.string(), z.unknown()),
 }).strict();
 // 8078: external channels.
 const externalInviteSchema = z.object({ email: z.string().trim().email().max(320) }).strict();
@@ -85,7 +101,6 @@ const externalReceiveSchema = z.object({
   from: z.string().trim().min(3).max(320),
   subject: z.string().max(300).nullish(),
   body: z.string().max(20000).nullish(),
-}).strict();
 
 /** The external-channel mails (8078). The invite carries the link, which is the secret: sensitive, never logged (090). */
 const EXTERNAL_MAIL = {
@@ -102,7 +117,6 @@ You are invited as a guest to the external channel "${channel}" in Workspace. Op
 
 The link works once. You can also take part by replying to the channel's emails without signing in. If you did not expect this invitation, ignore this message.
 
-` +
       `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Workspace. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
 `,
   }),
@@ -110,7 +124,6 @@ The link works once. You can also take part by replying to the channel's emails 
     kind: 'connect.external_digest',
     subject: `Workspace: new messages in "${channel}"`,
     sensitive: false,
-    text:
       `Hello ${name},
 
 New messages in the external channel "${channel}":
@@ -165,7 +178,6 @@ interface MessageReactionDto { emoji: string; count: number; mine: boolean; user
 interface MessageItemDto {
   id: string;
   author: UserRef;
-  body: string;
   created_at: Date;
   mentions: UserRef[];
   edited_at: Date | null;
@@ -180,7 +192,6 @@ interface MessageItemDto {
   system_message_id: string | null;
   thread_mark: ChannelThreadMarkDto | null;
   link_previews: LinkPreviewCardDto[];
-}
 /** One preview card under a message (8074). state ready shows the card; pending shows a skeleton; failed and refused
  * render as a plain link. The sender-hidden cards never reach the payload (the door filters them). */
 interface LinkPreviewCardDto {
@@ -197,34 +208,31 @@ interface LinkPreviewCardDto {
   internal_kind: 'thread' | 'register-record' | 'dashboard' | 'shared-dashboard' | null;
   /** An internal card the reader has no View on: a generic card, never data (design 8074 item 4). */
   no_access: boolean;
-}
 /** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
 interface ChannelThreadMarkDto {
-  thread_id: string;
   reply_count: number;
   last_reply_at: Date;
   repliers: UserRef[];
-}
 /** A channel thread root row of the Threads view (8071). */
 export interface ChannelThreadRootDto {
-  thread_id: string;
   root_message_id: string;
   subject: string;
-  reply_count: number;
-  last_reply_at: Date;
   started_by: UserRef;
   following: boolean;
-}
 /** The caller's own unsent draft of a thread (8077): the composer's autosave, personal and private (the row's only
  * reader is its author). Restored into the composer on open; a send clears it. */
 interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
 /** The list-row mark of a draft (8077): the web prefixes the row's preview with "Draft:". */
 interface MessageDraftMarkDto { body: string; updated_at: Date }
+export interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
+export interface MessageReadDto { user: UserRef; read_at: Date }
+export interface MessageItemDto {
 export interface MessageThreadDto {
   id: string;
   kind: 'direct' | 'channel';
   archived: boolean;
   muted: boolean;
+  notify: 'all' | 'first_unread';
   subject: string;
   participants: UserRef[];
   original: MessageItemDto;
@@ -237,6 +245,7 @@ export interface MessageThreadDto {
   my_draft: MessageDraftDto | null;
   is_external: boolean;
 }
+export interface MessageSearchHitDto { message_id: string; thread_id: string; subject: string; snippet: string; created_at: Date; author: UserRef }
 export interface MessageThreadSummaryDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -310,6 +319,10 @@ export class MessagesService extends FeatureSettingsService {
         Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
     });
   }
+export class MessagesService {
+    private readonly db: DbService,
+    private readonly stepUp: StepUpService,
+  ) {}
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -363,6 +376,7 @@ export class MessagesService extends FeatureSettingsService {
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
       SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
              (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
              (SELECT count(*) FROM message_participants mp WHERE mp.thread_id = t.id AND mp.left_at IS NULL) AS member_count,
@@ -372,6 +386,7 @@ export class MessagesService extends FeatureSettingsService {
              ${pinsOpen ? Prisma.sql`coalesce(pr.pinned_at IS NOT NULL, false)` : Prisma.sql`false`} AS pinned,
              ${draftsOpen ? Prisma.sql`d.body` : Prisma.sql`NULL`} AS draft_body,
              ${draftsOpen ? Prisma.sql`d.updated_at` : Prisma.sql`NULL::timestamptz`} AS draft_updated_at
+             lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp
       FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid AND p.left_at IS NULL
       LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${me}::uuid
@@ -379,6 +394,7 @@ export class MessagesService extends FeatureSettingsService {
       LEFT JOIN users o ON o.id = po.user_id
       JOIN users cu ON cu.id = t.created_by
       JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id AND m.system_kind IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
+      JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
       ${draftsOpen ? Prisma.sql`LEFT JOIN message_drafts d ON d.thread_id = t.id AND d.user_id = ${me}::uuid` : Prisma.empty}
       WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
@@ -429,6 +445,11 @@ export class MessagesService extends FeatureSettingsService {
       LEFT JOIN message_thread_prefs pr ON pr.thread_id = coalesce(t.parent_channel_id, t.id) AND pr.user_id = ${auth.user.id}::uuid
       LEFT JOIN message_thread_prefs pr2 ON pr2.thread_id = t.id AND pr2.user_id = ${auth.user.id}::uuid
       WHERE t.id = ${id}::uuid`;
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean; notify: 'all' | 'first_unread' }[]>`
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, p.last_read_at,
+             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted, coalesce(pr.notify, 'all') AS notify
+      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid AND p.left_at IS NULL
+      LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${auth.user.id}::uuid
     const head = t[0];
     if (!head) return null;
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -440,6 +461,10 @@ export class MessagesService extends FeatureSettingsService {
       FROM messages m JOIN users u ON u.id = m.author_id
       LEFT JOIN message_pins pin ON pin.message_id = m.id
       WHERE (m.thread_id = ${id}::uuid ${head.root_message_id ? Prisma.sql`OR m.id = ${head.root_message_id}::uuid` : Prisma.empty})
+      WHERE p.thread_id = ${id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null }[]>`
+      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+      FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
     const mids = msgs.map((m) => m.id);
     const mentioned = mids.length ? await this.db.tx.$queryRaw<{ mid: string; uid: string; name: string; emp: string | null }[]>(Prisma.sql`
@@ -473,7 +498,6 @@ export class MessagesService extends FeatureSettingsService {
       ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; read_at: Date }[]>`
           SELECT r.message_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.read_at FROM message_reads r
           JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.id = ANY (${mids}::uuid[]) ORDER BY r.read_at, r.user_id::text`
-      : [];
     // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
     // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
     const cth = await this.channelThreadsFeatures().catch(() => null);
@@ -530,6 +554,10 @@ export class MessagesService extends FeatureSettingsService {
     // reply of the thread row, newest first, capped at max_thread_panel_messages.
     const rootId = head.root_message_id;
     const original = rootId ? msgs.find((m) => m.id === rootId) : msgs.find((m) => m.is_original);
+      JOIN messages m ON m.id = a.message_id WHERE m.thread_id = ${id}::uuid ORDER BY a.created_at, a.id::text`;
+      JOIN messages m ON m.id = l.message_id WHERE m.thread_id = ${id}::uuid ORDER BY l.position`;
+          JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.thread_id = ${id}::uuid`
+    const original = msgs.find((m) => m.is_original);
     if (!original) return null;
     let replyRows = rootId ? msgs.filter((m) => m.id !== rootId) : msgs.filter((m) => !m.is_original);
     if (rootId && replyRows.length > panelCap) replyRows = replyRows.slice(0, panelCap);
@@ -546,6 +574,7 @@ export class MessagesService extends FeatureSettingsService {
       archived: head.archived,
       is_external: head.is_external === true,
       muted: head.muted,
+      notify: head.notify,
       subject: head.subject,
       participants: people.map((p) => withPresence(ref(p.id, p.display_name, p.emp), participantPresence)),
       original: item(original),
@@ -608,103 +637,56 @@ export class MessagesService extends FeatureSettingsService {
   /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
-    try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb, ${b.external === true}::boolean)::text AS id`);
       this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): add one member to a channel I administer. */
   async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(memberSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_add(${id}::uuid, ${b.user_id}::uuid)`);
       return this.get(auth, id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): remove one member (not the creator). */
   async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
     if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_remove(${id}::uuid, ${userId}::uuid)`);
-      return this.get(auth, id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): leave a channel myself. */
   async leave(auth: AuthContext, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_leave_thread(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): rename a channel I administer. */
   async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(renameSchema, raw);
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_rename(${id}::uuid, ${b.subject}::text)`);
-      return this.get(auth, id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): archive or restore a channel I administer. */
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(archiveSchema, raw);
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_archive(${id}::uuid, ${b.archived})`);
-      return this.get(auth, id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): my per-thread preference (mute). */
   async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(prefsSchema, raw);
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
-      await this.db.tx.$executeRaw(
         Prisma.sql`SELECT msg_set_thread_pref(${id}::uuid, ${b.muted}, ${b.muted_until ?? null}::timestamptz)`);
-      return this.get(auth, id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
   async channelFeatures(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
     return rows[0]?.f ?? { enabled: false };
-  }
 
   private async showReadState(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ f: { show_read_state?: boolean } }[]>`SELECT messaging_features() AS f`;
     return rows[0]?.f.show_read_state !== false;
-  }
 
   /** GET /messages/features: the switch and the windows, for every signed-in user (the web adapts the composer). */
   async features(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
     return rows[0]!.r;
-  }
 
   /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
@@ -718,100 +700,56 @@ export class MessagesService extends FeatureSettingsService {
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
     for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
     await this.storage.store.put(key, file.buffer);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_attachment_register(${JSON.stringify({
           original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length, sha256, storage_key: key,
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
-    } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** GET /messages/attachments/:id/download: participant only, audited, quarantine enforced by the store. */
   async attachmentDownload(auth: AuthContext, id: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     let meta: { storage_key: string; original_name: string; mime_type: string };
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: { storage_key: string; original_name: string; mime_type: string } }[]>(
         Prisma.sql`SELECT msg_attachment_open(${id}::uuid) AS r`);
       meta = rows[0]!.r;
-    } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
       throw e;
-    }
     const stream = await this.storage.store.get(meta.storage_key);
     return {
       file: new StreamableFile(stream, { type: meta.mime_type, disposition: attachmentHeader(meta.original_name) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
-  }
 
   async edit(auth: AuthContext, id: string, raw: unknown): Promise<void> {
     const b = parse(editSchema, raw);
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_edit(${id}::uuid, ${b.body}::text)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async remove(auth: AuthContext, id: string): Promise<void> {
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_delete(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   // ---------------------------------------------------------------- External channels (8078)
 
   /** The external-channels switch and its limits, for the creation toggle and the members tab (8078; 403-free). */
   async externalFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_external_channels() AS f`;
       return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > External channels (8078): the whole shape with version, for admins. */
   async externalSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_external_channels_state() AS r`;
       return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setExternalSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(featuresBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_external_channels(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** The channel's guests and invites (the members tab of an external channel; 8078). */
   async externalGuests(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT msg_external_guests(${id}::uuid) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Invite a guest by email: the API makes the token, mails it (sensitive, never logged) and stores only its sha256
    * (the 090 convention); the door checks the switch, the channel, the right and the cap, and audits. */
@@ -822,37 +760,19 @@ export class MessagesService extends FeatureSettingsService {
     const token = randomBytes(32).toString('base64url');
     const hash = createHash('sha256').update(token).digest('hex');
     let inviteId: string;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_external_invite(${id}::uuid, ${b.email}::text, ${hash}::text)::text AS id`);
       inviteId = rows[0]!.id;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
     await this.mail.sendToAddress(b.email, EXTERNAL_MAIL.invite(t.subject, token));
     return { id: inviteId };
-  }
 
   async revokeExternalInvite(auth: AuthContext, inviteId: string): Promise<{ ok: true }> {
     if (!uuidSchema.safeParse(inviteId).success) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_external_revoke(${inviteId}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
     return { ok: true };
-  }
 
   async removeExternalGuest(auth: AuthContext, id: string, userId: string): Promise<{ ok: true }> {
-    if (!(await this.thread(auth, id))) throw problems.notFound();
     if (!uuidSchema.safeParse(userId).success) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_external_remove(${id}::uuid, ${userId}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-    return { ok: true };
-  }
 
   /** The public accept door (8078): the link's token is the authority, like 090's invitation accept; every failure of a
    * bad or used token answers the same way. No session exists yet, so the door runs without a request transaction. */
@@ -871,80 +791,42 @@ export class MessagesService extends FeatureSettingsService {
     const row = rows[0];
     if (!row || row.status === 'invalid' || row.status === 'off') {
       throw new ProblemException(400, 'validation_failed', { detail: 'This invitation link is invalid or has already been used.' });
-    }
     if (row.status === 'conflict') throw new ProblemException(409, 'conflict', { detail: 'This email address already has an account.' });
     if (row.status === 'full') throw new ProblemException(422, 'validation_failed', { detail: 'This channel is at its guest limit.' });
     return { created: true, channel_id: row.channel };
-  }
 
   /** The mail gateway posts a guest's email reply here (8078): the per-channel token names the channel, the sender must
    * be one of its guests; the door decides everything and answers refused/posted without leaking which check failed. */
   async receiveExternal(raw: unknown): Promise<unknown> {
     const b = parse(externalReceiveSchema, raw);
-    const rows = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'api', userId: null });
       return tx.$queryRaw<{ r: unknown }[]>(
         Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
-    });
-    return rows[0]!.r;
-  }
 
   // ---------------------------------------------------------------- Reactions (8067)
 
   private async pinsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_pins_open() AS ok`;
     return rows[0]?.ok === true;
-  }
 
   private async draftsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_drafts_open() AS ok`;
-    return rows[0]?.ok === true;
-  }
 
   /** The drafts switch, the character cap and the save debounce, for the composer (8077; 403-free). */
   async draftsFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_drafts() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Drafts (8077): the whole shape with version, for admins. */
   async draftsSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_drafts_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setDraftsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_drafts(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** 8077: save the caller's draft of a thread; an empty body clears it. Returns the thread (the list mark and the
    * composer's restore read the same payload). */
   async putDraft(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(draftPutSchema, raw);
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
-      await this.db.tx.$executeRaw(
         Prisma.sql`SELECT msg_draft_put(${id}::uuid, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[])`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
     return this.get(auth, id);
   }
 
@@ -986,7 +868,6 @@ export class MessagesService extends FeatureSettingsService {
             slots.push({ msgId, idx, url: c.url, urlHash: c.url_hash, path: u.pathname.slice(basePath.length), kind: null, refId: null, regKey: null });
         } catch { /* an unparseable URL keeps its web card */ }
       });
-    }
     if (!slots.length) return;
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const threadIds = new Set<string>();
@@ -999,7 +880,6 @@ export class MessagesService extends FeatureSettingsService {
       if (rec?.[1] && recId && uuid.test(recId)) { sl.kind = 'register-record'; sl.refId = recId.toLowerCase(); sl.regKey = decodeURIComponent(rec[1]); recordRefs.set(sl.refId, sl.regKey); continue; }
       if (/^\/dashboard\/shared\/[\w-]{20,64}$/.test(sl.path)) { sl.kind = 'shared-dashboard'; continue; }
       if (sl.path === '/dashboard' || sl.path === '/dashboard/') { sl.kind = 'dashboard'; continue; }
-    }
     // Threads: the participant list is the View.
     const tIds = [...threadIds];
     const tRows = tIds.length ? await this.db.tx.$queryRaw<{ id: string; subject: string }[]>(Prisma.sql`
@@ -1034,8 +914,6 @@ export class MessagesService extends FeatureSettingsService {
       const g = await grantOf(def.module_key);
       const regionOk = g.regs === null || r.is_global || (r.region_id !== null && g.regs.includes(r.region_id));
       recCard.set(rid, g.ok && regionOk ? { title: def.name_en, state: r.state } : null);
-    }
-    for (const sl of slots) {
       const cards = out[sl.msgId] as Record<string, unknown>[];
       if (!cards || !cards[sl.idx]) continue;
       const base_card: Record<string, unknown> = { url: sl.url, url_hash: sl.urlHash, title: null, description: null, image_url: null, site_name: null, fetched_at: null, source: 'internal', internal_kind: sl.kind, no_access: false };
@@ -1046,16 +924,11 @@ export class MessagesService extends FeatureSettingsService {
         const names = (tNames.get(sl.refId!) ?? []).slice(0, 4).join(', ');
         cards[sl.idx] = { ...base_card, state: 'ready', title: subject, description: names || null };
         continue;
-      }
       if (sl.kind === 'register-record') {
         const info = sl.refId ? recCard.get(sl.refId) : null;
         if (!info) { cards[sl.idx] = { ...base_card, state: 'ready', no_access: true }; continue; }
         cards[sl.idx] = { ...base_card, state: 'ready', title: info.title, description: info.state };
-        continue;
-      }
       cards[sl.idx] = { ...base_card, state: 'ready' }; // dashboard / shared-dashboard: the name is localized on the card
-    }
-  }
 
   /** 8074: the fetch worker trigger. After a send, the body's URLs that need a fetch are fetched one at a time and
    * stored through the door; never on a reader's path, never awaited by the sender, never throwing out. */
@@ -1064,7 +937,6 @@ export class MessagesService extends FeatureSettingsService {
     const urls = extractUrls(body);
     if (!urls.length) return;
     void this.runLinkPreviewFetches(urls, auth.user.id).catch(() => undefined);
-  }
 
   private async runLinkPreviewFetches(urls: string[], userId: string): Promise<void> {
     try {
@@ -1090,57 +962,35 @@ export class MessagesService extends FeatureSettingsService {
           await tx.$executeRaw(
             Prisma.sql`SELECT msg_link_preview_store(${row.url_hash}::text, ${row.url}::text, ${outcome.state}::text, ${outcome.title ?? null}::text, ${outcome.description ?? null}::text, ${outcome.image_url ?? null}::text, ${outcome.site_name ?? null}::text)`);
         }
-      });
     } catch {
       // the worker is silent: a failed preview never fails a send, and the cache row (or its absence) says the state
-    }
-  }
 
   /** 8074: the sender removes a card on their message for everyone, or brings it back (the Undo). */
   async hideLinkPreview(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(hidePreviewSchema, raw);
     const tid = await this.threadIdOfMessage(id);
     if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_link_preview_hide(${id}::uuid, ${b.url_hash}::text, ${b.hidden}::boolean)`);
     } catch (e) {
       throw mapDbError(e) ?? e;
-    }
     return this.get(auth, tid);
-  }
 
   /** The link-previews switch, the caps and the lists, for the composer and the cards (8074; 403-free). */
   async linkPreviewFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_link_previews() AS f`;
       return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Link previews (8074): the whole shape with version, for admins. */
   async linkPreviewsSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_link_previews_state() AS r`;
       return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setLinkPreviewsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(featuresBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_link_previews(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** 8072: presence snapshots for the users a payload shows, one door call per request. Empty while the door is off. */
   private async presenceMap(ids: readonly (string | null | undefined)[]): Promise<PresenceRow> {
@@ -1148,245 +998,100 @@ export class MessagesService extends FeatureSettingsService {
     if (!uniq.length) return {};
     const rows = await this.db.tx.$queryRaw<{ r: PresenceRow | null }[]>(Prisma.sql`SELECT presence_of(${uniq}::uuid[]) AS r`);
     return rows[0]?.r ?? {};
-  }
 
   /** The reactions switch and emoji set, for the composer (403-free: any signed-in user reads the closed shape). */
   async reactionFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT messaging_reactions() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   private async reactionsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT messaging_reactions_open() AS open`;
     return rows[0]?.open === true;
-  }
 
   /** React to a message (the door enforces the switch, membership, the archived rule, the emoji set and the cap). */
   async react(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(reactSchema, raw);
-    const tid = await this.threadIdOfMessage(id);
-    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_react(${id}::uuid, ${b.emoji}::text)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-    return this.get(auth, tid);
-  }
 
   /** Remove my reaction (always allowed for a participant, idempotent). */
   async unreact(auth: AuthContext, id: string): Promise<MessageThreadDto> {
-    const tid = await this.threadIdOfMessage(id);
-    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_unreact(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-    return this.get(auth, tid);
-  }
 
   private async threadIdOfMessage(id: string): Promise<string | null> {
     const rows = await this.db.tx.$queryRaw<{ tid: string }[]>`SELECT thread_id::text AS tid FROM messages WHERE id = ${id}::uuid`;
     return rows[0]?.tid ?? null;
-  }
 
   /** Settings > Connect > Reactions (8067): the whole reactions shape with version, for admins. */
   async reactionsSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_reactions_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setReactionsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_messaging_reactions(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Connect chat search (8068): the features read for the web boxes. */
   async searchFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_search() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** The pins switch and caps, for the composer and thread header (403-free: any signed-in user reads the closed shape). */
   async pinsFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_pins() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Search (8068): the whole search shape with version, for admins. */
   async connectSearchSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_search_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setConnectSearchSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_search(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Pins (8069): the whole pins shape with version, for admins. */
   async pinsSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_pins_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setPinsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_pins(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Pin or unpin a message in its thread (8069). The door enforces the switch, participation, the channel-pinners rule and the caps. */
   async pinMessage(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(pinSchema, raw);
-    const tid = await this.threadIdOfMessage(id);
-    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_pin(${id}::uuid, ${b.on}::boolean)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-    return this.get(auth, tid);
-  }
 
   /** Pin or unpin a thread in my own list (8069): a private pref, capped per person. */
   async threadPin(auth: AuthContext, id: string, raw: unknown): Promise<void> {
-    const b = parse(pinSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_thread_pin(${id}::uuid, ${b.on}::boolean)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   // ---------------------------------------------------------------- Channel threads (8071)
 
   private async channelThreadsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_channel_threads_open() AS ok`;
     return rows[0]?.ok === true;
-  }
 
   /** The channel-threads switch, the auto-follow switches and the panel cap (403-free: any signed-in user reads the closed shape). */
   async channelThreadsFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_channel_threads() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Channel threads (8071): the whole shape with version, for admins. */
   async channelThreadsSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_channel_threads_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setChannelThreadsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_channel_threads(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** The presence switch, the thresholds and the visibility defaults (8072; 403-free: any signed-in user reads the closed shape). */
   async connectPresenceFeatures(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_presence() AS f`;
-      return rows[0]!.f;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Settings > Connect > Presence (8072): the whole shape with version, for admins. */
   async connectPresenceSettingsState(): Promise<Record<string, unknown>> {
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_presence_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setConnectPresenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_presence(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** A channel's thread roots (8071): the door enforces the switch, membership, the filter and the cursor; archived channels read. */
   async channelThreads(auth: AuthContext, channelId: string, q: Query): Promise<{ items: ChannelThreadRootDto[]; next_cursor: string | null }> {
     if (!uuidSchema.safeParse(channelId).success) throw problems.notFound();
     const filter = oneParam(q, 'filter') ?? 'all';
     const cursor = oneParam(q, 'cursor') ?? null;
-    try {
       const rows = await this.db.tx.$queryRaw<{ thread_id: string; root_message_id: string; subject: string; reply_count: bigint; last_reply_at: Date; started_by: string; following: boolean; next_cursor: string | null }[]>(
         Prisma.sql`SELECT * FROM msg_thread_roots(${channelId}::uuid, ${filter}::text, ${cursor}::text)`);
       const starters = rows.length ? await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>(
@@ -1404,37 +1109,22 @@ export class MessagesService extends FeatureSettingsService {
         })),
         next_cursor: rows.find((r) => r.next_cursor !== null)?.next_cursor ?? null,
       };
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Start (or open) the thread of a channel flow message and optionally land the first reply (8071). */
   async startChannelThread(auth: AuthContext, rootId: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelThreadStartSchema, raw);
     const mentions = await resolveMentions(this.db.tx, b.body ?? '', b.mention_user_ids);
     if (!(await this.threadIdOfMessage(rootId))) throw problems.notFound();
-    try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_channel_thread_start(${rootId}::uuid, ${b.body ?? null}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
       if (b.body) this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** Follow or unfollow a channel thread by hand (8071). The door enforces the switch and channel membership. */
   async followThread(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(followSchema, raw);
-    if (!(await this.thread(auth, id))) throw problems.notFound();
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_thread_follow(${id}::uuid, ${b.on}::boolean)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
     return this.get(auth, id);
-  }
 
   /**
    * Chat search (8068): the door enforces the switch, participation, the filter keys and the keyset cursor. The highlight ranges
@@ -1445,7 +1135,6 @@ export class MessagesService extends FeatureSettingsService {
     const known = ['q', 'limit', 'cursor', 'thread_id', 'from_user_id', 'date_from', 'date_to', 'has'];
     for (const k of Object.keys(q)) {
       if (!known.includes(k)) throw problems.validation([{ path: `/${k}`, code: 'unknown', message: `${k} is not a search parameter.` }]);
-    }
     const text = oneParam(q, 'q') ?? '';
     const limitRaw = oneParam(q, 'limit');
     const limit = limitRaw === undefined ? null : parseLimit(limitRaw);
@@ -1454,13 +1143,10 @@ export class MessagesService extends FeatureSettingsService {
     if (parts) {
       if (!TS_TEXT_RE.test(parts[0]!) || !uuidSchema.safeParse(parts[1]).success) throw problems.badRequest('The cursor is not valid.');
       doorCursor = `${parts[0]}|${parts[1]}`;
-    }
     const filters: Record<string, string> = {};
     for (const k of ['thread_id', 'from_user_id', 'date_from', 'date_to', 'has'] as const) {
       const v = oneParam(q, k);
       if (v !== undefined) filters[k] = v;
-    }
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: { hits: SearchHitRow[]; next_cursor: string | null; fuzzy: boolean } }[]>(
         Prisma.sql`SELECT msg_search_json(${text}::text, ${JSON.stringify(filters)}::jsonb, ${doorCursor}::text, ${limit}::int) AS r`);
       const r = rows[0]!.r;
@@ -1469,71 +1155,194 @@ export class MessagesService extends FeatureSettingsService {
       if (r.next_cursor) {
         const sep = r.next_cursor.lastIndexOf('|');
         next = encodeCursor([r.next_cursor.slice(0, sep), r.next_cursor.slice(sep + 1)]);
-      }
       return { hits, next_cursor: next, fuzzy: r.fuzzy === true };
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async forward(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(forwardSchema, raw);
-    try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_forward(${id}::uuid, ${b.to_user_id}::uuid)::text AS id`;
-      return this.get(auth, rows[0]!.id);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async markMessageRead(auth: AuthContext, id: string): Promise<void> {
-    try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mark_message_read(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
   // The settings screens are admin-only (the mail-kinds screen of Q441 sets the pattern).
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin opens the messaging settings.' });
-  }
 
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
     return this.featureState();
-  }
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
-    await this.requireSystemAdmin();
-    try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
 
   async setChannelsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_channels_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
+
+  // ---------------------------------------------------------------- M1 (8056): open messaging
+
+  /** M2 (8057): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(channelStartSchema, raw);
+        Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+
+  /** M2 (8057): add one member to a channel I administer. */
+  async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(memberSchema, raw);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_add(${id}::uuid, ${b.user_id}::uuid)`);
+      return this.get(auth, id);
+
+  /** M2 (8057): remove one member (not the creator). */
+  async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
+    if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_remove(${id}::uuid, ${userId}::uuid)`);
+
+  /** M2 (8057): leave a channel myself. */
+  async leave(auth: AuthContext, id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_leave_thread(${id}::uuid)`);
+
+  /** M2 (8057): rename a channel I administer. */
+  async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(renameSchema, raw);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_rename(${id}::uuid, ${b.subject}::text)`);
+
+  /** M2 (8057): archive or restore a channel I administer. */
+  async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(archiveSchema, raw);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_archive(${id}::uuid, ${b.archived})`);
+
+  /** M2 (8057): my per-thread preference (mute). */
+  async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(prefsSchema, raw);
+      await this.db.tx.$executeRaw(
+        Prisma.sql`SELECT msg_set_thread_pref(${id}::uuid, ${b.muted}, ${b.muted_until ?? null}::timestamptz, ${b.notify ?? null}::text)`);
+
+  /** M2 (8057): the channel feature switches (any signed-in user reads them; only admins write). */
+  async channelFeatures(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
+    return rows[0]?.f ?? { enabled: false };
+
+  private async showReadState(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ f: { show_read_state?: boolean } }[]>`SELECT messaging_features() AS f`;
+    return rows[0]?.f.show_read_state !== false;
+
+  /** GET /messages/features: the switch and the windows, for every signed-in user (the web adapts the composer). */
+  async features(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
+    return rows[0]!.r;
+
+  /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
+  async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+    if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
+    const voice = sniffVoice(file.buffer);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const key = newObjectKey('docs');
+    // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
+    const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
+    for (const k of stale) await this.storage.store.remove(k).catch((err) => { console.warn('messages.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    await this.storage.store.put(key, file.buffer);
+        Prisma.sql`SELECT msg_attachment_register(${JSON.stringify({
+          original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length, sha256, storage_key: key,
+        })}::jsonb)::text AS id`);
+      return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
+      await this.storage.store.remove(key).catch((err) => { console.warn('messages.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+
+  /** GET /messages/attachments/:id/download: participant only, audited, quarantine enforced by the store. */
+  async attachmentDownload(auth: AuthContext, id: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    let meta: { storage_key: string; original_name: string; mime_type: string };
+      const rows = await this.db.tx.$queryRaw<{ r: { storage_key: string; original_name: string; mime_type: string } }[]>(
+        Prisma.sql`SELECT msg_attachment_open(${id}::uuid) AS r`);
+      meta = rows[0]!.r;
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    const stream = await this.storage.store.get(meta.storage_key);
+    return {
+      file: new StreamableFile(stream, { type: meta.mime_type, disposition: attachmentHeader(meta.original_name) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+
+  async edit(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    const b = parse(editSchema, raw);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_edit(${id}::uuid, ${b.body}::text)`);
+
+  async remove(auth: AuthContext, id: string): Promise<void> {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_delete(${id}::uuid)`);
+
+
+
+  async search(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: MessageSearchHitDto[] }> {
+    const text = String(q.q ?? '').trim();
+    if (text.length < 2) return { items: [] };
+    const rows = await this.db.tx.$queryRaw<{ mid: string; tid: string; subject: string; snippet: string; created_at: Date; aid: string; aname: string; aemp: string | null }[]>(Prisma.sql`
+      SELECT m.id::text AS mid, t.id::text AS tid, t.subject,
+        ts_headline('simple', m.body, plainto_tsquery('simple', ${text}), 'MaxWords=24, MinWords=8') AS snippet,
+        m.created_at, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+      FROM messages m JOIN message_threads t ON t.id = m.thread_id JOIN users u ON u.id = m.author_id
+      WHERE m.deleted_at IS NULL
+        AND (to_tsvector('simple', t.subject || ' ' || m.body) @@ plainto_tsquery('simple', ${text})
+             OR m.body ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!'
+             OR t.subject ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!')
+      ORDER BY m.created_at DESC LIMIT 50`);
+    return { items: rows.map((r) => ({ message_id: r.mid, thread_id: r.tid, subject: r.subject, snippet: r.snippet, created_at: r.created_at, author: ref(r.aid, r.aname, r.aemp) })) };
+
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
+
+  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+
+  /** Settings > Connect > Channels (8057): the whole channels shape with version, for admins. */
+
 
   async markRead(auth: AuthContext, id: string): Promise<void> {
     if (!(await this.thread(auth, id))) throw problems.notFound();
     await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
   }
+
+  /**
+   * FT-10: upload one file for a thread (or staged, with a null thread, for the first message of a thread not yet started).
+   * The bytes go through the object store, which scans with clamd before storing; the magic-bytes sniff refuses executables, scripts,
+   * archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive as a generic attachment (voice
+   * notes are open PR #2003). The database row is recorded only after the bytes are stored; a failed record removes the stored object.
+   */
+  async uploadAttachment(auth: AuthContext, threadId: string | null, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+    if (threadId !== null && !(await this.thread(auth, threadId))) throw problems.notFound();
+    if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
+    if (file.buffer.length > CHAT_MAX_FILE_BYTES) {
+      throw new ProblemException(413, 'file_too_large', { detail: 'A chat file may be 25 MB at most.', extra: { max_size_mb: 25 } });
+    }
+    const sn = sniff(file.buffer, file.originalname);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const key = newObjectKey('chat');
+    await this.storage.store.put(key, file.buffer);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
+      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
+    } catch (e) {
+      await this.storage.store.remove(key).catch((err) => { console.warn('messages.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+      throw e;
+  }
+
+  /** FT-10: download a linked attachment of a thread the caller takes part in. A staged (unlinked) file is not downloadable. */
+  async downloadAttachment(auth: AuthContext, threadId: string, attachmentId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    if (!uuidSchema.safeParse(attachmentId).success) throw problems.notFound();
+    if (!(await this.thread(auth, threadId))) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ key: string; name: string; mime: string; size: bigint }[]>(Prisma.sql`
+      SELECT storage_key AS key, original_name AS name, mime_type AS mime, size_bytes AS size FROM message_attachments
+      WHERE id = ${attachmentId}::uuid AND thread_id = ${threadId}::uuid AND message_id IS NOT NULL`);
+    const a = rows[0];
+    if (!a) throw problems.notFound('The file does not exist or is not visible to you.');
+    return {
+      file: new StreamableFile(await this.storage.store.get(a.key), { type: a.mime, disposition: attachmentHeader(a.name), length: Number(a.size) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+}
 
   /**
    * FT-10: upload one file for a thread (or staged, with a null thread, for the first message of a thread not yet started).

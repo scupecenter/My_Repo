@@ -429,6 +429,7 @@ export type MeetingSummary = S['MeetingSummary'];
 export type MeetingFeatures = S['MeetingFeatures'];
 export type MeetingFeaturesState = S['MeetingFeaturesState'];
 export type PresenceEntry = S['PresenceEntry'];
+type MessageRead = S['MessageRead'];
 export type AnnouncementAudience = S['AnnouncementAudience'];
 export type AnnouncementInput = S['AnnouncementInput'];
 export type AnnouncementSummary = S['AnnouncementSummary'];
