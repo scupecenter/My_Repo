@@ -8,6 +8,8 @@ import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
 import { ReportAskPanel } from '@/components/ReportAskPanel';
+import { EMPTY_LAYOUT, CELL_BG, ReportLayoutPanel, layoutParams, loadLayout, type Layout } from '@/components/ReportLayoutPanel';
+import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
 import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
 import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { Tip } from '@/components/Tip';
@@ -67,10 +69,20 @@ export function ReportCenter() {
   const view: View = pickedView || current?.default_view || 'grouped';
   const setView = (v: View) => setPickedView(v);
   const result = run.data && run.data.key === key ? run.data : undefined;
+  const [layouts, setLayouts] = useState<Record<string, Layout>>({});
+  const layout = layouts[key] ?? loadLayout(key) ?? EMPTY_LAYOUT;
+  const setLayout = (l: Layout) => { setLayouts((m) => ({ ...m, [key]: l })); try { localStorage.setItem(`rc-layout-${key}`, JSON.stringify(l)); } catch { /* storage may be off */ } };
+  const lp = layoutParams(layout);
+  const [snap, setSnap] = useState<ReportRun | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sentOk, setSentOk] = useState(false);
+  const live = run.data && run.data.key === key ? run.data : undefined;
+  const result = snap ?? live;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
   const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
   const downloadFormat = async (fmt: 'pdf' | 'xlsx' | 'docx' | 'png') => { try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { /* export lock note is shown by the gate */ } };
+  const doRun = () => { setSnap(null); run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp } }); };
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -80,7 +92,14 @@ export function ReportCenter() {
     URL.revokeObjectURL(a.href);
   };
   const max = Math.max(1, ...(result?.chart?.series?.map((s) => s.value) ?? [1]));
+  const [pdfErr, setPdfErr] = useState(false);
+  const pdf = async (fmt: 'pdf' | 'xlsx' | 'docx' | 'png' = 'pdf') => {
+    setPdfErr(false);
+    try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }); } catch { setPdfErr(true); }
+  };
+  const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
   const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
+  const paint = new Map((result?.cell_colours ?? []).map((k) => [`${k.row}|${k.column}`, k.colour]));
 
   return (
     <div className="space-y-4" data-testid="page-report-center">
@@ -158,11 +177,13 @@ export function ReportCenter() {
           </div>
           {(result.layout?.show_as_of ?? true) && <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}{result.layout ? ` · ${t('reportAdvanced.layout_hash', { hash: result.layout.hash })}` : ''}{result.quality ? ` · ${t('reportAdvanced.quality_score', { score: result.quality.score })}${result.quality.alerts.length ? ` (${result.quality.alerts.join(', ')})` : ''}` : ''}{result.cache?.hit ? ` · ${t('reportAdvanced.cache_hit')}` : ''}</p>}
 
+          <ReportLayoutPanel layout={layout} onChange={setLayout} numbers={numeric.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} columns={result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
               <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c, ci) => <td key={c.code} className="p-2">{ci === 0 && result.register && r.id ? <Link to={`/registers/${result.register}/records/${String(r.id)}`} className="underline" title={t('reportCenter.open_record')} aria-label={t('reportCenter.open_record')} data-testid={`rc-drill-${i}`}>{String(r[c.code] ?? '') || '-'}</Link> : String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
               {(result.layout?.show_totals ?? true) && <tfoot><tr className="border-t border-line font-bold" data-testid="rc-table-total">{result.columns.map((c, i) => <td key={c.code} className="p-2">{i === 0 ? `${t('reportCenter.total')} ${result.totals.count}` : (result.totals.sums[c.code] ?? '')}</td>)}</tr></tfoot>}
+              <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c, ci) => <td key={c.code} className="p-2" style={paint.get(`${i}|${c.code}`) ? { background: CELL_BG[paint.get(`${i}|${c.code}`)!] } : undefined} data-colour={paint.get(`${i}|${c.code}`)}>{ci === 0 && result.register && r.id ? <Link to={`/registers/${result.register}/records/${String(r.id)}`} className="underline" title={t('reportCenter.open_record')} aria-label={t('reportCenter.open_record')} data-testid={`rc-drill-${i}`}>{String(r[c.code] ?? '') || '-'}</Link> : String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
             </table></div>
           )}
           {view === 'cards' && (
@@ -184,6 +205,9 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
+      <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
+      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }} metrics={(result?.columns ?? []).filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );
 }

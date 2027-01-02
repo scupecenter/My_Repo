@@ -61319,6 +61319,17 @@ components:
           type: array
           items: {type: object, additionalProperties: true}
         truncated: {type: boolean}
+        cell_colours:
+          type: array
+          description: '0.15.608. Cells painted by the colour rules of the run.'
+          items:
+            type: object
+            required: [row, column, colour]
+            additionalProperties: false
+            properties:
+              row: {type: integer, minimum: 0}
+              column: {type: string}
+              colour: {type: string, enum: [red, amber, green]}
         groups:
           type: array
           items:
@@ -61366,6 +61377,33 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        calc:
+          type: array
+          maxItems: 5
+          description: '0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell.'
+          items:
+            type: object
+            required: [label_en, op, a, b]
+            additionalProperties: false
+            properties:
+              label_en: {type: string, minLength: 1, maxLength: 60}
+              label_ar: {type: string, maxLength: 60}
+              op: {type: string, enum: [add, sub, mul, div, pct]}
+              a: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              b: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+        colours:
+          type: array
+          maxItems: 10
+          description: '0.15.608. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`.'
+          items:
+            type: object
+            required: [column, op, value, colour]
+            additionalProperties: false
+            properties:
+              column: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              op: {type: string, enum: [gt, gte, lt, lte, eq]}
+              value: {type: number}
+              colour: {type: string, enum: [red, amber, green]}
         join: {$ref: '#/components/schemas/ReportJoin'}
         definition_version: {type: integer, minimum: 1, description: 'The real current definition version; any other pin is 422.'}
         use_cache: {type: boolean}

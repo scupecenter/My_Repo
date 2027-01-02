@@ -14,6 +14,8 @@ import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
+import { applyLayout, layoutShape } from './report-layout';
+import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
 const MAX_ROWS = 5000;
@@ -53,10 +55,27 @@ const runBody = z.object({
   // decisions asked, outlook) the caller fills for this assembly.
   narratives: z.record(z.string().max(60), z.string().max(4000)).optional(),
 }).strict();
+  ...layoutShape,
+};
+const runBody = z.object(runShape).strict();
+const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
 export type { ReportRun } from './report-join';
+export interface ReportRun {
+  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
+  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
+  register?: string | null;
+  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
+  columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
+  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
+  totals: { count: number; sums: Record<string, number> };
+  chart: { type: 'bar'; series: { label: string; value: number }[] };
+  /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
+  brand: { logo: boolean; header_en: string; header_ar: string };
+}
 
 const BUILT_IN: Col[] = [
   { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
@@ -386,10 +405,8 @@ export class ReportsService {
       await this.authorizeRun(auth, def, p);
       if ((p.calculated_fields?.length ?? 0) > 0 && !cfg.calculated_enabled) {
         throw problems.validation([{ path: '/calculated_fields', code: 'disabled', message: 'Calculated fields are off in Settings > Reports > Advanced.' }]);
-      }
       if (p.layout && !cfg.layout_consistency_enabled) {
         throw problems.validation([{ path: '/layout', code: 'disabled', message: 'Saved layouts are off in Settings > Reports > Advanced.' }]);
-      }
       // 8426 cache/materialization: off by default; the key holds the real
       // definition version, the parameters and the caller's own scope.
       const keyHash = cfg.cache_enabled && p.use_cache !== false
@@ -402,7 +419,6 @@ export class ReportsService {
           await this.recordTelemetry(key, ms, hit.rows.length, hit.truncated, 'ok', true, ms > cfg.query_budget_ms);
           return hit;
         }
-      }
       const out = await this.runInner(auth, def, p);
       const ms = Date.now() - started;
       const budgetExceeded = ms > cfg.query_budget_ms;
@@ -411,27 +427,22 @@ export class ReportsService {
       if (cfg.quality_enabled) {
         out.quality = runQuality(out, cfg, await this.qualityBaseline(key));
         await this.recordQuality(key, out.quality);
-      }
       if (keyHash && out.rows.length <= cfg.cache_max_rows) {
         out.cache.expires_at = await this.cachePut(keyHash, key, version, out, cfg.cache_ttl_seconds);
-      }
       await this.recordTelemetry(key, ms, out.rows.length, out.truncated, 'ok', false, budgetExceeded);
       return out;
     } catch (e) {
       await this.recordTelemetry(key, Date.now() - started, 0, false, 'failed', false, false);
-      if (cfg.quality_enabled) {
         await this.recordQuality(key, {
           score: 0, alerts: ['definition_error'], row_count: 0, baseline_rows: null,
           null_columns: [], empty: true, stale: false,
         });
-      }
       throw e;
     }
   }
 
   /** A materialized snapshot for this exact key, or null. Never breaks a run. */
   private async cacheGet(keyHash: string): Promise<ReportRun | null> {
-    try {
       const rows = await this.door.queryRows<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
         Prisma.sql`SELECT report_cache_get(${keyHash}::text) AS r`);
       const hit = rows[0]?.r;
@@ -442,51 +453,46 @@ export class ReportsService {
         cache: { hit: true, key: keyHash, expires_at: cache_expires_at, budget_exceeded: false },
       } as ReportRun;
     } catch { return null; }
-  }
 
   private async cachePut(keyHash: string, key: string, version: number | null, out: ReportRun, ttlSeconds: number): Promise<string | null> {
-    try {
       const snapshot = { ...out, cache: undefined, quality: undefined };
       const rows = await this.door.queryRows<{ r: { expires_at: string } }[]>(
         Prisma.sql`SELECT report_cache_put(${keyHash}::text, ${key}::text, ${version}::int, ${JSON.stringify(snapshot)}::jsonb, ${ttlSeconds}::int) AS r`);
       return rows[0]?.r.expires_at ?? null;
-    } catch { return null; }
-  }
 
   /** Recent average row count of this report: the anomaly baseline (8425). */
   private async qualityBaseline(key: string): Promise<number | null> {
-    try {
       const rows = await this.door.queryRows<{ r: number | null }[]>(
         Prisma.sql`SELECT report_quality_baseline(${key}::text) AS r`);
       return rows[0]?.r ?? null;
-    } catch { return null; }
-  }
 
   /** Keep the run quality as history and alert the owner once a day (8425). Never breaks a run. */
   private async recordQuality(key: string, quality: RunQuality): Promise<void> {
-    try {
       await this.door.execute(Prisma.sql`
         SELECT report_quality_record(${key}::text, ${quality.score}::int, ${JSON.stringify(quality.alerts)}::jsonb,
           ${quality.row_count}::int, ${quality.baseline_rows}::int, ${JSON.stringify(quality.null_columns)}::jsonb)`);
     } catch { /* quality monitoring never breaks a report run */ }
-  }
 
   /** Advanced settings (11710); defaults stand until the migration has landed. */
   async advancedCfg(): Promise<AdvancedSettings> {
-    try {
       const rows = await this.door.queryRows<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
       return { ...ADVANCED_DEFAULTS, ...rows[0]!.r };
     } catch { return ADVANCED_DEFAULTS; }
-  }
 
   /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
   private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed', cacheHit = false, budgetExceeded = false): Promise<void> {
-    try {
       await this.door.execute(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
     } catch { /* analytics never break a report run */ }
-  }
 
   private async runInner(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<ReportRun> {
+    const p = parse(runBody, raw ?? {});
+    return applyLayout(await this.runBase(auth, key, raw), p.calc, p.colours);
+
+  private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const def = reportByKey(key);
+    const cfg = (await this.configJson()).config;
+    if (!def || cfg.hidden.includes(key)) throw problems.notFound();
+    if (def.source === 'company_score') return this.rankingRun(auth, def, cfg, p.group_by ?? def.group_by);
     const by: ReportBy = p.group_by ?? def.group_by;
     let base: ReportRun;
     if (def.source) {
