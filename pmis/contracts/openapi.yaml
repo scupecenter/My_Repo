@@ -76963,6 +76963,67 @@ paths:
                         at: {type: string}
                         by: {type: [string, 'null']}
         '403': {description: Not a System Admin.}
+  /qr-labels/public-verify:
+    get:
+      tags: [qr-labels]
+      operationId: publicVerify
+      summary: Public Verify (QrLabelsController)
+      description: Served by QrLabelsController.publicVerify in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      - {name: token, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Public Verify result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/verify:
+    get:
+      tags: [qr-labels]
+      operationId: verify
+      summary: Verify (QrLabelsController)
+      description: Served by QrLabelsController.verify in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Verify result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/issue:
+    post:
+      tags: [qr-labels]
+      operationId: issue
+      summary: Issue (QrLabelsController)
+      description: Served by QrLabelsController.issue in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Issue result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /qr-labels/scan:
+    post:
+      tags: [qr-labels]
+      operationId: scan
+      summary: Scan (QrLabelsController)
+      description: Served by QrLabelsController.scan in apps/api/src/trust/qr-labels.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: token, in: query, required: false, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Scan result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
