@@ -23,6 +23,7 @@ import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
+import { SiteChangeCode } from '@/components/SiteChangeCode';
 import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
@@ -176,6 +177,9 @@ export function Site() {
             <SiteAdminEdit site={s} />
             <SiteFields site={s} />
           </div>
+          <SiteAdminEdit site={s} />
+          <SiteChangeCode site={s} />
+          <SiteFields site={s} />
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
           <PmDuePanel siteId={s.id} />

@@ -34,6 +34,8 @@ export type ErrorCode =
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off'
   | 'ask_model_unavailable' | 'service_unavailable';
+  // 1591 (0.15.1504): change the Site ID, restore a cancelled site
+  | 'duplicate_active_site';
 
 export interface FieldError {
   path: string;

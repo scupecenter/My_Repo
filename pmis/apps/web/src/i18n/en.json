@@ -2458,7 +2458,9 @@
     "not_in_registry": "This ID is not in the staff registry.",
     "duplicate": "This ID is already linked to another account.",
     "unavailable": "Linking an employee ID is part of the company sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles.",
-    "rate_limited": "Too many attempts. Wait a minute and try again."
+    "rate_limited": "Too many attempts. Wait a minute and try again.",
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}."
   },
   "pending": {
     "title": "Waiting for assignment",
@@ -20167,5 +20169,13 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "siteChangeCode": {
+    "title": "Change Site ID",
+    "open": "Change Site ID",
+    "new_code": "New Site ID",
+    "apply": "Change",
+    "applied": "The Site ID was changed.",
+    "note": "The Site ID changes at once, with your reason and a password confirmation, and is recorded as an admin override. Records, tasks and documents keep pointing to the site. To reverse it, change it back the same way."
   }
 }
