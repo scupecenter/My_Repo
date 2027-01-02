@@ -847,6 +847,9 @@ jobs:
         working-directory: pmis
         run: tools/install/test-nginx-headers.sh
 
+      - name: No tracked environment file (V14-13C)
+        run: bash pmis/tools/install/test-no-tracked-env.sh
+
       - name: Installer config templates render (P6)
         working-directory: pmis
         run: tools/install/test-templates.sh

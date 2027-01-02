@@ -17,7 +17,15 @@ check() {
   local code
   code=$(curl -ks -o /dev/null -w '%{http_code}' "$BASE/") && [[ $code == 200 ]] && ok "$1: web answers 200" || bad "$1: web answered $code"
   code=$(curl -ks -o /dev/null -w '%{http_code}' "$BASE/api/v1/auth/session") && [[ $code == 401 ]] && ok "$1: API answers 401 without a session" || bad "$1: API answered $code"
-  curl -ksI "$BASE/" | grep -qi '^strict-transport-security:' && ok "$1: security headers" || bad "$1: no HSTS header"
+  headers=$(curl -ksI "$BASE/")
+  for h in strict-transport-security x-content-type-options x-frame-options referrer-policy \
+           permissions-policy cross-origin-opener-policy cross-origin-embedder-policy \
+           cross-origin-resource-policy content-security-policy; do
+    grep -qi "^$h:" <<<"$headers" || bad "$1: missing $h header"
+  done
+  grep -qi '^cross-origin-embedder-policy: require-corp' <<<"$headers" || bad "$1: COEP is not require-corp"
+  grep -qi '^permissions-policy:.*camera=()' <<<"$headers" || bad "$1: Permissions-Policy does not deny camera"
+  ok "$1: security headers (HSTS, CSP, Permissions-Policy, COOP/COEP/CORP)"
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/") && [[ $code == 301 ]] && ok "$1: http redirects to https" || bad "$1: http answered $code"
   code=$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST "$BASE/api/v1/auth/local/login" \
     --data "{\"identifier\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}") && [[ $code == 200 ]] && ok "$1: the first admin signs in" || bad "$1: sign-in answered $code"
@@ -27,6 +35,14 @@ check() {
 "${C[@]}" up -d --build || bad "start"
 for i in $(seq 1 30); do curl -ks -o /dev/null "$BASE/" && break; sleep 1; done
 check "first start"
+# V14-13A: with no COLLECTOR_BIND_ADDR given, the packet ports are published on loopback
+# only, never on every interface.
+for p in "1514 udp" "1514 tcp" "1162 udp"; do
+  read -r port proto <<<"$p"
+  bound=$("${C[@]}" port --protocol "$proto" collector "$port") || bad "collector port $port/$proto is not published"
+  [[ $bound == 127.0.0.1:* ]] || bad "collector port $port/$proto bound to $bound, not loopback"
+done
+ok "collector packet ports bind to loopback by default"
 "${C[@]}" logs migrate --no-color | grep -q 'Created. Two-factor is off' && ok "first start created the first admin" || bad "no admin was created"
 # Second start: recreate every container. The admin exists, so nothing about the admin is passed. Data lives in the volumes.
 ( unset ADMIN_NAME ADMIN_EMAIL ADMIN_PASSWORD; "${C[@]}" up -d --force-recreate ) || bad "second start"

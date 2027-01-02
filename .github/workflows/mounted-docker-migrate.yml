@@ -129,6 +129,11 @@ jobs:
             ref="$BEFORE_SHA"
           fi
           node pmis/tools/checks/check-applied-migrations.mjs "${ref:-HEAD^}" HEAD
+      # Two clusters, one per path: roles are cluster-global and the legacy
+      # migrations rename pmis_* definer roles to sham_* (9403), so a shared
+      # cluster leaks the fresh path's renamed roles into the upgrade path
+      # and the two seed different template-version/audit counts. Real fresh
+      # and upgrade installs never share a cluster.
       - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
         run: |
           docker run -d --name migrate-both-postgres \
@@ -137,12 +142,22 @@ jobs:
             -e POSTGRES_DB=postgres \
             -p 5432:5432 \
             pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
-          for i in $(seq 1 60); do
-            docker exec migrate-both-postgres pg_isready -U postgres && break
-            sleep 2
+          docker run -d --name migrate-both-postgres-upgrade \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$PGPASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5433:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for c in migrate-both-postgres migrate-both-postgres-upgrade; do
+            for i in $(seq 1 60); do
+              docker exec "$c" pg_isready -U postgres && break
+              sleep 2
+            done
+            docker exec "$c" pg_isready -U postgres
           done
-          docker exec migrate-both-postgres pg_isready -U postgres
       - name: Migrate both ways and compare schema + catalogue md5
         env:
           PREVIOUS_MIGRATIONS_DIR: /tmp/previous-migrations
+          PGPORT_FRESH: '5432'
+          PGPORT_UPGRADE: '5433'
         run: bash pmis/tools/checks/migrate-both-ways.sh
