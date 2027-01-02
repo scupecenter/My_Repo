@@ -37,7 +37,7 @@ export interface ExportKind {
 }
 
 export const EXPORT_KINDS: readonly ExportKind[] = [
-  { key: 'master', mode: 'async', label_en: 'Master export', label_ar: 'التصدير الرئيسي', formats: ['xlsx'], module: 'exports', job_kind: 'master_export', notify: true, download_rule: 'owner', retention_days: null, status: 'migrated' },
+  { key: 'site_register', mode: 'async', label_en: 'Site Register export', label_ar: 'تصدير سجل المواقع', formats: ['xlsx'], module: 'exports', job_kind: 'master_export', notify: true, download_rule: 'owner', retention_days: null, status: 'migrated' },
   { key: 'weekly_pack', mode: 'async', label_en: 'Weekly pack', label_ar: 'الحزمة الأسبوعية', formats: ['xlsx', 'pdf'], module: 'exports', job_kind: 'master_export', notify: true, download_rule: 'owner', retention_days: null, status: 'migrated' },
   { key: 'site_pack', mode: 'async', label_en: 'Site pack', label_ar: 'حزمة الموقع', formats: ['xlsx'], module: 'exports', job_kind: 'master_export', notify: true, download_rule: 'owner', retention_days: null, status: 'migrated' },
   { key: 'zip', mode: 'async', label_en: 'Documents zip', label_ar: 'أرشيف المستندات المضغوط', formats: ['zip'], module: 'documents', job_kind: 'zip_export', notify: true, download_rule: 'owner_or_admin', retention_days: null, status: 'migrated' },
@@ -64,11 +64,11 @@ export function exportCsvCell(v: unknown): string {
 
 const EXPORT_KIND_MAP: ReadonlyMap<string, ExportKind> = new Map(EXPORT_KINDS.map((k) => [k.key, k]));
 
-/** The door key of a job row: the stored `scope.kind`, with the Master pack kinds and the PMO kinds told apart by their scope fields. */
+/** The door key of a job row: the stored `scope.kind`, with the Site Register pack kinds and the PMO kinds told apart by their scope fields. */
 export function doorKindOf(scope: { kind?: string; export_kind?: string | null; pmo_kind?: string | null } | null | undefined): string {
   switch (scope?.kind) {
     case 'master_export':
-      return scope?.export_kind === 'pack' ? 'weekly_pack' : scope?.export_kind === 'site_pack' ? 'site_pack' : 'master';
+      return scope?.export_kind === 'pack' ? 'weekly_pack' : scope?.export_kind === 'site_pack' ? 'site_pack' : 'site_register';
     case 'zip_export':
       return 'zip';
     case 'media_export':

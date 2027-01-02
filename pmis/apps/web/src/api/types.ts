@@ -84,8 +84,8 @@ export type ReassignRequest = S['ReassignRequest'];
 export type ReassignmentAlert = S['ReassignmentAlert'];
 export type ExportPart = S['ExportPart'];
 export type ExportPartKey = S['ExportPartKey'];
-export type MasterExport = S['MasterExport'];
-export type MasterExportRequest = S['MasterExportRequest'];
+export type SiteRegisterExport = S['SiteRegisterExport'];
+export type SiteRegisterExportRequest = S['SiteRegisterExportRequest'];
 export type PermissionProfile = S['PermissionProfile'];
 
 export type ActOnBehalfRequest = S['ActOnBehalfRequest'];
@@ -479,10 +479,10 @@ export type ImportBatchOutcome = S['ImportBatchOutcome'];
 /** A batch answered by a send or a decision carries what the call did. */
 export type ImportBatchResult = ImportBatch & { outcome?: ImportBatchOutcome };
 export type UploadWarning = S['UploadWarning'];
-/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what Workspace ignored or skipped (`warnings`). */
+/** The answer of an upload: a TPL-SITE-REGISTER file answers the first batch plus every batch of the file (`parts`) and what Workspace ignored or skipped (`warnings`). */
 export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: UploadWarning[] };
 /** The path of the review screen of a batch: a stream batch has no register. */
-/** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-MASTER file) opens under Templates. */
+/** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-SITE-REGISTER file) opens under Templates. */
 export const batchPath = (b: Pick<ImportBatch, 'id' | 'register_key' | 'stream'> & { entity?: ImportBatch['entity']; upload?: ImportBatch['upload'] }, fallbackKey?: string | null): string =>
   b.stream || b.entity === 'site' || (b.upload && !b.register_key) ? `/templates/batches/${b.id}` : `/registers/${b.register_key ?? fallbackKey ?? ''}/batches/${b.id}`;
 export type WarehouseItem = S['WarehouseItem'];

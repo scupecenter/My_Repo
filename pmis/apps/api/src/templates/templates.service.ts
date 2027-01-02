@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
+import { canonicalKind, canonicalSheet, canonicalTemplateId, isSiteRegisterKind, LEGACY_COLUMN_KEY } from '../common/site-register-aliases';
 import { Prisma } from '../generated/prisma/client';
 import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
@@ -21,7 +22,7 @@ export interface TplColumn {
   code: string;
   header: string;
   type: string;
-  /** site (Site ID), record_type, field and custom (register columns), record_id; info (a grey column of a stream template or the Master sheet) and task (a task field). */
+  /** site (Site ID), record_type, field and custom (register columns), record_id; info (a grey column of a stream template or the Site Register sheet) and task (a task field). */
   kind: 'site' | 'record_type' | 'field' | 'custom' | 'record_id' | 'info' | 'task';
   required?: boolean;
   derived?: boolean;
@@ -29,20 +30,20 @@ export interface TplColumn {
   /** 0057: the list accepts another value (the drop-down only warns), or the cell holds several values separated by ";" (no drop-down check). */
   allow_other?: boolean;
   multiple?: boolean;
-  /** task columns: the task code, the field (planned_date, actual_date, v:<key>, r:<register>.<field> ...), the Master column and the stream. */
+  /** task columns: the task code, the field (planned_date, actual_date, v:<key>, r:<register>.<field> ...), the Site Register column and the stream. */
   task?: string;
   field?: string;
-  master_col?: string;
+  register_col?: string;
   stream?: string;
-  /** info columns of the Master sheet: who owns the column (identity, scope, calc, baseline, dismantle, issues). */
+  /** info columns of the Site Register sheet: who owns the column (identity, scope, calc, baseline, dismantle, issues). */
   owner?: string;
 }
 
-/** One sheet of TPL-MASTER: the Master sheet (kind master) or a register sheet, with its columns and the checksum of its header row. */
+/** One sheet of TPL-SITE-REGISTER: the Site Register sheet (the Site Register part) or a register sheet, with its columns and the checksum of its header row. */
 export interface TplPart {
   part: string;
   sheet: string;
-  kind: 'master' | 'register';
+  kind: string;
   ref?: string;
   columns: TplColumn[];
   header_checksum: string;
@@ -84,8 +85,8 @@ interface TaskCell {
 }
 const SCENARIOS: Record<string, string> = { new_build: 'New Build', expansion: 'Expansion', hot_swap: 'Hot Swap', cold_swap: 'Cold Swap', relocation: 'Relocation' };
 const YES_NA: Record<string, string> = { yes: 'Yes', na: 'N/A' };
-/** Grey columns of the Master sheet that a pre-filled copy fills for information: a value typed there is the same as the file's, so the upload does not warn about it. */
-export const MASTER_INFO_PREFILLED = new Set(['m:A', 'm:D', 'm:E', 'm:X', 'm:Y', 'm:Z', 'm:AA', 'm:AB', 'm:AC', 'm:AD', 'm:AE', 'm:AF', 'm:AG']);
+/** Grey columns of the Site Register sheet that a pre-filled copy fills for information: a value typed there is the same as the file's, so the upload does not warn about it. */
+export const SITE_REGISTER_INFO_PREFILLED = new Set(['m:A', 'm:D', 'm:E', 'm:X', 'm:Y', 'm:Z', 'm:AA', 'm:AB', 'm:AC', 'm:AD', 'm:AE', 'm:AF', 'm:AG']);
 export const STREAM_INFO_PREFILLED = new Set(['site_name', 'region', 'scenario']);
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -149,7 +150,7 @@ export class TemplatesService {
       const regs = await this.access.regions(t.module_key, 'view');
       return regs === null || regs.length > 0;
     }
-    if (t.kind === 'stream' || t.kind === 'master') {
+    if (t.kind === 'stream' || isSiteRegisterKind(t.kind)) {
       const regs = await this.access.regions('sites', 'view');
       return regs === null || regs.length > 0;
     }
@@ -196,7 +197,7 @@ export class TemplatesService {
         name_en: t.name,
         name_ar: t.name_ar,
         kind: 'data_import',
-        template_kind: t.kind,
+        template_kind: canonicalKind(t.kind),
         module_key: t.module_key ?? 'sites',
         register_key: t.register_key,
         stream: t.stream_code,
@@ -212,7 +213,8 @@ export class TemplatesService {
 
   // ------------------------------------------------------------------ GET /templates/{id}/changes (P3)
   /** What changed between two versions: columns added, removed or renamed (by column code). Read only. */
-  async changes(auth: AuthContext, templateId: string, fromQ: number | null, toQ: number | null): Promise<unknown> {
+  async changes(auth: AuthContext, rawTemplateId: string, fromQ: number | null, toQ: number | null): Promise<unknown> {
+    const templateId = canonicalTemplateId(rawTemplateId);
     const t = await this.current(templateId);
     if (!t || !t.is_active || !(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
     const to = toQ ?? t.current_version;
@@ -239,12 +241,13 @@ export class TemplatesService {
   }
 
   // ------------------------------------------------------------------ GET /templates/{id}/download
-  async download(auth: AuthContext, templateId: string, ip: string | null, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
-    const t = await this.current(templateId);
+  async download(auth: AuthContext, rawTemplateId: string, ip: string | null, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
+    const templateId = canonicalTemplateId(rawTemplateId);
+    const t = await this.current(canonicalTemplateId(rawTemplateId));
     if (!t || !t.is_active) throw problems.notFound('This template does not exist.');
     // EXCEL-07: template downloads count against the Excel settings download rate limit.
     enforceExcelDownloadRateLimit(auth.user.id, 'template-download');
-    if (t.kind === 'stream' || t.kind === 'master') return this.downloadSite(auth, t, q);
+    if (t.kind === 'stream' || isSiteRegisterKind(t.kind)) return this.downloadSite(auth, t, q);
     if (t.kind === 'sites') return this.downloadNewSites(auth, t);
     if (t.kind === 'list_values') return this.downloadListValues(auth, t, q);
     if (t.kind === 'holidays') return this.downloadHolidays(auth, t);
@@ -517,9 +520,9 @@ export class TemplatesService {
     });
   }
 
-  // ------------------------------------------------------------------ Site Register stream templates and TPL-MASTER
+  // ------------------------------------------------------------------ Site Register stream templates and TPL-SITE-REGISTER
   /**
-   * TPL-DESIGN-ACQ, -CW, -TE, -CL (Q73) and TPL-MASTER: one row per site, the task fields of the stream (or of the whole Master) in Master column order.
+   * TPL-DESIGN-ACQ, -CW, -TE, -CL (Q73) and TPL-SITE-REGISTER: one row per site, the task fields of the stream (or of the whole Site Register) in Site Register column order.
    * Calculated columns, the dates the workflow sets itself and the fields another register owns are grey and locked: they are shown, never read.
    * The download can be pre-filled for the caller's regions (the current values of the tasks and, read only, of the registers).
    */
@@ -564,10 +567,10 @@ export class TemplatesService {
       const modules = new Map((await this.door.queryRows<{ register_key: string; module_key: string }[]>(Prisma.sql`
         SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled`)).map((r) => [r.register_key, r.module_key]));
       for (const p of t.columns as unknown as TplPart[]) {
-        if (p.kind === 'master') {
+        if (isSiteRegisterKind(p.kind)) {
           const rows = prefill ? await this.siteRows(p.columns, regs, sites, region) : [];
-          parts.push({ sheet: p.sheet, cols: p.columns, rows });
-          sheets.push({ sheet: p.sheet, rows: rows.length });
+          parts.push({ sheet: canonicalSheet(p.sheet), cols: p.columns, rows });
+          sheets.push({ sheet: canonicalSheet(p.sheet), rows: rows.length });
           continue;
         }
         // a register sheet only for a register the caller may view (the parts offered are those the caller may use)
@@ -586,14 +589,14 @@ export class TemplatesService {
     const me = await this.door.queryRows<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     const kv: [string, string | number][] = [];
-    if (t.kind === 'master') {
+    if (isSiteRegisterKind(t.kind)) {
       kv.push(['parts', parts.length]);
-      for (const p of t.columns as unknown as TplPart[]) kv.push([`part:${p.sheet}`, p.header_checksum]);
+      for (const p of t.columns as unknown as TplPart[]) kv.push([`part:${canonicalSheet(p.sheet)}`, p.header_checksum]);
     }
     const buffer = await this.buildBook(t, parts, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt }, kv);
     const total = sheets.reduce((n, s) => n + s.rows, 0);
     await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill, rows: total, sheets, task_id: taskId ?? null, site_ids: sites, region_id: region, stream: t.stream_code, kind: t.kind })}::jsonb, NULL)`);
+        ${JSON.stringify({ version: t.current_version, prefill, rows: total, sheets, task_id: taskId ?? null, site_ids: sites, region_id: region, stream: t.stream_code, kind: canonicalKind(t.kind) })}::jsonb, NULL)`);
     return { buffer, fileName: `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
   }
 
@@ -767,7 +770,7 @@ export class TemplatesService {
     wb.creator = 'Workspace';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
-    const isSite = t.kind === 'stream' || t.kind === 'master';
+    const isSite = t.kind === 'stream' || isSiteRegisterKind(t.kind);
 
     const sheets = parts.map((p) => {
       const siteCol = Math.max(p.cols.findIndex((c) => c.kind === 'site'), 0) + 1;
@@ -786,13 +789,13 @@ export class TemplatesService {
     }
 
     if (colsSheet) {
-      colsSheet.addRow(['Sheet', 'Header', 'Master column', 'Task', 'Field', 'Read']);
+      colsSheet.addRow(['Sheet', 'Header', 'Site Register column', 'Task', 'Field', 'Read']);
       colsSheet.getRow(1).font = { bold: true };
       for (const p of parts) {
         for (const c of p.cols) {
           if (c.kind === 'record_id') continue;
           const how = c.kind === 'site' ? 'key' : c.derived ? 'never read (grey)' : 'typed';
-          colsSheet.addRow([p.sheet, c.header, c.master_col ?? '', c.task ?? '', c.field ?? '', how]);
+          colsSheet.addRow([p.sheet, c.header, c.register_col ?? (c as unknown as Record<string, string | undefined>)[LEGACY_COLUMN_KEY] ?? '', c.task ?? '', c.field ?? '', how]);
         }
       }
       [14, 46, 14, 8, 36, 18].forEach((w, i) => { colsSheet.getColumn(i + 1).width = w; });
@@ -805,7 +808,7 @@ export class TemplatesService {
     const identityRows = await signTemplateIdentityRouted({
       template_id: t.template_id,
       version: t.current_version,
-      kind: t.kind,
+      kind: canonicalKind(t.kind),
       project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
       source: 'template_engine',
       header_checksum: t.header_checksum,
@@ -820,7 +823,7 @@ export class TemplatesService {
     const kv: [string, string | number][] = [
       ['template_id', t.template_id],
       ['version', t.current_version],
-      ['kind', t.kind],
+      ['kind', canonicalKind(t.kind)],
       ['register_key', t.register_key ?? ''],
       ['stream', t.stream_code ?? ''],
       ['header_checksum', t.header_checksum],
@@ -843,9 +846,9 @@ export class TemplatesService {
     ins.getColumn(1).width = 110;
     const lines = isSite
       ? [
-        `Workspace approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
-        t.kind === 'master'
-          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Workspace. Do not rename, move or delete the columns you use, and do not change the header row.'
+        `Workspace approved template ${t.template_id}, version ${t.current_version}${isSiteRegisterKind(t.kind) ? ' (the whole Site Register)' : ` (stream ${t.stream_code})`}.`,
+        isSiteRegisterKind(t.kind)
+          ? 'Fill the sheet "Site Register" (one row per site, the Site Register column order) and the register sheets, and upload the same file in Workspace. Do not rename, move or delete the columns you use, and do not change the header row.'
           : 'Fill the sheet "Data" (one row per site) and upload the same file in Workspace. Do not rename, move, add or delete columns, and do not change the header row: Workspace refuses a changed file.',
         'Files from an older version of the template are refused: download the template again when Workspace issues a new version.',
         'Grey columns are calculated, set by the workflow (submitted and approved dates), or owned by a register (for example As-Built): they are shown for information and are never read. Enter register data in its register.',
@@ -853,8 +856,8 @@ export class TemplatesService {
         'Submit for Review (the default): each task you fill is entered as the Data Entry holder (L1) and submitted; it needs its actual date and its mandatory documents (upload them on the task first), exactly as on the task screen. Save Draft / Planning (chosen at upload) saves the planned dates and values without submitting (Q206).',
         'A pending task is started with its Actual Start (or, for a task without an Actual Start column, its actual date); today is never used (Q209).',
         'A task that is locked by a closed gate, waits for a predecessor, or is already in review is held, never refused; send the batch again once it opens (Q208). Nothing is approved until L2 (Data Reviewer & Approver) decides each task.',
-        'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas. The sheet "Columns" lists every header with its Master column and task.',
-        ...(t.kind === 'master' ? ['Columns that Workspace does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
+        'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas. The sheet "Columns" lists every header with its Site Register column and task.',
+        ...(isSiteRegisterKind(t.kind) ? ['Columns that Workspace does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
         '',
         'قالب معتمد من نظام Workspace. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'الأعمدة الرمادية محسوبة أو يحددها سير العمل أو يملكها سجل آخر: تظهر للعلم ولا تُقرأ. أدخل بيانات السجلات في سجلها. الخلية الفارغة لا تمسح قيمة موجودة.',

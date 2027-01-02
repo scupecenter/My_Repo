@@ -22526,10 +22526,10 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /exports/master:
+  /exports/site-register:
     post:
       tags: [exports]
-      operationId: startMasterExport
+      operationId: startSiteRegisterExport
       summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
       description: |
         All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
@@ -22561,7 +22561,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
     get:
       tags: [exports]
-      operationId: listMasterExports
+      operationId: listSiteRegisterExports
       summary: The caller's recent Master exports (within the retention window)
       description: Only the caller's own exports (0.15.34), newest first; an expired file shows `status` = `expired` for one day after it expires.
       parameters:
@@ -22600,11 +22600,95 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ExportPart' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/site-register/{export_id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadSiteRegisterExport
+      summary: Download a finished export (audited before streaming)
+      description: Only the user who started the export downloads it; anyone else (a System Admin included) gets 404 (0.15.34). 409 while the job is not done, 410 `export_expired` after 7 days.
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+
+  # ------------------------------------------------------------------ settings (read)
+  /exports/master:
+    post:
+      tags: [exports]
+      operationId: startSiteRegisterExportAlias
+      deprecated: true
+      summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant) (retired alias of the Site Register export path)
+      description: |
+        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
+        Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
+        the comparison. Starting the export is audited.
+
+        **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
+        from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
+        `view` together are 422 `validation_failed`. Each part keeps the Master sheet and column layout. The `export` grant is
+        needed for every requested part; otherwise 403 and `errors[]` lists the denied parts.
+
+        **Field-level rules.** The export applies the same field-level rules as the read paths: custom fields and restricted
+        staff fields (phone and email visibility) the caller cannot read are omitted or nulled. System Admin is the only exception.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MasterExportRequest' }
+      responses:
+        '202':
+          description: Job started (`kind` = `master_export`). On `done` the job `result` carries `export_id`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [exports]
+      operationId: listSiteRegisterExportsAlias
+      deprecated: true
+      summary: The caller's recent Master exports (within the retention window) (retired alias of the Site Register export path)
+      description: Only the caller's own exports (0.15.34), newest first; an expired file shows `status` = `expired` for one day after it expires.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Exports, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MasterExport' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /exports/master/{export_id}/download:
     get:
       tags: [exports]
-      operationId: downloadMasterExport
-      summary: Download a finished export (audited before streaming)
+      operationId: downloadSiteRegisterExportAlias
+      deprecated: true
+      summary: Download a finished export (audited before streaming) (retired alias of the Site Register export path)
       description: Only the user who started the export downloads it; anyone else (a System Admin included) gets 404 (0.15.34). 409 while the job is not done, 410 `export_expired` after 7 days.
       parameters:
         - name: export_id

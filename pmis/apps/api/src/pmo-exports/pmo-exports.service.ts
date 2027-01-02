@@ -15,14 +15,14 @@ import {
   AccessService, DbService, ExportJobService, IdempotencyService,
   RateLimiter, StorageService, SyslogService,
 } from '../exports/export-job';
-import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
+import { SiteRegisterExportService, type ExportPartDto } from '../exports/site-register-export.service';
 import { ReportLayoutService } from '../exports/report-layout.service';
 import { printLayoutKeyForSection, resolvePrintColumns } from '../exports/report-print-columns';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { loadPdfEngineConfig } from '../db/pdf-engine-config';
 import { PdfService, pdfEngineConfigFromSettings, type PdfEngineConfig } from '../pdf/pdf.service';
-import { PART_KEYS, registerLayout, type PartKey, type RegisterSheetColumn, type TplCol } from '../exports/master-layout';
+import { PART_KEYS, registerLayout, type PartKey, type RegisterSheetColumn, type TplCol } from '../exports/site-register-layout';
 import {
   PMO_EXPORT_FORMAT_DEFS, PMO_EXPORT_FORMATS, PMO_SITE_COLUMNS, PMO_SITE_PACKAGE_SKIP, PMO_TASK_COLUMNS, bulkExportFileName, sitePackageFileName,
   type PmoExportFormat, type PmoPackageColumn, type PmoPackageSection, type PmoPdfOrientation, type PmoSitePackageData,
@@ -103,7 +103,7 @@ export interface PmoExportSettingsDto {
   can_edit: boolean;
 }
 
-/** The job row of a PMO export (document_export_jobs, scope.kind = pmo_export; the same job table as the Master export, owner-only RLS). */
+/** The job row of a PMO export (document_export_jobs, scope.kind = pmo_export; the same job table as the Site Register export, owner-only RLS). */
 interface JobRow {
   id: string;
   requested_by: string;
@@ -156,7 +156,7 @@ export class PmoExportsService extends ExportJobService {
     limiter: RateLimiter,
     private readonly mail: MailService,
     private readonly pdf: PdfService,
-    private readonly master: MasterExportService,
+    private readonly master: SiteRegisterExportService,
     private readonly registers: RegistersService,
     private readonly sites: SitesService,
     private readonly layouts: ReportLayoutService,

@@ -6,7 +6,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, sleep, startApp, superDb } from './helpers';
 import { actor, makeSite, type Site } from './wf-helpers';
-import { MasterExportService } from '../src/exports/master-export.service';
+import { SiteRegisterExportService } from '../src/exports/site-register-export.service';
 
 /** Contract 0.15.461 (D5): the site pack, a zip of one site with one workbook per part the caller may export. */
 const TAG = randomBytes(3).toString('hex').toUpperCase();
@@ -23,13 +23,13 @@ beforeAll(async () => {
   gm = await makeSite(db, 6, { prefix: `SP${TAG}G` });
 });
 afterAll(async () => {
-  await app.get(MasterExportService).idle();
+  await app.get(SiteRegisterExportService).idle();
   await db.end();
   await app.close();
 });
 
 async function finished(api: Api, id: string): Promise<Record<string, any>> {
-  await app.get(MasterExportService).idle();
+  await app.get(SiteRegisterExportService).idle();
   for (let i = 0; i < 100; i++) {
     const e = (await api.call('get', '/exports/master')).body.items.find((x: { id: string }) => x.id === id);
     if (e && (e.status === 'done' || e.status === 'failed')) return e;
@@ -38,16 +38,16 @@ async function finished(api: Api, id: string): Promise<Record<string, any>> {
   throw new Error('the pack did not finish');
 }
 
-describe('POST /exports/master with site_pack', () => {
+describe('POST /exports/site-register with site_pack', () => {
   it('writes a zip of the site: the parts the caller may export, a README, only that site', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    const start = await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id } });
+    const start = await a.api.call('post', '/exports/site-register', { site_pack: { site_id: sebha.id } });
     expect(start.status).toBe(202);
     const done = await finished(a.api, start.body.id);
     expect(done.status).toBe('done');
     expect(done.kind).toBe('site_pack');
     expect(done.site_id).toBe(sebha.id);
-    const res = await a.api.call('get', `/exports/master/${start.body.id}/download`).buffer(true).parse((r, cb) => {
+    const res = await a.api.call('get', `/exports/site-register/${start.body.id}/download`).buffer(true).parse((r, cb) => {
       const chunks: Buffer[] = [];
       r.on('data', (c: Buffer) => chunks.push(c));
       r.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -67,24 +67,24 @@ describe('POST /exports/master with site_pack', () => {
 
   it('is refused for a site outside the export region, for a caller without the export grant, and for an unknown site', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: gm.id } })).status).toBe(404);
+    expect((await a.api.call('post', '/exports/site-register', { site_pack: { site_id: gm.id } })).status).toBe(404);
     const viewer = await actor(app, db, { regions: [7], grants: [['sites', 'view']] });
-    expect((await viewer.api.call('post', '/exports/master', { site_pack: { site_id: other.id } })).status).toBe(403);
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: '00000000-0000-4000-8000-000000000000' } })).status).toBe(404);
+    expect((await viewer.api.call('post', '/exports/site-register', { site_pack: { site_id: other.id } })).status).toBe(403);
+    expect((await a.api.call('post', '/exports/site-register', { site_pack: { site_id: '00000000-0000-4000-8000-000000000000' } })).status).toBe(404);
   });
 
   it('refuses the site pack together with parts, a view or regions, and a part the caller may not export', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id }, parts: ['sites'] })).status).toBe(422);
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, parts: ['gecol'] } })).status).toBe(403);
+    expect((await a.api.call('post', '/exports/site-register', { site_pack: { site_id: sebha.id }, parts: ['sites'] })).status).toBe(422);
+    expect((await a.api.call('post', '/exports/site-register', { site_pack: { site_id: sebha.id, parts: ['gecol'] } })).status).toBe(403);
   });
 
   it('audits the start with the site id', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    const start = await a.api.call('post', '/exports/master', { site_pack: { site_id: other.id, parts: ['sites'] } });
+    const start = await a.api.call('post', '/exports/site-register', { site_pack: { site_id: other.id, parts: ['sites'] } });
     expect(start.status).toBe(202);
     await finished(a.api, start.body.id);
-    const aud = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1 AND after->>'site_id' = $2`, [start.body.id, other.id]);
+    const aud = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'site_register_export.start' AND entity_id = $1 AND after->>'site_id' = $2`, [start.body.id, other.id]);
     expect(aud.rows[0].n).toBe(1);
   });
 });

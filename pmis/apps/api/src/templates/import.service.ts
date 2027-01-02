@@ -14,8 +14,9 @@ import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
-import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
+import { LISTS_SHEET, SITE_REGISTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
+import { canonicalSheet, canonicalTemplateId, isSiteRegisterKind, LEGACY_KIND, LEGACY_SOURCE, LEGACY_TEMPLATE_ID } from '../common/site-register-aliases';
 import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
 import { openWorkbook } from '../imports/import-runner';
 import { excelAuditContext } from '../imports/excel-security';
@@ -85,7 +86,7 @@ interface BatchRow {
 
 /** 0083: an upload staged in the background, as imp_upload_json answers it to its uploader (never the parsed rows). */
 interface UploadJson {
-  upload_id: string; kind: 'single' | 'master' | 'legacy'; state: 'running' | 'done' | 'failed'; template_id: string; template_version: number; file_template_version: number | null;
+  upload_id: string; kind: string; state: 'running' | 'done' | 'failed'; template_id: string; template_version: number; file_template_version: number | null;
   file_name: string; mode: string; task_id: string | null; historical_load: boolean; register_key: string | null; stream: string | null; entity: string | null;
   uploaded_by: string; uploaded_at: string; group_id: string | null; warnings: UploadWarning[]; batches: { id: string; sheet: string; kind: string; ref: string; template_id: string }[];
   skipped: { sheet: string; kind: string; ref: string; reason?: string; detail?: string }[]; error: { code: string | null; reason: string | null; detail: string | null } | null;
@@ -209,13 +210,18 @@ export class ImportService extends DoorService {
     // Item 4: the signed identity is verified below, after the specific refusals (old or renamed
     // template, wrong template, changed header) so each file keeps its exact reason, and always
     // before a single row is staged.
-    const templateId = kv.get('template_id') ?? '';
+    const fileTemplateId = kv.get('template_id') ?? '';
+    // A signed file issued before the rename carries the retired id and sheet name: it is
+    // accepted and converted to the Site Register template (identity is verified on the
+    // file as issued, below, before any row is staged).
+    const legacyFile = fileTemplateId === LEGACY_TEMPLATE_ID;
+    const templateId = canonicalTemplateId(fileTemplateId);
     const versionText = kv.get('version') ?? '';
-    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId) || !/^[0-9]{1,6}$/.test(versionText)) {
-      return this.reject(auth, requestId, 'tpl_invalid', 'The _tpl sheet of this file is not valid.', { ...ctx, template_id: templateId.slice(0, 60), version: versionText.slice(0, 12) });
+    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(fileTemplateId) || !/^[0-9]{1,6}$/.test(versionText)) {
+      return this.reject(auth, requestId, 'tpl_invalid', 'The _tpl sheet of this file is not valid.', { ...ctx, template_id: fileTemplateId.slice(0, 60), version: versionText.slice(0, 12) });
     }
     const version = Number(versionText);
-    Object.assign(ctx, { template_id: templateId, version });
+    Object.assign(ctx, { template_id: templateId, version, ...(legacyFile ? { legacy_template_id: fileTemplateId } : {}) });
 
     // 2. known and active template, current version
     const current = await this.templates.current(templateId);
@@ -229,10 +235,12 @@ export class ImportService extends DoorService {
       }
     }
     if (!current || !current.is_active) return this.reject(auth, requestId, 'template_unknown_or_inactive', `The template ${templateId} does not exist or is no longer in use.`, ctx);
-    const issued = await this.templates.version(templateId, version);
+    // The converted file stages against the current version: the rename changed the id and
+    // the sheet name only, and a header that no longer matches is refused below.
+    const issued = await this.templates.version(templateId, legacyFile && current ? current.current_version : version);
     if (!issued) return this.reject(auth, requestId, 'tpl_invalid', `This file names version ${version} of ${templateId}, which was never issued.`, ctx);
     let older: TplCompat | null = null;
-    if (!issued.is_current) {
+    if (!legacyFile && !issued.is_current) {
       // D112: an older version is accepted when only non-input columns changed since; any change of a typed column refuses it with the list
       const compat = await this.templates.compat(templateId, version);
       if (!compat || !compat.compatible) {
@@ -244,15 +252,15 @@ export class ImportService extends DoorService {
       older = compat;
     }
     // 3. the template the user selected
-    if (body.template_id && body.template_id !== templateId) {
+    if (body.template_id && canonicalTemplateId(body.template_id) !== templateId) {
       return this.reject(auth, requestId, 'wrong_template', `This file is the template ${templateId}, but ${body.template_id} was selected.`, { ...ctx, selected: body.template_id });
     }
-    if (current.kind === 'master') {
-      if (body.task_id) return this.reject(auth, requestId, 'wrong_template', 'TPL-MASTER has no per-task upload: upload the stream template of the task.', ctx);
+    if (isSiteRegisterKind(current.kind)) {
+      if (body.task_id) return this.reject(auth, requestId, 'wrong_template', 'TPL-SITE-REGISTER has no per-task upload: upload the stream template of the task.', ctx);
       if (body.historical_load_reason !== undefined) {
-        throw this.problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Master import of the System Admin, not for a TPL-MASTER file.' }]);
+        throw this.problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Site Register import of the System Admin, not for a TPL-SITE-REGISTER file.' }]);
       }
-      return this.uploadMaster(auth, requestId, ctx, wb, kv, issued as unknown as { columns: unknown; header_checksum: string }, templateId, version, file.originalname, body.mode ?? 'submit');
+      return this.uploadSiteRegister(auth, requestId, ctx, wb, kv, issued as unknown as { columns: unknown; header_checksum: string }, templateId, legacyFile ? current.current_version : version, file.originalname, body.mode ?? 'submit');
     }
     // 4. the header row
     const ws = wb.getWorksheet(kv.get('data_sheet') || DATA_SHEET) ?? wb.getWorksheet(DATA_SHEET);
@@ -362,13 +370,13 @@ export class ImportService extends DoorService {
    * logged as today) and stores the parsed rows where only the staging functions can read them; the run starts once the request has committed.
    */
   private async startUpload(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, u: {
-    templateId: string; version: number; checksum: string | null; kind: 'single' | 'master'; fileName: string; sha: string; taskId: string | null; mode: string;
+    templateId: string; version: number; checksum: string | null; kind: 'single' | 'site_register'; fileName: string; sha: string; taskId: string | null; mode: string;
     hwReason: string | null; parts: unknown[]; warnings: UploadWarning[]; fileRows: number;
   }): Promise<Record<string, unknown>> {
     const until = await this.stepUp.validUntil(auth);
     const out = await this.guarded(auth, requestId, ctx, async () => {
       const r = await this.db.tx.$queryRaw<{ r: UploadJson | null }[]>(Prisma.sql`
-        SELECT imp_upload_start(${u.templateId}::text, ${u.version}::int, ${u.checksum}::text, ${u.kind}::text, ${u.fileName.slice(0, 200)}::text, ${u.sha}::text, ${u.taskId}::uuid,
+        SELECT imp_upload_start(${u.templateId}::text, ${u.version}::int, ${u.checksum}::text, ${u.kind === 'site_register' ? LEGACY_KIND : u.kind}::text, ${u.fileName.slice(0, 200)}::text, ${u.sha}::text, ${u.taskId}::uuid,
           ${u.mode}::text, ${u.hwReason}::text, ${JSON.stringify(u.parts)}::jsonb, ${JSON.stringify(u.warnings)}::jsonb, ${u.fileRows}::int, ${until}::timestamptz) AS r`);
       const x = r[0]?.r;
       if (!x) throw new ProblemException(500, 'internal_error', {});
@@ -398,7 +406,7 @@ export class ImportService extends DoorService {
   private async uploadDto(u: UploadJson): Promise<Record<string, unknown>> {
     const refs = await this.view.userRefs([u.uploaded_by]);
     return {
-      id: u.upload_id, upload_id: u.upload_id, template_id: u.template_id, template_version: u.template_version, source: u.kind === 'master' ? 'master_template' : 'template',
+      id: u.upload_id, upload_id: u.upload_id, template_id: u.template_id, template_version: u.template_version, source: u.kind === LEGACY_KIND ? LEGACY_SOURCE : 'template',
       file_name: u.file_name, status: u.state === 'failed' ? 'failed' : 'parsing', current_level: 1, levels_required: 2,
       counts: { create: 0, update: 0, unchanged: 0, error: 0, pending: 0, approved: 0, rejected: 0, held: 0, saved: 0 },
       mode: u.mode, file_template_version: u.file_template_version, historical_load: null, job_id: null, progress: u.progress,
@@ -411,7 +419,7 @@ export class ImportService extends DoorService {
 
   /**
    * GET /import-batches/{id}: a batch, or (0083) an upload of the caller. A staged upload answers what the synchronous upload answered: the batch it produced,
-   * or for a Master file the first part with `group_id`, `parts` and `warnings`; `upload_id` names the upload.
+   * or for a Site Register file the first part with `group_id`, `parts` and `warnings`; `upload_id` names the upload.
    */
   async getBatchOrUpload(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
     try {
@@ -427,19 +435,19 @@ export class ImportService extends DoorService {
       }
       if (dtos.length === 0) return this.uploadDto(u);
       const first = dtos[0] as Record<string, unknown>;
-      return u.kind === 'master'
+      return u.kind === LEGACY_KIND
         ? { ...first, upload_id: u.upload_id, group_id: u.group_id, parts: dtos, warnings: this.partWarnings(u) }
         : { ...first, upload_id: u.upload_id };
     }
   }
 
   /**
-   * TPL-MASTER: every sheet of the file is a part (the Master sheet, or the sheet of a register). The columns are found by their header, so a column added to the
+   * TPL-SITE-REGISTER: every sheet of the file is a part (the Site Register sheet, or the sheet of a register). The columns are found by their header, so a column added to the
    * file does not break the upload: it is ignored with a warning, as is a sheet Workspace does not know and every value in a column Workspace does not own. A sheet that
-   * lacks an issued header is refused. The database then splits the Master sheet into one batch per stream, stages each register sheet as the register's own
+   * lacks an issued header is refused. The database then splits the Site Register sheet into one batch per stream, stages each register sheet as the register's own
    * template, and answers one batch per part (they share `group_id`).
    */
-  private async uploadMaster(
+  private async uploadSiteRegister(
     auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelWorkbook, kv: Map<string, string>,
     issued: { columns: unknown; header_checksum: string }, templateId: string, version: number, fileName: string, mode: string,
   ): Promise<Record<string, unknown>> {
@@ -454,7 +462,7 @@ export class ImportService extends DoorService {
     const helper = new Set([TPL_SHEET, LISTS_SHEET, 'Instructions', 'Columns', 'Structure']);
     for (const ws of wb.worksheets) {
       if (helper.has(ws.name)) continue;
-      const part = parts.find((p) => p.sheet === ws.name);
+      const part = parts.find((p) => canonicalSheet(p.sheet) === canonicalSheet(ws.name));
       if (!part) {
         warnings.push({ code: 'unknown_sheet', sheet: ws.name, message: `The sheet "${ws.name}" is not part of ${templateId}: it is ignored.` });
         continue;
@@ -480,8 +488,8 @@ export class ImportService extends DoorService {
       let tooMany = false;
       ws.eachRow({ includeEmpty: false }, (row, n) => {
         if (n === 1 || tooMany) return;
-        const parsed = part.kind === 'master'
-          ? this.parseStreamRow(row, n, part.columns, ws.name, colAt, { ignored, prefilled: MASTER_INFO_PREFILLED, countDerived: kv.get('prefilled') !== 'yes' })
+        const parsed = isSiteRegisterKind(part.kind)
+          ? this.parseStreamRow(row, n, part.columns, ws.name, colAt, { ignored, prefilled: SITE_REGISTER_INFO_PREFILLED, countDerived: kv.get('prefilled') !== 'yes' })
           : this.parseRow(row, n, part.columns, colAt, ws.name);
         if (!parsed) return;
         if (rows.length >= max) { tooMany = true; return; }
@@ -492,23 +500,24 @@ export class ImportService extends DoorService {
         const col = part.columns.find((c) => c.header === h);
         warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Workspace'}: ${count} value(s) ignored.` });
       }
-      if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
+      if (rows.length > 0) staged.push({ sheet: canonicalSheet(ws.name), header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
     await this.verifyIdentity(auth, requestId, ctx, kv, wb);
     if (staged.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
 
-    // 0083: a Master file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction
+    // 0083: a Site Register file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction
     const fileRows = staged.reduce((n, p) => n + p.rows.length, 0);
     if (fileRows > (await this.asyncRows())) {
       return this.startUpload(auth, requestId, ctx, {
-        templateId, version, checksum: null, kind: 'master', fileName, sha: String(ctx.sha256), taskId: null, mode, hwReason: null, parts: staged, warnings, fileRows,
+        templateId, version, checksum: null, kind: 'site_register', fileName, sha: String(ctx.sha256), taskId: null, mode, hwReason: null, parts: staged, warnings, fileRows,
       });
     }
 
     const payload = JSON.stringify(staged);
     const result = await this.guarded(auth, requestId, ctx, async () => {
       const r = await this.db.tx.$queryRaw<{ r: { group_id: string; batches: { id: string }[]; skipped: { sheet: string; kind: string; ref: string; reason?: string; detail?: string }[] } }[]>(Prisma.sql`
-        SELECT imp_stage_master(${templateId}::text, ${version}::int, ${fileName}::text, ${String(ctx.sha256)}::text, ${payload}::jsonb, ${mode}::text) AS r`);
+        SELECT imp_stage_master( -- stored database door name, kept as an alias (site-register-aliases)
+          ${templateId}::text, ${version}::int, ${fileName}::text, ${String(ctx.sha256)}::text, ${payload}::jsonb, ${mode}::text) AS r`);
       const out = r[0]?.r;
       if (!out) throw new ProblemException(500, 'internal_error', {});
       return out;
@@ -547,7 +556,7 @@ export class ImportService extends DoorService {
   }
 
   /**
-   * One row of a stream template or of the Master sheet: the Site ID and the cells of the task columns, keyed by column code. A grey task column is sent too (the
+   * One row of a stream template or of the Site Register sheet: the Site ID and the cells of the task columns, keyed by column code. A grey task column is sent too (the
    * database compares it with what Workspace holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
    */
   private parseStreamRow(
@@ -769,7 +778,7 @@ export class ImportService extends DoorService {
         group_id: r.group_id,
         part_sheet: r.part_sheet,
         note: r.note,
-        // 0144: informational notes of a Master staging (counts only): cells read as empty, placeholder rows skipped, rows routed, values derived
+        // 0144: informational notes of a Site Register staging (counts only): cells read as empty, placeholder rows skipped, rows routed, values derived
         import_notes: Array.isArray(r.import_notes) ? r.import_notes : [],
         uploaded_at: r.created_at,
         version: r.version,
@@ -890,7 +899,7 @@ export class ImportService extends DoorService {
   /**
    * P4 (migration 0365): the error report of a batch, an .xlsx the person who sent the data can correct and send again. The refused rows (errors and duplicates) are written back
    * in the layout of the approved template (hidden `_tpl` sheet, the header row as issued) with the values the file had, so the corrected file is uploaded as it is; the reasons
-   * are on the extra sheet "Errors" (file row, key, column, reason), never in an extra column of the Data sheet, which the upload would refuse. A New sites, stream or Master
+   * are on the extra sheet "Errors" (file row, key, column, reason), never in an extra column of the Data sheet, which the upload would refuse. A New sites, stream or Site Register
    * batch has no register layout to write back: its report is the "Errors" sheet alone. Reading it is audited like a template download.
    */
   async errorReport(auth: AuthContext, id: string): Promise<{ buffer: Buffer; fileName: string }> {

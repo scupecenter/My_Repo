@@ -622,7 +622,7 @@ for (const [reg, code] of [['procurement', 'pr_no'], ['procurement', 'po_wo_no']
   if (f) (f as { warn_duplicates?: boolean }).warn_duplicates = true;
 }
 export const REGISTER_TEMPLATES: Record<string, RegisterKey> = { 'TPL-PROCUREMENT': 'procurement', 'TPL-GECOL': 'gecol', 'TPL-HLC': 'hlc', 'TPL-PERMITS': 'permits_hse' };
-/** Contract 0.11.5: one Site Register template per stream, and the whole Master (kind master). */
+/** Contract 0.11.5: one Site Register template per stream, and the whole Site Register (kind master). */
 export const STREAM_TEMPLATES: Record<string, 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'> = { 'TPL-DESIGN-ACQ': 'DESIGN_ACQ', 'TPL-CIVIL': 'CW', 'TPL-INSTALL': 'TE', 'TPL-CLOSURE': 'CLOSURE' };
 export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   procurement: 'TPL-PROCUREMENT', contractors: 'TPL-CONTRACTORS', rf_design: 'TPL-RF', acquisition: 'TPL-ACQUISITION', gecol: 'TPL-GECOL', hlc: 'TPL-HLC', permits_hse: 'TPL-PERMITS', warehouse: 'TPL-WAREHOUSE',
@@ -681,7 +681,7 @@ export type MockBatchRow = {
 };
 /** `status`: validated (staged), sent (in the flow; the shown status follows the rows) or discarded. */
 export type MockBatch = {
-  /** A stream batch has no register; `group_id` ties the batches of one TPL-MASTER file. */
+  /** A stream batch has no register; `group_id` ties the batches of one TPL-SITE-REGISTER file. */
   stream?: 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'; group_id?: string; part_sheet?: string;
   /** `site` = a New sites batch (contract 0.14.0): its rows become site drafts, and sites when L2 approves them. */
   entity?: 'site';

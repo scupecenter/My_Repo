@@ -521,7 +521,7 @@ import { ContractorPerformanceService } from './contractors/contractor-performan
 import { ExportsController } from './exports/exports.controller';
 import { TrustConditionalController } from './trust/trust-conditional.controller';
 import { TrustConditionalService } from './trust/trust-conditional.service';
-import { MasterExportService } from './exports/master-export.service';
+import { SiteRegisterExportService } from './exports/site-register-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
@@ -707,7 +707,7 @@ GuestAccessController,
       // 0.15.8066 (FT-08 wiki settings)
       SearchController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
-      ExportsController, // 0.15.34: Master-format export
+      ExportsController, // 0.15.34: Site Register format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
       ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 12703 document engine
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
@@ -848,7 +848,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, DocumentEngineService, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      SiteRegisterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, DocumentEngineService, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)

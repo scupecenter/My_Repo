@@ -11,8 +11,8 @@ apps/api/src/dashboard/dashboard.service.ts
 apps/api/src/documents/documents.service.ts
 apps/api/src/documents/rules.ts
 apps/api/src/documents/storage.service.ts
-apps/api/src/exports/master-export.service.ts
-apps/api/src/exports/master-layout.ts
+apps/api/src/exports/site-register-export.service.ts
+apps/api/src/exports/site-register-layout.ts
 apps/api/src/exports/weekly-pack.service.ts
 apps/api/src/invitations/invitations.service.ts
 apps/api/src/logs/activity-workbook.ts

@@ -21,7 +21,7 @@
         schema: {type: string}
       - name: group_id
         in: query
-        description: The batches of one TPL-MASTER file.
+        description: The batches of one TPL-SITE-REGISTER file.
         schema: {type: string, format: uuid}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -48,9 +48,9 @@
         Needs `import` on `templates` (403 otherwise, before the file is read). Then, in order: the form (one file, size limit 5 MB, 2000 data rows; larger answers 413 or 422 `size_or_rows_exceeded`), a plain `.xlsx` package without macros, embedded objects or external links (`not_xlsx`, `macros_not_allowed`), the hidden `_tpl` sheet (`tpl_missing`, `tpl_invalid`), a known and active template (`template_unknown_or_inactive`), the current version (`outdated_version`; the message names both versions), the template the user selected (`wrong_template`), the header checksum (`checksum_mismatch`), and the caller's right to create or edit in the register (`import_not_allowed`).
         The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
         A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
-        **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-        **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
-      x-db-path: imp_stage_batch (stream and register templates), imp_stage_master (TPL-MASTER), imp_upload_start / imp_upload_step (0.15.3, a big file)
+        **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-SITE-REGISTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
+        **Stream templates and TPL-SITE-REGISTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-SITE-REGISTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Site Register sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+      x-db-path: imp_stage_batch (stream and register templates), imp_stage_master (TPL-SITE-REGISTER), imp_upload_start / imp_upload_step (0.15.3, a big file)
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -64,7 +64,7 @@
                 file: {type: string, format: binary}
                 template_id: {type: string, description: The template the user selected.}
                 task_id: {type: string, format: uuid, description: 'Set when uploading from beside a task (per-task template). The batch response then carries `task_id` and its `site_id`; the template must be one the task uses, else 422.'}
-                mode: {type: string, enum: [submit, draft], default: submit, description: 'Q206 (0.12.8): `draft` = Save Draft / Planning (stream templates and the Master sheet only; a register file is always submitted, 422 otherwise).'}
+                mode: {type: string, enum: [submit, draft], default: submit, description: 'Q206 (0.12.8): `draft` = Save Draft / Planning (stream templates and the Site Register sheet only; a register file is always submitted, 422 otherwise).'}
                 historical_load_reason: {type: string, minLength: 3, maxLength: 2000, description: 'Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader).'}
       responses:
         '202':
@@ -106,7 +106,7 @@
       tags: [templates]
       operationId: getImportBatch
       summary: One batch (status and counts follow the rows and the records they created)
-      description: '0.15.3: also the id of an upload staged in the background (the uploader only): the upload while it is `parsing` or `failed`, then the batch it produced, with `upload_id` (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`).'
+      description: '0.15.3: also the id of an upload staged in the background (the uploader only): the upload while it is `parsing` or `failed`, then the batch it produced, with `upload_id` (TPL-SITE-REGISTER: the first part with `group_id`, `parts`, `warnings`).'
       responses:
         '200':
           description: Batch.
@@ -126,7 +126,7 @@
       tags: [templates]
       operationId: listImportBatchSites
       summary: 'Every site of the batch with its status, warnings and data gaps (0.15.4)'
-      description: 'The sites of the rows of the batch (of the caller''s regions); `warnings` and `errors` count the rows of the batch (of every part of a Master file); `gaps=only` keeps the sites with a warning or a data gap.'
+      description: 'The sites of the rows of the batch (of the caller''s regions); `warnings` and `errors` count the rows of the batch (of every part of a Site Register file); `gaps=only` keeps the sites with a warning or a data gap.'
       parameters:
       - {name: gaps, in: query, schema: {type: string, enum: [only]}}
       - {$ref: '#/components/parameters/Limit'}
@@ -196,7 +196,7 @@
       description: |
         The error and duplicate rows written back in the layout of the approved template (hidden `_tpl` sheet, header row as issued) with the values the file had, so the
         corrected file is uploaded as it is, plus the sheet `Errors` (row in the file, key, column, reason code, reason). The reasons are never an extra column of the Data
-        sheet (an upload with an extra column is refused). A New sites, stream or Master batch answers the `Errors` sheet alone. Audited as `import_batch.error_report`.
+        sheet (an upload with an extra column is refused). A New sites, stream or Site Register batch answers the `Errors` sheet alone. Audited as `import_batch.error_report`.
       responses:
         '200':
           description: The workbook.
@@ -317,7 +317,7 @@
         Every row goes back through the existing per-record doors with the caller's own rights: a created record still in the open flow is voided (`reg_void_record`; it hides,
         the recycle bin rules apply), an updated record is re-saved with the old cell values of the row's `diff` (`reg_save_record`: a new version in the normal flow, reviewed
         like any other); a created record already approved, or a row a door refuses, is listed in `outcome.held` (row_no, reason) and the batch still closes `undone`
-        (audited `import_batch_undo`). A batch of another kind (New sites, stream, Master) is refused (409 `invalid_transition`). Additive; nothing is deleted.
+        (audited `import_batch_undo`). A batch of another kind (New sites, stream, Site Register) is refused (409 `invalid_transition`). Additive; nothing is deleted.
       x-step-up: true
       x-db-path: imp_undo_batch
       parameters:

@@ -8,7 +8,7 @@ import { filled, streamTeam, taskRow } from './tpl-stream-helpers';
 import { makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0060 (P3): the two modes of a stream template (Q206), the actual start of a pending task (Q209), the scenario-aware Master columns (Q205)
+ * Migration 0060 (P3): the two modes of a stream template (Q206), the actual start of a pending task (Q209), the scenario-aware Site Register columns (Q205)
  * and the template mapping screen (Q207). Region 4: the other suites set no cells for these tasks there. The suites that issue new template versions share
  * the advisory lock 770101 (only the mapping test changes a version, and it puts the mapping back).
  */
@@ -99,10 +99,10 @@ describe('the actual start of a pending task (Q209)', () => {
   });
 });
 
-describe('scenario-aware Master columns (Q205)', () => {
+describe('scenario-aware Site Register columns (Q205)', () => {
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('a shared Master column fills the one task that applies on the site; with two applicable tasks and no projection the row is refused (ambiguous)', async () => {
+  it('a shared Site Register column fills the one task that applies on the site; with two applicable tasks and no projection the row is refused (ambiguous)', async () => {
     const t = await streamTeam(app, db, { B8: 'open', B9: 'open' }, { region: R });
     const only = await streamTeam(app, db, { B9: 'open' }, { region: R });
     await makeTask(db, only.site, 'B8', 'na');
@@ -112,13 +112,13 @@ describe('scenario-aware Master columns (Q205)', () => {
     expect((await candidates(only.site.id, 'AZ'))).toMatchObject({ status: 'single' });
     expect((await candidates(t.site.id, 'BN'))).toMatchObject({ status: 'none' });
 
-    // one user who holds both teams' cells (the second team set the cells last): use the TPL-MASTER file of the last team
-    const dl = await downloadTemplate(only.entry.api, 'TPL-MASTER');
+    // one user who holds both teams' cells (the second team set the cells last): use the TPL-SITE-REGISTER file of the last team
+    const dl = await downloadTemplate(only.entry.api, 'TPL-SITE-REGISTER');
     expect(dl.status).toBe(200);
     const buf = await fillTemplate(dl.buffer, [
       { 'Site ID': only.site.code, 'CW MOS / Actual Date': day('2026-02-05') },
       { 'Site ID': t.site.code, 'CW MOS / Actual Date': day('2026-02-06') },
-    ], { sheet: 'Master' });
+    ], { sheet: 'Site Register' });
     const res = await uploadFile(only.entry.api, buf);
     expect(res.status).toBe(202);
     const cw = (res.body.parts as Record<string, any>[]).find((p) => p.stream === 'CW')!;
@@ -140,7 +140,7 @@ describe('the template mapping screen (Q207)', () => {
     const view = await admin.api.call('get', '/template-mapping');
     expect(view.status).toBe(200);
     expect(view.body.can_edit).toBe(true);
-    expect(view.body.fields.find((f: { task_code: string; field_key: string }) => f.task_code === 'B10' && f.field_key === 'actual_start')).toMatchObject({ master_col: 'BL', projection: 'earliest' });
+    expect(view.body.fields.find((f: { task_code: string; field_key: string }) => f.task_code === 'B10' && f.field_key === 'actual_start')).toMatchObject({ register_col: 'BL', projection: 'earliest' });
     const v0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-CIVIL'`))[0]!.v;
     const change = { op: 'upsert', task_code: 'B6', field_key: 'v:layout_ref', label: 'Layout Ref', field_type: 'text' };
     const test = await admin.api.call('post', '/template-mapping', { changes: [change], reason: 'add the layout reference', dry_run: true });
@@ -154,8 +154,8 @@ describe('the template mapping screen (Q207)', () => {
     const bad = await admin.api.call('post', '/template-mapping', { changes: [{ op: 'upsert', task_code: 'B7', field_key: 'submitted_date', label: 'x', read_only: false }], reason: 'try', dry_run: true });
     expect(bad.status).toBe(422);
     expect(bad.body.errors[0]).toMatchObject({ path: '/changes/0/read_only', code: 'calculated_field' });
-    // a Master column Workspace does not own is never mapped
-    const own = await admin.api.call('post', '/template-mapping', { changes: [{ ...change, master_col: 'V' }], reason: 'try', dry_run: true });
+    // a Site Register column Workspace does not own is never mapped
+    const own = await admin.api.call('post', '/template-mapping', { changes: [{ ...change, register_col: 'V' }], reason: 'try', dry_run: true });
     expect(own.body.errors[0]).toMatchObject({ code: 'column_not_owned' });
 
     try {

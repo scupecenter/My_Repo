@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbDoorService } from "../platform/db-door";
-import { MasterExportService } from '../exports/master-export.service';
+import { SiteRegisterExportService } from '../exports/site-register-export.service';
 import { summarizePackDiff, type PackDiff } from './pmo-pack-versions.diff';
 import { archiveQuerySchema, compareQuerySchema, listVersionsQuerySchema, recordPackVersionSchema, resendBodySchema } from './pmo-pack-versions.schema';
 
@@ -37,7 +37,7 @@ export class PackVersionsService {
   constructor(
     private readonly door: DbDoorService,
     private readonly access: AccessService,
-    private readonly exports: MasterExportService,
+    private readonly exports: SiteRegisterExportService,
   ) {}
 
   private async audit(auth: AuthContext, action: string, entityId: string, after: Record<string, unknown>): Promise<void> {
@@ -126,7 +126,7 @@ export class PackVersionsService {
   /**
    * POST /reports/packs/archive/:id/resend: re-send an archived pack to its recorded recipients, in its original
    * format, after re-checking the caller's export grant and the recipients' grants. The stored export spec is
-   * re-run through the normal Master export start path (same rights, region rules, audit, mail notice and
+   * re-run through the normal Site Register export start path (same rights, region rules, audit, mail notice and
    * download as a scheduled export), so a re-sent pack is never wider than the original run.
    */
   async resend(auth: AuthContext, id: string, raw: unknown): Promise<{ job: Record<string, unknown>; version_no: number; pack_key: string }> {

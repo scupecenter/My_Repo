@@ -245,13 +245,13 @@ export const siteHandlers = [
     const issued = '2026-10-21T08:00:00Z', versions = [{ version: 1, issued_at: issued, reason: 'first version' }];
     const registers = REGISTER_DEFS.filter((d) => v.nav.includes(d.module_key)).map((d) => ({ template_id: TEMPLATE_OF_REGISTER[d.register_key], name_en: d.name_en, name_ar: d.name_ar, kind: 'data_import', module_key: d.module_key, register_key: d.register_key, current_version: 1, issued_at: issued, is_active: true, versions }));
     const legacy = TEMPLATES.map(([id, en, ar]) => ({ template_id: id, name_en: en, name_ar: ar, kind: 'data_import', register_key: null, current_version: 1, issued_at: issued, is_active: true, versions }));
-    // contract 0.11.5: the whole Master and one template per stream, for people who may use the Site Register and the Templates page
+    // contract 0.11.5: the whole Site Register and one template per stream, for people who may use the Site Register and the Templates page
     const site = v.nav.includes('sites') && v.nav.includes('templates') ? [
-      ['TPL-MASTER', 'Master (all sheets)', 'الماستر الكامل (كل الأوراق)', 'master', null, 1],
-      ['TPL-DESIGN-ACQ', 'Site Master: Design & Acquisition', 'Site Master: التصميم والاستحواذ', 'stream', 'DESIGN_ACQ', 3],
-      ['TPL-CIVIL', 'Site Master: Civil Works', 'Site Master: الأعمال المدنية', 'stream', 'CW', 4],
-      ['TPL-INSTALL', 'Site Master: Installation (TE)', 'Site Master: التركيبات', 'stream', 'TE', 5],
-      ['TPL-CLOSURE', 'Site Master: Handover & Closure', 'Site Master: التسليم والإغلاق', 'stream', 'CLOSURE', 6],
+      ['TPL-SITE-REGISTER', 'Site Register (all sheets)', 'سجل المواقع الكامل (كل الأوراق)', 'site_register', null, 1],
+      ['TPL-DESIGN-ACQ', 'Site Register: Design & Acquisition', 'Site Register: التصميم والاستحواذ', 'stream', 'DESIGN_ACQ', 3],
+      ['TPL-CIVIL', 'Site Register: Civil Works', 'Site Register: الأعمال المدنية', 'stream', 'CW', 4],
+      ['TPL-INSTALL', 'Site Register: Installation (TE)', 'Site Register: التركيبات', 'stream', 'TE', 5],
+      ['TPL-CLOSURE', 'Site Register: Handover & Closure', 'Site Register: التسليم والإغلاق', 'stream', 'CLOSURE', 6],
     ].map(([id, en, ar, tk, stream]) => ({ template_id: id, name_en: en, name_ar: ar, kind: 'data_import', template_kind: tk, module_key: 'sites', register_key: null, stream, current_version: 1, issued_at: issued, is_active: true, versions })) : [];
     // contract 0.14.0 (Q460): the New sites template, for those who may create sites and use the Templates page (the engineer creates by hand only)
     const newSites = v.nav.includes('sites') && v.nav.includes('templates') && ['pm', 'reviewer'].includes(v.key) ? [{ template_id: 'TPL-NEW-SITES', name_en: 'New sites', name_ar: 'مواقع جديدة', kind: 'data_import', template_kind: 'sites', module_key: 'sites', register_key: null, stream: null, current_version: 1, issued_at: issued, is_active: true, versions }] : [];

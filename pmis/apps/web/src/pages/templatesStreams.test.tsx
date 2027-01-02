@@ -11,7 +11,7 @@ import { RegisterBatch } from './RegisterBatch';
 import { RegisterPage } from './Register';
 import { TemplatesPage } from './Templates';
 
-/** Contract 0.11.5: the Site Master stream templates and TPL-MASTER on the Templates page, the upload dialog and the review of a batch of task rows. */
+/** Contract 0.11.5: the Site Register stream templates and TPL-SITE-REGISTER on the Templates page, the upload dialog and the review of a batch of task rows. */
 const Routed = () => (
   <Routes>
     <Route path="/templates" element={<TemplatesPage />} />
@@ -28,7 +28,7 @@ async function upload(u: ReturnType<typeof userEvent.setup>, id: string, body = 
 }
 
 describe('Templates page: Site Register templates', () => {
-  it('lists the whole Master and the four stream templates before the registers, with their kind and version, and downloads one pre-filled', async () => {
+  it('lists the whole Site Register and the four stream templates before the registers, with their kind and version, and downloads one pre-filled', async () => {
     await signIn('pm');
     const asked: string[] = [];
     server.use(http.get(`${API_BASE}/templates/:id/download`, ({ params, request }) => {
@@ -37,11 +37,11 @@ describe('Templates page: Site Register templates', () => {
     }));
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    for (const id of ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE', 'TPL-PROCUREMENT', 'TPL-GECOL']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
+    for (const id of ['TPL-SITE-REGISTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE', 'TPL-PROCUREMENT', 'TPL-GECOL']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('tpl-row-TPL-CIVIL')).toHaveAttribute('data-kind', 'stream');
     expect(screen.getByTestId('tpl-row-TPL-CIVIL')).toHaveAttribute('data-stream', 'CW');
-    expect(screen.getByTestId('tpl-kind-TPL-CIVIL')).toHaveTextContent('Site Master stream');
-    expect(screen.getByTestId('tpl-kind-TPL-MASTER')).toHaveTextContent('Whole Master');
+    expect(screen.getByTestId('tpl-kind-TPL-CIVIL')).toHaveTextContent('Site Register stream');
+    expect(screen.getByTestId('tpl-kind-TPL-SITE-REGISTER')).toHaveTextContent('Whole Site Register');
     expect(screen.queryByTestId('tpl-kind-TPL-GECOL')).not.toBeInTheDocument();
     expect(screen.getByTestId('tpl-version-TPL-CIVIL')).toHaveTextContent('v1');
     const order = within(screen.getByTestId('tpl-table')).getAllByTestId(/^tpl-row-/).map((r) => r.getAttribute('data-testid'));
@@ -49,8 +49,8 @@ describe('Templates page: Site Register templates', () => {
     expect(screen.getByTestId('tpl-streams-note')).toHaveTextContent(/never read/);
     await u.click(screen.getByTestId('tpl-prefill-TPL-CIVIL'));
     await waitFor(() => expect(asked).toEqual(['TPL-CIVIL?prefill=true']));
-    await u.click(screen.getByTestId('tpl-download-TPL-MASTER'));
-    await waitFor(() => expect(asked).toEqual(['TPL-CIVIL?prefill=true', 'TPL-MASTER?']));
+    await u.click(screen.getByTestId('tpl-download-TPL-SITE-REGISTER'));
+    await waitFor(() => expect(asked).toEqual(['TPL-CIVIL?prefill=true', 'TPL-SITE-REGISTER?']));
   });
 
   it('shows no Site Register template to somebody who has no Templates page (permission)', async () => {
@@ -58,7 +58,7 @@ describe('Templates page: Site Register templates', () => {
     renderApp(<Routed />, { route: '/templates' });
     expect(await screen.findByTestId('tpl-empty')).toBeInTheDocument();
     const res = await api.get<{ items: { template_id: string }[] }>('/templates');
-    const site = ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE'];
+    const site = ['TPL-SITE-REGISTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE'];
     expect(res.items.some((i) => site.includes(i.template_id))).toBe(false);
   });
 
@@ -69,7 +69,7 @@ describe('Templates page: Site Register templates', () => {
     expect(await screen.findByTestId('tpl-row-TPL-CIVIL')).toBeInTheDocument();
     await u.click(await screen.findByTestId('tpl-upload-TPL-CIVIL'));
     expect(await screen.findByTestId('template-upload-rule-tasks')).toHaveTextContent('submitted');
-    expect(screen.queryByTestId('template-upload-rule-master')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('template-upload-rule-site-register')).not.toBeInTheDocument();
     await u.upload(await screen.findByTestId('template-upload-file'), new File(['x'], 'cw.xlsx'));
     await u.click(screen.getByTestId('template-upload-submit'));
     const page = await screen.findByTestId('page-register-batch');
@@ -146,13 +146,13 @@ describe('Templates page: Site Register templates', () => {
   });
 });
 
-describe('TPL-MASTER upload', () => {
-  it('lists the parts and the warnings of a Master file before the first batch is opened, and the batch shows its siblings', async () => {
+describe('TPL-SITE-REGISTER upload', () => {
+  it('lists the parts and the warnings of a Site Register file before the first batch is opened, and the batch shows its siblings', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    await u.click(await screen.findByTestId('tpl-upload-TPL-MASTER'));
-    expect(await screen.findByTestId('template-upload-rule-master')).toHaveTextContent('one batch per stream');
+    await u.click(await screen.findByTestId('tpl-upload-TPL-SITE-REGISTER'));
+    expect(await screen.findByTestId('template-upload-rule-site-register')).toHaveTextContent('one batch per stream');
     await u.upload(await screen.findByTestId('template-upload-file'), new File(['x'], 'master.xlsx'));
     await u.click(screen.getByTestId('template-upload-submit'));
     const parts = await screen.findByTestId('template-upload-parts');
@@ -167,7 +167,7 @@ describe('TPL-MASTER upload', () => {
     const group = await screen.findByTestId('batch-group');
     expect(within(group).getAllByRole('link')).toHaveLength(3);
     // the rows say where they came from (sheet and file row), the comparison report
-    expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
+    expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Site Register!2');
     // the sibling opens its own review: a register batch
     const link = within(group).getByText(/GECOL/);
     await u.click(link);
@@ -205,11 +205,11 @@ describe('Arabic', () => {
     renderApp(<Routed />, { route: '/templates', locale: 'ar' });
     const u = userEvent.setup();
     expect(document.documentElement.dir).toBe('rtl');
-    expect(await screen.findByTestId('tpl-row-TPL-CIVIL')).toHaveTextContent('Site Master: الأعمال المدنية');
-    expect(screen.getByTestId('tpl-kind-TPL-MASTER')).toHaveTextContent('الماستر كاملًا');
+    expect(await screen.findByTestId('tpl-row-TPL-CIVIL')).toHaveTextContent('Site Register: الأعمال المدنية');
+    expect(screen.getByTestId('tpl-kind-TPL-SITE-REGISTER')).toHaveTextContent('سجل المواقع كاملًا');
     expect(screen.getByTestId('tpl-streams-note')).toHaveTextContent('الأعمدة الرمادية');
-    await u.click(screen.getByTestId('tpl-upload-TPL-MASTER'));
-    expect(await screen.findByTestId('template-upload-rule-master')).toHaveTextContent('دفعة لكل مسار');
+    await u.click(screen.getByTestId('tpl-upload-TPL-SITE-REGISTER'));
+    expect(await screen.findByTestId('template-upload-rule-site-register')).toHaveTextContent('دفعة لكل مسار');
     await u.keyboard('{Escape}');
     await u.click(await screen.findByTestId('tpl-upload-TPL-CIVIL'));
     await u.upload(await screen.findByTestId('template-upload-file'), new File(['x'], 'cw.xlsx'));
@@ -226,20 +226,20 @@ describe('Arabic', () => {
 });
 
 describe('Batch of task rows with the shapes of the real API', () => {
-  it('reads the answer of imp_stage_stream_batch: several rows per file row, warnings, held reasons and the source of a Master row', async () => {
+  it('reads the answer of imp_stage_stream_batch: several rows per file row, warnings, held reasons and the source of a Site Register row', async () => {
     await signIn('pm');
     const batch = {
       id: '0b3c9f3e-0000-4000-8000-000000000042', template_id: 'TPL-CIVIL', template_version: 2, source: 'master_template', file_name: 'master.xlsx', status: 'in_approval', current_level: 2, levels_required: 2,
-      register_key: null, stream: 'CW', group_id: '0b3c9f3e-0000-4000-8000-000000000099', part_sheet: 'Master', note: null,
+      register_key: null, stream: 'CW', group_id: '0b3c9f3e-0000-4000-8000-000000000099', part_sheet: 'Site Register', note: null,
       counts: { create: 0, update: 2, unchanged: 0, error: 0, pending: 1, approved: 0, rejected: 0, held: 1 }, job_id: null, task_id: null, site_id: null,
       uploaded_by: { id: '1', display_name: 'Entry User', employee_id: '4001' }, uploaded_at: '2026-11-02T08:00:00.000Z', version: 3,
     } as unknown as UploadedBatch;
     const rows = [
-      { id: 'r1', sheet: 'Master', row_no: 2, key: 'TR101 / B4', site_code: 'TR101', site_id: '0c000000-0000-4000-8000-000000000001', record_type: null, record_id: null, task_code: 'B4', task_id: '0d000000-0000-4000-8000-000000000001',
-        action: 'update', decision: 'pending', source_ref: 'Master!2', diff: { actual_date: { old: '2026-02-01', new: '2026-02-02' }, mts_cabinet: { old: null, new: 'Done' } }, errors: [],
+      { id: 'r1', sheet: 'Site Register', row_no: 2, key: 'TR101 / B4', site_code: 'TR101', site_id: '0c000000-0000-4000-8000-000000000001', record_type: null, record_id: null, task_code: 'B4', task_id: '0d000000-0000-4000-8000-000000000001',
+        action: 'update', decision: 'pending', source_ref: 'Site Register!2', diff: { actual_date: { old: '2026-02-01', new: '2026-02-02' }, mts_cabinet: { old: null, new: 'Done' } }, errors: [],
         warnings: [{ column: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', code: 'sla_negative', message: 'negative' }], note: null },
-      { id: 'r2', sheet: 'Master', row_no: 2, key: 'TR101 / B5', site_code: 'TR101', site_id: '0c000000-0000-4000-8000-000000000001', record_type: null, record_id: null, task_code: 'B5', task_id: '0d000000-0000-4000-8000-000000000002',
-        action: 'update', decision: 'pending_previous_approval', hold_reason: 'open_submission', source_ref: 'Master!2', diff: { actual_date: { old: null, new: '2026-02-05' } }, errors: [], warnings: [], note: null },
+      { id: 'r2', sheet: 'Site Register', row_no: 2, key: 'TR101 / B5', site_code: 'TR101', site_id: '0c000000-0000-4000-8000-000000000001', record_type: null, record_id: null, task_code: 'B5', task_id: '0d000000-0000-4000-8000-000000000002',
+        action: 'update', decision: 'pending_previous_approval', hold_reason: 'open_submission', source_ref: 'Site Register!2', diff: { actual_date: { old: null, new: '2026-02-05' } }, errors: [], warnings: [], note: null },
     ] as unknown as ImportRow[];
     server.use(
       http.get(`${API_BASE}/import-batches/:id`, () => HttpResponse.json(batch, { headers: { ETag: '"3"' } })),
@@ -253,7 +253,7 @@ describe('Batch of task rows with the shapes of the real API', () => {
     expect(screen.getByTestId('batch-diff-2-B4-mts_cabinet')).toHaveTextContent('Mts cabinet');      // a value key the app has no label for is made readable
     expect(screen.getByTestId('batch-warning-2-B4-sla_negative')).toHaveTextContent('before the SLA start');
     expect(screen.getByTestId('batch-decision-2-B5')).toHaveTextContent('Held: the task is in review');
-    expect(screen.getByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
+    expect(screen.getByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Site Register!2');
     expect(screen.getByTestId('batch-open-task-2-B5').getAttribute('href')).toBe('/sites/0c000000-0000-4000-8000-000000000001?task=0d000000-0000-4000-8000-000000000002');
     expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held');
     expect(await screen.findByTestId('batch-group')).toHaveTextContent('Civil Works');

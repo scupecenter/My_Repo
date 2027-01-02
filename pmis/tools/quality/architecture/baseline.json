@@ -103,7 +103,7 @@
     "pmis/apps/api/src/exports/export-door.service.ts",
     "pmis/apps/api/src/exports/export-job.ts",
     "pmis/apps/api/src/exports/export-schedules.service.ts",
-    "pmis/apps/api/src/exports/master-export.service.ts",
+    "pmis/apps/api/src/exports/site-register-export.service.ts",
     "pmis/apps/api/src/exports/weekly-pack.service.ts",
     "pmis/apps/api/src/field-forms/field-forms.service.ts",
     "pmis/apps/api/src/file-limits/file-limits.service.ts",
