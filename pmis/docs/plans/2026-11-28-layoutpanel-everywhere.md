@@ -1,6 +1,6 @@
 # Layout panel on every remaining table screen (built)
 
-Status (checked against main 2026-12-04): built per its own title; `StandardTable` exists in code. Not re-verified screen by screen.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The Layout panel (display options: size, alignment, density, wrap, zebra rows, group bar, reset, link to the organization defaults) now sits on every table screen. Columns stay in the column menu next to it, as on My Work, Sites and Archive.
 

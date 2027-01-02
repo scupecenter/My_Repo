@@ -11,13 +11,13 @@ const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1918)', () => {
   it('channels_features (reader) is gated in the database, mirror identical', () => {
-    const s = sqlOf('8057_msg_channels.sql');
-    expect(mirrorOf('8057_msg_channels')).toBe(s);
+    const s = sqlOf('202701021418_msg_channels.sql');
+    expect(mirrorOf('202701021418_msg_channels')).toBe(s);
     expect(fn(s, 'channels_features')).toContain(READER);
   });
   it('channels_open (reader) is gated in the database, mirror identical', () => {
-    const s = sqlOf('8057_msg_channels.sql');
-    expect(mirrorOf('8057_msg_channels')).toBe(s);
+    const s = sqlOf('202701021418_msg_channels.sql');
+    expect(mirrorOf('202701021418_msg_channels')).toBe(s);
     expect(fn(s, 'channels_open')).toContain(READER);
   });
 });

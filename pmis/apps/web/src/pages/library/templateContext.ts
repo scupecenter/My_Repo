@@ -2,7 +2,7 @@
  * The data a Library form is filled with: the contract of lib_form_context (migration 0151) in one list, so the Templates page can show the author
  * every placeholder that exists and flag one that does not. Keep it in step with db/sql/150_library.sql (lib_form_context) and the renderer.
  */
-export interface ContextGroup { key: string; paths: string[] }
+interface ContextGroup { key: string; paths: string[] }
 
 export const CONTEXT_GROUPS: ContextGroup[] = [
   { key: 'site', paths: ['site.id', 'site.code', 'site.name', 'site.name_ar', 'site.owner_site_id', 'site.region_code', 'site.region_name', 'site.region_name_ar', 'site.cluster',

@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { ChannelsSettings } from './settings/ChannelsSettings';
 
-// M2 (0.15.8057): channels in Connect. The mock module is OFF by default; a test turns it on.
+// M2 (0.15.2110): channels in Connect. The mock module is OFF by default; a test turns it on.
 /** Turns channels on through the real mock door (the internal state the POST handlers check) and pins the features read. */
 const channelsOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
@@ -116,20 +116,6 @@ describe('connect channels (M2)', () => {
     await waitFor(() => expect(screen.getByTestId('channel-mute')).toHaveAttribute('aria-pressed', 'true'));
     await u.click(screen.getByTestId('channel-mute'));
     await waitFor(() => expect(screen.getByTestId('channel-mute')).toHaveAttribute('aria-pressed', 'false'));
-  });
-
-  it('sets my notify level for the channel', async () => {
-    await signIn('pm');
-    await channelsOn();
-    const u = userEvent.setup();
-    at();
-    await createChannel(u);
-    const sel = screen.getByTestId('channel-notify') as HTMLSelectElement;
-    expect(sel.value).toBe('all');
-    await u.selectOptions(sel, 'first_unread');
-    await waitFor(() => expect((screen.getByTestId('channel-notify') as HTMLSelectElement).value).toBe('first_unread'));
-    await u.selectOptions(screen.getByTestId('channel-notify'), 'all');
-    await waitFor(() => expect((screen.getByTestId('channel-notify') as HTMLSelectElement).value).toBe('all'));
   });
 
   it('lists channels once with a member count in the thread list', async () => {

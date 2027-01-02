@@ -5,7 +5,7 @@ import { App } from '@/App';
 import { emailContent, OWNER_COLUMNS, OWNER_HEADERS, tableText } from '@/lib/dailyPlan';
 import type { DailyPlanRow } from '@/api/dailyPlan';
 import { resetDailyPlanMock } from '@/mocks/handlers.dailyPlan';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 // My Work > Daily Plan (plan W7, contract 0.15.67): the screen, Copy for email (an HTML table on the clipboard) and the export column order.
 const DAY = '2026-11-22'; // a Sunday (working day); the next working day is Monday 2026-11-23
@@ -165,8 +165,8 @@ describe('Settings > My Work > Daily Plan', () => {
     expect(screen.getByTestId('dps-toggle-progress-site_code')).toBeDisabled();
     await u.click(screen.getByTestId('dps-toggle-progress-remark'));
     await u.click(screen.getByTestId('dps-up-progress-remark'));
-    await u.selectOptions(screen.getByTestId('dps-scope'), 'all');
-    await u.selectOptions(screen.getByTestId('dps-hour'), '16');
+    await pickSelect(u, screen.getByTestId('dps-scope'), 'all');
+    await pickSelect(u, screen.getByTestId('dps-hour'), '16');
     await u.click(screen.getByTestId('dps-save'));
     await u.type(await screen.findByTestId('dps-dialog-reason'), 'Team asked for the remark');
     await u.click(screen.getByTestId('dps-dialog-submit'));
