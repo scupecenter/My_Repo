@@ -1,0 +1,27 @@
+{
+  "portfolio": {
+    "title": "Portfolio",
+    "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.",
+    "off": "The portfolio rollup is off",
+    "off_hint": "An administrator turns it on in Settings, Dashboard, Portfolio.",
+    "off_open_settings": "Open dashboard settings",
+    "empty": "No projects to roll up",
+    "empty_hint": "No site of your regions has a weighted progress figure yet.",
+    "sites": "{{n}} sites",
+    "sites_short": "Sites",
+    "progress": "Progress",
+    "planned": "Planned",
+    "spi": "SPI",
+    "region": "Region",
+    "best": "Best: {{site}} ({{pct}})",
+    "worst": "Worst: {{site}} ({{pct}})",
+    "rag_green": "On plan",
+    "rag_amber": "Watch",
+    "rag_red": "Behind",
+    "unassigned": "No project yet",
+    "owner": "Owner",
+    "team": "Team",
+    "go_live": "Go-live",
+    "unassigned_owner": "Unassigned"
+  }
+}

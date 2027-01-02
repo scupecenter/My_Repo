@@ -1,0 +1,15 @@
+{
+  "taskState": {
+    "locked": "Locked",
+    "open": "Open",
+    "entry": "Entry",
+    "in_review": "In review",
+    "in_approval": "Awaiting approval",
+    "approved": "Approved",
+    "awaiting_confirmation": "Awaiting confirmation",
+    "na": "N/A",
+    "skipped": "Skipped",
+    "suspended": "Suspended",
+    "retired": "Retired"
+  }
+}

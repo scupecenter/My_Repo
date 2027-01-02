@@ -9,7 +9,7 @@ import type { Matrix, PermitEntryType, RegisterDefinition, RegisterRecord } from
 import { forEntry, isHidden, validateRecord } from '@/lib/registerForms';
 import { REGISTER_DEFS } from '@/mocks/registersData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { MatrixPage } from './Matrix';
 import { RegisterPage } from './Register';
 
@@ -24,7 +24,7 @@ const CW_ONLY: PermitEntryType[] = [
   { code: 'Access - Dismantle', stream: null, choose_stream: true, streams: ['CW'] },
   { code: 'Access - QC / Maintenance', stream: null, choose_stream: true, streams: ['CW'] },
 ];
-const optionValues = (testid: string) => within(screen.getByTestId(testid)).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter(Boolean);
+const optionValues = async (u: Parameters<typeof readSelectOptions>[0], testid: string) => (await readSelectOptions(u, screen.getByTestId(testid))).map((o) => o.value).filter(Boolean);
 
 describe('the permit form follows the catalogue (Q222, D220b)', () => {
   it('offers only the permit types the caller may enter, and the stream only for a purpose-based type, limited to the caller\'s streams', () => {
@@ -51,11 +51,11 @@ describe('the permit form follows the catalogue (Q222, D220b)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await screen.findByTestId('reg-field-permit_type');
-    expect(optionValues('reg-field-permit_type')).toEqual(['Access - CW', 'Access - Dismantle', 'Access - QC / Maintenance']);
+    expect(await optionValues(u, 'reg-field-permit_type')).toEqual(['Access - CW', 'Access - Dismantle', 'Access - QC / Maintenance']);
     expect(screen.queryByTestId('reg-field-permit_stream')).not.toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('reg-field-permit_type'), 'Access - Dismantle');
+    await pickSelect(u, screen.getByTestId('reg-field-permit_type'), 'Access - Dismantle');
     expect(await screen.findByTestId('reg-field-permit_stream')).toBeInTheDocument();
-    expect(optionValues('reg-field-permit_stream')).toEqual(['CW']);
+    expect(await optionValues(u, 'reg-field-permit_stream')).toEqual(['CW']);
     expect(screen.getByText('Civil Works (CW)')).toBeInTheDocument();
     await i18n.changeLanguage('ar');
     try {

@@ -1,0 +1,3 @@
+## 2026-12-18: Carbon interface foundation
+
+**Changed:** Converting the interface foundation and design profile to Carbon (IBM) for dense enterprise data: Carbon-density tables, Carbon buttons, lists, fields and forms, the IBM Plex Sans and IBM Plex Sans Arabic fonts, and a carbon design profile in Settings and the profile. Stored primer values move to carbon by migration 9982 without losing any choice, and the full settings (light/dark, density, identity) are preserved. The current dashboard is entirely outside the Carbon foundation scope and remains with its design, display and features as it is, with no Carbon rule on it, and no feature or capability is lost; RTL, Arabic and status colours are preserved.

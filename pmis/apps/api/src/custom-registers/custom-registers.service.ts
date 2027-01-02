@@ -9,7 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
 

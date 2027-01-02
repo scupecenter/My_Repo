@@ -6,12 +6,12 @@ import { CITIES } from './libya';
  * (kept in the URL) and the ECharts option. Pure functions, so the rules are tested without a browser.
  */
 export type SiteMapItem = components['schemas']['SiteMapItem'];
-export type SiteMapData = components['schemas']['SiteMap'];
+type SiteMapData = components['schemas']['SiteMap'];
 export type SiteMapGroup = components['schemas']['SiteMapGroup'];
 
 /** in progress in a stream or milestone (pulsing) · On-Air reached (steady green) · On Hold (steady amber) · not started (grey) · cancelled (dark grey, hidden by default) */
 export type Light = 'progress' | 'on_air' | 'hold' | 'idle' | 'cancelled';
-export type ColourBy = 'stream' | 'milestone';
+type ColourBy = 'stream' | 'milestone';
 
 export function lightOf(s: Pick<SiteMapItem, 'overall_status' | 'on_air_reached' | 'milestone_code'>): Light {
   if (s.overall_status === 'cancelled') return 'cancelled';
@@ -67,7 +67,7 @@ export interface MapFilters {
   late: boolean; q: string; by: ColourBy; hide: string[];
 }
 /** The value of a site for each list filter ('' = none). */
-export const valueOf: Record<ListKey, (s: SiteMapItem) => string> = {
+const valueOf: Record<ListKey, (s: SiteMapItem) => string> = {
   status: (s) => s.overall_status,
   region: (s) => String(s.region_id),
   sub: (s) => s.sub_region ?? '',
@@ -132,9 +132,9 @@ export function facet(items: SiteMapItem[], f: MapFilters, outer: OuterScope, ke
 
 // ------------------------------------------------------------------ the chart
 /** A lattice tower on a 10 x 14 box: two legs, a top and two cross braces. The light dot sits on its top (the site's coordinate). */
-export const TOWER_PATH = 'path://M4.2 0 L5.8 0 L10 14 L8.4 14 L5 2.8 L1.6 14 L0 14 Z M2.6 8.6 L7.4 8.6 L7.8 10 L2.2 10 Z M3.6 5 L6.4 5 L6.7 6.1 L3.3 6.1 Z';
+const TOWER_PATH = 'path://M4.2 0 L5.8 0 L10 14 L8.4 14 L5 2.8 L1.6 14 L0 14 Z M2.6 8.6 L7.4 8.6 L7.8 10 L2.2 10 Z M3.6 5 L6.4 5 L6.7 6.1 L3.3 6.1 Z';
 
-export interface MapContext {
+interface MapContext {
   by: ColourBy;
   streams: SiteMapGroup[];
   milestones: SiteMapGroup[];
@@ -206,7 +206,7 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
   ];
   return {
     animation: !ctx.reducedMotion,
-    textStyle: { fontFamily: 'Cairo, system-ui, sans-serif' },
+    textStyle: { fontFamily: 'IBM Plex Sans, IBM Plex Sans Arabic, system-ui, sans-serif' },
     tooltip: { trigger: 'item', formatter: (p: { data?: { tip?: string } }) => (p.data?.tip ? esc(p.data.tip).replace(/\n/g, '<br/>') : '') },
     geo: {
       map: 'libya', roam: true, scaleLimit: { min: 1, max: 16 }, aspectScale: 0.9, silent: true, layoutCenter: ['50%', '50%'], layoutSize: '95%',

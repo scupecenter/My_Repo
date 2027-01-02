@@ -187,7 +187,7 @@ describe('the guards keep a guest a guest', () => {
     expect(await fails(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [gid, id])).toMatch(/cannot receive a delegation or join a group/);
   });
   it('keeps the guest accounts table closed to direct writes', async () => {
-    await db.query('SET ROLE pmis_app');
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`UPDATE guest_accounts SET expires_at = now() + interval '400 days'`)).rejects.toThrow(/permission denied/);
     } finally {
@@ -266,6 +266,11 @@ describe('the route list', () => {
     expect(guestMayCall('GET', '/users')).toBe(false);
     expect(guestMayCall('GET', '/audit-log')).toBe(false);
     expect(guestMayCall('GET', '/settings/security-locks')).toBe(false);
+    // The narrow role-interface read is the one mobile door a guest may use.
+    expect(guestMayCall('GET', '/connect-mobile/interface')).toBe(true);
+    expect(guestMayCall('POST', '/connect-mobile/interface')).toBe(false);
+    expect(guestMayCall('GET', '/connect-mobile/devices')).toBe(false);
+    expect(guestMayCall('GET', '/settings/connect-mobile-features')).toBe(false);
     expect(guestMayCall('GET', '/sites/abc/documents/xyz/download')).toBe(false);
     expect(guestMayCall('GET', '/me/announcements')).toBe(false);
     expect(guestMayCall('GET', '/sitesx')).toBe(false);
