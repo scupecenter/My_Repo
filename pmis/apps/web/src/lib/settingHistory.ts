@@ -10,7 +10,7 @@
  * is shown against it). RESTORE_TODAY_FIELDS names the fields a restore sets to the restore date, never copied from the old row (a DLP version never reaches back).
  * A field whose value is null is left out: null means "no value", and the saves take an absent optional field, never a null.
  */
-export const SECTION_KEYS: Readonly<Record<string, readonly string[]>> = {
+const SECTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   'workflow/freeze': ['workflow.structural_freeze'],
   'workflow/idle': ['tasks.idle_alert'],
   'workflow/board': ['kanban.wip_limits'],
@@ -168,7 +168,7 @@ export const RESTORE_FIELDS: Readonly<Record<string, readonly string[]>> = {
  * - ui.features: the audit row is the sections object itself (279_ui_features.sql), the save takes {sections}.
  * - ops.limits: the audit row is the stored values map itself, {key: number} (admin_set_ops_limits, 0402), the save takes {values}.
  */
-export const RESTORE_FIELD_MAP: Readonly<Record<string, Readonly<Record<string, string | null>>>> = {
+const RESTORE_FIELD_MAP: Readonly<Record<string, Readonly<Record<string, string | null>>>> = {
   'calendar.tentative_reminder_days': { reminder_days: 'value' },
   'dashboard.pipeline_variant': { variant: 'value' },
   'ui.features': { sections: null },
@@ -191,12 +191,12 @@ export const RESTORE_METHOD: Readonly<Record<string, 'POST'>> = {
  * The fields of the items of an array field that the save takes: the GET enriches the items with read-only labels, and the save refuses them.
  * - expiry.radar: the GET adds name_en, name_ar, field_label_en and field_label_ar to every register (expiry_radar_json, 1450); the save takes only the seven fields below.
  */
-export const RESTORE_ARRAY_FIELDS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+const RESTORE_ARRAY_FIELDS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   'expiry.radar': { registers: ['register_key', 'field', 'lead_days', 'enabled', 'recipients', 'repeat_days', 'overdue_days'] },
 };
 
 /** The object inside a GET response that is the value in force, when the response wraps it (the diff is shown against it). */
-export const RESTORE_CURRENT_PICK: Readonly<Record<string, string>> = {
+const RESTORE_CURRENT_PICK: Readonly<Record<string, string>> = {
   'dlp': 'current',
 };
 
@@ -206,7 +206,7 @@ export const RESTORE_CURRENT_PICK: Readonly<Record<string, string>> = {
  *   The restore takes the later of the restore date and the latest version's effective_from, read from the GET's history. A restore is still a new version:
  *   the months are the old ones, the date is today, and the version number keeps counting.
  */
-export const RESTORE_TODAY_FIELDS: Readonly<Record<string, readonly string[]>> = {
+const RESTORE_TODAY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   'dlp': ['effective_from'],
 };
 
