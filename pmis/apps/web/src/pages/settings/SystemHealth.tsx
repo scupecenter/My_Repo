@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useHealthCheckSettings, useSaveHealthCheckSettings, useReleaseSigningSettings, useSaveReleaseSigningSettings, type HealthCheckSettings, type ReleaseSigningSettings } from '@/api/settingsCoverage';
+import { useHealthCheckSettings, useSaveHealthCheckSettings, useReleaseSigningSettings, useSaveReleaseSigningSettings, useExternalMonitorSettings, useSaveExternalMonitorSettings, type HealthCheckSettings, type ReleaseSigningSettings, type ExternalMonitorSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { CiGatesPanel } from '@/components/CiGatesPanel';
 import { fmtDateTime } from '@/lib/time';
@@ -95,6 +95,7 @@ export function SystemHealth() {
       </div>
       <HealthCheckSettingsSlice />
       <ReleaseSigningSlice />
+      <ExternalMonitorSlice />
     </section>
     <CiGatesPanel />
     </>
@@ -173,21 +174,15 @@ function ReleaseSigningSlice() {
           <option value="signed">{t('health.rs_signed')}</option>
         </select>
       </div>
-      <div>
         <label className="block text-sm font-semibold" htmlFor="rs-rotation">{t('health.rs_rotation')} (30–3650)</label>
         <input id="rs-rotation" data-testid="rs-rotation" className="input" type="number" min={30} max={3650} value={row.rotation_days}
           onChange={(e) => set({ rotation_days: Number(e.target.value) })} />
-      </div>
-      <div>
         <label className="block text-sm font-semibold" htmlFor="rs-fingerprint">{t('health.rs_fingerprint')}</label>
         <input id="rs-fingerprint" data-testid="rs-fingerprint" className="input" value={row.public_key_fingerprint ?? ''}
           onChange={(e) => set({ public_key_fingerprint: e.target.value.trim() === '' ? null : e.target.value.trim() })} />
-      </div>
-      <div>
         <label className="block text-sm font-semibold" htmlFor="rs-key-id">{t('health.rs_key')}</label>
         <input id="rs-key-id" data-testid="rs-key-id" className="input" value={row.active_key_id ?? ''}
           onChange={(e) => set({ active_key_id: e.target.value.trim() === '' ? null : e.target.value.trim() })} />
-      </div>
       <p className="text-xs text-mute">{row.generation} · {row.rotation} · {row.signing}</p>
       <p className="text-xs text-mute">{row.trust_bundle} · {row.verification}</p>
       <button type="button" className="btn btn-accent" data-testid="rs-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
@@ -195,6 +190,44 @@ function ReleaseSigningSlice() {
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) => save.mutate({ mode: row.mode, key_custody: 'offline_vault', rotation_days: row.rotation_days, public_key_fingerprint: row.public_key_fingerprint, embedded_public_key: row.embedded_public_key, trust_bundle_version: row.trust_bundle_version, active_key_id: row.active_key_id, reason }, { onSuccess: () => { toast(t('health.rs_saved')); setOpen(false); setDraft(null); } })}>
         <p className="text-sm">{t('health.rs_confirm')}</p>
+      </FormDialog>
+    </div>
+  );
+}
+
+/** External monitoring heartbeat (12433, item 21): off by default; admin enters https URL + interval and activates. */
+function ExternalMonitorSlice() {
+  const q = useExternalMonitorSettings();
+  const save = useSaveExternalMonitorSettings();
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.monitor_title') });
+  if (!q.data) return <div data-testid="external-monitor"><QueryFallback queries={[q]} testid="external-monitor-loading" /></div>;
+  const row = draft ?? q.data;
+  const set = (patch: Partial<ExternalMonitorSettings>) => setDraft({ ...row, ...patch });
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="external-monitor">
+      <h3 className="font-bold">{t('health.monitor_title')}</h3>
+      <p className="text-sm text-mute">{t('health.monitor_note')}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="em-enabled" checked={row.enabled} disabled={!row.can_edit}
+          onChange={(e) => set({ enabled: e.target.checked })} />{t('health.monitor_enabled')}
+      </label>
+        <label className="block text-sm font-semibold" htmlFor="em-url">{t('health.monitor_url')}</label>
+        <input id="em-url" data-testid="em-url" className="input" type="url" dir="ltr" maxLength={500} value={row.url} disabled={!row.can_edit}
+          onChange={(e) => set({ url: e.target.value })} />
+        <label className="block text-sm font-semibold" htmlFor="em-interval">{t('health.monitor_interval')} (1–1440)</label>
+        <input id="em-interval" data-testid="em-interval" className="input" type="number" min={1} max={1440} value={row.interval_minutes} disabled={!row.can_edit}
+          onChange={(e) => set({ interval_minutes: Number(e.target.value) })} />
+        <label className="block text-sm font-semibold" htmlFor="em-timeout">{t('health.monitor_timeout')} (1000–30000)</label>
+        <input id="em-timeout" data-testid="em-timeout" className="input" type="number" min={1000} max={30000} value={row.timeout_ms} disabled={!row.can_edit}
+          onChange={(e) => set({ timeout_ms: Number(e.target.value) })} />
+      {row.can_edit && <button type="button" className="btn btn-accent" data-testid="em-save" onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.monitor_title')} testid="em-save-dialog"
+        onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.monitor_saved')); setOpen(false); setDraft(null); } })}>
+        <p className="text-sm">{t('health.settings_confirm')}</p>
       </FormDialog>
     </div>
   );

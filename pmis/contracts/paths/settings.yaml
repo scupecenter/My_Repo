@@ -11453,7 +11453,7 @@
       tags: [settings]
       operationId: getSecurityLocks
       summary: The admin lock keys, block public sharing and disable export (0.15.190)
-      description: Every signed-in user may read it (the UI hides what is locked). `can_edit` is true for a System Admin only. Both keys are `false` until a System Admin turns one on.
+      description: Every signed-in user may read it (the UI hides what is locked). `can_edit` is true for a System Admin only. Both keys are `false` until a System Admin turns one on. With `?view=options` this same door returns the scan/page-policy options (`SecurityOptions`, 0.15.1121) and with `?view=http` the browser headers/CORS/production-guard settings (`SecurityHttp`, SEC27-05..08), each with its ETag; any other view is 422.
       x-db-path: security_locks_state
       responses:
         '200':
@@ -11472,6 +11472,9 @@
         System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
         are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_locks_update` with both keys
         before and after. Reading and changing the lock keys is never locked, so an admin can always turn a lock off again.
+        A body carrying exactly one of `security_options` (`SecurityOptionsInput`), `security_http` (`SecurityHttpInput`) or
+        `security_options_rescan` (`{reason}`) writes or rescans those settings through this same door instead, with the same
+        System Admin, step-up and If-Match rules; mixing a folded key with lock keys is 422.
       x-step-up: true
       x-db-path: admin_set_security_locks
       parameters:
@@ -13027,7 +13030,7 @@
       tags: [settings]
       operationId: getHealthCheckSettings
       summary: Health check settings (9373)
-      description: Health check settings (9373)
+      description: Health check settings (9373). With `?view=external-monitor` this same door returns the external monitor heartbeat settings (12433, off by default); any other view is 422.
       responses:
         '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -13035,7 +13038,7 @@
       tags: [settings]
       operationId: putHealthCheckSettings
       summary: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
-      description: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+      description: 'Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants). A body {external_monitor: {..., reason}} saves the external monitor heartbeat settings through this same door instead.'
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {check_storage: {type: boolean}, check_migrations: {type: boolean}, check_pdf: {type: boolean}, check_mail: {type: boolean}, check_integrity: {type: boolean}, check_jobs: {type: boolean}, storage_timeout_ms: {type: integer, minimum: 100, maximum: 30000}, jobs_failed_window_hours: {type: integer, minimum: 1, maximum: 168}, jobs_failed_threshold: {type: integer, minimum: 1, maximum: 1000}, integrity_unknown_degraded: {type: boolean}, alert_cadence_minutes: {type: integer, minimum: 1, maximum: 60}, backup_check_hours: {type: integer, minimum: 1, maximum: 72}, purge_interval_hours: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}

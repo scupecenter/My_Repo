@@ -12,6 +12,7 @@ import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, Si
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
+import type { SecurityHttp, SecurityOptions, SecurityRescanResult } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -203,6 +204,37 @@ export const useSetSecurityLocks = () => {
   const qc = useQueryClient();
   return useMutation<SecurityLocks, ApiError, { version: number; block_public_sharing: boolean; disable_export: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
+  });
+};
+/** 0.15.1121 + item 1: ClamAV scan ON by default with full admin settings, and page policy (setting security.options). Read by everyone, changed by a System Admin only. */
+export const useSecurityOptions = () => useQuery({ queryKey: ['security-options'], queryFn: () => api.get<SecurityOptions>('/settings/security-locks', { query: { view: 'options' } }) });
+export const useSetSecurityOptions = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string } & Partial<Omit<SecurityOptions, 'malware_scan' | 'csp_enforce' | 'malware_scanner_installed' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit' | 'malware_unscanned_count' | 'scan_counts'>> & { malware_retro_scan_now?: boolean }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body: { security_options: body } }), onSettled: () => refresh(qc, 'security-options'),
+  });
+};
+
+/** SEC27-05..08 (0.15.9977): headers, exact CORS origins, security-log defaults and production guard (setting security.http). Read by everyone, changed by a System Admin only. */
+export const useSecurityHttp = () => useQuery({ queryKey: ['security-http'], queryFn: () => api.get<SecurityHttp>('/settings/security-locks', { query: { view: 'http' } }) });
+export const useSetSecurityHttp = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityHttp, ApiError, { version: number; reason: string } & Omit<SecurityHttp, 'source' | 'environment' | 'guard_problems' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body: { security_http: body } }), onSettled: () => refresh(qc, 'security-http', 'security-audit-log'),
+  });
+};
+/** SEC27-07: the latest unified security/audit entries for the Settings screen preview. A refusal (the caller may not read a half) answers an empty preview, never an error screen. */
+export interface SecurityAuditEntry { source: 'audit' | 'security'; id: number; at: string; action?: string; event?: string }
+export const useSecurityAuditLog = (source: 'all' | 'audit' | 'security', limit: number) => useQuery({
+  queryKey: ['security-audit-log', source, limit],
+  queryFn: () => api.get<{ items: SecurityAuditEntry[] }>('/audit-log', { query: { view: 'unified', source, limit } }).catch(() => ({ items: [] as SecurityAuditEntry[] })),
+});
+
+/** Scan now (item 1): drain the rescan queue immediately (System Admin, reason, step-up). */
+export const useRescanSecurityOptions = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityRescanResult, ApiError, { reason: string }>({
+    mutationFn: (body) => api.put('/settings/security-locks', { body: { security_options_rescan: body } }), onSettled: () => refresh(qc, 'security-options'),
   });
 };
 /** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */

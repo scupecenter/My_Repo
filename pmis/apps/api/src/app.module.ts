@@ -486,6 +486,8 @@ import { AuditLogController, LogsAdminController, SecurityLogController } from '
 import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './auth/security-log.service';
 import { HealthChecks } from './health/health-checks';
+import { SECURITY_PROVIDERS } from './security/security.providers';
+import { ExternalMonitorService } from './health/external-monitor.service';
 import { JobRunsService } from './jobs/job-runs.service';
 import { DurableJobsService } from './jobs/durable-jobs.service';
 import { SiteApplicabilityController } from './scenario/scenario.controller';
@@ -762,7 +764,7 @@ StartChecklistService,
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, ...METHODOLOGY_LINKAGE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, AutomationTowerService, 
-GuestAccessService, PmoAllocationService, HealthChecks,
+GuestAccessService, PmoAllocationService, HealthChecks, ExternalMonitorService, ...SECURITY_PROVIDERS,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)

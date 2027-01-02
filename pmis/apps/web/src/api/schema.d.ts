@@ -15617,7 +15617,7 @@ export interface paths {
         };
         /**
          * Read the Audit Log (append-only; no write endpoint exists)
-         * @description Readers follow decision B4, enforced by the database (`log_audit_read`): System Admins and the Project Manager read everything; a Team Lead reads the rows of the modules and regions of their Team Lead assignments; anyone else reads through their `view_audit` grants, scoped like any grant (B3; a grant on the module `audit` covers every module of its assignment). Rows without a region need all regions; rows without a module need a full reader. A caller who may read nothing gets 403. Newest first. Every call writes the audit row `audit_log.read` with the filters (0.10.0).
+         * @description Readers follow decision B4, enforced by the database (`log_audit_read`): System Admins and the Project Manager read everything; a Team Lead reads the rows of the modules and regions of their Team Lead assignments; anyone else reads through their `view_audit` grants, scoped like any grant (B3; a grant on the module `audit` covers every module of its assignment). Rows without a region need all regions; rows without a module need a full reader. A caller who may read nothing gets 403. Newest first. Every call writes the audit row `audit_log.read` with the filters (0.10.0). With `?view=unified` this same door returns the unified security/audit stream (SEC27-07: source=audit|security|all, severity/outcome/project filters, timeline, redacted detail; each half keeps its reader rules).
          */
         get: operations["listAuditLog"];
         put?: never;
@@ -24438,7 +24438,7 @@ export interface paths {
         };
         /**
          * The admin lock keys, block public sharing and disable export (0.15.190)
-         * @description Every signed-in user may read it (the UI hides what is locked). `can_edit` is true for a System Admin only. Both keys are `false` until a System Admin turns one on.
+         * @description Every signed-in user may read it (the UI hides what is locked). `can_edit` is true for a System Admin only. Both keys are `false` until a System Admin turns one on. With `?view=options` this same door returns the scan/page-policy options (`SecurityOptions`, 0.15.1121) and with `?view=http` the browser headers/CORS/production-guard settings (`SecurityHttp`, SEC27-05..08), each with its ETag; any other view is 422.
          */
         get: operations["getSecurityLocks"];
         /**
@@ -24446,6 +24446,9 @@ export interface paths {
          * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
          *     are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_locks_update` with both keys
          *     before and after. Reading and changing the lock keys is never locked, so an admin can always turn a lock off again.
+         *     A body carrying exactly one of `security_options` (`SecurityOptionsInput`), `security_http` (`SecurityHttpInput`) or
+         *     `security_options_rescan` (`{reason}`) writes or rescans those settings through this same door instead, with the same
+         *     System Admin, step-up and If-Match rules; mixing a folded key with lock keys is 422.
          */
         put: operations["setSecurityLocks"];
         post?: never;
@@ -26304,12 +26307,12 @@ export interface paths {
         };
         /**
          * Health check settings (9373)
-         * @description Health check settings (9373)
+         * @description Health check settings (9373). With `?view=external-monitor` this same door returns the external monitor heartbeat settings (12433, off by default); any other view is 422.
          */
         get: operations["getHealthCheckSettings"];
         /**
          * Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
-         * @description Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+         * @description Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants). A body {external_monitor: {..., reason}} saves the external monitor heartbeat settings through this same door instead.
          */
         put: operations["putHealthCheckSettings"];
         post?: never;
@@ -76381,6 +76384,362 @@ export interface components {
             /** @description Every id must be an active role. */
             allowed_role_ids: string[];
         };
+        /** @description 0.15.1121 + file protection item 1 (2026-12-16). The ClamAV upload scan (ON by default at install, full admin settings) and page policy options (setting `security.options`). A file stored while the scan is off or excluded is `unscanned`, never clean; enabling requests a retro scan; a signature-version change rescans stored objects. */
+        SecurityOptions: {
+            /** @description true (default at install): every upload is scanned with clamd before storage. false: uploads are stored unscanned (never clean) and retro-scanned when re-enabled. */
+            malware_scan: boolean;
+            /** @description clamd unix socket; null uses host/port. */
+            malware_socket: string | null;
+            malware_host: string;
+            malware_port: number;
+            malware_timeout_ms: number;
+            /**
+             * @description Scanner unreachable: refuse the upload, or store it pending_rescan (quarantined).
+             * @enum {string}
+             */
+            malware_failure_mode: "fail_closed" | "fail_open";
+            /**
+             * @description block (default): an unscanned user upload cannot be downloaded (409 file_unscanned) until the retro scan passes it. allow: it may be downloaded unscanned. Generated content (exports, thumbnails) is unscanned but downloadable either way.
+             * @enum {string}
+             */
+            malware_unscanned_download: "block" | "allow";
+            /** @description Sniffed extensions excluded from scanning; stored unscanned, never clean. */
+            malware_excluded_extensions: string[];
+            /** @description Files larger than this are excluded (0 = none); stored unscanned. */
+            malware_excluded_max_bytes: number;
+            malware_retro_scan_batch: number;
+            malware_rescan_on_signature_update: boolean;
+            malware_signature_check_minutes: number;
+            malware_alerts_enabled: boolean;
+            /** @description Stored objects waiting for a (retro) scan: unscanned + pending_rescan. */
+            malware_unscanned_count: number;
+            /** @description Stored files by scan state, plus the signature database version last seen. Each file is stamped with the signature version it was scanned with; rescan_due counts files a signature update marked due. */
+            scan_counts: {
+                clean: number;
+                unscanned: number;
+                pending_rescan: number;
+                infected: number;
+                rescan_due: number;
+                signature_version: string | null;
+            };
+            /** @description The administrator's choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it. */
+            csp_enforce: boolean;
+            /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
+            malware_scanner_installed: boolean;
+            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, `malware_scanner_not_installed` while the scan is on but clamd is not configured, `malware_unscanned_files` while unscanned files wait, `csp_report_only` while the policy enforcement is off. */
+            notices: ("malware_scan_off" | "malware_scanner_not_installed" | "malware_unscanned_files" | "csp_report_only")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        /** @description 0.15.12246. The scan-now run: files released clean, quarantined infected, still waiting, failed, and the signature state it picked up. */
+        SecurityRescanResult: {
+            done: number;
+            infected: number;
+            still_pending: number;
+            failed: number;
+            signature_version: string | null;
+            signature_changed: boolean;
+            /** @description Files newly marked due because they were not scanned with the current signature version. */
+            marked: number;
+        };
+        EmailInSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
+            token?: string | null;
+            /** @description Full addresses or @domain entries. */
+            allowlist: string[];
+            require_auth_results: boolean;
+        };
+        /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
+        EmailInDrafts: {
+            pending_count: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                received_at: string;
+                message_id?: string | null;
+                from: string;
+                to: string;
+                subject: string;
+                body: string;
+                /** @description The SPF result the gateway saw (pass while required). */
+                spf?: string | null;
+                /** @description The DKIM result the gateway saw (pass while required). */
+                dkim?: string | null;
+                /** @enum {string} */
+                status: "pending" | "converted" | "discarded";
+                review?: null | {
+                    /** Format: date-time */
+                    at: string;
+                    by?: components["schemas"]["UserRef"] | null;
+                    note?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The issue created from this draft.
+                     */
+                    record_id?: string | null;
+                };
+            }[];
+        };
+        /** @description 0.15.901. One inbound-mail review decision (migration 0901). */
+        EmailInReview: {
+            /** @enum {string} */
+            action: "converted" | "discarded";
+            note: string;
+            /**
+             * Format: uuid
+             * @description With `converted`: the issue created through the ordinary new-record form.
+             */
+            record_id?: string | null;
+        };
+        /** @description 0.15.901. One message of the mail gateway (migration 0901). */
+        EmailInReceive: {
+            token: string;
+            /** @description The Message-ID; a repeat answers the existing draft. */
+            message_id?: string | null;
+            from: string;
+            to: string;
+            subject?: string | null;
+            body?: string | null;
+            /** @description The SPF result (pass while required). */
+            spf?: string | null;
+            /** @description The DKIM result (pass while required). */
+            dkim?: string | null;
+        };
+        /** @description 0.15.901. The staged draft (migration 0901). */
+        EmailInReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @description true when the Message-ID was already staged. */
+            dedup: boolean;
+        };
+        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
+            entity_types: ("staff" | "site" | "audit")[];
+        };
+        /** @description 0.15.899. The recent who-viewed rows (migration 0899). */
+        ViewLog: {
+            rows: {
+                /** Format: date-time */
+                at: string;
+                actor: components["schemas"]["UserRef"] | null;
+                /** @description staff, site or audit. */
+                entity_type: string;
+                entity_id?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                region_id?: number | null;
+            }[];
+            /** @description The types currently recorded. */
+            entity_types: string[];
+        };
+        SecurityOptionsInput: components["schemas"]["WithReason"] & {
+            malware_scan: boolean;
+            csp_enforce: boolean;
+            /** @description clamd unix socket; null uses host/port. */
+            malware_socket?: string | null;
+            malware_host?: string;
+            malware_port?: number;
+            malware_timeout_ms?: number;
+            /**
+             * @description Scanner unreachable: refuse the upload, or store it pending_rescan (quarantined).
+             * @enum {string}
+             */
+            malware_failure_mode?: "fail_closed" | "fail_open";
+            /**
+             * @description block (default): an unscanned user upload cannot be downloaded (409 file_unscanned) until the retro scan passes it. allow: it may be downloaded unscanned. Generated content (exports, thumbnails) is unscanned but downloadable either way.
+             * @enum {string}
+             */
+            malware_unscanned_download?: "block" | "allow";
+            /** @description Sniffed extensions excluded from scanning; stored unscanned, never clean. */
+            malware_excluded_extensions?: string[];
+            /** @description Files larger than this are excluded (0 = none); stored unscanned. */
+            malware_excluded_max_bytes?: number;
+            malware_retro_scan_batch?: number;
+            malware_rescan_on_signature_update?: boolean;
+            malware_signature_check_minutes?: number;
+            malware_alerts_enabled?: boolean;
+            /** @description Request a retro scan of every unscanned/pending object now. */
+            malware_retro_scan_now?: boolean;
+        };
+        /** @description 0.15.202701020105. One environment of the per-environment CORS settings. */
+        CorsEnvironment: {
+            origins: string[];
+            methods: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "HEAD")[];
+            allowed_headers: string[];
+            exposed_headers: string[];
+            credentials: boolean;
+            max_age_seconds: number;
+        };
+        /** @description 0.15.202701020101 (SEC27-05..08). Browser security headers, exact CORS origins, unified security-log defaults and production guard switches (setting `security.http`), with safe defaults and the installer/environment answers as bootstrap fallback until the screen is saved once. */
+        SecurityHttp: {
+            /** @description Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none. */
+            cors_origins: string[];
+            /** @description The Permissions-Policy header value, or off to omit it (refused in production while the guard is on). */
+            permissions_policy: string;
+            /**
+             * @description Cross-Origin-Opener-Policy.
+             * @enum {string}
+             */
+            coop: "same-origin" | "same-origin-allow-popups" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Embedder-Policy.
+             * @enum {string}
+             */
+            coep: "require-corp" | "credentialless" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Resource-Policy.
+             * @enum {string}
+             */
+            corp: "same-origin" | "same-site" | "cross-origin" | "off";
+            /** @description Preflight cache seconds (default 600). */
+            cors_max_age_seconds: number;
+            /** @description Send Access-Control-Allow-Credentials for the exact listed origins (default true). */
+            cors_allow_credentials: boolean;
+            /**
+             * @description Which half the unified security/audit log opens on (default all).
+             * @enum {string}
+             */
+            security_log_default_source: "all" | "audit" | "security";
+            /** @description Rows per unified-log page (default 50). */
+            security_log_page_size: number;
+            /** @description The production guard master switch (default true). */
+            production_guard_enabled: boolean;
+            guard_require_https_cors: boolean;
+            guard_require_secure_cookie: boolean;
+            guard_require_https_base_url: boolean;
+            guard_forbid_weak_headers: boolean;
+            /** @description Documented, path-scoped header relaxations expiring within 30 days (0.15.202701020105). */
+            header_exceptions: {
+                id: string;
+                /** @description A Permissions-Policy feature, or coop/coep/corp. */
+                target: string;
+                value: string;
+                path_prefix: string;
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            }[];
+            /** @description CORS per environment (0.15.202701020105); origins empty by default, production https and never localhost. */
+            cors_environments: {
+                production: components["schemas"]["CorsEnvironment"];
+                staging: components["schemas"]["CorsEnvironment"];
+                development: components["schemas"]["CorsEnvironment"];
+            };
+            /** @description Documented production-guard exception expiring within 14 days, or null (0.15.202701020105). */
+            guard_exception: {
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            } | null;
+            /**
+             * @description Dangerous unified-log events at/above this severity alert (default high).
+             * @enum {string}
+             */
+            security_log_alert_min_severity: "info" | "low" | "medium" | "high" | "critical";
+            security_log_alerts_enabled: boolean;
+            security_log_export_requires_step_up: boolean;
+            /**
+             * @description Where the values in force come from.
+             * @enum {string}
+             */
+            source: "database" | "environment";
+            /** @description The process facts the production guard judges (read-only; set by the installer). */
+            environment: {
+                node_env: string;
+                cookie_secure: boolean;
+                app_base_url_https: boolean | null;
+                /** @enum {string} */
+                cors_environment: "production" | "staging" | "development";
+                /** @description Names only of weak/development secrets. */
+                weak_secrets: string[];
+                debug_switches: string[];
+            };
+            /** @description Production-guard problems of the values in force; empty when safe or not production. */
+            guard_problems: string[];
+            /** @description What an administrator must be told: `production_guard_off`, `weak_headers`, `http_cors_origin`, `cors_credentials_off`. */
+            notices: ("production_guard_off" | "weak_headers" | "http_cors_origin" | "cors_credentials_off" | "production_guard_exception" | "header_exception_active")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityHttpInput: components["schemas"]["WithReason"] & {
+            /** @description Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none. */
+            cors_origins: string[];
+            /** @description The Permissions-Policy header value, or off to omit it (refused in production while the guard is on). */
+            permissions_policy: string;
+            /**
+             * @description Cross-Origin-Opener-Policy.
+             * @enum {string}
+             */
+            coop: "same-origin" | "same-origin-allow-popups" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Embedder-Policy.
+             * @enum {string}
+             */
+            coep: "require-corp" | "credentialless" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Resource-Policy.
+             * @enum {string}
+             */
+            corp: "same-origin" | "same-site" | "cross-origin" | "off";
+            /** @description Preflight cache seconds (default 600). */
+            cors_max_age_seconds: number;
+            /** @description Send Access-Control-Allow-Credentials for the exact listed origins (default true). */
+            cors_allow_credentials: boolean;
+            /**
+             * @description Which half the unified security/audit log opens on (default all).
+             * @enum {string}
+             */
+            security_log_default_source: "all" | "audit" | "security";
+            /** @description Rows per unified-log page (default 50). */
+            security_log_page_size: number;
+            /** @description The production guard master switch (default true). */
+            production_guard_enabled: boolean;
+            guard_require_https_cors: boolean;
+            guard_require_secure_cookie: boolean;
+            guard_require_https_base_url: boolean;
+            guard_forbid_weak_headers: boolean;
+            /** @description Documented, path-scoped header relaxations expiring within 30 days (0.15.202701020105). */
+            header_exceptions: {
+                id: string;
+                /** @description A Permissions-Policy feature, or coop/coep/corp. */
+                target: string;
+                value: string;
+                path_prefix: string;
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            }[];
+            /** @description CORS per environment (0.15.202701020105); origins empty by default, production https and never localhost. */
+            cors_environments: {
+                production: components["schemas"]["CorsEnvironment"];
+                staging: components["schemas"]["CorsEnvironment"];
+                development: components["schemas"]["CorsEnvironment"];
+            };
+            /** @description Documented production-guard exception expiring within 14 days, or null (0.15.202701020105). */
+            guard_exception: {
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            } | null;
+            /**
+             * @description Dangerous unified-log events at/above this severity alert (default high).
+             * @enum {string}
+             */
+            security_log_alert_min_severity: "info" | "low" | "medium" | "high" | "critical";
+            security_log_alerts_enabled: boolean;
+            security_log_export_requires_step_up: boolean;
+        };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
             /** @description true: no feature may create a public link (checked by `SecurityLocksService.assertSharingAllowed`). */
@@ -76474,97 +76833,6 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
-        };
-        EmailInSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
-            token?: string | null;
-            /** @description Full addresses or @domain entries. */
-            allowlist: string[];
-            require_auth_results: boolean;
-        };
-        /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
-        EmailInDrafts: {
-            pending_count: number;
-            items: {
-                /** Format: uuid */
-                id: string;
-                /** Format: date-time */
-                received_at: string;
-                message_id?: string | null;
-                from: string;
-                to: string;
-                subject: string;
-                body: string;
-                /** @description The SPF result the gateway saw (pass while required). */
-                spf?: string | null;
-                /** @description The DKIM result the gateway saw (pass while required). */
-                dkim?: string | null;
-                /** @enum {string} */
-                status: "pending" | "converted" | "discarded";
-                review?: null | {
-                    /** Format: date-time */
-                    at: string;
-                    by?: components["schemas"]["UserRef"] | null;
-                    note?: string | null;
-                    /**
-                     * Format: uuid
-                     * @description The issue created from this draft.
-                     */
-                    record_id?: string | null;
-                };
-            }[];
-        };
-        /** @description 0.15.901. One inbound-mail review decision (migration 0901). */
-        EmailInReview: {
-            /** @enum {string} */
-            action: "converted" | "discarded";
-            note: string;
-            /**
-             * Format: uuid
-             * @description With `converted`: the issue created through the ordinary new-record form.
-             */
-            record_id?: string | null;
-        };
-        /** @description 0.15.901. One message of the mail gateway (migration 0901). */
-        EmailInReceive: {
-            token: string;
-            /** @description The Message-ID; a repeat answers the existing draft. */
-            message_id?: string | null;
-            from: string;
-            to: string;
-            subject?: string | null;
-            body?: string | null;
-            /** @description The SPF result (pass while required). */
-            spf?: string | null;
-            /** @description The DKIM result (pass while required). */
-            dkim?: string | null;
-        };
-        /** @description 0.15.901. The staged draft (migration 0901). */
-        EmailInReceived: {
-            /** Format: uuid */
-            id: string;
-            /** @description true when the Message-ID was already staged. */
-            dedup: boolean;
-        };
-        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
-            entity_types: ("staff" | "site" | "audit")[];
-        };
-        /** @description 0.15.899. The recent who-viewed rows (migration 0899). */
-        ViewLog: {
-            rows: {
-                /** Format: date-time */
-                at: string;
-                actor: components["schemas"]["UserRef"] | null;
-                /** @description staff, site or audit. */
-                entity_type: string;
-                entity_id?: string | null;
-                /** Format: uuid */
-                site_id?: string | null;
-                region_id?: number | null;
-            }[];
-            /** @description The types currently recorded. */
-            entity_types: string[];
         };
         /** @description 0.15.97031. One updater run (migration 97031). */
         UpdaterRun: {

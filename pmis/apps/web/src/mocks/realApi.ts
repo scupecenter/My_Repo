@@ -1629,6 +1629,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/view-log-settings'],
   ['put', '/settings/view-log-settings'],
   ['get', '/settings/view-log'],
+  // Contract 0.15.1121: scan/page-policy options and SEC27 headers ride /settings/security-locks (view/discriminator); unified log rides /audit-log.
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],

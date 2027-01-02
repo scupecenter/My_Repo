@@ -18,6 +18,8 @@ export class AuditLogController {
 
   @Get()
   list(@Query() q: Q) {
+    // SEC27-07 unified security+audit stream rides this door: ?view=unified.
+    if (q.view === 'unified') { const { view: _view, ...rest } = q; void _view; return this.logs.unifiedList(rest); }
     return this.logs.auditList(q);
   }
 
@@ -61,6 +63,10 @@ export class AuditLogController {
   @Post('exports')
   @HttpCode(202)
   export(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
+    // SEC27-07 sealed unified-log export/verify ride this door instead of new routes.
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    if ('unified_export' in b) { res.status(200); return this.logs.unifiedExportSealed(auth, b.unified_export ?? {}); }
+    if ('unified_verify' in b) { res.status(200); return this.logs.unifiedVerifySealed(b.unified_verify); }
     return this.logs.startExport(auth, 'audit_export', body ?? {}, key, (go) => res.once('finish', go));
   }
 

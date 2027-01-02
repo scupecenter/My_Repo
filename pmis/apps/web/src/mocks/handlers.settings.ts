@@ -2963,6 +2963,70 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.1121 + item 1: ClamAV scan on by default, full admin settings, page policy
+  http.get(`${B}/settings/security-locks`, ({ request }) => { if (new URL(request.url).searchParams.get('view') !== 'options') return undefined; const g = guard(); if (g) return g; const j = secOptsView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/security-locks`, async ({ request }) => {
+    const raw = await body<Record<string, unknown>>(request.clone());
+    if (!('security_options' in raw)) return undefined;
+    const g = needAdmin(); if (g) return g;
+    const b = raw.security_options as { malware_scan?: unknown; csp_enforce?: unknown; reason?: string } & Record<string, unknown>;
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['malware_scan', 'csp_enforce', 'malware_socket', 'malware_host', 'malware_port', 'malware_timeout_ms', 'malware_failure_mode', 'malware_unscanned_download', 'malware_excluded_extensions', 'malware_excluded_max_bytes', 'malware_retro_scan_batch', 'malware_rescan_on_signature_update', 'malware_signature_check_minutes', 'malware_alerts_enabled', 'malware_retro_scan_now', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.malware_scan !== 'boolean') errs.push({ path: '/malware_scan', code: 'required' });
+    if (typeof b.csp_enforce !== 'boolean') errs.push({ path: '/csp_enforce', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, secOpts.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const { reason: _r, malware_retro_scan_now: _retro, ...patch } = b as Record<string, unknown>; void _r; void _retro;
+    if (Object.entries(patch).every(([k, v]) => JSON.stringify((secOpts as Record<string, unknown>)[k]) === JSON.stringify(v)) && !(b as Record<string, unknown>).malware_retro_scan_now) return problem(409, 'invalid_transition', 'These are already the options in force.');
+    const v = viewer()!;
+    Object.assign(secOpts, patch, { version: secOpts.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = secOptsView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+  http.put(`${B}/settings/security-locks`, async ({ request }) => {
+    const raw = await body<Record<string, unknown>>(request.clone());
+    if (!('security_options_rescan' in raw)) return undefined;
+    const g = needAdmin(); if (g) return g;
+    const b = raw.security_options_rescan as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    if (!secOpts.malware_scan) return problem(409, 'invalid_transition', 'The upload scan is switched off.');
+    return HttpResponse.json({ done: 0, infected: 0, still_pending: 0, failed: 0, signature_version: '27000', signature_changed: false, marked: 0 });
+  }),
+
+  // ------------------------------------------------------------------ SEC27-05..08 (0.15.9977): headers, CORS, log defaults, production guard
+  http.get(`${B}/settings/security-locks`, ({ request }) => { if (new URL(request.url).searchParams.get('view') !== 'http') return undefined; const g = guard(); if (g) return g; const j = secHttpView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/security-locks`, async ({ request }) => {
+    const raw = await body<Record<string, unknown>>(request.clone());
+    if (!('security_http' in raw)) return undefined;
+    const g = needAdmin(); if (g) return g;
+    const b = raw.security_http as Record<string, unknown> & { reason?: string };
+    const keys = ['cors_origins', 'permissions_policy', 'coop', 'coep', 'corp', 'cors_max_age_seconds', 'cors_allow_credentials',
+      'security_log_default_source', 'security_log_page_size', 'production_guard_enabled', 'guard_require_https_cors',
+      'guard_require_secure_cookie', 'guard_require_https_base_url', 'guard_forbid_weak_headers',
+      'header_exceptions', 'cors_environments', 'guard_exception', 'security_log_alert_min_severity', 'security_log_alerts_enabled', 'security_log_export_requires_step_up'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => ![...keys, 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    for (const k of keys) if (!(k in b)) errs.push({ path: `/${k}`, code: 'required' });
+    if (!Array.isArray(b.cors_origins) || b.cors_origins.some((o) => typeof o !== 'string' || !/^https?:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/.test(o))) errs.push({ path: '/cors_origins', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, secHttp.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const { reason: _r, ...patch } = b; void _r;
+    if (Object.entries(patch).every(([k, v]) => JSON.stringify((secHttp as Record<string, unknown>)[k]) === JSON.stringify(v))) return problem(409, 'invalid_transition', 'These are already the settings in force.');
+    const v = viewer()!;
+    Object.assign(secHttp, patch, { version: secHttp.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = secHttpView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+
   http.get(`${B}/settings/security-locks`, () => { const g = guard(); if (g) return g; const j = locksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-locks`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

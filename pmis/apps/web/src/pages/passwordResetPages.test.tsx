@@ -29,8 +29,11 @@ describe('sign-in page (A1-A9)', () => {
     expect(screen.queryByTestId('login-password-caps')).toBeNull();
     pw.focus();
     await u.keyboard('{CapsLock>}A{/CapsLock}');
-    // jsdom reports the modifier state of the event: the warning only has to appear when the browser says Caps Lock is on
-    expect(true).toBe(true);
+    // jsdom reports the modifier state of the event: the warning only has to appear when the browser says Caps Lock is on.
+    // ARCH46-36: assert the real behaviour (the typed character landed, and any warning shown is the caps warning), never a tautology.
+    expect(pw).toHaveValue('A');
+    const caps = screen.queryByTestId('login-password-caps');
+    if (caps) expect(caps.textContent?.trim().length).toBeGreaterThan(0);
   });
 
   it('switches the language and the theme from the sign-in page', async () => {

@@ -105,8 +105,9 @@ test('rule 2: a door-patch migration listing the function clears the finding', (
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /function:w_unguarded/);
 });
-test('rule 2: without the door patch the unguarded writer is a warning finding', () => {
+test('rule 2: without the door patch the unguarded writer blocks (ARCH46-28, no warning mode)', () => {
   const r = run({ ...CREATE, '0002_w': UNGUARDED }, '');
+  assert.notEqual(r.code, 0);
   assert.match(r.out, /function:w_unguarded/);
 });
 test('rule 2: a redefinition after the door patch without a check flags it again', () => {
@@ -122,4 +123,18 @@ BEGIN UPDATE plain_t SET id = 1; END $$;
   const r = run({ ...CREATE, '0002_w': guarded }, '');
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /function:plc22_initiation_ai_draft_save/);
+});
+
+test('a stale baseline line fails until removed (ARCH46-28)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dbgrants-stale-'));
+  mkdirSync(join(root, 'apps/api/prisma/migrations/0001_t'), { recursive: true });
+  writeFileSync(join(root, 'apps/api/prisma/migrations/0001_t/migration.sql'), 'CREATE TABLE plain_t (id int);\n');
+  mkdirSync(join(root, 'db/sql'), { recursive: true });
+  mkdirSync(join(root, 'tools/checks'), { recursive: true });
+  writeFileSync(join(root, 'db/sql/app_grants.sql'), '');
+  writeFileSync(join(root, 'tools/rls-allowlist.txt'), '');
+  writeFileSync(join(root, 'tools/checks/db-grants-baseline.txt'), '# baseline-cap: 1\nfunction:already_fixed\n');
+  const r = spawnSync(process.execPath, [script], { env: { ...process.env, DB_GRANTS_ROOT: root }, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(`${r.stdout}${r.stderr}`, /stale|fixed now/);
 });

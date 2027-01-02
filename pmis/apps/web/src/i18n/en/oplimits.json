@@ -110,6 +110,14 @@
     "confirm_default": "Every limit goes back to its default. Your password is asked again and the change is written to the audit log.",
     "bad_value": "Use a whole number from {{min}} to {{max}}.",
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
-    "in_force": "Changed"
+    "in_force": "Changed",
+    "idempotency_required_mode": "Repeat-protection key required",
+    "idempotency_required_mode_hint": "2 refuses a change that arrives without a repeat-protection key, so a retry can never apply it twice. 1 allows it and writes a warning. 0 turns the requirement off. The web app always sends a key.",
+    "anchor_external_enabled": "External audit anchor",
+    "anchor_external_enabled_hint": "1 sends the sealed audit and security chain head to the external anchor destination configured on the server after every integrity check. 0 keeps the anchor on this server only.",
+    "anchor_require_external": "External anchor must succeed",
+    "anchor_require_external_hint": "1 fails the integrity check when the external anchor cannot be reached, so a run never passes without its outside copy. 0 records the failure and finishes.",
+    "anchor_retention_days": "Local audit anchor retention",
+    "anchor_retention_days_hint": "Anchor lines older than this many days move to a sealed archive file whose hash stays referenced by the live anchor. Nothing is deleted."
   }
 }

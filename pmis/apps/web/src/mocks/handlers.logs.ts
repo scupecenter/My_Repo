@@ -88,7 +88,51 @@ const systemLog = [
     details: {} },
 ];
 
+const securityEntries = [
+  { id: 71, at: '2026-11-02T09:30:00.000000Z', event: 'sign_in_failed', outcome: 'failure', user: null, ip: '10.20.4.9' },
+  { id: 70, at: '2026-11-02T08:00:00.000000Z', event: 'step_up_passed', outcome: 'success', user: ACTOR, ip: '10.20.1.15' },
+];
+
 export const logsHandlers = [
+  // SEC27-07: one newest-first stream over the Audit Log and the security log.
+  http.get(`${B}/audit-log`, ({ request }) => {
+    const u = new URL(request.url);
+    if (u.searchParams.get('view') !== 'unified') return undefined;
+    const g = guard(); if (g) return g;
+    const source = u.searchParams.get('source') ?? 'all';
+    if (!['all', 'audit', 'security'].includes(source)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/source', code: 'invalid' }] });
+    const limit = lim(u);
+    const severity = u.searchParams.get('severity');
+    const outcome = u.searchParams.get('outcome');
+    const sevOf = (event: string, out: string) => /failed|refused|rejected|denied/.test(event) ? 'high' : out === 'failure' ? 'medium' : 'info';
+    const rank = (v: string) => ['info', 'low', 'medium', 'high', 'critical'].indexOf(v);
+    const items = [
+      ...(source === 'security' ? [] : audit.map((r) => ({ source: 'audit' as const, ...r, event: r.action, outcome: 'success', severity: sevOf(r.action, 'success'), links: { self: `/admin/logs/unified?id=audit:${r.id}`, audit: `/audit?action=${encodeURIComponent(r.action)}` } }))),
+      ...(source === 'audit' ? [] : securityEntries.map((r) => ({ source: 'security' as const, ...r, severity: sevOf(r.event, r.outcome), links: { self: `/admin/logs/unified?id=security:${r.id}`, security: `/admin/security-log?event=${encodeURIComponent(r.event)}` } }))),
+    ].filter((i) => (!severity || rank(i.severity) >= rank(severity)) && (!outcome || i.outcome === outcome))
+      .sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, limit);
+    return HttpResponse.json({ items,
+      timeline: items.map((i) => ({ at: i.at, id: `${i.source}:${i.id}`, event: i.event, severity: i.severity, outcome: i.outcome })),
+      page: { limit, next_cursor: null,
+        sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length } },
+      settings: { alert_min_severity: 'high', alerts_enabled: true, export_requires_step_up: true, retention_screen: '/admin/settings/security/retention', read_only: true } });
+  }),
+  http.post(`${B}/audit-log/exports`, async ({ request }) => {
+    const raw = await request.clone().json().catch(() => ({})) as Record<string, unknown>;
+    if (!('unified_export' in raw)) return undefined;
+    const g = guard(); if (g) return g;
+    const body = 'id,source,at,event,outcome,severity\nsecurity:71,security,2026-11-02T09:30:00Z,sign_in_failed,failure,high\n';
+    return HttpResponse.json({ filename: 'unified-log.csv', content_type: 'text/csv; charset=utf-8', rows: 1, body,
+      seal: 'mock-seal-0123456789abcdef0123456789abcdef', seal_algorithm: 'HMAC-SHA256',
+      verify: 'POST /audit-log/exports with {unified_verify: {body, seal}}' });
+  }),
+  http.post(`${B}/audit-log/exports`, async ({ request }) => {
+    const raw = await request.clone().json().catch(() => ({})) as Record<string, unknown>;
+    if (!('unified_verify' in raw)) return undefined;
+    const g = guard(); if (g) return g;
+    const b = raw.unified_verify as { body?: string; seal?: string };
+    return HttpResponse.json({ valid: typeof b.body === 'string' && b.seal === 'mock-seal-0123456789abcdef0123456789abcdef', seal_algorithm: 'HMAC-SHA256' });
+  }),
   http.get(`${B}/audit-log`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

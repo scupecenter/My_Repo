@@ -18,6 +18,16 @@ if [[ ! -s $CERT_DIR/fullchain.pem || ! -s $CERT_DIR/privkey.pem ]]; then
 fi
 if [[ $PUBLIC_HTTPS_PORT == 443 ]]; then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$PUBLIC_HTTPS_PORT"; fi
 CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
+NGX_CSP_INC=/etc/nginx/csp.conf
+NGX_HTTP_INC=/etc/nginx/http-headers.conf
+printf '%s\n' "$CSP_DIRECTIVE" > "$NGX_CSP_INC"
+# SEC27-05 bootstrap headers (the Settings screen values apply on the Ubuntu install through its path unit).
+{
+  printf 'add_header Permissions-Policy "%s" always;\n' "${PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), clipboard-write=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), encrypted-media=(), picture-in-picture=(), web-share=(), xr-spatial-tracking=()}"
+  printf 'add_header Cross-Origin-Opener-Policy "%s" always;\n' "${CROSS_ORIGIN_OPENER_POLICY:-same-origin}"
+  printf 'add_header Cross-Origin-Embedder-Policy "%s" always;\n' "${CROSS_ORIGIN_EMBEDDER_POLICY:-credentialless}"
+  printf 'add_header Cross-Origin-Resource-Policy "%s" always;\n' "${CROSS_ORIGIN_RESOURCE_POLICY:-same-origin}"
+} > "$NGX_HTTP_INC"
 # HSTS covers subdomains by default (HSTS_INCLUDE_SUBDOMAINS=off opts out), the same rule as the Ubuntu installer.
 HSTS_VALUE="max-age=31536000"
 [[ ${HSTS_INCLUDE_SUBDOMAINS:-on} == off ]] || HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
@@ -33,6 +43,6 @@ ZONES
 render_template /opt/sham/templates/nginx-site.conf.tpl /etc/nginx/conf.d/default.conf \
   HTTP_PORT=8080 HTTPS_PORT=8443 SERVER_NAME="$SERVER_NAME" ACME_ROOT=/var/www/acme REDIRECT_HOST="$REDIRECT_HOST" \
   CERT_PATH="$CERT_DIR/fullchain.pem" KEY_PATH="$CERT_DIR/privkey.pem" WEB_ROOT=/var/www/sham API_HOST="${API_HOST:-api}" API_PORT="${API_PORT:-3000}" \
-  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION= SYSTEM_NGINX_SSL_CACHE=SHAMSSL SYSTEM_NGINX_API_ZONE=sham_api SYSTEM_NGINX_AUTH_ZONE=sham_auth SYSTEM_NGINX_CONN_ZONE=sham_conn
+  NGX_CSP_INC="$NGX_CSP_INC" NGX_HTTP_INC="$NGX_HTTP_INC" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION= SYSTEM_NGINX_SSL_CACHE=SHAMSSL SYSTEM_NGINX_API_ZONE=sham_api SYSTEM_NGINX_AUTH_ZONE=sham_auth SYSTEM_NGINX_CONN_ZONE=sham_conn
 nginx -t
 exec "$@"

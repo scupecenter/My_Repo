@@ -677,9 +677,11 @@ jobs:
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
       - name: Every table has RLS or an allow-list entry
         working-directory: pmis
-        run: node tools/check-rls.mjs
-      # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, or an app_grants.sql
-      # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
+        run: |
+          node tools/check-rls.mjs
+          node --test tools/check-rls.test.mjs
+      # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, an app_grants.sql
+      # REVOKE on a missing table, or a new writing DEFINER with no caller check (ARCH46-28: blocking, no warning mode).
       - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
         working-directory: pmis
         run: |
@@ -766,6 +768,11 @@ jobs:
         run: |
           node pmis/tools/checks/check-icon-buttons.mjs
           node --test pmis/tools/checks/check-icon-buttons.test.mjs
+      # ARCH46-29/30/35/36: gitleaks fingerprints only, no password fallback, no new silent catch or weak test.
+      - name: Architecture security gates (gitleaks, password fallback, silent catch, weak tests)
+        run: |
+          node pmis/tools/checks/check-arch-security-gates.mjs
+          node --test pmis/tools/checks/check-arch-security-gates.test.mjs
       # One code identifier defined once; Workspace default display name; sapphire design profile.
       - name: System identity (one identifier, Workspace default, sapphire design)
         run: |

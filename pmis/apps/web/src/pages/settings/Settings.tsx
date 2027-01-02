@@ -113,6 +113,8 @@ import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { TrustSettings } from './TrustSettings';
 import { PmoCycleSettings } from './PmoCycleSettings';
+import { SecurityOptions, SecurityOptionsNotice } from './SecurityOptions';
+import { SecurityHttp } from './SecurityHttp';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -372,6 +374,7 @@ function Layout() {
           <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
         </aside>
         <div className="carbon-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+        <SecurityOptionsNotice />
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
@@ -840,6 +843,8 @@ export function SettingsRoutes() {
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />
           <Route path="locks" element={<SecurityLocks />} />
+          <Route path="options" element={<SecurityOptions />} />
+          <Route path="http" element={<SecurityHttp />} />
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />

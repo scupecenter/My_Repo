@@ -36,6 +36,10 @@ WEB_DIR="$SYSTEM_DIR/apps/web"
 API_ROOT=$SYSTEM_OPT_DIR/api
 WEB_ROOT=$SYSTEM_WEB_DIR
 CONF_DIR=$SYSTEM_CONF_DIR
+CSP_STATE=$CONF_DIR/csp-mode
+NGX_CSP_INC=/etc/nginx/$SYSTEM_SLUG-csp.conf
+HTTP_STATE=$CONF_DIR/http-headers
+NGX_HTTP_INC=/etc/nginx/$SYSTEM_SLUG-http-headers.conf
 TLS_DIR=$SYSTEM_TLS_DIR
 ACME_ROOT=/var/www/letsencrypt
 # Let's Encrypt's directory (certbot). Overridable only for tests on a copy of the tree; the server uses the default.
@@ -251,6 +255,7 @@ PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
 PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE='' PREV_HSTS_INCLUDE_SUBDOMAINS=''
+PREV_PERMISSIONS_POLICY='' PREV_COOP_VALUE='' PREV_COEP_VALUE='' PREV_CORP_VALUE='' PREV_CORS_ALLOWED_ORIGINS=''
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -786,7 +791,11 @@ ANCHOR_DIR=$( [[ -r $SYSTEM_ENV_FILE ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$SYST
 ANCHOR_DIR=${ANCHOR_DIR:-$SYSTEM_ANCHOR_DIR}
 # SEC-3: Content-Security-Policy mode. enforce (default on a fresh server) blocks what the policy does not allow;
 # report-only only logs violations to the API; off sends nothing. Choose with CSP_MODE on the command line; the
-# choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+# choice is kept in install.conf, so an upgrade keeps the mode the server already had. A mode an administrator set in Settings > Security is written
+# only to $CSP_STATE, so that file wins over install.conf (CSP_STATE_MODE below): the next upgrade does not revert it.
+CSP_STATE_MODE=''
+if [[ -r $CSP_STATE ]]; then CSP_STATE_MODE=$(tr -d '[:space:]' < "$CSP_STATE" 2>/dev/null || true); fi
+case $CSP_STATE_MODE in report-only|enforce|off) PREV_CSP_MODE=$CSP_STATE_MODE ;; esac
 CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 # HSTS covers subdomains by default. A server whose subdomains cannot all serve HTTPS opts out once with
@@ -795,6 +804,29 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
+# SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS are settings. The Settings screen
+# (Settings > Security > Headers, CORS and production guard) is where an administrator changes
+# them; these installer answers are the bootstrap fallback, kept in install.conf like CSP_MODE/HSTS,
+# and the same values go to nginx (the http-headers include) and to the API env file. Header values an
+# administrator saved on the screen are written only to $HTTP_STATE, so that file wins over install.conf
+# (below): the next upgrade does not revert them. CORS is EMPTY by default: no cross-origin browser read
+# is granted until exact https origins are listed on the screen or here.
+if [[ -r $HTTP_STATE ]]; then
+  PREV_PERMISSIONS_POLICY=$(sed -n 's/^permissions_policy=//p' "$HTTP_STATE" | head -1)
+  PREV_COOP_VALUE=$(sed -n 's/^coop=//p' "$HTTP_STATE" | head -1)
+  PREV_COEP_VALUE=$(sed -n 's/^coep=//p' "$HTTP_STATE" | head -1)
+  PREV_CORP_VALUE=$(sed -n 's/^corp=//p' "$HTTP_STATE" | head -1)
+fi
+PERMISSIONS_POLICY=${PERMISSIONS_POLICY:-${PREV_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), clipboard-write=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), encrypted-media=(), picture-in-picture=(), web-share=(), xr-spatial-tracking=()}}
+case $PERMISSIONS_POLICY in *'"'*|*"'"*|*'<'*|*'>'*) die "PERMISSIONS_POLICY must not contain quotes or angle brackets" ;; esac
+COOP_VALUE=${CROSS_ORIGIN_OPENER_POLICY:-${PREV_COOP_VALUE:-same-origin}}
+case $COOP_VALUE in same-origin|same-origin-allow-popups) ;; *) die "CROSS_ORIGIN_OPENER_POLICY must be same-origin or same-origin-allow-popups in production (got: $COOP_VALUE)" ;; esac
+COEP_VALUE=${CROSS_ORIGIN_EMBEDDER_POLICY:-${PREV_COEP_VALUE:-credentialless}}
+case $COEP_VALUE in require-corp|credentialless) ;; *) die "CROSS_ORIGIN_EMBEDDER_POLICY must be require-corp or credentialless in production (got: $COEP_VALUE)" ;; esac
+CORP_VALUE=${CROSS_ORIGIN_RESOURCE_POLICY:-${PREV_CORP_VALUE:-same-origin}}
+case $CORP_VALUE in same-origin|same-site) ;; *) die "CROSS_ORIGIN_RESOURCE_POLICY must be same-origin or same-site in production (got: $CORP_VALUE)" ;; esac
+CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${PREV_CORS_ALLOWED_ORIGINS:-}}
+case $CORS_ALLOWED_ORIGINS in *'*'*|*' '*) die "CORS_ALLOWED_ORIGINS is a comma-separated list of exact https origins, no wildcard, no spaces (got: $CORS_ALLOWED_ORIGINS)" ;; esac
 service_dir "$ANCHOR_DIR" 700
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
@@ -815,6 +847,14 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
+# SEC27-05/06 (installer settings; empty CORS = no cross-origin browser reads)
+CORS_ALLOWED_ORIGINS=$CORS_ALLOWED_ORIGINS
+PERMISSIONS_POLICY="$PERMISSIONS_POLICY"
+CROSS_ORIGIN_OPENER_POLICY=$COOP_VALUE
+CROSS_ORIGIN_EMBEDDER_POLICY=$COEP_VALUE
+CROSS_ORIGIN_RESOURCE_POLICY=$CORP_VALUE
+CSP_STATE_FILE=$CSP_STATE
+HTTP_HEADERS_STATE_FILE=$HTTP_STATE
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -830,6 +870,11 @@ PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
+PREV_PERMISSIONS_POLICY='$PERMISSIONS_POLICY'
+PREV_COOP_VALUE='$COOP_VALUE'
+PREV_COEP_VALUE='$COEP_VALUE'
+PREV_CORP_VALUE='$CORP_VALUE'
+PREV_CORS_ALLOWED_ORIGINS='$CORS_ALLOWED_ORIGINS'
 EOF
 umask 022
 # Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
@@ -842,7 +887,7 @@ sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
 render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
-  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" CSP_STATE="$CSP_STATE" HTTP_STATE="$HTTP_STATE" || die "Could not write the API service."
 render_template "$TEMPLATES/worker.service.tpl" /etc/systemd/system/${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the worker service."
 systemctl daemon-reload
@@ -956,6 +1001,133 @@ say "Configuring nginx"
 # shellcheck source=lib-csp.sh
 . "$SCRIPT_DIR/lib-csp.sh"
 CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
+
+# The site includes $NGX_CSP_INC instead of baking the line in, so a System Admin can later flip report-only/enforce in Settings > Security > Scan and page policy
+# (migration 1121): the API writes the mode to $CSP_STATE and the $SYSTEM_SLUG-csp.path unit runs $SYSTEM_SLUG-csp-mode, which rewrites the include and reloads nginx.
+printf '%s\n' "$CSP_DIRECTIVE" > "$NGX_CSP_INC"
+printf '%s\n' "$CSP_MODE" > "$CSP_STATE"
+chown "$SERVICE_USER:$SERVICE_USER" "$CSP_STATE"
+chmod 0600 "$CSP_STATE"
+cat > /usr/local/sbin/$SYSTEM_SLUG-csp-mode <<'CSP_EOF'
+#!/usr/bin/env bash
+# Applies the page policy mode (report-only|enforce|off) to the nginx include and reloads nginx.
+# Run by the csp service (root) when the state file changes, and by the installer.
+# Arguments: <state-file> <nginx-include>. Without a mode argument the mode is read from the state file.
+set -euo pipefail
+STATE=${1:?state file}
+INC=${2:?nginx include}
+MODE=${3:-}
+if [[ -z $MODE ]]; then MODE=$(tr -d '[:space:]' < "$STATE"); fi
+case $MODE in report-only|enforce|off) ;; *) echo "csp-mode: bad mode '$MODE' (want report-only, enforce or off)" >&2; exit 2 ;; esac
+POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+case $MODE in
+  report-only) LINE="add_header Content-Security-Policy-Report-Only \"$POLICY\" always;" ;;
+  enforce)     LINE="add_header Content-Security-Policy \"$POLICY\" always;" ;;
+  off)         LINE='' ;;
+esac
+if [[ -f $INC ]]; then cp -f "$INC" "$INC.bak"; fi
+printf '%s\n' "$LINE" > "$INC"
+if ! nginx -t -q; then
+  if [[ -f $INC.bak ]]; then mv -f "$INC.bak" "$INC"; else rm -f "$INC"; fi
+  echo "csp-mode: nginx rejected the new include, rolled back" >&2
+  exit 1
+fi
+rm -f "$INC.bak"
+systemctl reload nginx
+CSP_EOF
+chmod 755 /usr/local/sbin/$SYSTEM_SLUG-csp-mode
+cat > /etc/systemd/system/$SYSTEM_SLUG-csp.service <<EOF
+[Unit]
+Description=$SYSTEM_DESCRIPTION page policy apply (Settings > Security > Scan and page policy)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/$SYSTEM_SLUG-csp-mode $CSP_STATE $NGX_CSP_INC
+EOF
+cat > /etc/systemd/system/$SYSTEM_SLUG-csp.path <<EOF
+[Unit]
+Description=Watch the $SYSTEM_DESCRIPTION page policy state file
+
+[Path]
+PathModified=$CSP_STATE
+Unit=$SYSTEM_SLUG-csp.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q $SYSTEM_SLUG-csp.path
+systemctl start $SYSTEM_SLUG-csp.path
+# SEC27-05: the four browser headers live in $NGX_HTTP_INC, included by the site (server and every
+# location with its own add_header) instead of baked into the template, so a System Admin can change
+# them in Settings > Security > Headers, CORS and production guard: the API writes the values to
+# $HTTP_STATE and the $SYSTEM_SLUG-http-headers.path unit runs the root helper below, which rewrites
+# the include and reloads nginx (the CSP mechanism above). A value of off omits that header.
+printf 'permissions_policy=%s\ncoop=%s\ncoep=%s\ncorp=%s\n' "$PERMISSIONS_POLICY" "$COOP_VALUE" "$COEP_VALUE" "$CORP_VALUE" > "$HTTP_STATE"
+chown "$SERVICE_USER:$SERVICE_USER" "$HTTP_STATE"
+chmod 0600 "$HTTP_STATE"
+{
+  [[ $PERMISSIONS_POLICY != off ]] && printf 'add_header Permissions-Policy "%s" always;\n' "$PERMISSIONS_POLICY"
+  [[ $COOP_VALUE != off ]] && printf 'add_header Cross-Origin-Opener-Policy "%s" always;\n' "$COOP_VALUE"
+  [[ $COEP_VALUE != off ]] && printf 'add_header Cross-Origin-Embedder-Policy "%s" always;\n' "$COEP_VALUE"
+  [[ $CORP_VALUE != off ]] && printf 'add_header Cross-Origin-Resource-Policy "%s" always;\n' "$CORP_VALUE"
+  true
+} > "$NGX_HTTP_INC"
+cat > /usr/local/sbin/$SYSTEM_SLUG-http-headers <<'HTTP_EOF'
+#!/usr/bin/env bash
+# Applies the browser header settings (Settings > Security > Headers, CORS and production
+# guard) to the nginx include and reloads nginx. Run by the http-headers service (root)
+# when the state file changes. Arguments: <state-file> <nginx-include>.
+set -euo pipefail
+STATE=${1:?state file}
+INC=${2:?nginx include}
+PP=$(sed -n 's/^permissions_policy=//p' "$STATE" | head -1)
+COOP=$(sed -n 's/^coop=//p' "$STATE" | head -1)
+COEP=$(sed -n 's/^coep=//p' "$STATE" | head -1)
+CORP=$(sed -n 's/^corp=//p' "$STATE" | head -1)
+case $PP in *'"'*|*"'"*|*'<'*|*'>'*|*'$'*|*'\'*|*'`'*|'') echo "http-headers: bad permissions_policy" >&2; exit 2 ;; esac
+case $COOP in same-origin|same-origin-allow-popups|unsafe-none|off) ;; *) echo "http-headers: bad coop '$COOP'" >&2; exit 2 ;; esac
+case $COEP in require-corp|credentialless|unsafe-none|off) ;; *) echo "http-headers: bad coep '$COEP'" >&2; exit 2 ;; esac
+case $CORP in same-origin|same-site|cross-origin|off) ;; *) echo "http-headers: bad corp '$CORP'" >&2; exit 2 ;; esac
+if [[ -f $INC ]]; then cp -f "$INC" "$INC.bak"; fi
+{
+  [[ $PP != off ]] && printf 'add_header Permissions-Policy "%s" always;\n' "$PP"
+  [[ $COOP != off ]] && printf 'add_header Cross-Origin-Opener-Policy "%s" always;\n' "$COOP"
+  [[ $COEP != off ]] && printf 'add_header Cross-Origin-Embedder-Policy "%s" always;\n' "$COEP"
+  [[ $CORP != off ]] && printf 'add_header Cross-Origin-Resource-Policy "%s" always;\n' "$CORP"
+  true
+} > "$INC"
+if ! nginx -t -q; then
+  if [[ -f $INC.bak ]]; then mv -f "$INC.bak" "$INC"; else rm -f "$INC"; fi
+  echo "http-headers: nginx rejected the new include, rolled back" >&2
+  exit 1
+fi
+rm -f "$INC.bak"
+systemctl reload nginx
+HTTP_EOF
+chmod 755 /usr/local/sbin/$SYSTEM_SLUG-http-headers
+cat > /etc/systemd/system/$SYSTEM_SLUG-http-headers.service <<EOF
+[Unit]
+Description=$SYSTEM_DESCRIPTION browser headers apply (Settings > Security > Headers, CORS and production guard)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/$SYSTEM_SLUG-http-headers $HTTP_STATE $NGX_HTTP_INC
+EOF
+cat > /etc/systemd/system/$SYSTEM_SLUG-http-headers.path <<EOF
+[Unit]
+Description=Watch the $SYSTEM_DESCRIPTION browser headers state file
+
+[Path]
+PathModified=$HTTP_STATE
+Unit=$SYSTEM_SLUG-http-headers.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q $SYSTEM_SLUG-http-headers.path
+systemctl start $SYSTEM_SLUG-http-headers.path
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -968,14 +1140,14 @@ fi
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" NGX_CSP_INC="$NGX_CSP_INC" NGX_HTTP_INC="$NGX_HTTP_INC" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
-  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
+  NGX_CSP_INC="$NGX_CSP_INC" NGX_HTTP_INC="$NGX_HTTP_INC" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.

@@ -1,5 +1,6 @@
 # Known findings of tools/checks/check-db-grants.mjs on main (security review v3, 2026-12-08).
 # Only findings not listed here fail CI. Remove a line when you fix it; never add one to make a new finding pass.
+# baseline-cap: 156 (ARCH46-28: the definer debt may only shrink; lower the cap with every removal)
 function:auth_device_challenge_create
 function:auth_device_check
 function:auth_device_mail_failed

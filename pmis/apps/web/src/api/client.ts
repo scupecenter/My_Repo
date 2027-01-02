@@ -106,6 +106,15 @@ async function toProblem(res: Response): Promise<Problem> {
   return { type: 'about:blank', title: res.statusText || 'Error', status: res.status, code: 'unknown' } as unknown as Problem;
 }
 
+
+/** ARCH46-34: every mutating request carries a stable Idempotency-Key. Generated once per call
+ * and kept on opts, so the step-up retry reuses it and a replay returns the first answer. */
+function ensureIdempotencyKey(method: string, opts: RequestOptions): void {
+  if (method === 'GET' || method === 'HEAD' || opts.idempotencyKey) return;
+  const c = globalThis.crypto as Crypto | undefined;
+  opts.idempotencyKey = c?.randomUUID ? c.randomUUID() : `web-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
 async function requestOnce<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
   if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && path !== '/settings/ui-prefs' && opts.body && typeof opts.body === 'object') { // personal ui-prefs (sidebar state) are not a setting save: never previewed
@@ -120,6 +129,7 @@ async function requestOnce<T>(method: string, path: string, opts: RequestOptions
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // browser sets the multipart boundary
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
+  ensureIdempotencyKey(method, opts);
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
   Object.assign(headers, opts.headers);
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
@@ -284,6 +294,7 @@ export async function postBlobDownload(
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
+  ensureIdempotencyKey('POST', opts);
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
   Object.assign(headers, opts.headers);
   if (csrf) headers['X-CSRF-Token'] = csrf;

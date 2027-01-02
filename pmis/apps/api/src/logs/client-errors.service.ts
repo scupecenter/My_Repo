@@ -33,6 +33,17 @@ export class ClientErrorsService {
     return rows[0]?.j ?? {};
   }
 
+  async externalMonitorSettings(): Promise<Record<string, unknown>> {
+    const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`SELECT external_monitor_settings_json() AS j`);
+    return rows[0]?.j ?? {};
+  }
+
+  async saveExternalMonitorSettings(settings: Record<string, unknown>, reason: string): Promise<Record<string, unknown>> {
+    const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`
+      SELECT admin_set_external_monitor_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`);
+    return rows[0]?.j ?? {};
+  }
+
   async alerts(): Promise<Record<string, unknown>> {
     const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`SELECT client_error_alerts_json() AS j`);
     return rows[0]?.j ?? { items: [] };

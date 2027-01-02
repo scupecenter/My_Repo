@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = process.env.RLS_CHECK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'); // RLS_CHECK_ROOT: the self-test points it at a fixture tree (ARCH46-29)
 const migDir = join(root, 'apps/api/prisma/migrations');
 const allowFile = join(root, 'tools/rls-allowlist.txt');
 
@@ -51,7 +51,7 @@ for (const dir of dirs) {
   // RLS state an earlier migration set (projects: created and forced in 2640, re-declared in 9643).
   while ((m = createRe.exec(sql))) {
     if (m[1] && tables.has(m[2])) continue;
-    tables.set(m[2], { rls: false, force: false, migration: dir });
+    tables.set(m[2], { rls: false, force: false, policies: 0, migration: dir });
   }
   dropRe.lastIndex = 0;
   while ((m = dropRe.exec(sql))) tables.delete(m[1]);
@@ -182,11 +182,39 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
+// ARCH46-22: a nominal USING (true) read policy on an identity/assignment table is
+// not RLS. Any migration from 202701020103 on that recreates one fails here, so the
+// read scope cannot silently regress.
+const identityTables = new Set(['users', 'groups', 'group_members', 'delegations', 'delegation_grants',
+  'delegation_regions', 'user_role_assignments', 'user_role_assignment_modules',
+  'user_role_assignment_profiles', 'user_role_assignment_regions']);
+const nominalIdentityOffenders = [];
+for (const dir of dirs) {
+  if (Number.parseInt(dir, 10) < 202701020103) continue;
+  let sql;
+  try {
+    sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8'));
+  } catch {
+    continue;
+  }
+  for (const stmt of sql.split(';')) {
+    const m = /CREATE POLICY\s+(\S+)\s+ON\s+(?:public\.)?(\S+)/i.exec(stmt);
+    if (m && identityTables.has(m[2]) && /USING\s*\(\s*true\s*\)/i.test(stmt)) {
+      nominalIdentityOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} is nominal USING (true)`);
+    }
+  }
+}
+if (nominalIdentityOffenders.length) {
+  console.error(`RLS identity read: ${nominalIdentityOffenders.length} nominal identity polic(ies):`);
+  for (const o of nominalIdentityOffenders) console.error(`  - ${o}`);
+  console.error('Scope the read (public.identity_rls_read_allowed(), migration 202701020103); USING (true) on an identity table is not RLS.');
+}
+
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
   console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
-  if (strict) process.exit(1);
+  process.exit(1); // ARCH46-29: an allow-list entry without a reason fails, no warning mode
 }
 // Identity tables were no-RLS by design until 12315 (nominal USING (true) reads) and
 // 12622 (ARCH46-22: real fail-closed party-scoped read policies on all eleven, including
@@ -201,6 +229,10 @@ for (const [name, t] of [...tables.entries()].sort()) {
 }
 
 const stale = [...allow.keys()].filter((n) => !tables.has(n));
+const staleExempt = [...allow.keys()].filter((n) => { const t = tables.get(n); return t && t.rls && t.force; });
+if (staleExempt.length) {
+  console.error(`RLS coverage: ${staleExempt.length} allowlist entr(ies) now have enabled and forced RLS; remove the exemption: ${staleExempt.join(', ')}`);
+}
 
 if (offenders.length) {
   console.error(`RLS coverage: ${offenders.length} table(s) without enabled and forced row-level security and not in tools/rls-allowlist.txt:`);
@@ -212,6 +244,10 @@ if (offenders.length) {
 if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
-const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
-console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables exempt, 0 unclassified.`);
+// The summary must add up: every table is exactly one of RLS-forced or allow-listed (an allow-listed
+// table that also has RLS counts once, as allow-listed), so the two numbers sum to the table count.
+const allowListed = [...tables.keys()].filter((n) => allow.has(n)).length;
+const withRls = [...tables.entries()].filter(([n, t]) => !allow.has(n) && t.rls && t.force).length;
+if (offenders.length || stale.length || staleExempt.length || publicPolicyOffenders.length || nominalIdentityOffenders.length || noReason.length) process.exit(1);
+const withPolicy = [...tables.entries()].filter(([n, t]) => !allow.has(n) && t.rls && t.force && (t.policies ?? 0) > 0).length;
+console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (${withPolicy} with a policy, ${withRls - withPolicy} deny-all), ${allowListed} allow-listed with a reason, 0 unclassified.`);

@@ -9,6 +9,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { evaluateQc, isQcPoint, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcOverall, qcReport, qcTemplateErrors, type QcFormSettings, type QcPointSetting } from './kcp-smart-qc.rules';
+import { guardPngSignature } from '../documents/file-guard';
 import { fieldFormToTemplateDef, validateAnswers } from '../template-engine/template-engine';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
@@ -196,6 +197,8 @@ export class FieldFormsService {
     }
     if (form.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required', message: 'This form needs the signer name and a signature.' });
     if (!form.signature && b.signature) errs.push({ path: '/signature', code: 'invalid', message: 'This form takes no signature.' });
+    // Magic bytes (file protection item 2): the data URL claims PNG; the decoded bytes must really be one.
+    if (b.signature && !guardPngSignature(b.signature).ok) errs.push({ path: '/signature', code: 'invalid', message: 'The signature must be a PNG image.' });
     if (errs.length) throw problems.validation(errs);
     return this.one(Prisma.sql`SELECT field_form_submit(${siteId}::uuid, ${b.client_id}::uuid, ${b.form_code}::text, ${JSON.stringify(b.answers)}::jsonb, ${b.signature ?? null}::text,
       ${b.signer_name ?? null}::text, ${b.captured_at}::timestamptz, ${JSON.stringify(photos)}::jsonb, ${JSON.stringify(b.links ?? {})}::jsonb) AS r`);

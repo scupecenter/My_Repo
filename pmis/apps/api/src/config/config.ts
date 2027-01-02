@@ -10,6 +10,7 @@ import type { AiOperatorLock } from '../common/operator-lock';
 import type { ScanConfig } from '../common/scan-config';
 
 export type { ScanConfig } from '../common/scan-config';
+import { assertProductionGuard, httpSecurityFromEnv, secretIsWeak, type HttpSecuritySettings } from '../security/http-security';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -55,7 +56,7 @@ const schema = z.object({
   FILE_ENC_KEY: z.string().optional(),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
-  // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
+  // Virus scan (owner answer Q134; file protection item 1, 2026-12-16: ON by default at install). MALWARE_SCAN=clamd (the default) scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT); only an explicit MALWARE_SCAN=off turns the scanner off, and uploads then store as `unscanned`, never `clean`.
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
   // FT-42/INT-14 Jira sync: no Jira environment variables; the connection lives in the sealed
   // Settings integration connection. The system-values group `jira` switches it on and tunes it.
@@ -65,6 +66,17 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
+  // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit the csp path unit applies it to nginx. Default $CONF_DIR/csp-mode.
+  CSP_STATE_FILE: z.string().optional(),
+  // SEC27-05 (migration 202701020101): the API writes the Settings header values here and the systemd unit the http-headers path unit applies them to the nginx include. Default $CONF_DIR/http-headers.
+  HTTP_HEADERS_STATE_FILE: z.string().optional(),
+  // SEC27-05/06: browser security headers + CORS, settings-driven (see security/http-security.ts).
+  // CORS_ALLOWED_ORIGINS is EMPTY by default: no cross-origin browser read is granted until exact origins are listed.
+  CORS_ALLOWED_ORIGINS: z.string().optional(),
+  PERMISSIONS_POLICY: z.string().optional(),
+  CROSS_ORIGIN_OPENER_POLICY: z.string().optional(),
+  CROSS_ORIGIN_EMBEDDER_POLICY: z.string().optional(),
+  CROSS_ORIGIN_RESOURCE_POLICY: z.string().optional(),
   // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -128,6 +140,11 @@ const schema = z.object({
   AI_ACTIONS_ENV_LOCK: z.string().optional(),
   AI_ACTIONS_COST_CAP_PER_DAY: z.coerce.number().min(0).max(1_000_000_000).optional(),
   AI_ACTIONS_CIRCUIT_BREAKER: z.string().optional(),
+  // ARCH46-33: external audit anchor destination (https) and its HMAC secret, sealed in the server
+  // configuration and never shown on a screen. Settings > Security > Limits switches it on/off,
+  // decides whether a failed external anchor fails the integrity run, and sets local retention.
+  LOG_ANCHOR_EXTERNAL_URL: z.string().optional(),
+  LOG_ANCHOR_EXTERNAL_SECRET: z.string().optional(),
 });
 
 interface StorageConfig {
@@ -200,6 +217,14 @@ export interface AppConfig {
   scan: ScanConfig;
   /** FT-42 (0.15.7230): the Jira connection of the inbound mirror, from the environment, never the database. */
   jira?: JiraConfig;
+  /** Where the page policy mode is written for the systemd apply unit (CSP_STATE_FILE, default $CONF_DIR/csp-mode). */
+  cspStateFile?: string;
+  /** Where the Settings header values are written for the systemd apply unit (HTTP_HEADERS_STATE_FILE, default $CONF_DIR/http-headers). */
+  httpHeadersStateFile?: string;
+  /** SEC27-05/06 headers + CORS settings. Optional: test literals may omit it (safe defaults apply). */
+  httpSecurity?: HttpSecuritySettings;
+  /** Production-guard facts (names only): weak/development secrets and debug switches found in the environment. */
+  guardFacts?: { weakSecrets: string[]; debugSwitches: string[] };
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -222,6 +247,8 @@ export interface AppConfig {
   aiOperatorEnvLock?: AiOperatorLock;
   /** Explicit dashboard cache TTL override (tests only; loadConfig never sets it, so production reads the stored dashboard.cache_ttl_ms). */
   dashboardCacheTtlMs?: number;
+  /** ARCH46-33 external anchor destination + HMAC secret (server configuration only). */
+  anchorExternal?: { url: string; secret: string };
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -297,7 +324,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
 function scanFrom(v: z.infer<typeof schema>): ScanConfig {
   const socket = v.CLAMD_SOCKET && v.CLAMD_SOCKET.trim() !== '' ? v.CLAMD_SOCKET.trim() : undefined;
   return {
-    mode: v.MALWARE_SCAN ?? 'off',
+    mode: v.MALWARE_SCAN ?? 'clamd',
     socket,
     host: v.CLAMD_HOST && v.CLAMD_HOST.trim() !== '' ? v.CLAMD_HOST.trim() : '127.0.0.1',
     port: v.CLAMD_PORT ?? 3310,
@@ -368,7 +395,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       const a = purposeKeys[i]![1]?.trim(), b = purposeKeys[j]![1]?.trim();
       if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
     }
-  }
   // ARC-21/RUN-01: parse the public trust bundle when configured. Missing,
   // empty, REPLACE, revoked or expired state is reported through health and
   // package verification; it is not a boot failure.
@@ -385,6 +411,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((x) => `  ${x}`).join('\n')}`);
   const hostList = (raw: string | undefined): string[] =>
     (raw ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
+  const httpSecurity = (() => { try { return httpSecurityFromEnv({ CORS_ALLOWED_ORIGINS: v.CORS_ALLOWED_ORIGINS, PERMISSIONS_POLICY: v.PERMISSIONS_POLICY, CROSS_ORIGIN_OPENER_POLICY: v.CROSS_ORIGIN_OPENER_POLICY, CROSS_ORIGIN_EMBEDDER_POLICY: v.CROSS_ORIGIN_EMBEDDER_POLICY, CROSS_ORIGIN_RESOURCE_POLICY: v.CROSS_ORIGIN_RESOURCE_POLICY }); } catch (e) { throw new Error(`Invalid configuration:\n  ${e instanceof Error ? e.message : 'http security settings'}`, { cause: e }); } })();
+  const appBaseUrl = (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })();
+  // SEC27-08 guard facts: names only, never values. Weak/development secrets and debug switches
+  // refuse a production start (a documented guard exception on the Settings screen covers a
+  // stored setting at runtime; the bootstrap itself has no exception).
+  const guardFacts = {
+    weakSecrets: ([
+      ['LOG_HMAC_KEY', v.LOG_HMAC_KEY], ['TOTP_ENC_KEY', v.TOTP_ENC_KEY],
+      ['SHAM_CONTEXT_KEY', v.SHAM_CONTEXT_KEY], ['FILE_ENC_KEY', v.FILE_ENC_KEY],
+    ] as [string, string][]).filter(([, value]) => secretIsWeak(value)).map(([name]) => name),
+    debugSwitches: ['DEBUG', 'NODE_DEBUG'].filter((name) => (env[name] ?? '').trim() !== '')
+      .concat((env.LOG_LEVEL ?? '').trim().toLowerCase() === 'debug' ? ['LOG_LEVEL=debug'] : []),
+  };
+  // SEC27-08: production refuses settings that silently weaken the browser protections.
+  assertProductionGuard({ nodeEnv: v.NODE_ENV, cookieSecure: v.COOKIE_SECURE, appBaseUrl, httpSecurity, ...guardFacts });
   return {
     nodeEnv: v.NODE_ENV,
     databaseUrl: v.DATABASE_URL,
@@ -402,10 +443,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
+    cspStateFile: v.CSP_STATE_FILE && v.CSP_STATE_FILE.trim() !== '' ? v.CSP_STATE_FILE.trim() : undefined,
+    httpHeadersStateFile: v.HTTP_HEADERS_STATE_FILE && v.HTTP_HEADERS_STATE_FILE.trim() !== '' ? v.HTTP_HEADERS_STATE_FILE.trim() : undefined,
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
+    appBaseUrl,
+    httpSecurity,
+    guardFacts,
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
@@ -429,6 +474,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       cost_cap_per_day: v.AI_ACTIONS_COST_CAP_PER_DAY ?? null,
       circuit_open: (v.AI_ACTIONS_CIRCUIT_BREAKER ?? '').trim().toLowerCase() === 'open',
     },
+    anchorExternal: v.LOG_ANCHOR_EXTERNAL_URL?.trim() && v.LOG_ANCHOR_EXTERNAL_SECRET?.trim()
+      ? { url: v.LOG_ANCHOR_EXTERNAL_URL.trim(), secret: v.LOG_ANCHOR_EXTERNAL_SECRET.trim() }
+      : undefined,
   };
 }
 

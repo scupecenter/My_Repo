@@ -12,6 +12,8 @@ export interface FakeClamd {
   socketPath: string;
   scans: number;
   mode: 'normal' | 'error';
+  /** The VERSION reply (signature database version); change it to simulate a signature update. */
+  version: string;
   close(): Promise<void>;
 }
 
@@ -20,6 +22,7 @@ export function startFakeClamd(socketPath: string): Promise<FakeClamd> {
     socketPath,
     scans: 0,
     mode: 'normal',
+    version: 'ClamAV 1.4.0/27000/Mon Dec 16 00:00:00 2026',
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
@@ -40,6 +43,7 @@ export function startFakeClamd(socketPath: string): Promise<FakeClamd> {
       if (cmd === 'none') {
         if (buf.length < 6) return;
         if (buf.subarray(0, 6).toString() === 'zPING\0') return reply('PONG');
+        if (buf.subarray(0, 9).toString() === 'zVERSION\0') return reply(fake.version);
         if (buf.subarray(0, 10).toString() === 'zINSTREAM\0') {
           cmd = 'instream';
           buf = buf.subarray(10);

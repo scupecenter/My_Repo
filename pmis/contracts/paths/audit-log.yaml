@@ -5,7 +5,7 @@
       operationId: listAuditLog
       summary: Read the Audit Log (append-only; no write endpoint exists)
       description: |
-        Readers follow decision B4, enforced by the database (`log_audit_read`): System Admins and the Project Manager read everything; a Team Lead reads the rows of the modules and regions of their Team Lead assignments; anyone else reads through their `view_audit` grants, scoped like any grant (B3; a grant on the module `audit` covers every module of its assignment). Rows without a region need all regions; rows without a module need a full reader. A caller who may read nothing gets 403. Newest first. Every call writes the audit row `audit_log.read` with the filters (0.10.0).
+        Readers follow decision B4, enforced by the database (`log_audit_read`): System Admins and the Project Manager read everything; a Team Lead reads the rows of the modules and regions of their Team Lead assignments; anyone else reads through their `view_audit` grants, scoped like any grant (B3; a grant on the module `audit` covers every module of its assignment). Rows without a region need all regions; rows without a module need a full reader. A caller who may read nothing gets 403. Newest first. Every call writes the audit row `audit_log.read` with the filters (0.10.0). With `?view=unified` this same door returns the unified security/audit stream (SEC27-07: source=audit|security|all, severity/outcome/project filters, timeline, redacted detail; each half keeps its reader rules).
       parameters:
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }

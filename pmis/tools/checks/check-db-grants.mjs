@@ -17,9 +17,10 @@
 //     TABLES, so a REVOKE on a renamed or dropped table stops it with the broad grant already applied (fail open).
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
 //     (dynamicTableRenames: the block's `pat` constant plus the plain rules of its map function), e.g. 7500_generic_register_names.
-// Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count. New rule 2 findings
-// are warnings until the open-PR backlog is triaged; pass --strict to fail on them too. Remove a line
-// from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
+// Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count.
+// ARCH46-28: rule 2 findings block by default (the warning mode let new unguarded definer doors
+// land green), a stale baseline line fails until it is removed in the same change, and the
+// baseline may only shrink (cap recorded in its header). Run: node tools/checks/check-db-grants.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -180,11 +181,16 @@ for (const dir of dirs) {
 
 const fresh = findings.filter((f) => !baseline.has(f));
 const stale = [...baseline].filter((b) => !findings.includes(b));
-if (stale.length) console.log(`db grants: ${stale.length} baseline line(s) are fixed now; remove them: ${stale.join(', ')}`);
-const strict = process.argv.includes('--strict');
-const blocking = fresh.filter((f) => strict || !f.startsWith('function:'));
-for (const f of fresh.filter((x) => !blocking.includes(x)))
-  console.log(`::warning title=db grants::${f} (migration ${fns.get(f.slice(9)).migration}): SECURITY DEFINER, writes data, no caller check in its body. Check app_actor() or a right/region helper, or mark a reviewed internal function with "-- grant-gate: <reason>".`);
+if (stale.length) {
+  console.error(`db grants: ${stale.length} baseline line(s) are fixed now; remove them in this change: ${stale.join(', ')}`);
+  process.exit(1);
+}
+const cap = Number(/baseline-cap:\s*(\d+)/.exec(read('tools/checks/db-grants-baseline.txt'))?.[1] ?? Number.POSITIVE_INFINITY);
+if (baseline.size > cap) {
+  console.error(`db grants: baseline holds ${baseline.size} line(s), above its recorded cap ${cap}; the definer debt may only shrink (ARCH46-28).`);
+  process.exit(1);
+}
+const blocking = fresh;
 if (blocking.length) {
   console.error(`db grants: ${blocking.length} new finding(s):`);
   for (const f of blocking) {
@@ -201,4 +207,4 @@ if (blocking.length) {
   }
   process.exit(1);
 }
-console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline, ${fresh.length - blocking.length} new warning(s), no new blocking finding.`);
+console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline (cap ${cap}), 0 new finding(s).`);

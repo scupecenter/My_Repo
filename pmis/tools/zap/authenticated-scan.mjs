@@ -31,7 +31,8 @@ const ZAP = process.env.ZAP_API ?? 'http://127.0.0.1:8090';
 const KEY = process.env.ZAP_KEY ?? 'zaplocal123';
 const API_BASE = (process.env.API_BASE ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const EMPLOYEE_ID = process.env.EMPLOYEE_ID ?? '9001';
-const PASSWORD = process.env.PASSWORD ?? 'Walk-Admin-Pass-2026';
+const PASSWORD = process.env.PASSWORD;
+if (!PASSWORD) { console.error('PASSWORD is required: there is no default admin password (ARCH46-30).'); process.exit(1); }
 const OUT = process.env.OUT ?? 'zap-authenticated-active.json';
 const CONTEXT = 'pmis-authenticated';
 const COOKIE = 'sham_session';

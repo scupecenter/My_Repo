@@ -193,6 +193,18 @@ describe('screen fields and background images (0828)', () => {
     expect((await new Api(app).raw('get', '/settings/login-page/background/1')).status).toBe(404);
   });
 
+  it('item 2: a disguised file is refused by the logo guard before storage (HTML/SVG script claiming to be a PNG)', async () => {
+    for (const [bytes, name] of [
+      [Buffer.from('<html><script>alert(1)</script></html>'), 'bg.png'],
+      [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'bg.png'],
+    ] as [Buffer, string][]) {
+      const r = await admin.api.call('put', '/settings/login-page/background/2').field('reason', REASON)
+        .attach('file', bytes, { filename: name, contentType: 'image/png' });
+      expect(r.status).toBe(422);
+    }
+    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ui_assets WHERE key = 'login_bg_2'`))[0]?.n).toBe(0);
+  });
+
   it('a user without the settings right cannot upload or hide', async () => {
     expect((await upload(plain, 2)).status).toBe(403);
     expect((await plain.api.call('patch', '/settings/login-page/background/1', { enabled: true, reason: REASON }, { 'If-Match': '1' })).status).toBe(403);

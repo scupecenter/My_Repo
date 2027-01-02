@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DbService } from './db.service';
 import { limit } from '../common/ops-limits';
@@ -32,12 +32,23 @@ const ttlMs = (): number => limit('idempotency.retention_hours') * 60 * 60 * 100
  */
 @Injectable()
 export class IdempotencyService {
+  private readonly log = new Logger('Idempotency');
   private lastSweep = 0;
 
   constructor(private readonly db: DbService) {}
 
   async run<T>(userId: string, operation: string, key: string | undefined, body: unknown, fn: () => Promise<T>): Promise<T> {
-    if (key === undefined) return fn();
+    if (key === undefined) {
+      // ARCH46-34: idempotency is mandatory on mutating operations, not opt-in. The mode is a
+      // Settings > Security > Limits choice (idempotency.required_mode): 2 refuse (default),
+      // 1 run once and warn, 0 off. The web client always sends a key; a refusal names the fix.
+      const mode = limit('idempotency.required_mode');
+      if (mode >= 2) {
+        throw problems.validation([{ path: 'Idempotency-Key', code: 'required', message: 'This operation needs an Idempotency-Key header so a retry cannot apply it twice. Send a stable key (8 to 128 printable characters) and reuse it on retry.' }]);
+      }
+      if (mode === 1) this.log.warn(`mutating operation ${operation} ran without an Idempotency-Key (idempotency.required_mode=1)`);
+      return fn();
+    }
     if (!KEY_PATTERN.test(key)) {
       throw problems.validation([{ path: 'Idempotency-Key', code: 'invalid', message: 'Use 8 to 128 printable characters without spaces.' }]);
     }
@@ -85,8 +96,11 @@ export class IdempotencyService {
     try {
       const json = JSON.stringify({ v: result });
       await client.$executeRaw`SELECT idem_finish(${id}, ${json}::jsonb)`;
-    } catch {
-      // A result that cannot be stored is not remembered: the caller still gets it, and a replay runs again.
+    } catch (e) {
+      // ARCH46-35: never swallow this silently. The caller still gets the result (the operation
+      // already applied), but the failure is logged as an error and the key is released, so a
+      // replay is visible as a fresh run instead of a remembered answer that was never stored.
+      this.log.error(`idempotency result for ${id.split('|')[1] ?? 'operation'} could not be stored: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
       await client.$executeRaw`SELECT idem_release(${id})`;
     }
     return result;

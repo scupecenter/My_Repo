@@ -6,6 +6,7 @@
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_HTTP_INC@@;
+    include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }

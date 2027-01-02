@@ -9,6 +9,7 @@ import { redactPathForLog } from './common/redact';
 import { methodNotAllowedMiddleware } from './common/method-not-allowed';
 import { heavyPayloadBudget, heavyReservationBytes, limit, OPS_LIMIT_DEFAULTS, parserLimitBytes } from './common/ops-limits';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
+import { HttpSecuritySettingsService } from './security/http-security-settings.service';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
@@ -152,6 +153,10 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
   // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
   app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
+  // SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS (empty origin list by default) from the
+  // Settings screen (security.http over the environment bootstrap), resolved per request (cached 2 s).
+  app.use(app.get(HttpSecuritySettingsService).middleware());
+  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
   if (opts.logger !== false) {

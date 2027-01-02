@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { guardIdentityImage } from '../documents/file-guard';
 import { SigninSettingService } from './signin-setting.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
@@ -156,7 +157,10 @@ export class LoginPageService extends SigninSettingService {
   async putBackground(auth: AuthContext, ifMatch: string | undefined, slot: number, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<LoginPageDto> {
     this.checkSlot(slot);
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
-    if (file.buffer.length > BG_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'invalid', message: 'The image must be 256 KiB at most.' }]);
+    // The same guard as the logo (file protection item 2): the type is decided from the bytes, never the
+    // client-sent MIME type, and a scripted SVG is refused before the bytes are stored and served publicly.
+    const guarded = guardIdentityImage(file.buffer, BG_MAX_BYTES, 'background');
+    if (!guarded.ok) throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: guarded.message }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');
@@ -165,7 +169,7 @@ export class LoginPageService extends SigninSettingService {
     const first = cur[0]?.v == null && (ifMatch === undefined || ifMatch.trim() === '');
     const etag = first ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_put_ui_asset(${key}::text, ${file.mimetype}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int)`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_put_ui_asset(${key}::text, ${guarded.value.mime}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int)`);
     return this.get();
   }
 

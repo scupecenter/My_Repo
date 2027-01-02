@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
 import { LogHmacService } from './log-hmac.service';
 import { RequestContext, applyContext, secCtx } from '../common/context';
+import { sanitizeSecurityDetail } from './security-log-detail';
 
 /** The events of the sign-in and security log (migration 0045, contract `SecurityEvent`). */
 type SecurityEvent =
@@ -38,7 +39,8 @@ export class SecurityLogService {
   async write(w: SecurityWrite, opts: { inTx?: boolean } = {}): Promise<void> {
     const masked = w.identifier ? this.hmac.masked(w.identifier) : null;
     const ctx = w.ctx ? JSON.stringify(secCtx(w.ctx)) : '{}';
-    const detail = w.detail ? JSON.stringify(w.detail) : null;
+    const clean = sanitizeSecurityDetail(w.detail);
+    const detail = clean ? JSON.stringify(clean) : null;
     const q = Prisma.sql`SELECT sec_log_write(${w.event}::text, ${w.outcome}::text, ${w.userId ?? null}::uuid, ${masked}::text, ${detail}::jsonb, ${ctx}::jsonb)`;
     try {
       if (opts.inTx) await this.db.tx.$queryRaw(q);
