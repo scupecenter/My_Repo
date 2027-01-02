@@ -10,11 +10,13 @@ import type { RegisterRecord } from './types';
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
-export type DismantleOrderOption = S['DismantleOrderOption'];
+type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+type ReadyNotify = S['ReadyNotify'];
+export type ReadyNotifyRule = S['ReadyNotifyRule'];
 export type PickFills = S['PickFills'];
 export type PickFill = S['PickFill'];
 
@@ -78,7 +80,7 @@ export const useRiskIssues = (entityId: string | null | undefined) =>
   });
 
 /** POST /registers/risks/{entity_id}/create-issues: "Create issue" on a Materialized risk, one Issue draft per affected site that has none (migration 5139). */
-export type RiskCreateIssuesResult = { created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { entity_id: string; site_id: string; site_code: string }[] };
+type RiskCreateIssuesResult = { created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { entity_id: string; site_id: string; site_code: string }[] };
 export function useRiskCreateIssues(entityId: string) {
   const qc = useQueryClient();
   return useMutation<RiskCreateIssuesResult, ApiError, void>({
@@ -132,20 +134,30 @@ export function useSetDeriveRules() {
   });
 }
 
+/** 0.15.4997: who is told when an approved record lets the next register start (Settings, Registers). */
+export const useReadyNotify = () => useQuery({ queryKey: ['readyNotify'], queryFn: () => api.get<ReadyNotify>('/settings/ready-notify') });
+export function useSetReadyNotify() {
+  const qc = useQueryClient();
+  return useMutation<ReadyNotify, ApiError, { version: number; body: { rules: ReadyNotifyRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/ready-notify', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['readyNotify'] }),
+  });
+}
+
 /** D60: the declared links of a register (GET /registers/{key}/links): the fields that name a record of another register. */
 export type RegisterLink = { field: string; target_register: string; target_source?: string | null; target_record_type?: string | null; same_site: boolean; enforce: boolean };
 export const useRegisterLinks = (key: string) =>
   useQuery({ queryKey: ['register-links', key], staleTime: 5 * 60_000, queryFn: () => api.get<{ items: RegisterLink[] }>(`/registers/${key}/links`).then((r) => r.items) });
 
 /** L2: GET /registers/{key}/link-suggest/{field}: up to 3 closest records for an empty link field (exact number, contains, same site, recent). */
-export type LinkSuggestion = { entity_id: string; label: string; reason: 'exact' | 'contains' | 'same_site' | 'recent'; site_id?: string };
+type LinkSuggestion = { entity_id: string; label: string; reason: 'exact' | 'contains' | 'same_site' | 'recent'; site_id?: string };
 export const useRegisterLinkSuggest = (key: string, field: string, siteId: string | null | undefined, hint: string, enabled: boolean) =>
   useQuery({
     queryKey: ['register-link-suggest', key, field, siteId ?? null, hint], enabled, staleTime: 30_000,
     queryFn: () => api.get<{ items: LinkSuggestion[] }>(`/registers/${key}/link-suggest/${field}`, { query: { ...(siteId ? { site_id: siteId } : {}), ...(hint ? { hint } : {}) } }).then((r) => r.items),
   });
 /** D60 follow-up: orphan counts per declared link (GET /registers/links/orphans, System Admin only). */
-export type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
+type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
 export const useRegisterLinkOrphans = (enabled = true) =>
   useQuery({ queryKey: ['register-link-orphans'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkOrphan[] }>('/registers/links/orphans').then((r) => r.items) });
 
@@ -157,18 +169,18 @@ export const useRegisterLinkOptions = (key: string, field: string, siteId: strin
   });
 
 /** L8: GET /registers/site-relations/{site_id}: the relations map of a site (registers with records, declared links with exact counts). */
-export type SiteRelations = { nodes: { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean }[]; edges: { from: string; field: string; to: string; rows: number; resolved: number; broken: number }[] };
+type SiteRelations = { nodes: { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean }[]; edges: { from: string; field: string; to: string; rows: number; resolved: number; broken: number }[] };
 export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
-export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
-export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
+type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
+type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
 
 /** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
-export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
+type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
 export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
   const json = JSON.stringify(data);
   return useQuery({
@@ -176,6 +188,12 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
+
 
 /** 5121 (C3-03): Fill on pick (Settings, Registers); empty and OFF by default. */
 export const usePickFills = () => useQuery({ queryKey: ['pickFills'], queryFn: () => api.get<PickFills>('/settings/pick-fills') });

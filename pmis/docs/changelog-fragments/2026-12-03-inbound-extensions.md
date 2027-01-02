@@ -1,0 +1,1 @@
+- Inbound integrations: a source can propose a change to an existing record (matched by a specified field), so the change is saved and applied only by a system admin decision (editing the open record or a new version of the approved one). User fields (by email) and the external team (by name) can be linked. Nothing is applied or submitted automatically.

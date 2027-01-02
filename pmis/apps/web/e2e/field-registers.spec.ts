@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from './helpers';
+import { login, saveSettingsBar } from './helpers';
 
 // Offline register entry: an admin opens a register in Settings > Field mode, and the Field screen offers it. EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -12,9 +12,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await on.waitFor();
     if (!(await on.isChecked())) await on.check({ force: true });
     await page.getByTestId('fps-registers').locator('input[type=checkbox]:not([disabled])').first().check({ force: true });
-    await page.getByTestId('fps-save').click();
-    await page.getByTestId('fps-dialog-reason').fill('Offline register entry');
-    await page.getByTestId('fps-dialog-submit').click();
+    await saveSettingsBar(page, 'Offline register entry');
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('field-registers')).toBeVisible();

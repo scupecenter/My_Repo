@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/ui/Select';
 
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off'; item: AsBuiltItem } | null;
 type Form = { code: string; section: 'cw' | 'te'; name_en: string; name_ar: string; unit: string; warehouse_item_code: string };
@@ -67,15 +68,16 @@ export function AsBuiltItems() {
     <div data-testid="page-asbuilt-items">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-3 text-2xl font-bold">{t('asb.title')}</h1>
-        <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
+        <Select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
-        </select>
+        </Select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('asb.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{[['code', 'wh.code'], ['section', 'asb.section'], ['name', 'wh.name'], ['unit', 'asb.unit'], ['link', 'asb.link'], ['status', 'wh.status']].map(([c, l]) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(l!)}</th>)}<th /></tr></thead>
           <tbody data-testid="asb-list">
             {items.map((x) => (
@@ -100,7 +102,7 @@ export function AsBuiltItems() {
           {dlg.mode === 'off' ? <p>{dlg.item.name_en} ({dlg.item.code})</p> : <>
             {Fld({ k: 'code', label: t('wh.code'), disabled: dlg.mode === 'edit' })}
             <label className="block text-sm font-semibold">{t('asb.section')}
-              <select className="input mt-1 font-normal" data-testid="asb-f-section" disabled={dlg.mode === 'edit'} value={f.section} onChange={(e) => set('section')(e.target.value)}><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option></select>
+              <Select className="input mt-1 font-normal" data-testid="asb-f-section" disabled={dlg.mode === 'edit'} value={f.section} onChange={(e) => set('section')(e.target.value)}><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option></Select>
             </label>
             {Fld({ k: 'name_en', label: t('wh.name_en') })}
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}

@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 const Routed = () => (
@@ -47,7 +47,7 @@ describe('Register intake triage (0.15.240)', () => {
     await u.click(await screen.findByTestId('triage-merge'));
     await u.click(await screen.findByTestId('triage-send'));
     expect(await screen.findByTestId('triage-error')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('triage-dup'), recId(20));
+    await pickSelect(u, screen.getByTestId('triage-dup'), recId(20));
     await u.type(screen.getByTestId('triage-note'), 'Same fence issue as the other site');
     await u.click(screen.getByTestId('triage-send'));
     await waitFor(() => expect(screen.getByTestId('reg-triage-state')).toHaveTextContent('Merged as a duplicate'));
