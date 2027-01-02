@@ -213,7 +213,7 @@ export function Field() {
     if (!store) return;
     const pos = file ? await geo() : null;
     const r = await enqueue(store, kind === 'photo'
-      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, geofence: geofenceOf({ latitude: coords.data?.data[snag.site_id]?.lat ?? null, longitude: coords.data?.data[snag.site_id]?.lon ?? null }, pos ?? { lat: 0, lon: 0 }, mapCfg.gis_geofence_radius_m ?? 500), ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
+      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, geofence: pos ? geofenceOf({ latitude: coords.data?.data[snag.site_id]?.lat ?? null, longitude: coords.data?.data[snag.site_id]?.lon ?? null }, pos, mapCfg.gis_geofence_radius_m) : 'unknown', ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
       : { kind: 'snag_submit', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim() }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
@@ -258,8 +258,7 @@ export function Field() {
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) {
     if (!store) return;
-    const delay = offlineRetryDelaySeconds(null, a.tries ?? 0);
-    if (delay === null) return;
+    if (cfg.conflict_enabled && offlineRetryDelaySeconds(conflictSettingsOf(cfg), a.tries ?? 0) === null) return;
     await requeue(store, a); await reload(); if (online) void sync();
   }
   /** 8431: per-field conflict inbox for a queued record edit whose server version moved on.
@@ -439,8 +438,10 @@ export function Field() {
                       void takePhoto().then(async (r) => {
                         if (!r.supported) return;
                         e.preventDefault();
-                        const blob = await (await fetch(r.dataUrl)).blob();
-                        void add(s, 'photo', new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' }), true);
+                        const [head, b64] = r.dataUrl.split(',', 2);
+                        const mime = /data:([^;]+)/.exec(head)?.[1] || 'image/jpeg';
+                        const bytes = Uint8Array.from(atob(b64 ?? ''), (c) => c.charCodeAt(0));
+                        void add(s, 'photo', new File([bytes], 'photo.jpg', { type: mime }), true);
                       }).catch(() => undefined);
                     }}><Camera size={14} aria-hidden />{t('field.take_photo')}
                     <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, true); }} /></label>

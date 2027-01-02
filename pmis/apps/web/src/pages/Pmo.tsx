@@ -7,7 +7,6 @@ import { useMe } from '@/api/hooks';
 import {
   PMO_TOTAL_METRIC_KEYS,
   pmoDashboardModel,
-  pmoP95,
   pmoHierarchyReconcile,
   pmoTabAllowed,
   pmoTrend,
@@ -551,7 +550,6 @@ function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashb
           data-testid="pmo-perf"
           data-open-ms={model.compute_ms.toFixed(2)}
           data-p95-budget-ms={model.settings.perf_p95_budget_ms}
-          data-p95-ms={pmoP95([model.compute_ms]) ?? ''}
           data-freshness-days={model.freshness_days}
           data-totals-details-diff={model.reconcile.sites_diff}
         >
