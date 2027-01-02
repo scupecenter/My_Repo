@@ -102,4 +102,26 @@ describe('Settings, BI feed', () => {
     await waitFor(() => expect(screen.getByTestId('bi-odata-items')).toHaveValue('reports.weekly_status\nreports.contractor_performance'));
     expect(screen.getByTestId('bi-odata-save')).toBeDisabled();
   });
+
+  it('the tombstone card records by default, keeps forever, and saves retention through its reason dialog', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-bi-feed')).toBeInTheDocument();
+    expect(screen.getByTestId('bi-tombstones-enabled')).toBeChecked();
+    expect(screen.getByTestId('bi-tombstones-retention')).toHaveValue(0);
+    expect(await screen.findByTestId('bi-tombstones-none')).toBeInTheDocument();
+    expect(screen.getByTestId('bi-tombstones-save')).toBeDisabled();
+
+    const input = screen.getByTestId('bi-tombstones-retention');
+    await u.clear(input);
+    await u.type(input, '90');
+    expect(screen.getByTestId('bi-tombstones-save')).toBeEnabled();
+    await u.click(screen.getByTestId('bi-tombstones-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('bi-tombstones-dialog-reason'), 'Purge tombstones after ninety days');
+    await u.click(screen.getByTestId('bi-tombstones-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('bi-tombstones-save')).toBeDisabled());
+    expect(screen.getByTestId('bi-tombstones-retention')).toHaveValue(90);
+  });
 });

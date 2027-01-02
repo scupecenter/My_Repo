@@ -8170,6 +8170,71 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /settings/bi-tombstones:
+    get:
+      tags: [settings]
+      operationId: getBiTombstonesSetting
+      summary: The BI tombstone wiring setting (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only. Returns the deletion-recording switch (on by default), the retention in days (0 keeps tombstones forever) and the version (ETag). The tombstone table itself is migration 1842; docs/spec/bi-feed-sync.md.
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiTombstonesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putBiTombstonesSetting
+      summary: Change the BI tombstone wiring setting (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_tombstones_update`). Retention 0 keeps tombstones forever; a positive value lets the daily bi_tombstones job purge older rows.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, retention_days, reason]
+              properties:
+                enabled: {type: boolean}
+                retention_days: {type: integer, minimum: 0, description: '0 keeps tombstones forever.'}
+                reason: {type: string, minLength: 3, maxLength: 900}
+      responses:
+        '200':
+          description: The setting now in force.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiTombstonesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /settings/bi-tombstones/list:
+    get:
+      tags: [settings]
+      operationId: getBiTombstonesList
+      summary: The recorded BI tombstones (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only. One page of tombstones, newest first, with per-dataset counts, under the caller's region row security. `ai_advisory` is present only for a caller holding ai.view; it is advisory only (can_execute=false, a human decides).
+      parameters:
+      - {name: dataset, in: query, required: false, schema: {type: string, maxLength: 80}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The tombstone page and counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiTombstonesList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 939
   /settings/company-score:
     get:

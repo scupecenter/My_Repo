@@ -1136,6 +1136,10 @@ export const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
 interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
 export const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
 export const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
+interface BiTombCfg { enabled: boolean; retention_days: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+export const BIT = (): BiTombCfg => { const c = C() as ReturnType<typeof C> & { biTombstones?: BiTombCfg }; return (c.biTombstones ??= { enabled: true, retention_days: 0, version: 1, updated_at: null, updated_by: null }); };
+export const biTombView = () => ({ ...BIT(), can_edit: isAdmin() });
+export const biTombList = () => ({ total: 0, limit: 50, offset: 0, items: [], counts: [], ai_advisory: null });
 export const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()

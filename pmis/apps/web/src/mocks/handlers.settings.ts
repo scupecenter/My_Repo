@@ -294,6 +294,9 @@ import {
   biView,
   BIO,
   biOdataView,
+  BIT,
+  biTombView,
+  biTombList,
   coverageDoors,
   coverageView,
   MpaReq,
@@ -608,6 +611,26 @@ export const settingsHandlers = [
     const j = biOdataView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // ------------------------------------------------------------------ migration 202701021345: the BI tombstone wiring
+  http.get(`${B}/settings/bi-tombstones`, () => { const g = needAdmin(); if (g) return g; const j = biTombView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/bi-tombstones`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ enabled?: unknown; retention_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'retention_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.retention_days !== 'number' || !Number.isInteger(b.retention_days) || b.retention_days < 0) errs.push({ path: '/retention_days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, BIT().version); if (p) return p;
+    const v = viewer()!;
+    Object.assign(BIT(), { enabled: b.enabled, retention_days: b.retention_days, version: BIT().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = biTombView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/bi-tombstones/list`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(biTombList()); }),
   http.get(`${B}/bi/datasets`, () => {
     const g = guard(); if (g) return g;
     if (!BI().enabled) return problem(409, 'invalid_transition', 'The BI feed is switched off (Settings > Data > BI feed).');

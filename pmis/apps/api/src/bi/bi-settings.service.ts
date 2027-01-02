@@ -20,8 +20,36 @@ const odataPutBody = z.object({
   reason: z.string().trim().min(3).max(900),
 }).strict();
 
+const tombstonesPutBody = z.object({
+  enabled: z.boolean(),
+  retention_days: z.number().int().min(0),
+  reason: z.string().trim().min(3).max(900),
+}).strict();
+
+const tombstonesListQuery = z.object({
+  dataset: z.string().regex(/^[a-z][a-z0-9_.:-]{0,79}$/).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+}).strict();
+
 export interface BiOdataSettingDto {
   datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
+}
+
+export interface BiTombstonesSettingDto {
+  enabled: boolean; retention_days: number;
+  updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
+}
+
+export interface BiTombstoneRow {
+  id: number; dataset: string; row_key: string; is_global: boolean; region_id: number | null; deleted_at: string;
+}
+
+export interface BiTombstonesListDto {
+  total: number; limit: number; offset: number; items: BiTombstoneRow[];
+  counts: { dataset: string; n: number; oldest: string; newest: string }[];
+  /** Advisory only, present only for a caller holding ai.view: the AI never executes (can_execute=false) and a human decides (HITL). */
+  ai_advisory: { can_execute: false; hitl: true; findings: string[] } | null;
 }
 
 export interface BiFeedSettingDto {
@@ -60,5 +88,38 @@ export class BiSettingsService {
     const etag = parseIfMatch(ifMatch);
     const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT bi_odata_settings_save(${JSON.stringify(b.datasets)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
     return rows[0]!.r;
+  }
+
+  /** The tombstone wiring (migration 202701021345, table 1842): recording switch and retention (0 = keep forever). Same System Admin gate, reason, If-Match and step-up as the feed itself. */
+  async getTombstones(): Promise<BiTombstonesSettingDto> {
+    const rows = await this.db.tx.$queryRaw<{ r: BiTombstonesSettingDto }[]>(Prisma.sql`SELECT bi_tombstones_state() AS r`);
+    return rows[0]!.r;
+  }
+
+  async setTombstones(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<BiTombstonesSettingDto> {
+    await this.stepUp.require(auth);
+    const b = parse(tombstonesPutBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    const rows = await this.db.tx.$queryRaw<{ r: BiTombstonesSettingDto }[]>(Prisma.sql`SELECT bi_tombstones_settings_save(${b.enabled}::boolean, ${b.retention_days}::int, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]!.r;
+  }
+
+  /** The admin tombstone list (newest first) with per-dataset counts, under the caller's region RLS. The advisory is deterministic over those counts and is only attached for a caller holding ai.view; it proposes, never executes. */
+  async listTombstones(rawQuery: unknown): Promise<BiTombstonesListDto> {
+    const q = parse(tombstonesListQuery, rawQuery ?? {});
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<BiTombstonesListDto, 'ai_advisory'> }[]>(
+      Prisma.sql`SELECT bi_tombstones_admin_list(${q.dataset ?? null}::text, ${q.limit}::int, ${q.offset}::int) AS r`);
+    const list = rows[0]!.r;
+    const can = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT public.app_has_permission(public.app_actor(), 'ai', 'view'::"PermissionAction") AS ok`);
+    if (!can[0]?.ok) return { ...list, ai_advisory: null };
+    const cfg = await this.getTombstones();
+    const findings: string[] = [];
+    if (!cfg.enabled) findings.push('Tombstone recording is off: deletions since it was switched off reach BI clients only through a full read. Switch it on in Settings > Data > BI feed to resume incremental deletions.');
+    if (cfg.enabled && cfg.retention_days === 0) findings.push('Retention keeps tombstones forever (retention_days=0): incremental clients can catch up from any watermark. Set a positive retention only when every client reads more often than that window.');
+    if (cfg.retention_days > 0) findings.push(`Retention purges tombstones older than ${cfg.retention_days} days in the daily job: a client whose watermark is older than that must do a full read.`);
+    for (const c of list.counts) findings.push(`Dataset ${c.dataset} carries ${c.n} tombstone(s), oldest ${c.oldest}, newest ${c.newest}; its ${c.dataset}__deletes companion serves them under region RLS.`);
+    if (list.counts.length === 0) findings.push('No tombstones are recorded yet: the pmo_portfolio__deletes companion answers empty until a site is deleted or a source records one through the signed bi_feed job.');
+    return { ...list, ai_advisory: { can_execute: false, hitl: true, findings } };
   }
 }

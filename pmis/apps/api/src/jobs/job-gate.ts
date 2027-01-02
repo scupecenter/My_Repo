@@ -28,7 +28,7 @@ export const JOB_REGISTRY_CODES = [
   'task_due', 'ext_sync', 'jira_sync', 'erp_sync', 'approval_escalation', 'm365_files', 'notifications_retention', 'zoom_sync',
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
   'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'field_assignment_lifecycle', 'plc_governance', 'pmo_control_tower', 'asset_decommission', 'material_replenishment',
-  'teams_dispatch', 'slack_dispatch', 'mobile_push', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled',
+  'teams_dispatch', 'slack_dispatch', 'mobile_push', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled', 'bi_tombstones',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 

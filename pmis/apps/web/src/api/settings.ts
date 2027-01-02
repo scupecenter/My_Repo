@@ -1472,6 +1472,22 @@ export const useSetBiOdataSetting = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };
+/** The tombstone wiring (migration 202701021345, table 1842): recording switch, retention (0 = keep forever) and the admin list. System Admin only, a reason and a fresh step-up to change. */
+interface BiTombstonesSettingView { enabled: boolean; retention_days: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+interface BiTombstoneRow { id: number; dataset: string; row_key: string; is_global: boolean; region_id: number | null; deleted_at: string }
+interface BiTombstonesListView {
+  total: number; limit: number; offset: number; items: BiTombstoneRow[];
+  counts: { dataset: string; n: number; oldest: string; newest: string }[];
+  ai_advisory: { can_execute: false; hitl: true; findings: string[] } | null;
+}
+export const useBiTombstonesSetting = () => useQuery({ queryKey: ['bi-tombstones-setting'], retry: false, queryFn: () => api.get<BiTombstonesSettingView>('/settings/bi-tombstones') });
+export const useSetBiTombstonesSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiTombstonesSettingView, ApiError, { version: number; enabled: boolean; retention_days: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-tombstones', { version, body }), onSettled: () => { void refresh(qc, 'bi-tombstones-setting'); void refresh(qc, 'bi-tombstones-list'); },
+  });
+};
+export const useBiTombstonesList = () => useQuery({ queryKey: ['bi-tombstones-list'], retry: false, queryFn: () => api.get<BiTombstonesListView>('/settings/bi-tombstones/list?limit=50&offset=0') });
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
 export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
 /** The masking list (migration 1843, spec docs/spec/field-masking.md): fields omitted from the AI context and/or the BI feed; System Admin only, a reason and a fresh step-up to change. */

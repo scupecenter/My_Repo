@@ -196,6 +196,12 @@
     "GET /settings/bi-odata": {
       "fate": "ui"
     },
+    "GET /settings/bi-tombstones": {
+      "fate": "ui"
+    },
+    "GET /settings/bi-tombstones/list": {
+      "fate": "ui"
+    },
     "GET /settings/board-pack": {
       "fate": "ui"
     },
@@ -2040,6 +2046,9 @@
       "fate": "ui"
     },
     "PUT /settings/bi-odata": {
+      "fate": "ui"
+    },
+    "PUT /settings/bi-tombstones": {
       "fate": "ui"
     },
     "PUT /settings/board-pack": {

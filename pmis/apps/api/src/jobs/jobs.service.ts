@@ -74,6 +74,8 @@ export interface DailyJobResult {
   notificationsPurged?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
+  /** 202701021345: BI feed tombstones purged past the retention_days setting (0 keeps them forever) */
+  biTombstonesPurged?: number;
   /** item 29: engine steps this run executed, in resolved priority order */
   engineDispatch?: string[];
   /** item 29: engines suppressed by tower settings this run (audited, never executed) */
@@ -282,6 +284,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const biPurged = await this.biTombstonePurge();
+        if (biPurged > 0) result.biTombstonesPurged = biPurged;
         const material = await this.materialReplenishment();
         if (material > 0) result.materialDrafts = material;
         const retention = await this.notificationsRetention();
@@ -1129,6 +1133,19 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('ai semantic tombstone sweep failed');
       await this.syslog.write('error', 'ai semantic tombstone sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 202701021345: the daily BI tombstone retention purge; retention_days 0 (the default) deletes nothing. */
+  private async biTombstonePurge(): Promise<number> {
+    if (!(await this.jobEnabled('bi_tombstones'))) return 0;
+    const n = await this.runs.run('bi_tombstones', async (tx) =>
+      Number((await tx.$queryRaw<{ n: number }[]>`SELECT bi_tombstones_purge() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('bi tombstone retention purge failed');
+      await this.syslog.write('error', 'bi tombstone retention purge failed', {});
       return 0;
     }
     return n;
