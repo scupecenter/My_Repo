@@ -17031,7 +17031,16 @@
     "name": "Template name",
     "save": "Save",
     "saved": "Template saved",
-    "exists": "You already have a template with this name."
+    "exists": "You already have a template with this name.",
+    "shared": "Shared",
+    "share_as": "Save as shared template",
+    "share_hint": "Keep these values as a template that readers of the register can start a new record from. Needs a reason; recorded in the audit.",
+    "reason": "Reason",
+    "share_save": "Share",
+    "shared_saved": "Shared template saved",
+    "shared_hidden": "Shared template hidden",
+    "hide_shared": "Hide shared: {{name}}",
+    "hide_hint": "Hide this shared template (needs a reason above). It stays stored."
   },
   "recentChanges": {
     "title": "Recent changes",
@@ -23095,7 +23104,11 @@
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
     "ce_enabled": "Use the shared comment engine",
     "extra_health_chip": "Health score chip",
-    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
+    "st_title": "Shared record templates",
+    "st_note": "Templates that an administrator saves for a register, offered, to people who can read that register, in the Start from list of a new record. A template only fills the form: the normal create still checks every right and rule. Off by default. Saved with a reason and recorded in the settings history.",
+    "st_enabled": "Offer shared templates",
+    "st_enabled_hint": "When on, an administrator can save a record as a shared template, and people who can read a register see its shared templates under Start from. Hiding a template keeps it stored."
   },
   "unopenable": {
     "grant": "Grant View",

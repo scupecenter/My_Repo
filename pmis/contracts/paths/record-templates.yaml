@@ -55,3 +55,74 @@
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2681
+  /record-templates/shared:
+    get:
+      tags: [record-templates]
+      operationId: listSharedRecordTemplates
+      summary: The shared templates of one register (0.15.1457)
+      description: Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable only by a person who can read that register (its module view right, or System Admin; an empty list otherwise); a template only fills a form, the normal create still checks every right and rule.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active shared templates by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SharedRecordTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: saveSharedRecordTemplate
+      summary: Create or change a shared template (0.15.1457)
+      description: System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SharedRecordTemplateInput'}
+      responses:
+        '201':
+          description: The shared template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /record-templates/shared/{id}/archive:
+    post:
+      tags: [record-templates]
+      operationId: archiveSharedRecordTemplate
+      summary: Hide a shared template (0.15.1457)
+      description: Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

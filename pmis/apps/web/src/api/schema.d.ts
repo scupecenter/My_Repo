@@ -58056,6 +58056,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-templates/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared templates of one register (0.15.1457)
+         * @description Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable only by a person who can read that register (its module view right, or System Admin; an empty list otherwise); a template only fills a form, the normal create still checks every right and rule.
+         */
+        get: operations["listSharedRecordTemplates"];
+        put?: never;
+        /**
+         * Create or change a shared template (0.15.1457)
+         * @description System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
+         */
+        post: operations["saveSharedRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/shared/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a shared template (0.15.1457)
+         * @description Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
+         */
+        post: operations["archiveSharedRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -71258,6 +71302,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            shared_templates?: components["schemas"]["UiSharedTemplates"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             comment_engine?: components["schemas"]["UiCommentEngine"];
@@ -71273,7 +71318,6 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
@@ -71281,7 +71325,6 @@ export interface components {
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
@@ -71297,6 +71340,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            shared_templates?: components["schemas"]["UiSharedTemplates"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             comment_engine?: components["schemas"]["UiCommentEngine"];
@@ -71312,7 +71356,6 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
-            site_hub?: components["schemas"]["UiSiteHub"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
@@ -71320,7 +71363,6 @@ export interface components {
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
-            whatif?: components["schemas"]["UiWhatIf"];
             field_first?: components["schemas"]["UiFieldFirst"];
             pmo_wbs?: components["schemas"]["UiPmoWbs"];
         };
@@ -90017,6 +90059,38 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        SharedRecordTemplate: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** @enum {boolean} */
+            shared: true;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SharedRecordTemplateInput: {
+            /**
+             * Format: uuid
+             * @description Absent creates; present changes an active shared template.
+             */
+            id?: string;
+            register_key: string;
+            name: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            reason: string;
+        };
+        /** @description 0.15.1457: ENG-9b: shared record templates on or off (Settings > Interface). Off by default. */
+        UiSharedTemplates: {
+            enabled?: boolean;
         };
     };
     responses: {
@@ -189617,6 +189691,93 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listSharedRecordTemplates: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active shared templates by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SharedRecordTemplate"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveSharedRecordTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRecordTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The shared template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveSharedRecordTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The hidden template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

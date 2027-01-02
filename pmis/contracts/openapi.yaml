@@ -76728,6 +76728,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /record-templates/shared:
+    get:
+      tags: [record-templates]
+      operationId: listSharedRecordTemplates
+      summary: The shared templates of one register (0.15.1457)
+      description: Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable only by a person who can read that register (its module view right, or System Admin; an empty list otherwise); a template only fills a form, the normal create still checks every right and rule.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active shared templates by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SharedRecordTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: saveSharedRecordTemplate
+      summary: Create or change a shared template (0.15.1457)
+      description: System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SharedRecordTemplateInput'}
+      responses:
+        '201':
+          description: The shared template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/shared/{id}/archive:
+    post:
+      tags: [record-templates]
+      operationId: archiveSharedRecordTemplate
+      summary: Hide a shared template (0.15.1457)
+      description: Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -89963,6 +90032,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
@@ -89978,7 +90048,6 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
@@ -89986,7 +90055,6 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
@@ -90004,6 +90072,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
@@ -90019,7 +90088,6 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
-        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
@@ -90027,7 +90095,6 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
-        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:
@@ -112352,3 +112419,32 @@ components:
         recipe:
           type: array
           items: {type: string}
+    SharedRecordTemplate:
+      type: object
+      required: [id, register_key, name, record_type, data, shared, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        shared: {type: boolean, enum: [true]}
+        updated_at: {type: string, format: date-time}
+    SharedRecordTemplateInput:
+      type: object
+      required: [register_key, name, data, reason]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid, description: 'Absent creates; present changes an active shared template.'}
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    UiSharedTemplates:
+      type: object
+      description: '0.15.1457: ENG-9b: shared record templates on or off (Settings > Interface). Off by default.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
