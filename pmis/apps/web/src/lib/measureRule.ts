@@ -41,7 +41,7 @@ export function serializeRule(r: Rule | null): string | null {
   return JSON.stringify({ method: 'none', ...(r.central ? { central: true } : {}) });
 }
 
-export type RuleError = 'legacy' | 'no_tasks' | 'unknown_task' | 'bad_plan' | 'no_register';
+type RuleError = 'legacy' | 'no_tasks' | 'unknown_task' | 'bad_plan' | 'no_register';
 /** What is wrong with the rule, for the screen. `known` is the task codes of the workflow in force (when it could be read). */
 export function ruleErrors(text: string | null | undefined, known?: ReadonlySet<string>): RuleError[] {
   const { rule, legacy } = parseRule(text);

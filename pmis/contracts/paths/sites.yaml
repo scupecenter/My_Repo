@@ -1,0 +1,851 @@
+# arc20-order: 629
+  /sites:
+    get:
+      tags: [sites]
+      operationId: listSites
+      summary: Sites with filters and the mini rail
+      description: |
+        Only sites in the caller's regions for the `sites` module are returned (RLS and decision B3: each assignment counts for its own regions and modules).
+        Every item carries `streams`: the status of the site in each stream of its workflow version.
+      parameters:
+        - $ref: '#/components/parameters/FilterTree'
+        - $ref: '#/components/parameters/SiteSearch'
+        - { name: site_codes, in: query, description: '0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (at most 500). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found).', schema: { type: string, maxLength: 8000 } }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: stage_code, in: query, description: 'Current milestone/stage code (stable code, ADR 0010).', schema: { type: string } }
+        - { name: scenario, in: query, schema: { $ref: '#/components/schemas/DeliveryScenario' } }
+        - { name: overall_status, in: query, description: 'The stored overall status of the site. 0.15.36: it follows the milestones with the dashboard rule (cancelled as set; completed, on hold, in progress, not started).', schema: { $ref: '#/components/schemas/OverallStatus' } }
+        - { name: dashboard_status, in: query, description: '0.15.33 (migration 0119): the sites whose derived overall status, as `GET /dashboard` counts it in `headline.by_overall_status` (cancelled; completed when the last milestone is done; on hold after an approved suspension with no later resumption; in progress when a milestone is done or, 0.15.36, a task is approved; else not started), is this one on `ref_date`. Computed by the dashboard engine within the caller''s `dashboard.view` regions (403 without it) and the filters `region_id` (when one region is given), `cluster_code`, `scenario`, `stream` and `view`, so the list count equals the card count. Not with `milestone_reached` (422).', schema: { $ref: '#/components/schemas/OverallStatus' } }
+        - { name: milestone_reached, in: query, description: '0.15.33 (migration 0119): a milestone stage code (stable code, ADR 0010, for example `MS6`): the sites, not cancelled, whose milestone task is approved with its date on or before `ref_date`, as `GET /dashboard` counts them in `milestones[].completed` (the RFI, On-Air, HOTO and Final Closure cards). Same engine, regions and filters as `dashboard_status`. Not with `dashboard_status` (422).', schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,40}$' } }
+        - { name: ref_date, in: query, description: '0.15.33: the reference date of `dashboard_status` and `milestone_reached` (default today). A past date reads the snapshot of that date when one exists (as `GET /dashboard`); a future date answers 422 `in_future`. Without one of the two filters it answers 422.', schema: { type: string, format: date } }
+        - name: stream
+          in: query
+          description: 'Stream code (for example `CW`). With `dashboard_status` or `milestone_reached` the stream keeps the sites by the dashboard''s rule (a milestone of the stream applies). Shows each site''s status within that stream only: rail, late and waiting counts, `stage_code` and `bucket` are then computed over the stages of the stream. Sites with no task in the stream are left out. 422 `validation_failed` for an unknown code.'
+          schema: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$' }
+        - $ref: '#/components/parameters/ViewCode'
+        - { name: bucket, in: query, schema: { type: string, enum: [all, mine, late, waiting_approval, closed], default: all } }
+        - { name: cluster_code, in: query, schema: { type: string } }
+        - { name: delivery_batch, in: query, schema: { type: string } }
+        - { name: workflow_version, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: coordinates, in: query, description: '0.14.5: `missing` keeps the sites that are not cancelled and have no valid coordinates (no latitude or longitude, or outside lat 18 to 34.5 and lon 8 to 26): the `counts.without_coordinates` of `GET /dashboard/site-map`; `valid` keeps the sites with valid coordinates.', schema: { type: string, enum: [missing, valid] } }
+        - name: custom
+          in: query
+          description: Filter on custom fields shown in filters, as `code:value` pairs (repeatable).
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string, pattern: '^[a-z0-9_]+:.+$' } }
+        - { name: workflow_locks, in: query, description: '0.15.4: `locked` keeps the sites whose sequencing locks apply, `open` the sites whose locks are off.', schema: { type: string, enum: [locked, open] } }
+        - { name: data_gaps, in: query, description: '0.15.4: `with` keeps the sites with at least one missing required value (`data_gaps` > 0), `without` the others.', schema: { type: string, enum: [with, without] } }
+        - { name: sort, in: query, schema: { type: string, enum: [site_code, -site_code, region, -region, stage, -stage, due_date, -due_date], default: site_code } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Sites.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/SiteListItem' } }
+                      counts: { $ref: '#/components/schemas/ListCounts' }
+                      search: { $ref: '#/components/schemas/PastedSearch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sites]
+      operationId: createSite
+      summary: Propose a new site (a site draft, 0.14.0, Q460)
+      description: |
+        Creates a **site draft**, not a site: the site exists only when L2 approves (`POST /site-drafts/{draft_id}/decide`). The caller must hold `create` on `sites`
+        in the region and the Entry level (L1) of the Matrix row `site_creation` there (403 `action_forbidden`, `not_eligible_holder`). The database validates the proposal
+        (422 `validation_failed`, `errors[].path` such as `/site_code`, `/region`, `/delivery_scenario`): the Site ID is unique for ever (also a cancelled one) and
+        the region may be given by `region_id` or by `region` (a name, code or alias). Landlord, phone and e-mail fields are not accepted (Q469). Audited.
+      x-db-path: site_draft_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteDraftInput' }
+      responses:
+        '201':
+          description: The draft, in `entry`.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 630
+  /sites/workflow-locks:
+    post:
+      tags: [sites]
+      operationId: setSitesWorkflowLocks
+      summary: Switch the workflow locks of many sites with one reason (0.15.4)
+      description: |
+        Exactly one of `site_ids`, `master_run_id` (every site of a Master import run; a System Admin or a delegate of templates administer) or `import_batch_id` (every site of
+        a batch the caller may see). The caller must be a System Admin or hold the delegable right `unlock` (`overrides.unlock` administer) for the region of every site
+        (403 `action_forbidden`, nothing changes; a site the caller cannot see is 404), give a reason of 3 to 2000 characters (422) and a fresh step-up (401). Each site is
+        audited (`site_workflow_locks_set`, before/after). Opening a site opens its locked tasks for entry (not the calculated milestones, the dismantle and mobilisation tasks);
+        locking it again re-locks the tasks that were opened only by the switch, are still untouched and still held.
+      x-db-path: site_workflow_locks_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteWorkflowLocksBulkInput' }
+      responses:
+        '200':
+          description: The result per site.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteWorkflowLocksResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 631
+  /sites/{site_id}/workflow-locks:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    put:
+      tags: [sites]
+      operationId: setSiteWorkflowLocks
+      summary: Switch the workflow locks of one site (0.15.4)
+      description: 'The rules of `POST /sites/workflow-locks` for one site. Setting the value it already has changes nothing (`changed` 0).'
+      x-db-path: site_workflow_locks_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteWorkflowLocksInput' }
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteWorkflowLocksResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 632
+  /sites/{site_id}:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSite
+      summary: Site detail with pipeline, gates and cluster progress
+      description: Site detail with pipeline, gates and cluster progress
+      responses:
+        '200':
+          description: Site.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [sites]
+      operationId: updateSite
+      summary: Edit the site's custom fields (for example near_airport, Q130)
+      description: |
+        Needs `sites` edit in the site's region; each field follows its field-level rule (hidden, read, edit). A value is checked like every custom field
+        (type, list, validation); `null` clears it. Audited with before and after. Conditional documents whose rule reads a site field (A3 civil aviation
+        permit: `site.custom.near_airport`) follow on the next read of the task's slots.
+        **Q225 (0.12.10):** a field with `requires_approval` (seed `near_airport`) is refused with the field code `approval_required` (an invalid value is still `invalid`);
+        propose it with `POST /sites/{site_id}/change-proposals`.
+      x-db-path: site_save_custom
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SitePatch' }
+      responses:
+        '200':
+          description: The site after the change.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 633
+  /sites/{site_id}/admin-edits:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteAdminEdits
+      summary: Direct admin edits of the site (0.15.7)
+      description: Direct admin edits of the site (0.15.7)
+      responses:
+        '200':
+          description: The 20 newest edits and how many are still in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteAdminEdits' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [sites]
+      operationId: adminEditSite
+      summary: Edit site data directly as a System Admin (reason and step-up, 0.15.7)
+      description: |
+        System Admin only (403 `action_forbidden`, also for a delegate). Applies at once; audited with before and after and flagged as an admin override; reversible with
+        `POST /overrides/{override_id}/revert`. Field errors are 422 `validation_failed` with paths such as `/identity/name`, `/identity/site_code` (`immutable`), `/scenario`,
+        `/scope/<flag>`, `/custom/<code>`; a scope or scenario that conflicts answers `scope_scenario_conflict`. An edit that changes nothing is a no-op (no audit row).
+      x-db-path: site_admin_edit
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteAdminEditRequest' }
+      responses:
+        '200':
+          description: The site after the edit.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 638
+  /sites/{site_id}/applicability:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteApplicability
+      summary: Which tasks of the site apply by scenario, flags and scope exceptions (Q15, Q3, Q2)
+      description: '0.12.0. Needs `sites` view in the site''s region (404 otherwise).'
+      responses:
+        '200':
+          description: The applicability.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteApplicability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 639
+  /sites/{site_id}/applicability/apply:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: applySiteApplicability
+      summary: Set the site's tasks N/A or applicable again from the rules (step-up, reason, audited)
+      description: '0.12.0. System Admin, or a delegation of `task_definitions` edit in the site region. Never an approved task or one in review or approval (listed in `kept`). Only tasks set N/A here come back when they apply again; they reopen through the normal unlock (predecessors, gate). 422 `scope_scenario_conflict` while the scenario and the flags disagree (Q3).'
+      x-step-up: true
+      x-db-path: admin_apply_applicability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: What changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplicabilityApplyResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 640
+  /sites/{site_id}/scope-exceptions:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: approveScopeException
+      summary: Approve a scope exception that enables a task the scenario makes N/A (step-up, reason, audited)
+      description: '0.12.0 (Q15, Q3). System Admin, or a delegation of `task_definitions` edit in the site region. `change_request_id` names an approved or applied Change Control record of the same site. Errors: `not_na_by_scenario`, `change_not_approved`, `duplicate`. Apply the applicability afterwards to reopen the task.'
+      x-step-up: true
+      x-db-path: admin_save_scope_exception
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_code, reason]
+              properties:
+                task_code: { type: string, maxLength: 40 }
+                reason: { $ref: '#/components/schemas/Reason' }
+                change_request_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '201':
+          description: The applicability after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteApplicability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 641
+  /sites/{site_id}/scope-exceptions/{exception_id}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+      - { name: exception_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [sites]
+      operationId: revokeScopeException
+      summary: Revoke a scope exception (step-up, reason, audited; never deleted)
+      description: Revoke a scope exception (step-up, reason, audited; never deleted)
+      x-step-up: true
+      x-db-path: admin_revoke_scope_exception
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: The applicability after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteApplicability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 642
+  /sites/{site_id}/gate-events:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteGateEvents
+      summary: The history of the site's gates, newest first (Q9)
+      description: '0.12.0. Needs `sites` view in the site''s region. At most 500 rows.'
+      parameters:
+        - { name: gate_code, in: query, schema: { type: string, pattern: '^G[0-9]{1,2}$' } }
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/GateEvent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 643
+  /sites/{site_id}/sla-e2e:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteSlaE2e
+      summary: The end-to-end CW evaluation of the site (D40)
+      description: '0.15.5080. Needs `sites` view in the site''s region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).'
+      responses:
+        '200':
+          description: The evaluation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eSite' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 644
+  /sites/{site_id}/change-proposals:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: proposeSiteChange
+      summary: Propose a change to site fields that require approval (Q225) and to the identity of the site (Q473)
+      description: |
+        One Change Control draft per field (Scope Change, `field_item` `site.custom.<code>`, the site's value now as Old Value, the proposed one as New Value, the
+        reason, today as Request Date), entered by the caller as L1: the caller needs `sites` view in the site's region, edit access to the field, the `create` right
+        of Change Control in the region and to be an L1 holder of the Change Control row (403 / 422 `not_eligible_holder` otherwise). The site keeps its approved value
+        until L2 approves the record; the approval applies it (audited `site_change_applied`), recalculates the site and re-judges its conditional documents. A stale
+        Old Value is refused at submit (`old_value_changed`). Field codes: `unknown_field`, `no_approval_needed` (edit it with PATCH), `field_read_only`, `invalid`,
+        `required`, `unchanged`; `/reason` `required`.
+
+        **The identity of the site (0.14.1, Q473).** `identity` proposes the English name (`name`), the Arabic name (`name_ar`, null clears it), the address (`address`, 0.15.471, at most 500 characters, null clears it), the coordinates (`latitude`
+        and `longitude` together, six decimals; a pair is replaced, never cleared), the region (`region_id`) and the cluster (`cluster_code`, null clears it). One Change Control
+        draft (Data Correction, scope Field) per item, entered by the caller as L1 like the drafts above; the site keeps its values until L2 approves, and nothing is
+        proposed when one field is refused. A region change carries the cluster in the same draft (the cluster named in `cluster_code`, else the site's cluster when it is
+        global or belongs to the new region, else 422 `cluster_other_region` on `/identity/cluster_code`). The Site ID never changes: `site_code` is refused with
+        `/identity/site_code` `immutable`. **Region and cluster are for a System Admin only** (they change who can see the site): a Team Lead or a delegate gets 403
+        `action_forbidden`, before any other check. The same rules apply when a Change Control record names `site.region` or `site.cluster` (submit and approval) and
+        `site.site_code` (`immutable` at submit). On approval the site changes (a region change moves its tasks and records), is recalculated and the change is audited
+        (`site_change_applied` with before and after values; a move also writes `site_region_moved_out` in the old region). There is no direct edit of the identity:
+        `PATCH /sites/{site_id}` writes custom values only.
+      x-db-path: site_propose_change (custom values), site_propose_identity (identity)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteChangeProposal' }
+      responses:
+        '201':
+          description: The drafts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteChangeProposalResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 645
+  /sites/{site_id}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteTasks
+      summary: Task grid of a site, grouped by stage (site's workflow version)
+      description: Task grid of a site, grouped by stage (site's workflow version)
+      parameters:
+        - $ref: '#/components/parameters/FilterTree'
+        - name: stream
+          in: query
+          description: Only the stages of this stream (default all). 422 `validation_failed` for a code the site's workflow version does not have.
+          schema: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$' }
+        - $ref: '#/components/parameters/ViewCode'
+      responses:
+        '200':
+          description: Stages with their tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflow_version, stages]
+                properties:
+                  workflow_version: { type: integer }
+                  streams: { type: array, items: { $ref: '#/components/schemas/Stream' }, description: 'The streams of the site''s workflow version, in order.' }
+                  views: { type: array, items: { $ref: '#/components/schemas/View' }, description: '0.4.7. The views of the site''s workflow version, in order, with the stages and tasks in force.' }
+                  stages:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name_en, tasks]
+                      properties:
+                        code: { type: string }
+                        stream_code: { type: [string, 'null'] }
+                        name_en: { type: string }
+                        name_ar: { type: [string, 'null'] }
+                        tasks: { type: array, items: { $ref: '#/components/schemas/TaskSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ tasks
+# arc20-order: 677
+  /sites/{site_id}/document-overrides:
+    parameters:
+    - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [documents]
+      operationId: createSiteDocumentOverride
+      summary: Mark a document not required for one site (0097)
+      description: Needs `sites.edit` for the site's region. Open slots of that type on the site become not_required, as a placement change does. Audited with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc_code, reason]
+              additionalProperties: false
+              properties:
+                doc_code: { type: string, maxLength: 31 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201':
+          description: Override created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  slots_changed: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1114
+  /sites/{site_id}/field-forms:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    get:
+      tags: [sites]
+      operationId: listFieldForms
+      summary: The filled field forms of a site, newest first, at most 100 (0.15.1496)
+      description: Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+      x-db-path: field_forms_of_site
+      responses:
+        '200':
+          description: The forms.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FieldFormSubmission' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [sites]
+      operationId: submitFieldForm
+      summary: Fill a field form (0.15.1496)
+      description: 'Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldFormSubmit'}
+      responses:
+        '201':
+          description: Saved (or the first answer of a replay).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, replayed, submitted_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  replayed: { type: boolean }
+                  submitted_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1741
+  /sites/{site_id}/snags:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    get:
+      tags: [qc]
+      operationId: listSiteSnags
+      summary: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+      description: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+      parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [open, fix_submitted, in_review, closed]
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Snags.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - allOf:
+                  - {$ref: '#/components/schemas/PageEnvelope'}
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Snag'}
+                - type: object
+                  properties:
+                    open_count: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [qc]
+      operationId: createSnag
+      summary: Raise a snag
+      description: Raise a snag
+      x-db-path: qc_raise_snag
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagInput'}
+      responses:
+        '201':
+          description: Raised.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1766
+  /sites/{site_id}/follow:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    put:
+      tags: [notifications]
+      operationId: followSite
+      summary: Follow a site (0.4.10, X2)
+      description: Needs `view` on `sites` for the site's region (403 `module_forbidden` without the module, 404 for a site outside the caller's regions). Idempotent. The follower gets a `followed_change` notification when a task of the site changes, only while they can still read it. Audited. Follows grant no access.
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowSite
+      summary: Stop following a site (0.4.10, X2)
+      description: 'Needs only a session (0.7.1), because it removes the caller''s own follow, also one the caller can no longer read. A malformed id is 404.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1794
+  /sites/{site_id}/stage-times:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [insights]
+      operationId: getSiteStageTimes
+      summary: Time in each stage of a site, slowest first (0.15.482)
+      description: 0.15.482 (migration 0623). Needs `view` on `sites`; a site outside the caller's regions answers 404. Per stage the first start, the finish (only when every counted task that applies is approved), the calendar days (an open stage counts up to today), the planned days and the rank, slowest first. Nothing is written.
+      x-db-path: site_stage_times
+      responses:
+        '200':
+          description: The stages of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteStageTimes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1802
+  /sites/{site_id}/weekly-status-draft:
+    get:
+      tags: [status-updates]
+      operationId: getSiteWeeklyStatusDraft
+      summary: Weekly status draft of one site, assembled from current data (0.15.825, B5)
+      description: 'Assembles the draft from the current and next milestone, the task progress, the open issues and the computed stopped-at row (0.15.87), with the text in English and Arabic. Read only: nothing is stored and nothing is sent; the engineer edits the text before any use. Needs `view` on `sites` in the region of the site; 404 for a site the caller may not see (B3).'
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The assembled draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteWeeklyStatusDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2262
+  /sites/{site_id}/field-forms/qc-report:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQcReport
+      summary: Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites`, or the Quality view or approve right, in the region of the site. Each point carries `sla_days` from its pinned quality snapshot with its own `overdue`/`overdue_days`.
+      x-db-path: field_form_qc_report
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Totals by kind/result/status, critical failures, blocking open, overdue pending and the points.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2500
+  /sites/{id}/what-if/scenarios:
+    get:
+      tags: [sites]
+      summary: Saved What-If scenarios of a site
+      operationId: saved_what_if_scenarios_of_a_site
+      description: 'Saved What-If scenarios for the site with their adjustments and events (migration 9700).'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Scenario list with adjustments and events. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sites]
+      summary: Save a What-If scenario (stage moves with delta days)
+      operationId: save_a_what_if_scenario
+      description: 'Saves a draft What-If scenario: stage moves with delta days and a reason; the plan itself is not written.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Saved scenario with base/scenario finish and shift. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2501
+  /sites/what-if/scenarios/{id}/compare:
+    get:
+      tags: [sites]
+      summary: Compare a scenario against the current plan, stage by stage
+      operationId: compare_a_scenario_against_the_current_plan_stage_by_stage
+      description: 'Compares the saved scenario against the current plan stage by stage; insight adapters are fed server-side and raw inputs are never returned.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2502
+  /sites/what-if/scenarios/{a}/compare-ab/{b}:
+    get:
+      tags: [sites]
+      summary: One A/B comparison card for two saved scenarios (server deltas)
+      operationId: compare_two_what_if_scenarios_ab_card
+      description: 'One A/B comparison card for two saved scenarios with server-computed finish-shift, moved and stale deltas.'
+      parameters:
+        - { name: a, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: b, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'A/B card with finish-shift, moved and stale deltas and six adapters.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2503
+  /sites/what-if/scenarios/{id}/simulations:
+    post:
+      tags: [sites]
+      summary: Simulate a scenario (compare card, simulated lifecycle event)
+      operationId: simulate_a_scenario_compare_card_simulated_event
+      description: 'Simulates the saved scenario and returns the compare card with insights; the plan itself is not written.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'Simulated compare card with insights (adapters and AI drafts as on compare).' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 2504
+  /sites/what-if/scenarios/{id}/decide:
+    post:
+      tags: [sites]
+      summary: Approve or reject a draft scenario (second person)
+      operationId: approve_or_reject_a_draft_scenario_second_person
+      description: 'Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Decided scenario. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 2505
+  /sites/what-if/scenarios/{id}/apply:
+    post:
+      tags: [sites]
+      summary: Apply an approved scenario (planned dates only, stale plan refuses whole)
+      operationId: apply_an_approved_scenario_planned_dates_only_stale_plan_ref
+      description: 'Applies an approved scenario to planned dates only; a stale plan refuses whole.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Applied scenario with stages moved. }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 2506
+  /sites/what-if/scenarios/{id}/hide:
+    post:
+      tags: [sites]
+      summary: Hide a scenario (audited, reversible in data)
+      operationId: hide_a_scenario_audited_reversible_in_data
+      description: 'Hides a scenario; audited and reversible in data.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Hidden acknowledgement. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2507
+  /sites/what-if/completion:
+    get:
+      tags: [sites]
+      summary: What-If completion settings
+      operationId: what_if_completion_settings
+      description: 'The What-If completion settings, off by default.'
+      responses:
+        '200': { description: 'Completion settings, off by default.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [sites]
+      summary: Save What-If completion settings with a reason
+      operationId: save_what_if_completion_settings
+      description: 'Saves the What-If completion settings with a reason and returns them read back.'
+      responses:
+        '200': { description: Saved completion settings read back. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2681
+  /sites/{site_id}/handover-engineer:
+    post:
+      operationId: setSiteHandoverEngineer
+      summary: Delegate the site's HOTO to a handover engineer
+      description: '0.15.9613 (migration 9613, dismantle plan 2d). HOTO is owned by the TE Team Lead; the TE lead of the site''s region (or a System Admin) delegates it to a handover engineer per site. `user_id` null clears the delegation. A reason is required (422 `reason_required`); the change is audited with before and after (`site.handover_engineer`). 403 `forbidden` for any other caller; 422 `unknown_user` when the engineer is not an active user; 404 `not_found` for an unknown site.'
+      parameters:
+        - { $ref: '#/components/parameters/SiteId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, reason]
+              properties:
+                user_id: { type: [string, 'null'], format: uuid }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: The delegation after the call.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  site_id: { type: string, format: uuid }
+                  handover_engineer_id: { type: [string, 'null'], format: uuid }
+                  changed: { type: boolean }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

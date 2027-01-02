@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { fmtDateTime } from '@/lib/time';
 import { useHideWikiPage, useSaveWikiPage, useVerifyWikiPage, useWikiPage, useWikiPages, useWikiSettings, useWikiStale, type WikiPage } from '@/api/wiki';
+import { Select } from '@/components/ui/Select';
 
 /** The verification stamp as people read it: green while current, amber when the re-verification falls due, red when overdue. */
 function StateChip({ p }: { p: WikiPage }) {
@@ -56,7 +57,7 @@ export function Wiki() {
   const searching = q.trim().length > 0;
 
   const items = useMemo(() => pages.data?.items ?? [], [pages.data]);
-  const teams = useMemo(() => [...new Set(items.map((p) => p.team))].sort(), [items]);
+  const teams = useMemo(() => [...new Set(items.map((p) => p.team))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), [items]);
   const childrenOf = (pid: string | null) => items.filter((p) => p.parent_id === pid).sort((a, b) => a.title.localeCompare(b.title));
   const depthOf = (p: WikiPage): number => {
     let d = 0;
@@ -135,10 +136,10 @@ export function Wiki() {
                 <datalist id="wiki-teams">{teams.map((tm) => <option key={tm} value={tm} />)}</datalist>
               </label>
               <label className="text-sm">{t('wiki.f_parent')}
-                <select className="input mt-1 w-full" value={parentId ?? ''} onChange={(e) => setParentId(e.target.value === '' ? null : e.target.value)} data-testid="wiki-parent">
+                <Select className="input mt-1 w-full" value={parentId ?? ''} onChange={(e) => setParentId(e.target.value === '' ? null : e.target.value)} data-testid="wiki-parent">
                   <option value="">{t('wiki.no_parent')}</option>
                   {items.filter((p) => p.id !== id).map((p) => <option key={p.id} value={p.id}>{`${'— '.repeat(depthOf(p))}${p.title}`}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
             <label className="block text-sm">{t('wiki.page_title')}

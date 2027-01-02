@@ -1,0 +1,3 @@
+## 2026-12-13 (Report Center): Board pack
+**Added.** A combined board pack over the current Report Center catalogue (migration 11619): executive summary, portfolio health and indicators, delivery and On-Air connection, exceptions and required decisions, risks, finance, contractor performance and forecasts, in Arabic and English. A required section that is unavailable is named, not hidden. Settings are complete and off by default.
+Operation is real, over `assembleBoardPack`: each section is read with the reader's permissions and membership scope, the narrative comes from the requester, missing required items are named in `missing_required`, and the `enabled` setting is respected in both the library and the operation (`GET/PUT /reports/board-pack/settings`).

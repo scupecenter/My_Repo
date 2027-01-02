@@ -1,0 +1,9 @@
+{
+  "draft": {
+    "found": "You have an unsaved draft from {{at}}.",
+    "restore": "Restore",
+    "discard": "Discard",
+    "saved_at": "Draft saved {{at}} (not submitted)",
+    "error": "The draft could not be saved. Your input is still here."
+  }
+}
