@@ -48,6 +48,8 @@ export const CONNECTORS = [
   { id: 'smtp', point: 24, settings: ['smtp'], testDoor: '/settings/integrations/external', protocol: 'smtp' },
   { id: 'calendar_sync', point: 25, settings: ['calendar'], testDoor: '/settings/integrations/external', protocol: 'calendar' },
   { id: 'background_jobs', point: 26, settings: ['jobs'], testDoor: '/settings/integrations/external', protocol: 'skip locked' },
+  { id: 'servicenow', point: 54, settings: ['username', 'table_name'], testDoor: '/settings/integrations/connections/{key}/itsm/sync', protocol: 'servicenow table api' },
+  { id: 'zendesk', point: 54, settings: ['username'], testDoor: '/settings/integrations/connections/{key}/itsm/sync', protocol: 'zendesk tickets api' },
 ];
 export const EVIDENCE_FIELDS = ['coldStart', 'liveTest', 'roundTrip', 'diffReview', 'heartbeat', 'restoreDrill'];
 const SECRET_RE = /(sk-[A-Za-z0-9]{16,}|-----BEGIN|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i;

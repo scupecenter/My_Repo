@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from '@/components/SelfHealingPanel';
+import { ItsmMobilePanel } from '@/components/mobile/ItsmMobilePanel';
 
 /**
  * Generic Connect framework settings (migration 9991): admin data entry +
@@ -162,6 +163,7 @@ export function IntegrationFramework() {
     template: '', hosting_mode: '', tenant_id: '', account_id: '', cloud_type: '', model: '', from_address: '',
     webhook_callback_url: '', secret_expires_at: '',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
+    username: '', table_name: '', page_size: '', direction: '', conflict_policy: '', sync_interval_minutes: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
@@ -181,6 +183,12 @@ export function IntegrationFramework() {
         ...(form.secret_expires_at ? { secret_expires_at: form.secret_expires_at } : {}),
         ...(form.webhook_callback_url ? { webhook: { callback_url: form.webhook_callback_url, auto_renew: true } } : {}),
         ...(form.base_url ? { base_url: form.base_url } : {}),
+        ...(form.username ? { username: form.username } : {}),
+        ...(form.table_name ? { table_name: form.table_name } : {}),
+        ...(form.page_size ? { page_size: Number(form.page_size) } : {}),
+        ...(form.direction ? { direction: form.direction } : {}),
+        ...(form.conflict_policy ? { conflict_policy: form.conflict_policy } : {}),
+        ...(form.sync_interval_minutes ? { sync_interval_minutes: Number(form.sync_interval_minutes) } : {}),
         ...(form.test_path ? { test_path: form.test_path } : {}),
         ...(form.field_map.trim() ? { field_map: parseFieldMap(form.field_map) } : {}),
         ...(form.auth_header.trim() ? { auth_header: form.auth_header.trim() } : {}),
@@ -223,7 +231,7 @@ export function IntegrationFramework() {
     onSuccess: (r) => toast(`${t('intfw.expiring')}: ${r.expiring}`),
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'smoke-test' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'smoke-test' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' | 'itsm/sync' | 'itsm/delete-links' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -308,6 +316,12 @@ export function IntegrationFramework() {
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
               <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
+              {(c.provider === 'servicenow' || c.provider === 'zendesk') && (
+                <>
+                  <button className="btn" data-testid={`intfw-itsm-sync-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'itsm/sync' })}>{t('intfw.itsm_sync')}</button>
+                  <button className="btn" data-testid={`intfw-itsm-delete-links-${c.key}`} disabled={act.isPending} onClick={() => { if (window.confirm(t('intfw.itsm_delete_links_confirm', { name: c.display_name }))) act.mutate({ key: c.key, action: 'itsm/delete-links' }); }}>{t('intfw.itsm_delete_links')}</button>
+                </>
+              )}
               <button className="btn" data-testid={`intfw-delete-${c.key}`} disabled={act.isPending} onClick={() => { if (window.confirm(t('intfw.delete_confirm', { name: c.display_name }))) act.mutate({ key: c.key, action: 'delete' }); }}>{t('intfw.delete')}</button>
               {c.auth_type === 'oauth2' && (
                 <>
@@ -390,6 +404,27 @@ export function IntegrationFramework() {
           </Select>
         </label>
         {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
+        {field(t('intfw.username'), 'username')}{field(t('intfw.table_name'), 'table_name')}
+        {field(t('intfw.page_size'), 'page_size', 'number')}
+        {field(t('intfw.sync_interval'), 'sync_interval_minutes', 'number')}
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.direction')}</span>
+          <Select className="input w-full" value={form.direction} onChange={(e) => set('direction', e.target.value)}>
+            <option value="">{t('intfw.template_none')}</option>
+            <option value="two_way">{t('intfw.direction_two_way')}</option>
+            <option value="inbound">{t('intfw.direction_inbound')}</option>
+            <option value="outbound">{t('intfw.direction_outbound')}</option>
+          </Select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.conflict_policy')}</span>
+          <Select className="input w-full" value={form.conflict_policy} onChange={(e) => set('conflict_policy', e.target.value)}>
+            <option value="">{t('intfw.template_none')}</option>
+            <option value="manual">{t('intfw.conflict_manual')}</option>
+            <option value="external_wins">{t('intfw.conflict_external')}</option>
+            <option value="local_wins">{t('intfw.conflict_local')}</option>
+          </Select>
+        </label>
         {form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}
         {form.auth_type === 'oauth2' && <>{field(t('intfw.client_id'), 'client_id')}{field(t('intfw.authorize'), 'authorize_url')}{field(t('intfw.token'), 'token_url')}{field(t('intfw.redirect'), 'redirect_uri')}{field(t('intfw.scopes'), 'scopes')}</>}
         <label className="block text-sm">
@@ -417,6 +452,7 @@ export function IntegrationFramework() {
           onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
       <InboundPanel />
+      <ItsmMobilePanel />
       <SelfHealingPanel />
       {previewResult && (
         <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-preview-result">

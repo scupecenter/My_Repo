@@ -1533,6 +1533,16 @@
     "POST /settings/integrations/connections/{}/disable": {
       "fate": "ui"
     },
+    "POST /settings/integrations/connections/{}/itsm/delete-links": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/itsm/push": {
+      "fate": "api-only",
+      "reason": "other-surface: ITSM incident push is dispatched from the Connect Mobile ITSM surface builder (apps/connectmobile/src/itsm.ts via ItsmMobilePanel dispatch), which the web-caller scan does not count as a literal web route caller"
+    },
+    "POST /settings/integrations/connections/{}/itsm/sync": {
+      "fate": "ui"
+    },
     "POST /settings/integrations/connections/{}/oauth/refresh": {
       "fate": "ui"
     },

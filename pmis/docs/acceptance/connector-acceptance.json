@@ -140,6 +140,26 @@
       "diffReview": "",
       "heartbeat": "",
       "restoreDrill": ""
+    },
+    {
+      "id": "servicenow",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "zendesk",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
     }
   ]
 }

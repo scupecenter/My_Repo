@@ -10335,7 +10335,22 @@
     "subscriptions": "اشتراكات webhook",
     "expiry_check": "فحص الانتهاء",
     "expiring": "ينتهي خلال 30 يومًا",
-    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد."
+    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد.",
+    "username": "اسم المستخدم / البريد (ServiceNow، Zendesk)",
+    "table_name": "جدول ServiceNow",
+    "page_size": "حجم الصفحة (الترقيم)",
+    "sync_interval": "فاصل المزامنة (دقائق)",
+    "direction": "اتجاه المزامنة",
+    "direction_two_way": "ثنائي الاتجاه",
+    "direction_inbound": "وارد فقط",
+    "direction_outbound": "صادر فقط",
+    "conflict_policy": "سياسة التعارض",
+    "conflict_manual": "مراجعة يدوية",
+    "conflict_external": "الخارجي يفوز",
+    "conflict_local": "المحلي يفوز",
+    "itsm_sync": "مزامنة التذاكر",
+    "itsm_delete_links": "حذف روابط التذاكر",
+    "itsm_delete_links_confirm": "حذف كل روابط تذاكر {{name}}؟ تبقى التذاكر المحلية."
   },
   "invite": {
     "open": "دعوة بالبريد الإلكتروني",

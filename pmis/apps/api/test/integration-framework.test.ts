@@ -173,11 +173,11 @@ describe('unified connector activation framework (points 11-12)', () => {
   };
 
   it('ships one template for each of the fourteen connectors with hosting modes and provider probes', () => {
-    expect(CONNECTOR_TEMPLATES).toHaveLength(14);
+    expect(CONNECTOR_TEMPLATES).toHaveLength(16);
     expect(CONNECTOR_TEMPLATES.map((t) => t.id)).toEqual([
       'microsoft-teams', 'zoom', 'google-meet', 'connect', 'livekit', 'e2e-encryption',
       'ai-assistant', 'ai-providers', 'voice-translation', 'sharepoint-onedrive',
-      'push-notifications', 'smtp-email', 'calendar-sync', 'background-jobs',
+      'push-notifications', 'smtp-email', 'calendar-sync', 'servicenow', 'zendesk', 'background-jobs',
     ]);
     for (const t of CONNECTOR_TEMPLATES) {
       expect(t.hostingModes.length).toBeGreaterThan(0);
@@ -766,6 +766,8 @@ describe('integration framework doors (9991, database)', () => {
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
     expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.items).toHaveLength(22);
+    expect(templates.body.activation_templates).toHaveLength(16);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
@@ -802,7 +804,7 @@ describe('integration framework doors (9991, database)', () => {
     const mine = (list.body.items as { key: string; config: unknown; activation: { health: { status: string } } }[])
       .find((c) => c.key === akey);
     expect(mine?.activation.health.status).toBe('healthy');
-    expect(list.body.templates).toHaveLength(14);
+    expect(list.body.templates).toHaveLength(16);
     const resaved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
       auth_type: 'none', config: mine?.config, reason,
@@ -813,6 +815,51 @@ describe('integration framework doors (9991, database)', () => {
     expect((await v.call('get', `/settings/integrations/connections/${akey}/health`)).status).toBe(403);
     expect((await v.call('post', `/settings/integrations/connections/${akey}/activation`, { reason })).status).toBe(403);
     expect((await api.call('get', '/settings/integrations/connections/no-such-key/health')).status).toBe(404);
+  });
+
+  it('package 54: ServiceNow/Zendesk stay OFF and gated until a fresh native test passes; delete removes links', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    const zkey = `${KEY}-zd`;
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: zkey, provider: 'zendesk', display_name: 'Zendesk', enabled: false, auth_type: 'api_key',
+      config: { base_url: 'https://127.0.0.1', username: 'agent@acme.example',
+        direction: 'two_way', conflict_policy: 'manual', page_size: 100,
+        field_map: [{ source: 'custom_field_42', target: 'site_code', required: false }] },
+      secret: 'zendesk-secret-0123456789', reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(false);
+    expect(saved.body.config).toMatchObject({ template: 'zendesk', template_key: 'zendesk', smoke_gate: 'enforce' });
+    expect(JSON.stringify(saved.body)).not.toContain('zendesk-secret');
+    // Use doors refuse while OFF; enabling without a passed native test refuses.
+    expect((await api.call('post', `/settings/integrations/connections/${zkey}/itsm/sync`, { reason })).status).toBe(422);
+    expect((await api.call('post', `/settings/integrations/connections/${zkey}/itsm/push`,
+      { action: 'create', title: 'Down', reason })).status).toBe(422);
+    expect((await v.call('post', `/settings/integrations/connections/${zkey}/itsm/sync`, { reason })).status).toBe(403);
+    // Native test against a private address is refused by pinned-https (SSRF),
+    // recorded, and never echoes the secret; activation stays refused.
+    const tested = await api.call('post', `/settings/integrations/connections/${zkey}/test`, { reason });
+    expect(tested.status).toBe(200);
+    expect(tested.body.status).not.toBe('ok');
+    expect(JSON.stringify(tested.body)).not.toContain('zendesk-secret');
+    expect((await api.call('post', `/settings/integrations/connections/${zkey}/activation`, { reason })).status).toBe(422);
+    // Full delete removes the connection and its ticket links; audit stays.
+    await db.query(
+      `INSERT INTO support_tickets (ref, title, body, category, priority, state, reporter_id,
+         delivery_mode, itsm_provider, itsm_external_id)
+       VALUES ('TKT-2026-' || lpad(nextval('support_ticket_seq')::text, 4, '0'),
+         'External ticket', 'Synced from zendesk.', 'incident', 'P3', 'sent',
+         '00000000-0000-0000-0000-000000000000', 'webhook', 'zendesk', $1)
+       ON CONFLICT (itsm_provider, itsm_external_id) WHERE itsm_provider IS NOT NULL DO NOTHING`,
+      [`${KEY}-ext`]);
+    const deleted = await api.call('post', `/settings/integrations/connections/${zkey}/delete`, { reason });
+    expect(deleted.status).toBe(200);
+    // The link columns are cleared; the local ticket itself stays.
+    const links = await db.query("SELECT count(*)::int AS n FROM support_tickets WHERE itsm_provider = 'zendesk' AND itsm_external_id = $1", [`${KEY}-ext`]);
+    expect(links.rows[0].n).toBe(0);
+    const conn = await db.query('SELECT count(*)::int AS n FROM intfw_connections WHERE key = $1', [zkey]);
+    expect(conn.rows[0].n).toBe(0);
   });
 });
 

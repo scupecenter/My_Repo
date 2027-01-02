@@ -10335,7 +10335,22 @@
     "subscriptions": "Webhook subscriptions",
     "expiry_check": "Check expiries",
     "expiring": "Expiring within 30 days",
-    "no_subscriptions": "No webhook subscriptions registered yet."
+    "no_subscriptions": "No webhook subscriptions registered yet.",
+    "username": "Username / email (ServiceNow, Zendesk)",
+    "table_name": "ServiceNow table",
+    "page_size": "Page size (pagination)",
+    "sync_interval": "Sync interval (minutes)",
+    "direction": "Sync direction",
+    "direction_two_way": "Two-way",
+    "direction_inbound": "Inbound only",
+    "direction_outbound": "Outbound only",
+    "conflict_policy": "Conflict policy",
+    "conflict_manual": "Manual review",
+    "conflict_external": "External wins",
+    "conflict_local": "Local wins",
+    "itsm_sync": "Sync tickets",
+    "itsm_delete_links": "Delete ticket links",
+    "itsm_delete_links_confirm": "Delete all ticket links for {{name}}? Local tickets stay."
   },
   "invite": {
     "open": "Invite by email",
