@@ -3,7 +3,7 @@
 // without the Master sheet is refused with `not_a_master`, a file with the hidden _tpl sheet with `is_pmis_template`, and an apply needs a reason and a step-up.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ImportAlias, IntakeRow, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
+import type { ImportAlias, InboxTablePlan, IntakeRow, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
 import { db, stepUpValid, viewer } from './db';
 import { guard, page, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -332,6 +332,29 @@ export const masterImportHandlers = [
       r.status = 'accepted'; r.target_id = r.candidates[0]!.target_id; accepted++;
     }
     return HttpResponse.json({ accepted, rejected, conflicts: 0, failed });
+  }),
+
+  /** DI-7 (migration 10032): the file inbox. A canned plan for the mock (one site table, one demand table); storing puts the site names in the queue. */
+  http.post(`${B}/import-intake/inbox`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const dry = new URL(request.url).searchParams.get('dry') === '1';
+    const form = await request.formData();
+    const f = form.get('file') as File | null;
+    if (!f || !/\.xlsx$/i.test(f.name)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/file', code: 'invalid', message: 'An .xlsx file is required.' }] });
+    const tables: InboxTablePlan[] = [
+      { sheet: 'Plan', title: null, header_row: 3, name_column: 'Site', kind: 'site', score: 6, scores: { site: 6 }, skip_reason: null, names: ['New Inbox Site'], duplicates: 0, skipped_long: 0, staged: true, note: null },
+      { sheet: 'Plan', title: null, header_row: 9, name_column: 'Demand', kind: 'demand', score: 3, scores: { demand: 3 }, skip_reason: null, names: ['New Demand'], duplicates: 0, skipped_long: 0, staged: false, note: 'Demand intake is not built yet (PMO-02): these names are shown here and staged when it lands.' },
+    ];
+    const plan = { file_name: f.name, enabled: true, tables, totals: { tables: 2, planned: 1, skipped: 1, names: 2 } };
+    if (dry) return HttpResponse.json({ ...plan, stored: null, audit: null });
+    let staged = 0;
+    for (const name of tables[0]!.names) {
+      if (st().intake.some((r) => r.status === 'pending' && r.kind === 'site' && r.value.toLowerCase() === name.toLowerCase())) continue;
+      st().intake.push({ id: uid(`intake-${name}`), batch: `inbox/${f.name}`, kind: 'site', value: name, source: null, decision: 'none', top_score: null, candidates: [], preselected: false, status: 'pending', target_id: null, decided_at: null, decision_note: null, created_at: now() });
+      staged++;
+    }
+    return HttpResponse.json({ ...plan, stored: [{ kind: 'site', staged, already_known: 0, already_waiting: 0, skipped: 0 }], audit: `inbox stored ${staged} names from file ${f.name}` });
   }),
 ];
 

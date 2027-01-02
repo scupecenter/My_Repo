@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -14946,7 +14946,7 @@
     post:
       tags: [settings]
       operationId: recordMarketplaceRelease
-      summary: Record a release with its fingerprint and scan result (System Admin; reason, audited)
+      summary: Record release metadata without a package (System Admin; reason, audited; refused while the package scan is required)
       description: 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
       requestBody:
         required: true
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20287,104 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/imports/inbox:
+    get:
+      tags: [settings]
+      operationId: getImportsInbox
+      summary: The file inbox rules and limits (imports.inbox)
+      description: '0.15.10032. Every signed-in user may read it. `enabled` (default off): storing needs the inbox on; a plan (`dry=1` on the upload) is allowed while it is off. `min_score` (1 to 10, default 2): the lowest score at which a table is classified. `max_file_mb` (1 to 5, default 5): the largest file. `max_tables` (1 to 20, default 20): the most tables per file. `max_rows` (100 to 10000, default 5000): the most rows per table. `rules` (1 to 20, one rule per kind): the header words of each kind, in English and Arabic.'
+      responses:
+        '200':
+          description: The inbox setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsInbox
+      summary: Change the file inbox rules and limits (reason, If-Match, audited)
+      description: '0.15.10032. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range, a rule has no kind or no words, or two rules share a kind. Audited `imports_inbox_update` with before and after.'
+      x-db-path: admin_set_imports_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2682
+  /settings/marketplace/releases/package:
+    post:
+      operationId: recordMarketplaceReleasePackage
+      summary: Record a release with its actual package (server hashes, scans and stores it encrypted; scan_status is derived)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, meta]
+              properties:
+                file: { type: string, format: binary }
+                meta: { type: string, description: 'JSON metadata (card_key, version, compat, changelog, depends_on, conflicts, settings_snapshot, reason). No scan fields.' }
+      responses:
+        '201':
+          description: The recorded release id, derived scan_status and server fingerprint.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  scan_status: { type: string, enum: [scan_pending, scan_pass, scan_fail] }
+                  fingerprint: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /settings/marketplace/releases/{id}/rescan:
+    post:
+      operationId: rescanMarketplaceRelease
+      summary: Re-scan the stored package bytes and record the new verdict (System Admin, reason, audited)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The release id and its new scan_status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  scan_status: { type: string, enum: [scan_pending, scan_pass, scan_fail] }

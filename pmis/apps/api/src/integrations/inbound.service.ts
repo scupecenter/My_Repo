@@ -17,6 +17,10 @@ import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
+import { QuarantineError, openBytes, quarantineKey, quarantineSettings, scanBytes, scannerFromConfig, sealBytes } from "../documents/quarantine";
+import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;
@@ -76,6 +80,8 @@ export async function pullJsonBody(url: string, token: string | null): Promise<u
 @Injectable()
 export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("inbound");
+  private timer: NodeJS.Timeout | undefined;
+  private pullTimer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
@@ -90,11 +96,19 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.config.jobsEnabled) return;
     unifiedScheduler.register('inbound_retry', RETRY_EVERY_MS, () => gated(this.db, "inbound_retry", () => this.retryDue()));
     unifiedScheduler.register('inbound_pull', PULL_EVERY_MS, () => gated(this.db, 'inbound_pull', () => this.pullDue()));
+    this.timer = setInterval(() => void this.retryDue(), RETRY_EVERY_MS);
+    this.timer.unref();
+    this.pullTimer = setInterval(() => void this.pullDue(), PULL_EVERY_MS);
+    this.pullTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('inbound_retry');
     unifiedScheduler.unregister('inbound_pull');
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+    if (this.pullTimer) clearInterval(this.pullTimer);
+    this.pullTimer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -188,44 +202,30 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** POST /settings/integrations/inbound/sources/:id/mode (migration 4085) */
   async setMode(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const sid = parse(uuidSchema, id);
     const b = parse(inboundModeSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_set_mode(${sid}::uuid, ${b.mode}::text, ${b.match_field}::text, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** GET /settings/integrations/inbound/sources/:id/proposals (migration 4085): the staged changes of a source. */
   async proposals(_auth: AuthContext, id: string) {
     await this.access.requireAdmin("admin.settings", "view");
-    const sid = parse(uuidSchema, id);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_inbound_proposals(${sid}::uuid, 100::int) AS j`);
     return { items: r[0]!.j };
-  }
 
   /** POST /settings/integrations/inbound/proposals/:id/decide (migration 4085): apply or decline one staged change. */
   async decide(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
     const pid = parse(uuidSchema, id);
     const b = parse(inboundDecideSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_proposal_decide(${pid}::uuid, ${b.apply}::boolean, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** GET /settings/integrations/inbound/sources/:id/files (migration 4086): the files held for a source, never their bytes. */
   async files(_auth: AuthContext, id: string) {
-    await this.access.requireAdmin("admin.settings", "view");
-    const sid = parse(uuidSchema, id);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_inbound_files(${sid}::uuid, 100::int) AS j`);
-    return { items: r[0]!.j };
-  }
 
   /**
    * POST /settings/integrations/inbound/files/:id/attach: stores the held file in a document slot of its record through the normal record upload, under the signed-in
    * administrator's own rights (size, format and holder checks apply, so it can be refused), then closes the held file and drops its bytes.
    */
   async attachFile(auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
     const fid = parse(uuidSchema, id);
     const b = parse(inboundFileAttachSchema, raw);
     const rows = await this.db.tx.$queryRaw<{ name: string; register_key: string; record_id: string; data: Buffer }[]>(Prisma.sql`SELECT * FROM admin_inbound_file_data(${fid}::uuid)`);
@@ -233,23 +233,15 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!f) throw problems.notFound();
     await this.docs.uploadRecord(auth, f.register_key, f.record_id, b.slot_id, { buffer: Buffer.from(f.data), originalname: f.name }, {});
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_file_decide(${fid}::uuid, 'attached'::text, ${b.slot_id}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** POST /settings/integrations/inbound/files/:id/discard */
   async discardFile(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const fid = parse(uuidSchema, id);
     const b = parse(inboundFileDiscardSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_file_decide(${fid}::uuid, 'discarded'::text, NULL::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
 
   /** PUT /settings/integrations/inbound/sources/:id/framework (9996): link + allowed events + body/replay limits. */
   async saveFramework(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const sid = parse(uuidSchema, id);
     const b = (raw ?? {}) as Record<string, unknown>;
     const reason = typeof b.reason === "string" ? b.reason : "";
     const events = Array.isArray(b.allowed_events) ? b.allowed_events.filter((x): x is string => typeof x === "string") : [];
@@ -259,45 +251,24 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (reason.trim().length < 3 || !Number.isInteger(maxBody) || !Number.isInteger(replay)) {
       throw problems.validation([{ path: "/reason", code: "invalid", message: "A reason and integer limits are required." }]);
     }
-    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
       SELECT intfw_inbound_settings_save(${sid}::uuid, ${conn}::text, ${events}::text[], ${maxBody}::int, ${replay}::int, ${reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** PUT /settings/integrations/inbound/keys/:keyId (9996): scopes/expiry only, secret never read back. */
   async updateKey(_auth: AuthContext, keyId: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
     if (!/^ik_[0-9a-f]{16}$/.test(keyId)) throw problems.notFound();
-    const b = (raw ?? {}) as Record<string, unknown>;
     const scopes = Array.isArray(b.scopes) ? b.scopes.filter((x): x is string => typeof x === "string") : [];
     const expires = typeof b.expires_at === "string" && b.expires_at ? b.expires_at : null;
-    const reason = typeof b.reason === "string" ? b.reason : "";
     if (reason.trim().length < 3) throw problems.validation([{ path: "/reason", code: "invalid", message: "A reason is required." }]);
-    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
       SELECT intfw_inbound_key_update(${keyId}::text, ${scopes}::text[], ${expires}::timestamptz, ${reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** DELETE /settings/integrations/inbound/keys/:keyId (9996): revoked/expired keys only. */
   async deleteKey(_auth: AuthContext, keyId: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    if (!/^ik_[0-9a-f]{16}$/.test(keyId)) throw problems.notFound();
-    const b = (raw ?? {}) as Record<string, unknown>;
-    const reason = typeof b.reason === "string" ? b.reason : "";
-    if (reason.trim().length < 3) throw problems.validation([{ path: "/reason", code: "invalid", message: "A reason is required." }]);
-    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
       SELECT intfw_inbound_key_delete(${keyId}::text, ${reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** POST /settings/integrations/inbound/sources/:id/test-send (9996): signed test through receive() itself, dry-run. */
   async testSend(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const sid = parse(uuidSchema, id);
-    const b = (raw ?? {}) as Record<string, unknown>;
     if (typeof b.reason !== "string" || b.reason.trim().length < 3) {
       throw problems.validation([{ path: "/reason", code: "invalid", message: "A reason is required." }]);
-    }
     const rows = await this.db.tx.$queryRaw<{ j: { code: string; key_id: string; secret_enc: string } }[]>(
       Prisma.sql`SELECT intfw_inbound_test_material(${sid}::uuid) AS j`);
     const m = rows[0]!.j;
@@ -314,7 +285,32 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       "x-workspace-signature": `sha256=${signInbound(secret, ts, nonce, body)}`,
     }, Buffer.from(body, "utf8"));
     return { status: r.http === 200 ? "ok" : "failed", http: r.http, detail: r.body };
-  }
+
+
+
+
+
+    const rows = await this.db.tx.$queryRaw<{ name: string; register_key: string; record_id: string; data: Buffer; enc_version: number; scan_status: string; sha256: string; source_id: string }[]>(Prisma.sql`SELECT * FROM admin_inbound_file_data(${fid}::uuid)`);
+    // Item 7: open the sealed quarantine envelope, verify the content hash, and refuse infected bytes before
+    // the normal upload (which sanitises and scans again through ProtectedStorage). Legacy plaintext rows
+    // (enc_version 0) open as they are and are scanned here, since they were never scanned on receipt.
+    let plain: Buffer;
+    try {
+      plain = openBytes(quarantineKey(this.config.totpEncKey), `inbound:${f.source_id}:${f.sha256}`, Buffer.from(f.data));
+    } catch (e) {
+      if (e instanceof QuarantineError) throw problems.validation([{ path: "/file", code: e.code, message: e.message }]);
+      throw e;
+    if (createHash("sha256").update(plain).digest("hex") !== f.sha256) {
+      throw problems.validation([{ path: "/file", code: "quarantine_hash_mismatch", message: "The held file does not match its recorded hash: it was not attached." }]);
+    if (f.scan_status === "infected") {
+      throw problems.validation([{ path: "/file", code: "malware", message: "The virus scan found malware in this held file: discard it instead of attaching it." }]);
+    if (f.scan_status !== "clean") {
+      const verdict = await scanBytes(scannerFromConfig(this.config.scan), plain);
+      if (verdict.status === "infected") {
+        throw problems.validation([{ path: "/file", code: "malware", message: `The virus scan found malware (${verdict.signature}): the file was not attached.` }]);
+      }
+    await this.docs.uploadRecord(auth, f.register_key, f.record_id, b.slot_id, { buffer: plain, originalname: f.name }, {});
+
 
   /** POST /settings/integrations/inbound/sources/:id/preview: the test button. Maps a sample body, writes nothing. */
   async preview(_auth: AuthContext, id: string, raw: unknown) {
@@ -372,6 +368,11 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const ts = legacyHeaders ? h("x-workspace-timestamp") ?? h("x-gsdn-timestamp") : h("x-workspace-timestamp");
     const nonce = legacyHeaders ? h("x-workspace-nonce") ?? h("x-gsdn-nonce") : h("x-workspace-nonce");
     const sig = legacyHeaders ? h("x-workspace-signature") ?? h("x-gsdn-signature") : h("x-workspace-signature");
+    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
+    const keyId = legacyHeaders ? h("x-sham-key") ?? h("x-gsdn-key") : h("x-sham-key");
+    const ts = legacyHeaders ? h("x-sham-timestamp") ?? h("x-gsdn-timestamp") : h("x-sham-timestamp");
+    const nonce = legacyHeaders ? h("x-sham-nonce") ?? h("x-gsdn-nonce") : h("x-sham-nonce");
+    const sig = legacyHeaders ? h("x-sham-signature") ?? h("x-gsdn-signature") : h("x-sham-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled || src.connection_enabled === false) return { ok: false, result: unauthorised };
     if (bodyBytes > (src.max_body_bytes ?? 262144)) {
@@ -382,7 +383,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (scope !== "inbound:test" && src.allowed_events?.length && (!event || !src.allowed_events.includes(event))) {
       await this.reject(src.id, keyId, ip, "event_not_allowed");
       return { ok: false, result: unauthorised };
-    }
+    if (!src || !src.enabled) return { ok: false, result: unauthorised };
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
       await this.reject(src.id, keyId, ip, "ip_not_allowed");
       return { ok: false, result: unauthorised };
@@ -421,6 +422,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const { src, keyId, ts, nonce, sig, secret } = auth;
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
     const text = rawBody!.toString("utf8");
+
+    const auth = await this.authenticate(code, ip, headers, true, Boolean(rawBody && rawBody.length > 0));
     if (!nonceOk(nonce) || !verifyInbound(secret, ts!, nonce, text, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");
       return unauthorised;
@@ -469,7 +472,6 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       fileName = decodeURIComponent(name);
     } catch {
       return { http: 422, body: { status: "rejected", reason: "bad_name" } };
-    }
     // the same content checks the Document Library applies to any upload (type by content, not by name), before the bytes are kept
     const sn = sniff(bytes, fileName);
     if (!sn.ok) return { http: 422, body: { status: "rejected", reason: "file_rejected" } };
@@ -479,6 +481,35 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const j = r[0]!.j as { http: number; status: string; reason?: string | null; file_id?: string };
     return { http: j.http, body: { status: j.status, reason: j.reason ?? null, file_id: j.file_id ?? null } };
   }
+
+   * POST /inbound/:code/files (migration 4086). One file as raw bytes (at most 8 MB, application/octet-stream). Headers: X-Sham-Key, X-Sham-Timestamp, X-Sham-Nonce,
+   * X-Sham-Signature = sha256= + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`, X-Inbound-Request (the nonce of an accepted push of
+    const auth = await this.authenticate(code, ip, headers, false, Boolean(bytes && bytes.length > 0));
+    // Item 7: really scan the bytes on receipt, then seal them AES-256-GCM before they sit in the database.
+    // Infected bytes are refused outright; an unavailable scanner holds them sealed and marked unscanned
+    // (attach scans again), or refuses when the admin chose inbound_scan_failure=reject.
+    const qcfg = await this.inJob(async (tx) => {
+      const rows = await tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
+      return quarantineSettings(rows[0]?.j?.quarantine ?? null);
+    });
+    let scanStatus: "clean" | "infected" | "unscanned" = "unscanned";
+    let signature: string | null = null;
+    if (qcfg.inbound_scan_on_receive) {
+      const verdict = await scanBytes(scannerFromConfig(this.config.scan), bytes);
+      if (verdict.status === "infected") return { http: 422, body: { status: "rejected", reason: "malware", signature: verdict.signature } };
+      if (verdict.status === "unscanned" && qcfg.inbound_scan_failure === "reject") {
+        return { http: 503, body: { status: "rejected", reason: "malware_scan_unavailable" } };
+      }
+      scanStatus = verdict.status;
+      signature = verdict.signature;
+    let sealed: Buffer;
+      sealed = qcfg.inbound_encrypt_at_rest
+        ? sealBytes(quarantineKey(this.config.totpEncKey), `inbound:${src.id}:${sha}`, bytes)
+        : bytes;
+    } catch (e) {
+      if (e instanceof QuarantineError) return { http: 503, body: { status: "rejected", reason: e.code } };
+      throw e;
+      tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT inbound_store_file_v2(${src.id}::uuid, ${pushNonce}::text, ${fileName}::text, ${sha}::text, ${bytes.length}::int, ${sealed}::bytea, ${scanStatus}::text, ${signature}::text) AS j`),
 
   private async lookup(code: string): Promise<SourceRow | null> {
     const r = await this.inJob((tx) => tx.$queryRaw<{ j: SourceRow | null }[]>(Prisma.sql`SELECT intfw_inbound_source_for(${code}::text) AS j`));
@@ -566,4 +597,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     this.busy = p;
     return p;
   }
+
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
 }

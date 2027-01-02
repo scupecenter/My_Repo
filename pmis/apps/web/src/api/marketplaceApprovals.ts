@@ -58,10 +58,49 @@ export function useApplyMarketplaceRequest() {
   });
 }
 
-export function useRecordMarketplaceRelease() {
+/**
+ * Item 7: the metadata of a release package upload. There are deliberately no scan fields:
+ * the package itself is uploaded, the server hashes it (that hash is the fingerprint) and
+ * scans it, and the recorded verdict is derived from that scan, never from the client.
+ */
+export interface MarketplaceReleasePackageMeta {
+  card_key: string;
+  version: string;
+  compat_min?: string | null;
+  compat_max?: string | null;
+  changelog_en?: string | null;
+  changelog_ar?: string | null;
+  depends_on?: string[] | null;
+  conflicts?: string[] | null;
+  settings_snapshot?: Record<string, unknown> | null;
+  reason: string;
+}
+
+export interface MarketplaceReleasePackageResult {
+  id: string;
+  scan_status: 'scan_pending' | 'scan_pass' | 'scan_fail';
+  fingerprint: string;
+}
+
+/** POST /settings/marketplace/releases/package (System Admin): multipart `file` + `meta` JSON. */
+export function useRecordMarketplaceReleasePackage() {
   const qc = useQueryClient();
-  return useMutation<{ id: string }, ApiError, MarketplaceReleaseInput>({
-    mutationFn: (body) => api.post(`${BASE}/releases`, { body }),
+  return useMutation<MarketplaceReleasePackageResult, ApiError, { file: File; meta: MarketplaceReleasePackageMeta }>({
+    mutationFn: ({ file, meta }) => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('meta', JSON.stringify(meta));
+      return api.post(`${BASE}/releases/package`, { body: form });
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: REL }),
+  });
+}
+
+/** POST /settings/marketplace/releases/:id/rescan (System Admin, reason, audited): re-scan the stored package bytes. */
+export function useRescanMarketplaceRelease() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; scan_status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/releases/${id}/rescan`, { body: { reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: REL }),
   });
 }

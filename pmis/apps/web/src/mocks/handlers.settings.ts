@@ -1655,6 +1655,27 @@ export const settingsHandlers = [
     return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
   }),
 
+  // ------------------------------------------------------------------ 0.15.10032 (10032, DI-7): the file inbox rules and limits (Settings, Imports)
+  http.get(`${B}/settings/imports/inbox`, () => { const g = guard(); if (g) return g; return HttpResponse.json(inboxView(), tag(INBOX.version)); }),
+  http.put(`${B}/settings/imports/inbox`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, INBOX.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; min_score?: number; max_file_mb?: number; max_tables?: number; max_rows?: number; rules?: { kind?: string; words?: unknown }[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Number.isInteger(b.min_score) || b.min_score! < 1 || b.min_score! > 10) errs.push({ path: '/min_score', code: 'invalid' });
+    if (!Number.isInteger(b.max_file_mb) || b.max_file_mb! < 1 || b.max_file_mb! > 5) errs.push({ path: '/max_file_mb', code: 'invalid' });
+    if (!Number.isInteger(b.max_tables) || b.max_tables! < 1 || b.max_tables! > 20) errs.push({ path: '/max_tables', code: 'invalid' });
+    if (!Number.isInteger(b.max_rows) || b.max_rows! < 100 || b.max_rows! > 10000) errs.push({ path: '/max_rows', code: 'invalid' });
+    if (!Array.isArray(b.rules) || !b.rules.length || b.rules.length > 20 || new Set(b.rules.map((r) => r.kind)).size !== b.rules.length
+      || b.rules.some((r) => !['site', 'contractor', 'user', 'demand', 'project'].includes(r.kind ?? '') || !Array.isArray(r.words) || !r.words.length || r.words.length > 50)) errs.push({ path: '/rules', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    Object.assign(INBOX, { enabled: b.enabled!, min_score: b.min_score!, max_file_mb: b.max_file_mb!, max_tables: b.max_tables!, max_rows: b.max_rows!, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(inboxView(), tag(INBOX.version));
+  }),
+
   // ------------------------------------------------------------------ 0.15.203 (P3): the notice of a new template version (Settings, Imports)
   http.get(`${B}/settings/template-change-notice`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tplNoticeView(), tag(TN.version)); }),
   http.put(`${B}/settings/template-change-notice`, async ({ request }) => {
@@ -4247,13 +4268,9 @@ export const settingsHandlers = [
   http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mpaRels.map(mpaRelView)); }),
   http.post(`${B}/settings/marketplace/releases`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<Partial<MpaRel> & { reason?: string }>(request);
+    const b = await body<Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
-    if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(b.card_key ?? '')) errs.push({ path: '/card_key', code: 'invalid' });
-    if (!(b.version ?? '').trim()) errs.push({ path: '/version', code: 'required' });
-    if (!['scan_pending', 'scan_pass', 'scan_fail'].includes(b.scan_status ?? '')) errs.push({ path: '/scan_status', code: 'invalid' });
-    if (b.scan_status === 'scan_pass' && (!(b.fingerprint ?? '').trim() || !(b.scan_result ?? '').trim() || !b.scanned_at || Date.parse(b.scanned_at) > Date.now())) errs.push({ path: '/scan_status', code: 'invalid' });
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of ['scan_status', 'scan_result', 'scanned_at', 'fingerprint']) if (k in b) errs.push({ path: `/${k}`, code: 'unknown_key' });
     if (errs.length) return fields(...errs);
     if (settingsState.mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
     const rec: MpaRel = { id: crypto.randomUUID(), card_key: b.card_key!, version: b.version!, fingerprint: b.fingerprint ?? null, compat_min: b.compat_min ?? null, compat_max: b.compat_max ?? null, changelog_en: b.changelog_en ?? null, changelog_ar: b.changelog_ar ?? null, scan_status: b.scan_status!, scan_result: b.scan_result ?? null, scanned_at: b.scanned_at ?? null, depends_on: b.depends_on ?? [], conflicts: b.conflicts ?? [], enabled: false, released_by_name: viewer()!.name, released_at: new Date().toISOString(), row_version: 1 };

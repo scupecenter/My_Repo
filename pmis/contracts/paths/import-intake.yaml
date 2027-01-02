@@ -64,3 +64,32 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /import-intake/inbox:
+    post:
+      tags: [templates]
+      operationId: uploadImportInbox
+      summary: Upload a spreadsheet to the file inbox (plan, or store in the review queue)
+      description: '0.15.10032. `templates` view (403 `action_forbidden` otherwise). One .xlsx file (multipart, `file`); a larger file than `max_file_mb` is refused (413), a file that is not an .xlsx is refused (422). `dry=1` shows the plan only and writes nothing. Storing needs the inbox on (422 otherwise) and puts the names of the site, contractor and user tables in the review queue (one batch per file, `inbox/<file name>`); demand and project tables are shown but never staged. When names are stored, one audit row is written: `inbox stored N names from file X` (the file name only).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: dry, in: query, schema: {type: string, enum: ['1']}, description: 'Show the plan only; writes nothing.'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: 'The .xlsx file.'}
+      responses:
+        '200':
+          description: The plan, and what was stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboxStoreResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

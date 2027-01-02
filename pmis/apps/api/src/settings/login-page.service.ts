@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -10,6 +10,9 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SigninSettingService } from './signin-setting.service';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { sniff } from '../documents/sniff';
+import { QuarantineError, openBytes, prepareIdentityAsset, quarantineKey, quarantineSettings, scannerFromConfig } from '../documents/quarantine';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 export const SYSTEM_VERSION = '0.15.12230';
@@ -126,6 +129,7 @@ export class LoginPageService extends SigninSettingService {
   constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter) {
     super(db, access, stepUp, limiter);
   }
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter, @Inject(APP_CONFIG) private readonly config: AppConfig) {
 
   private async one(sql: Prisma.Sql): Promise<LoginPageDto> {
     const r = await this.oneRaw<Omit<LoginPageDto, 'server_version'>>(sql);
@@ -165,7 +169,22 @@ export class LoginPageService extends SigninSettingService {
     const first = cur[0]?.v == null && (ifMatch === undefined || ifMatch.trim() === '');
     const etag = first ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_put_ui_asset(${key}::text, ${file.mimetype}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int)`);
+    // Item 7: the type is decided from the bytes (never the client MIME), metadata is stripped, the image is
+    // really scanned and the bytea is sealed before storage, exactly like the logo.
+    const sniffed = sniff(file.buffer);
+    if (!sniffed.ok || !['png', 'jpg', 'svg', 'webp'].includes(sniffed.ext)) {
+      throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: 'Choose a PNG, JPEG, SVG or WebP image.' }]);
+    }
+    const cfgRows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] login-page.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
+    let stored: Buffer;
+    try {
+      stored = (await prepareIdentityAsset(quarantineKey(this.config.totpEncKey), `ui_asset:${key}`, file.buffer, sniffed.ext,
+        scannerFromConfig(this.config.scan), quarantineSettings(cfgRows[0]?.j?.quarantine ?? null))).stored;
+    } catch (e) {
+      if (e instanceof QuarantineError) throw problems.validation([{ path: '/file', code: e.code, message: e.message }]);
+      throw e;
+    }
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_put_ui_asset(${key}::text, ${sniffed.mime}::text, ${stored}::bytea, ${r.data}::text, ${etag}::int)`);
     return this.get();
   }
 
@@ -190,6 +209,6 @@ export class LoginPageService extends SigninSettingService {
     this.checkSlot(slot);
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
     if (!rows[0]) throw problems.notFound();
-    return rows[0];
+    return { ...rows[0], bytes: openBytes(quarantineKey(this.config.totpEncKey), `ui_asset:login_bg_${slot}`, Buffer.from(rows[0].bytes)) };
   }
 }

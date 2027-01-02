@@ -40,7 +40,6 @@
     "disable": "Disable",
     "scan_pending": "Scan pending",
     "scan_pass": "Scan passed",
-    "scan_result_label": "Scan result",
     "scan_fail": "Scan failed",
     "fingerprint": "Fingerprint: {{fp}}",
     "scanned": "scanned {{at}}",
@@ -55,12 +54,20 @@
     "pick_release": "Pick a release",
     "note_label": "Note (optional)",
     "version": "Version",
-    "fingerprint_label": "Fingerprint",
-    "scan": "Security scan",
     "compat_min": "Lowest contract version",
     "compat_max": "Highest contract version",
     "changelog": "What changed",
     "download_url": "Download link (https, required for the mobile app cards)",
-    "changelog_ar": "What changed (Arabic)"
+    "changelog_ar": "What changed (Arabic)",
+    "package_note": "Upload the release package itself. The server computes its fingerprint, scans it for malware and stores it encrypted; the scan result is derived from that scan and cannot be typed in.",
+    "package_file": "Release package file",
+    "package_line": "{{name}} ({{size}} bytes) will be hashed and scanned by the server.",
+    "depends_on": "Depends on (comma-separated part keys)",
+    "conflicts": "Conflicts with (comma-separated part keys)",
+    "settings_snapshot": "Settings snapshot for rollback (JSON, optional)",
+    "snapshot_invalid": "The settings snapshot must be a JSON object.",
+    "rescan": "Re-scan package",
+    "rescan_note": "The stored package of {{card}} {{version}} is scanned again and the new verdict is recorded. A release with no stored package must be recorded again with the package upload.",
+    "last_scan": "{{card}} {{version}}: {{status}}. Fingerprint: {{fp}}"
   }
 }

@@ -85,6 +85,27 @@
     "excel_download_rate_limit_per_minute": "Spreadsheet downloads per person per minute (0 = no limit)",
     "excel_retention_days": "Keep import artefacts (days)",
     "excel_range": "A value is outside its allowed range.",
-    "excel_confirm": "Save the spreadsheet security settings? The change is audited and applies to the next upload."
+    "excel_confirm": "Save the spreadsheet security settings? The change is audited and applies to the next upload.",
+    "inbox_title": "File inbox",
+    "inbox_note": "The rules that classify the tables of a spreadsheet file, and the safety limits. A header word scores 3 when it matches exactly, 2 when the header contains it; a tie is decided site, then contractor, then user, then demand, then project. Demand and project tables are shown but staged only when demand intake lands.",
+    "inbox_enabled": "File inbox on",
+    "inbox_min_score": "Lowest score to classify",
+    "inbox_max_file_mb": "Largest file (MB)",
+    "inbox_max_tables": "Most tables per file",
+    "inbox_max_rows": "Most rows per table",
+    "inbox_hint": "Defaults: lowest score {min_score}, largest file {max_file_mb} MB, most tables {max_tables}, most rows {max_rows}.",
+    "inbox_range": "Check the ranges: lowest score 1 to 10, largest file 1 to 5 MB, most tables 1 to 20, most rows 100 to 10000, 1 to 20 rules with one rule per kind and 1 to 50 words per rule.",
+    "inbox_rules": "Classification rules",
+    "inbox_rule_kind": "Kind",
+    "inbox_rule_words": "Header words (one per line)",
+    "inbox_rule_add": "Add a rule",
+    "inbox_rule_remove": "Remove",
+    "inbox_restore": "Restore defaults",
+    "inbox_confirm": "Save the inbox with lowest score {min_score} and largest file {max_file_mb} MB?",
+    "inbox_kind_site": "Site",
+    "inbox_kind_contractor": "Contractor",
+    "inbox_kind_user": "Person",
+    "inbox_kind_demand": "Demand",
+    "inbox_kind_project": "Project"
   }
 }
