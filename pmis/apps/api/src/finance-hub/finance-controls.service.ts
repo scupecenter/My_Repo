@@ -1,3 +1,4 @@
+import { fileLimit } from '../file-limits/file-limits';
 import { problems } from '../common/problem';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -16,7 +17,6 @@ export interface FinanceControls {
   duplicates: { groups: number; rows: DuplicateGroup[]; truncated: boolean } | null;
   custody: { people: number; rows: CustodyRow[] } | null;
 }
-const MAX_ROWS = 200;
 
 /**
  * GR-7, finance controls over the existing registers. Derived: no table and no flag stored. The match warns; refusing a Paid invoice is a separate switch, off by default (assertPaymentAllowed). Every part reads its registers with
@@ -117,7 +117,7 @@ export class FinanceControlsService {
         received_value: wv === null ? null : round(receivedValue), invoiced: round(invoiced), flags });
     }
     rows.sort((a, b) => b.flags.length - a.flags.length || a.order_id.localeCompare(b.order_id));
-    return { orders_checked: orders.size, flagged: rows.length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+    return { orders_checked: orders.size, flagged: rows.length, rows: rows.slice(0, fileLimit('finance_scan_max_rows')), truncated: rows.length > fileLimit('finance_scan_max_rows') };
   }
 
   private async duplicates(): Promise<FinanceControls['duplicates']> {
@@ -130,8 +130,8 @@ export class FinanceControlsService {
       WHERE r.register_key = 'invoices' AND ${iv} AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled' AND nullif(btrim(r.data ->> 'invoice_no'), '') IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
       GROUP BY coalesce(nullif(r.data ->> 'supplier_party_id', ''), lower(btrim(r.data ->> 'supplier')), ''), lower(btrim(r.data ->> 'invoice_no'))
-      HAVING count(*) > 1 ORDER BY count(*) DESC, 2 LIMIT ${MAX_ROWS + 1}`);
-    return { groups: rows.length, rows: rows.slice(0, MAX_ROWS).map((r) => ({ supplier: r.supplier, invoice_no: r.invoice_no, count: r.n, invoice_ids: r.ids })), truncated: rows.length > MAX_ROWS };
+      HAVING count(*) > 1 ORDER BY count(*) DESC, 2 LIMIT ${fileLimit('finance_scan_max_rows') + 1}`);
+    return { groups: rows.length, rows: rows.slice(0, fileLimit('finance_scan_max_rows')).map((r) => ({ supplier: r.supplier, invoice_no: r.invoice_no, count: r.n, invoice_ids: r.ids })), truncated: rows.length > fileLimit('finance_scan_max_rows') };
   }
 
   private async custody(grace: number): Promise<FinanceControls['custody']> {

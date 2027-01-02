@@ -1182,7 +1182,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5494,7 +5493,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6034,7 +6032,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7185,7 +7182,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7259,7 +7255,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -7651,7 +7646,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
+      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
         '200':
@@ -20295,11 +20290,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [item_id, qty, supplier, reason]
+              required: [item_id, qty, reason]
               properties:
                 item_id: {type: string, format: uuid}
                 qty: {type: number, exclusiveMinimum: 0}
-                supplier: {type: string, minLength: 1, maxLength: 200}
+                supplier: {type: string, maxLength: 200, description: '1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`).'}
+                supplier_party_id: {type: [string, 'null'], format: uuid, description: '1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 movement_id: {type: [string, 'null'], format: uuid}
                 sent_on: {type: string, format: date}
@@ -22330,7 +22326,7 @@ paths:
       description: Completed stays only (a stay runs from one recorded approved transition to the next one of the same entity). Admin-override transitions are left out. For tasks needs `view` on `reports` and `sites`; for records needs `view` on `reports` and on the module of the register. Counts only the regions the caller may read.
       parameters:
       - {name: entity_type, in: query, required: true, schema: {type: string, enum: [task, register_record]}}
-      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       responses:
         '200':
           description: Groups.
@@ -22387,7 +22383,7 @@ paths:
       description: Completed visits only, attributed to the person who handled them. Needs `view` on `reports` and `sites`; counts only tasks in the regions both grants cover (a System Admin sees all).
       parameters:
       - {name: group_by, in: query, schema: {type: string, enum: [holder, team], default: holder}}
-      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
       - {name: from, in: query, description: 'Visits that ended on or after this date.', schema: {type: string, format: date}}
       - {name: to, in: query, description: 'Visits that ended on or before this date.', schema: {type: string, format: date}}
@@ -22426,7 +22422,7 @@ paths:
       description: 0.15.482 (migration 0623). Needs `view` on `sites`, limited to the caller's regions. Per stage the finished stages (count, average, 85th percentile, worst), the open ones (count, average age) and the rank by the average of the finished ones, plus the 25 slowest site and stage pairs.
       x-db-path: stage_times_report
       parameters:
-      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       responses:
         '200':
           description: The ranking.
@@ -22443,7 +22439,7 @@ paths:
       summary: Open and late tasks per holder (0.4.10, X5)
       description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
       parameters:
-      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
       responses:
         '200':
@@ -22462,8 +22458,8 @@ paths:
       description: Newest week first. Needs `view` on `sites`; only updates of the caller's regions, plus updates that cover all regions.
       parameters:
       - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
-      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
-      - {name: team, in: query, schema: {type: string, enum: [cw, te]}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -23041,6 +23037,10 @@ paths:
         schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
         description: 'A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). Keeps the sites that have a task of the view that applies, the milestones of the view (its whole stages, or for a view of single tasks such as O&M the stages of those tasks) and the tasks of the view in the SLA and the delay attribution. Combines with `stream`. An unknown one is 422 `unknown_view`.'
       - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: parts
+        in: query
+        schema: {type: string}
+        description: 'DB-P6 (0.15.1077): comma list of sections to return (headline, pipeline, streams, sla, gates, issues, health, delay, regions). `meta`, `basis` and `filters` always come back. Default: all.'
       - name: exclude_overrides
         in: query
         schema: {type: boolean}
@@ -23598,7 +23598,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -24944,6 +24943,346 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/schedules:
+    get:
+      tags: [settings]
+      operationId: getSchedules
+      summary: The hour of the nightly jobs (0.15.2772)
+      description: |
+        0.15.2772. The setting `jobs.hours`: `daily`, `storage_purge`, `malware_rescan` and `integrity`, each a whole hour 0 to 23 in the organisation time zone (defaults 2, 3, 4, 3, repeated in `defaults`).
+        `run_now` lists the jobs `POST /settings/schedules/run-now` accepts. `enabled` is false when the server runs without its job timers (JOBS_ENABLED off). `version` is 0 until the first save and moves on every
+        save (the ETag). Reads need `admin.settings` view. Intervals stay in the code and the on/off switches stay in the job registry.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSchedules
+      summary: Save the hour of the nightly jobs (reason, If-Match, audited)
+      description: |
+        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
+        `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
+      x-db-path: admin_save_job_hours
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SchedulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/schedules/run-now:
+    post:
+      tags: [settings]
+      operationId: runScheduleNow
+      summary: Run a scheduled job now (reason, audited)
+      description: |
+        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions. Writes one audit row `job_run_now` with the reason, then starts the job and answers at once (202). The run is a row of
+        Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
+      x-db-path: admin_audit_job_run_now
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [code]
+                additionalProperties: false
+                properties:
+                  code: {type: string, enum: [daily, notification_policy, storage_purge, malware_rescan, integrity]}
+      responses:
+        '202':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job, started]
+                properties:
+                  job: {type: string}
+                  started: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/file-limits:
+    get:
+      tags: [settings]
+      operationId: getFileLimits
+      summary: The files and exports limits (0.15.2771)
+      description: |
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+        `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+        (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setFileLimits
+      summary: Save the files and exports limits (reason, If-Match, audited)
+      description: |
+        0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_file_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FileLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /import-header-aliases:
+    get:
+      tags: [templates]
+      operationId: listImportHeaderAliases
+      summary: The column names a register import also accepts (DI-15)
+      parameters:
+      - {name: register, in: query, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: Written column names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, can_edit]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ImportHeaderAlias'}
+                  can_edit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [templates]
+      operationId: saveImportHeaderAlias
+      summary: Create or change one written column name (reason, audited)
+      description: Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+      x-db-path: imp_header_alias_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportHeaderAliasInput'}
+      responses:
+        '200':
+          description: The written column name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportHeaderAlias'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/materials-flow:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialsFlow
+      summary: Materials flow per item, with the differences (0.15.1414)
+      description: FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/MaterialsFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/rma/suppliers:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseRmaSuppliers
+      summary: Active supplier parties for the RMA picker (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).'
+      responses:
+        '200':
+          description: Suppliers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/rma/prefill:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseRmaPrefill
+      summary: A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.'
+      parameters:
+      - {name: item_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [movement, supplier, supplier_party_id]
+                properties:
+                  movement: { type: [object, 'null'], required: [movement_id, qty, at], properties: { movement_id: { type: string, format: uuid }, qty: { type: number }, at: { type: string } } }
+                  supplier: { type: [string, 'null'] }
+                  supplier_party_id: { type: [string, 'null'], format: uuid }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/site-compare:
+    get:
+      tags: [insights]
+      operationId: getSiteCompare
+      summary: Two sites side by side (0.15.1494)
+      description: 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
+      x-db-path: site_compare
+      parameters:
+      - {name: a, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: b, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The comparison.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteCompare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/flow:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardFlow
+      summary: Dated Flow metrics (0.15.1379)
+      description: 'Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Metrics and active configuration.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/dashboard/flow:
+    get:
+      tags: [settings]
+      operationId: getDashboardFlowSettings
+      summary: Flow metrics configuration (0.15.1379)
+      responses:
+        '200':
+          description: Configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDashboardFlowSettings
+      summary: Save Flow metrics configuration (0.15.1379)
+      description: 'Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.'
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, weeks, task_series, reason]
+              properties:
+                enabled: {type: boolean}
+                weeks: {type: integer, minimum: 2, maximum: 26}
+                task_series: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Saved configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /dashboard/on-air-board:
+    get:
+      tags: [dashboard]
+      operationId: getOnAirBoard
+      summary: The On-Air board of the regions (0.15.896)
+      description: |
+        0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+      x-db-path: task_instances
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OnAirBoard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:

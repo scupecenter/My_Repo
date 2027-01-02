@@ -97,6 +97,16 @@ export class FinanceBudgetService {
     const partyNames = parties.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text, name FROM external_parties WHERE id = ANY(${parties}::uuid[])`)
       : [];
+    // Earned Value (0.15.594): the progress of a site is the share of its milestone-counting tasks that are approved (the rule of the site map).
+    const progress = sites.length
+      ? await this.db.tx.$queryRaw<{ site_id: string; total: bigint; done: bigint }[]>(Prisma.sql`
+          SELECT t.site_id::text AS site_id,
+                 count(*) FILTER (WHERE td.counts_toward_milestone AND NOT t.is_na AND t.state NOT IN ('na', 'skipped')) AS total,
+                 count(*) FILTER (WHERE td.counts_toward_milestone AND t.state = 'approved') AS done
+          FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id
+          WHERE t.site_id = ANY(${sites}::uuid[]) GROUP BY t.site_id`)
+      : [];
+    const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
       const label = l.scope === 'site'
@@ -104,7 +114,13 @@ export class FinanceBudgetService {
         : (partyNames.find((x) => x.id === l.ref.toLowerCase())?.name ?? l.ref);
       const actual = Math.round(a.actual * 100) / 100;
       const paid = Math.round(a.paid * 100) / 100;
+      const pr = l.scope === 'site' ? progress.find((x) => x.site_id === l.ref.toLowerCase()) : undefined;
+      const progress_pct = pr && Number(pr.total) > 0 ? Math.round((Number(pr.done) * 1000) / Number(pr.total)) / 10 : null;
+      const ev = progress_pct == null ? null : round2((l.planned * progress_pct) / 100);
+      const cpi = ev == null || actual <= 0 ? null : Math.round((ev / actual) * 100) / 100;
+      const eac = cpi == null || cpi <= 0 ? null : round2(l.planned / cpi);
       return {
+        progress_pct, ev, cpi, eac, vac: eac == null ? null : round2(l.planned - eac),
         scope: l.scope, ref: l.ref, label, note: l.note ?? null,
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,

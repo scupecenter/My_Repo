@@ -167,7 +167,7 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
     expect((await a.api.call('get', '/site-master/nope/rows')).status).toBe(422);
     expect((await a.api.call('get', '/site-master/master/rows?sort=drop_table')).status).toBe(422);
     expect((await a.api.call('get', '/site-master/master/rows?limit=500')).status).toBe(422);
-    expect((await a.api.call('get', '/site-master/master/rows?region_id=9')).status).toBe(422);
+    expect((await a.api.call('get', '/site-master/master/rows?region_id=100')).status).toBe(422);
   });
 });
 

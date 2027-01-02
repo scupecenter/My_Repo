@@ -39,7 +39,7 @@ const viewSchema = z.object({
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
   view: viewSchema.optional(),
-  regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
+  regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),

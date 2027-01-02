@@ -84,12 +84,12 @@ export class InsightsService {
       conds.push(Prisma.sql`t.region_id = ANY(${regions}::int[])`);
     const region = oneParam(q, "region_id");
     if (region) {
-      if (!/^[1-7]$/.test(region))
+      if (!/^([1-9]|[1-9][0-9])$/.test(region))
         throw problems.validation([
           {
             path: "/region_id",
             code: "invalid",
-            message: "region_id is 1 to 7.",
+            message: "region_id is 1 to 99.",
           },
         ]);
       conds.push(Prisma.sql`t.region_id = ${Number(region)}`);
@@ -296,12 +296,12 @@ export class InsightsService {
       ]);
     }
     const regionRaw = oneParam(q, "region_id");
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw))
+    if (regionRaw !== undefined && !/^([1-9]|[1-9][0-9])$/.test(regionRaw))
       throw problems.validation([
         {
           path: "/region_id",
           code: "invalid",
-          message: "region_id is 1 to 7.",
+          message: "region_id is 1 to 99.",
         },
       ]);
     // Region and group are the same for every transition of one entity, so the filter may run before the window of the stays.
