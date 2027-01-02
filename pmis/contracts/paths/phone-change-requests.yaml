@@ -1,0 +1,68 @@
+# arc20-order: 573
+  /phone-change-requests:
+    get:
+      tags: [users]
+      operationId: listPhoneChangeRequests
+      summary: Phone change requests to decide (0.12.6)
+      description: |
+        D156. System Admin, or a delegate holding `users.edit` for all regions (403 otherwise). `status` defaults to `pending`; `all` lists every
+        request. Newest first, at most 200.
+      x-db-path: idm_phone_change_list
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected, cancelled, all], default: pending }
+      responses:
+        '200':
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PhoneChangeRequestAdmin' } }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 574
+  /phone-change-requests/{request_id}/decide:
+    post:
+      tags: [users]
+      operationId: decidePhoneChangeRequest
+      summary: Approve or reject a phone change (0.12.6)
+      description: |
+        D156. System Admin, or a delegate holding `users.edit` for all regions; a delegate never for an admin or a delegate. **Never on one's own
+        account** (403 `self_beneficiary`). Needs a reason and step-up. Only `approve` changes the user's phone (a sign-in identifier);
+        uniqueness is checked again (409 `duplicate`). A request that is no longer pending is 409 `invalid_transition`. The user is told in the
+        inbox (`phone_change_decided`) and by mail. Audited (`phone_changed` or `phone_change_rejected`) with before and after.
+      x-step-up: true
+      x-db-path: idm_decide_phone_change
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, reason]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneChangeRequestAdmin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

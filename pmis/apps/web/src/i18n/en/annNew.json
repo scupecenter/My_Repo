@@ -1,0 +1,19 @@
+{
+  "annNew": {
+    "title": "New announcement",
+    "send": "Send announcement",
+    "field_title": "Title",
+    "field_body": "Text",
+    "audience": "Audience",
+    "everyone": "Everyone",
+    "users": "People",
+    "groups": "Groups",
+    "roles": "Roles",
+    "departments": "Departments",
+    "none_defined": "None defined.",
+    "audience_hint": "Choose Everyone, or at least one person, group, role or department.",
+    "warning": "The recipients are fixed now, when you send. Anyone who joins later will not receive it. Each recipient must answer in a pop-up that blocks the app until they agree or disagree. Answers are final.",
+    "no_recipients": "Nobody matches this audience. Choose other people, groups, roles or departments.",
+    "sent": "Sent to {{count}} people."
+  }
+}

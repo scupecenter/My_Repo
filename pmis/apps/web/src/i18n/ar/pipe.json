@@ -1,0 +1,11 @@
+{
+  "pipe": {
+    "done": "مكتمل",
+    "current": "حالي",
+    "late": "متأخر",
+    "planned": "مخطط",
+    "na": "لا ينطبق",
+    "locked": "مقفل",
+    "awaiting_confirmation": "بانتظار"
+  }
+}
