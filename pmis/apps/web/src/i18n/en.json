@@ -314,7 +314,14 @@
     "comment_queue": "Queue comment",
     "snote_hint": "Note to the reviewer (optional)",
     "snote_submit": "Submit with note",
-    "k_snag_status": "Fix submitted with a note"
+    "k_snag_status": "Fix submitted with a note",
+    "k_checklist_tick": "Checklist tick",
+    "cl_open": "Checklist",
+    "cl_loading": "Reading the checklist...",
+    "cl_empty": "No checklist items on this task.",
+    "cl_count": "Checklist: {{done}} of {{total}} done",
+    "cl_note": "A tick is kept on this device and sent when there is a connection, with the same rights as a tick made online.",
+    "cl_read_only": "You cannot change this checklist."
   },
   "fps": {
     "show_distance": "Show the distance to each site and offer Nearest first",
@@ -339,7 +346,9 @@
     "q_comment": "Queue comments on tasks",
     "q_comment_hint": "Field mode may queue a comment on a task on the device; it is posted when the connection returns. Off by default.",
     "q_snag_status": "Queue a snag fix submission with a note",
-    "q_snag_status_hint": "Field mode may queue the fix submission of a snag with a note to the reviewer; it is sent when the connection returns. Off by default."
+    "q_snag_status_hint": "Field mode may queue the fix submission of a snag with a note to the reviewer; it is sent when the connection returns. Off by default.",
+    "q_checklist_tick": "Queue checklist ticks",
+    "q_checklist_hint": "Field mode may queue a tick of a task checklist item on the device; it is set when the connection returns. Off by default."
   },
   "route": {
     "title": "Route for a visit day",

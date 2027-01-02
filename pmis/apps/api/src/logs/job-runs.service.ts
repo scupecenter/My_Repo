@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
-import { applyContext, jobContext } from './context';
+import { applyContext, jobContext } from '../common/context';
 import { gated } from '../jobs/job-gate';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
