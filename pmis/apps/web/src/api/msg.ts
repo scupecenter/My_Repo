@@ -13,11 +13,11 @@ type ThreadList = Page<MessageThreadSummary> & { unread_total: number };
 
 export const useMessageContacts = (enabled = true) => useQuery({ queryKey: ['message-contacts'], enabled, queryFn: () => api.get<MessageContacts>('/messages/contacts') });
 
-export const useMessageThreads = (unread: boolean) => {
+export const useMessageThreads = (unread: boolean, q = '') => {
   const poll = usePollMs().menu;
   return useQuery({
-    queryKey: ['threads', { unread }], refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<ThreadList>('/messages/threads', { query: { unread: unread || undefined, limit: 100 } }),
+    queryKey: ['threads', { unread, q }], refetchInterval: poll, refetchIntervalInBackground: false,
+    queryFn: () => api.get<ThreadList>('/messages/threads', { query: { unread: unread || undefined, q: q.trim() || undefined, limit: 100 } }),
   });
 };
 
@@ -30,7 +30,27 @@ export const useUnreadTotal = (enabled: boolean) => {
   });
 };
 
-export const useThread = (id: string | undefined) => useQuery({ queryKey: ['thread', id], enabled: !!id, queryFn: () => api.get<MessageThread>(`/messages/threads/${id}`) });
+export const useThread = (id: string | undefined) => useQuery({
+  queryKey: ['thread', id], enabled: !!id, refetchInterval: 3000, refetchIntervalInBackground: false,
+  queryFn: () => api.get<MessageThread>(`/messages/threads/${id}`),
+});
+/** Delivery receipt: this device received the thread's messages. */
+export const markThreadDelivered = (id: string) => api.post<void>(`/messages/threads/${id}/delivered`);
+export const setThreadTyping = (id: string, typing: boolean) =>
+  api.post<{ typing: { id: string; display_name: string }[] }>(`/messages/threads/${id}/typing`, { body: { typing } });
+export function useStartBroadcast() {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { member_ids: string[]; subject: string; body: string }>({
+    mutationFn: (body) => api.post('/messages/broadcast', { body }), onSettled: () => refreshLists(qc),
+  });
+}
+export function useForwardAttachment() {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { attachmentId: string; toThreadId: string }>({
+    mutationFn: ({ attachmentId, toThreadId }) => api.post(`/messages/attachments/${attachmentId}/forward`, { body: { to_thread_id: toThreadId } }),
+    onSettled: () => refreshLists(qc),
+  });
+}
 
 const refreshLists = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); };
 
@@ -60,7 +80,7 @@ export const downloadChatAttachment = (threadId: string, a: MessageAttachment) =
 export function useReply(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { body: string; author: UserRef } & MessageExtras, Snap>({
-    mutationFn: ({ body, mention_user_ids, attachment_ids, links }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, mention_user_ids, attachment_ids, links } }),
+    mutationFn: ({ body, mention_user_ids, attachment_ids, links, quoted_message_id, client_message_id }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, mention_user_ids, attachment_ids, links, quoted_message_id, client_message_id } }),
     onMutate: async ({ body, author }) => {
       const k = ['thread', threadId];
       await qc.cancelQueries({ queryKey: k });
@@ -180,7 +200,7 @@ export const useUploadAttachment = () => useMutation<MessageAttachment, ApiError
   mutationFn: (file) => { const fd = new FormData(); fd.append('file', file); return api.post('/messages/uploads', { body: fd }); },
 });
 
-export type MessageExtras = { mention_user_ids?: string[]; attachment_ids?: string[]; links?: MessageLinkInput[] };
+export type MessageExtras = { mention_user_ids?: string[]; attachment_ids?: string[]; links?: MessageLinkInput[]; quoted_message_id?: string | null; client_message_id?: string };
 
 export function useEditMessage(threadId: string) {
   const qc = useQueryClient();

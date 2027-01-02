@@ -1,14 +1,14 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, Check, CheckCheck, Megaphone, Reply, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe, useSession } from '@/api/hooks';
-import { downloadFile } from '@/api/client';
+import { downloadFile, fetchBlob } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite, useLinkTaskProposal, useProposeTask, useTaskProposals, useWithdrawTaskProposal,} from '@/api/msg';
+  useConnectSearchFeatures, markThreadDelivered, setThreadTyping, useStartBroadcast, useForwardAttachment, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite, useLinkTaskProposal, useProposeTask, useTaskProposals, useWithdrawTaskProposal,} from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { ChatAsk } from '@/components/ChatAsk';
 import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
@@ -28,6 +28,8 @@ import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 import { Select } from '@/components/ui/Select';
+import { enqueueOffline, filterThreadsBySearch, flushOfflineQueue, parseOfflineQueue, OFFLINE_QUEUE_KEY, type OfflineMessage } from '@/lib/connectChat';
+import { isNative, readValue, saveNativeFile, storeValue } from '@/lib/mobile';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -36,13 +38,27 @@ function IdChip({ id }: { id?: string | null }) {
 }
 
 /** M1: the attachments of a message; downloads pass the audited door and the scan quarantine. */
+function VoicePlayer({ attachmentId, name, testid }: { attachmentId: string; name: string; testid: string }) {
+  const { t } = useTranslation();
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  if (url) return <audio controls autoPlay src={url} data-testid={testid} aria-label={name} className="h-9 max-w-56" />;
+  return (
+    <button type="button" className="btn gap-1 px-2 py-1 text-xs" data-testid={testid} aria-label={t('messages.voice_play')}
+      onClick={() => { void fetchBlob(`/messages/attachments/${attachmentId}/download`).then((b) => setUrl(URL.createObjectURL(b))).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }}>
+      <Mic size={12} aria-hidden />{name}
+    </button>
+  );
+}
 function AttachmentChips({ atts, testid }: { atts: NonNullable<MessageItem['attachments']>; testid: string }) {
   const { t } = useTranslation();
   if (!atts?.length) return null;
   return (
     <div className="mt-2 flex flex-wrap gap-1" data-testid={`${testid}-attachments`}>
       {atts.map((a) => (
-        <button key={a.id} type="button" className="chip gap-1 bg-card2 text-ink hover:bg-hover" data-testid={`${testid}-att-${a.id}`}
+        AUDIO_EXTS.includes(a.ext) && a.original_name.startsWith('voice-')
+          ? <VoicePlayer key={a.id} attachmentId={a.id} name={a.original_name} testid={`${testid}-voice-player-${a.id}`} />
+          : <button key={a.id} type="button" className="chip gap-1 bg-card2 text-ink hover:bg-hover" data-testid={`${testid}-att-${a.id}`}
           title={`${a.original_name} (${Math.ceil(a.size_bytes / 1024)} KB)`}
           onClick={() => void downloadFile(`/messages/attachments/${a.id}/download`)}>
           {AUDIO_EXTS.includes(a.ext) && a.original_name.startsWith('voice-') ? <Mic size={12} /> : <Paperclip size={12} />}<span className="max-w-40 truncate">{a.original_name}</span>
@@ -356,9 +372,33 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen }: {
+function ForwardAttachmentButton({ attachmentId, currentThreadId }: { attachmentId: string; currentThreadId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const threads = useMessageThreads(false);
+  const fwd = useForwardAttachment();
+  const targets = (threads.data?.items ?? []).filter((x) => x.id !== currentThreadId);
+  return (
+    <span className="relative">
+      <button type="button" className="btn px-1.5 py-0.5" data-testid={`forward-attachment-${attachmentId}`}
+        aria-label={t('messages.forward_attachment')} onClick={() => setOpen((v) => !v)}><Forward size={12} /></button>
+      {open && (
+        <span className="absolute end-0 z-10 block w-56 rounded-md border border-line bg-card p-2 shadow-lg" role="menu">
+          <span className="block text-xs font-semibold">{t('messages.forward_attachment_to')}</span>
+          {targets.map((x) => (
+            <button key={x.id} type="button" role="menuitem" className="block w-full truncate rounded px-2 py-1 text-start text-sm hover:bg-hover"
+              data-testid={`forward-attachment-to-${x.id}`} disabled={fwd.isPending}
+              onClick={() => fwd.mutate({ attachmentId, toThreadId: x.id }, { onSuccess: () => setOpen(false) })}>{x.subject}</button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen, onQuote, onJump }: {
   m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
   cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
+  onQuote?: (m: MessageItem) => void; onJump?: (mid: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
@@ -414,6 +454,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
           {canEdit && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-edit`} aria-label={t('messages.edit')} onClick={() => { setEditing(true); setText(m.body); }}><Pencil size={12} /></button>}
           {canDelete && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-delete`} aria-label={t('messages.delete')} onClick={() => setConfirming(true)}><Trash2 size={12} /></button>}
           {canForward && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-forward`} aria-label={t('messages.forward')} onClick={() => setForwarding(true)}><Forward size={12} /></button>}
+          {!m.deleted && onQuote && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-quote`} aria-label={t('messages.quote')} onClick={() => onQuote(m)}><Reply size={12} /></button>}
           {canPin && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-pin`} aria-label={t(m.pinned ? 'pins.unpin_message' : 'pins.pin_message')} aria-pressed={m.pinned === true}
             disabled={pin.isPending} onClick={() => pin.mutate({ id: m.id, on: m.pinned !== true })}>{m.pinned ? <PinOff size={12} /> : <Pin size={12} />}</button>}
           {canThread && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-thread`} aria-label={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')} title={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')}
@@ -421,6 +462,13 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
           {!m.deleted && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-propose-task`} aria-label={t('messages.propose_task')} onClick={() => { setProposing(true); setProposalTitle(m.body.trim().slice(0, 200)); }}><ListPlus size={12} /></button>}
         </span>
       </header>
+      {m.quoted && (
+        <button type="button" className="mb-1 block w-full rounded border-s-2 border-accent bg-card2 px-2 py-1 text-start text-xs text-mute"
+          data-testid={`${testid}-quoted`} onClick={() => onJump?.(m.quoted!.id)}>
+          <span className="font-semibold">{t('messages.quoted_from', { name: m.quoted.author.display_name })}</span>
+          <span className="block truncate" dir="auto">{m.quoted.body}</span>
+        </button>
+      )}
       {m.deleted ? (
         <p className="text-sm italic text-mute" data-testid={`${testid}-tombstone`}>{t('messages.deleted')}</p>
       ) : editing ? (
@@ -440,7 +488,17 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id} className="flex items-center gap-1">
+              {AUDIO_EXTS.includes(a.ext) && a.original_name.startsWith('voice-')
+                ? <VoicePlayer attachmentId={a.id} name={a.original_name} testid={`voice-player-${a.id}`} />
+                : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => {
+                  if (isNative()) {
+                    void fetchBlob(`/messages/attachments/${a.id}/download`)
+                      .then((b) => saveNativeFile(a.original_name, b)).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+                  } else if (threadId) void downloadChatAttachment(threadId, a).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+                }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button>}
+              <ForwardAttachmentButton attachmentId={a.id} currentThreadId={threadId} />
+            </li>
           ))}
         </ul>
       )}
@@ -491,6 +549,12 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
           <button type="button" className="btn btn-accent" data-testid={`${testid}-confirm-yes`} disabled={del.isPending}
             onClick={() => del.mutate({ id: m.id }, { onSettled: () => setConfirming(false) })}>{t('messages.delete')}</button>
         </div>
+      )}
+      {own && !m.deleted && (
+        <p className="mt-1 flex items-center justify-end gap-1 text-xs text-mute" data-testid={`${testid}-delivery`} data-status={m.delivery_status ?? 'sent'}>
+          {m.delivery_status === 'read' ? <CheckCheck size={12} aria-hidden /> : m.delivery_status === 'delivered' ? <CheckCheck size={12} aria-hidden className="opacity-50" /> : <Check size={12} aria-hidden />}
+          {t(`messages.delivery_${m.delivery_status ?? 'sent'}`)}
+        </p>
       )}
       {seenAt && <p className="mt-1 text-end text-xs text-mute" data-testid="thread-seen">{t('messages.seen', { when: fmtTime(seenAt, i18n.language) })}</p>}
       {forwarding && <ForwardDialog messageId={m.id} onClose={() => setForwarding(false)} onDone={onForwarded} />}
@@ -595,6 +659,8 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
   const features = useMessageFeatures();
   const start = useStartChannel();
+  const startBroadcast = useStartBroadcast();
+  const [broadcast, setBroadcast] = useState(false);
   const extFx = useExternalFeatures();
   const [external, setExternal] = useState(false);
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
@@ -606,6 +672,11 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
     <FormDialog open onClose={onClose} testid="new-channel" withReason={false} title={t('channels.new')} submitLabel={t('channels.create')} busy={start.isPending}
       disabled={picked.length < 2 || !subject.trim() || !body.trim()} error={start.isError ? errText(start.error, t) : null}
       onSubmit={() => {
+        if (broadcast) {
+          startBroadcast.mutate({ member_ids: picked.map((p) => p.id), subject: subject.trim(), body },
+            { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+          return;
+        }
         const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
         start.mutate({ member_ids: picked.map((p) => p.id), subject: subject.trim(), body, ...(external ? { external: true } : {}), ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
       }}>
@@ -614,6 +685,10 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-channel-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="new-channel-broadcast" checked={broadcast} onChange={(e) => setBroadcast(e.target.checked)} />
+        <span><span className="font-semibold">{t('messages.broadcast')}</span><span className="block text-xs text-mute">{t('messages.broadcast_hint')}</span></span>
+      </label>
       {extFx.data?.enabled === true && (
         <label aria-label={t('ext.create')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="new-channel-external" checked={external} onChange={(e) => setExternal(e.target.checked)} />
@@ -828,6 +903,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const lpFx = useLinkPreviewFeatures();
   const hidePreview = useHideLinkPreview(id);
   const [body, setBody] = useState('');
+  const [quoted, setQuoted] = useState<MessageItem | null>(null);
+  const [queuedCount, setQueuedCount] = useState(0);
   const [suppressedPreviews, setSuppressedPreviews] = useState<string[]>([]);
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const chatUpload = useUploadChatAttachment(id); // FT-10's own upload door, kept alongside M1's ComposerExtras path
@@ -901,7 +978,32 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
-  useEffect(() => { if (loaded) markRead(loaded); }, [loaded, markRead]);
+  useEffect(() => { if (loaded) { markRead(loaded); void markThreadDelivered(loaded).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); } }, [loaded, markRead]);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!body.trim()) return;
+    void setThreadTyping(id, true).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => { void setThreadTyping(id, false).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }, 4000);
+    return () => { if (typingTimer.current) clearTimeout(typingTimer.current); };
+  }, [body, id]);
+  useEffect(() => {
+    const flush = async () => {
+      const queue = parseOfflineQueue(await readValue(OFFLINE_QUEUE_KEY));
+      setQueuedCount(queue.length);
+      if (!queue.length || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+      const left = await flushOfflineQueue(queue, async (m: OfflineMessage) => {
+        await reply.mutateAsync({ body: m.body, author: { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null },
+          quoted_message_id: m.quoted_message_id ?? null, client_message_id: m.client_message_id, attachment_ids: m.attachment_ids });
+      });
+      await storeValue(OFFLINE_QUEUE_KEY, JSON.stringify(left));
+      setQueuedCount(left.length);
+    };
+    void flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   useEffect(() => {
     if (!focus || !q.data) return;
     const el = document.querySelector(`[data-mid="${focus}"]`);
@@ -955,8 +1057,27 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       // 8074: the links I crossed out in the composer are hidden on the sent message for everyone (the sender hide).
       const suppressed = suppressedPreviews;
       setSuppressedPreviews([]);
-      reply.mutate({ body: text, author, mention_user_ids, ...ex }, {
-        onError: () => setBody(text), // the text comes back with the error
+      const clientMessageId = globalThis.crypto?.randomUUID?.() ?? `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const quotedId = quoted?.id ?? null;
+      setQuoted(null);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const queue = enqueueOffline(parseOfflineQueue(await readValue(OFFLINE_QUEUE_KEY)),
+          { client_message_id: clientMessageId, thread_id: id, body: text, quoted_message_id: quotedId, attachment_ids: ids, queued_at: new Date().toISOString() });
+        await storeValue(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+        setQueuedCount(queue.length);
+        return;
+      }
+      reply.mutate({ body: text, author, mention_user_ids, quoted_message_id: quotedId, client_message_id: clientMessageId, ...ex }, {
+        onError: () => {
+          // Network failure: keep the message in the offline queue (same
+          // client id, so the server dedupes the resend) instead of losing it.
+          void (async () => {
+            const queue = enqueueOffline(parseOfflineQueue(await readValue(OFFLINE_QUEUE_KEY)),
+              { client_message_id: clientMessageId, thread_id: id, body: text, quoted_message_id: quotedId, attachment_ids: ids, queued_at: new Date().toISOString() });
+            await storeValue(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+            setQueuedCount(queue.length);
+          })();
+        },
         onSuccess: (t2) => {
           if (!suppressed.length) return;
           const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -1002,6 +1123,9 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
             </button>
           )}
         </div>
+        {th.is_broadcast && <p className="chip bg-card2 text-mute" data-testid="thread-broadcast"><Megaphone size={12} aria-hidden />{t('messages.broadcast_badge')} · {t('messages.broadcast_hint')}</p>}
+        {(th.typing?.length ?? 0) > 0 && <p className="text-sm italic text-mute" data-testid="thread-typing">{t('messages.typing', { names: th.typing!.map((u) => u.display_name).join(', ') })}</p>}
+        {queuedCount > 0 && <p className="text-sm text-waitInk" data-testid="offline-queued">{t('messages.offline_queued', { count: queuedCount })}</p>}
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id} className="inline-flex items-center gap-1">{i > 0 && <span className="me-1">·</span>}<PresenceDot show={presOn} presence={p.presence} /><PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       <TaskProposalsBar threadId={id} meId={author.id} />
       </div>
@@ -1030,10 +1154,16 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       {cthView && isTopChannel && cthOn && <ChannelThreadsView channelId={id} onOpen={(tid) => setPanelThread(tid)} />}
       {!cthView && (
       <>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} onQuote={setQuoted} onJump={jumpTo} />
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
+        {quoted && (
+          <p className="mt-1 flex items-center gap-2 rounded border-s-2 border-accent bg-card2 px-2 py-1 text-xs text-mute" data-testid="reply-quoted">
+            <span className="min-w-0 flex-1 truncate"><span className="font-semibold">{t('messages.quoted_from', { name: quoted.author.display_name })}</span> {quoted.body}</span>
+            <button type="button" className="btn px-1 py-0.5" data-testid="reply-quoted-clear" aria-label={t('common.cancel')} onClick={() => setQuoted(null)}><X size={12} /></button>
+          </p>
+        )}
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
@@ -1081,7 +1211,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} onQuote={setQuoted} onJump={jumpTo} />)}
       </section>
       </>
       )}
@@ -1298,10 +1428,11 @@ export function Messages() {
   const prefill = params.get('subject') ?? '';
   const wantNew = params.get('new') === '1';
   const composing = composingState || wantNew;
-  const list = useMessageThreads(unreadOnly);
+  const [convQuery, setConvQuery] = useState('');
+  const list = useMessageThreads(unreadOnly, convQuery);
   const pinsFx = usePinsFeatures();
   const pinsOn = pinsFx.data?.enabled === true;
-  const items = list.data?.items ?? [];
+  const items = filterThreadsBySearch(list.data?.items ?? [], convQuery);
   // The server already orders pinned threads first; the group header marks where the pinned run ends.
   const pinnedCount = pinsOn ? items.filter((th) => th.pinned === true).length : 0;
   return (
@@ -1320,6 +1451,8 @@ export function Messages() {
             <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
           </div>
           <div className="border-b border-line p-3">
+            <input className="input mb-2" data-testid="conversation-search" placeholder={t('messages.search_conversations')}
+              aria-label={t('messages.search_conversations')} value={convQuery} onChange={(e) => setConvQuery(e.target.value)} />
             <SearchBox />
           </div>
           <ul data-testid="thread-list" aria-label={t('connect.chat')}>

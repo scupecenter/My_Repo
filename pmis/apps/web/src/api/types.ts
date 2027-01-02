@@ -346,8 +346,17 @@ export type LocalUserCreated = S['LocalUserCreated'];
 export type Department = S['Department'];
 export type DepartmentInput = S['DepartmentInput'];
 export type MessageContacts = S['MessageContacts'];
-export type MessageThreadSummary = S['MessageThreadSummary'];
-export type MessageItem = S['MessageItem'];
+export type MessageThreadSummary = S['MessageThreadSummary'] & {
+  is_broadcast?: boolean;
+  participants?: { id: string; display_name: string; employee_id?: string | null }[];
+};
+export type MessageItem = S['MessageItem'] & {
+  delivery_status?: 'sent' | 'delivered' | 'read';
+  delivered_by?: { user: { id: string; display_name: string }; delivered_at: string; read_at: string | null }[];
+  quoted_message_id?: string | null;
+  quoted?: { id: string; author: { id: string; display_name: string; employee_id?: string | null }; body: string } | null;
+  client_message_id?: string | null;
+};
 export type MessagingReactions = S['MessagingReactions'];
 export type MessagingReactionsState = S['MessagingReactionsState'];
 export type PortfolioSummary = S['PortfolioSummary'];
@@ -358,7 +367,7 @@ export type PortfolioUpdate = S['PortfolioUpdate'];
 export type PortfolioAddSite = S['PortfolioAddSite'];
 export type PortfolioSetSite = S['PortfolioSetSite'];
 export type PortfolioStatusPost = S['PortfolioStatusPost'];
-export type MessageThread = S['MessageThread'];
+export type MessageThread = Omit<S['MessageThread'], 'original' | 'replies'> & { original: MessageItem; replies: MessageItem[]; is_broadcast?: boolean; typing?: { id: string; display_name: string; employee_id?: string | null }[] };
 export type TaskProposal = S['MessageTaskProposal'];
 export type MessageAttachment = S['MessageAttachment'];
 export type MessageLink = S['MessageLink'];

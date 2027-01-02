@@ -82,6 +82,20 @@
     "attached": "أُرفق {{count}} ملف",
     "remove_attachment": "إزالة {{name}}",
     "download": "تنزيل {{name}}",
-    "mentions": "اقتراحات الذكر"
+    "mentions": "اقتراحات الذكر",
+    "delivery_sent": "أُرسلت",
+    "delivery_delivered": "وُصّلت",
+    "delivery_read": "قُرئت",
+    "typing": "{{names}} يكتب الآن…",
+    "quote": "اقتباس",
+    "quoted_from": "اقتباس من {{name}}",
+    "broadcast": "قناة بث",
+    "broadcast_hint": "المشرفون فقط ينشرون، والباقون يقرؤون.",
+    "broadcast_badge": "بث",
+    "search_conversations": "ابحث بعنوان المحادثة أو المشارك",
+    "offline_queued": "في طابور عدم الاتصال — ستُرسل عند عودة الاتصال ({{count}})",
+    "forward_attachment": "إعادة توجيه المرفق",
+    "forward_attachment_to": "إعادة التوجيه إلى محادثة",
+    "voice_play": "تشغيل الرسالة الصوتية"
   }
 }

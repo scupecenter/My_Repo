@@ -82,6 +82,20 @@
     "attached": "{{count}} file(s) attached",
     "remove_attachment": "Remove {{name}}",
     "download": "Download {{name}}",
-    "mentions": "Mention suggestions"
+    "mentions": "Mention suggestions",
+    "delivery_sent": "Sent",
+    "delivery_delivered": "Delivered",
+    "delivery_read": "Read",
+    "typing": "{{names}} is typing…",
+    "quote": "Quote",
+    "quoted_from": "Quoted from {{name}}",
+    "broadcast": "Broadcast channel",
+    "broadcast_hint": "Only admins can post; everyone else reads.",
+    "broadcast_badge": "Broadcast",
+    "search_conversations": "Search by conversation or participant",
+    "offline_queued": "Queued offline — will send when reconnected ({{count}})",
+    "forward_attachment": "Forward attachment",
+    "forward_attachment_to": "Forward to conversation",
+    "voice_play": "Play voice note"
   }
 }
