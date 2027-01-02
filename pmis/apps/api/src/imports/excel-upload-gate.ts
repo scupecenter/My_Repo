@@ -1,6 +1,8 @@
 import { ProblemException } from '../common/problem';
 import { settingsScanner, ScannerUnavailable, type Scanner } from '../documents/clamav';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
+import { processGates } from '../common/process-gates';
+import { scanConfig } from '../common/scan-config';
 
 /**
  * The Excel upload gate (item 7, Ahmed 2026-12-16): every Excel upload passes the existing virus
@@ -90,13 +92,28 @@ function checkDirectionRateLimit(
   return limit - recent.length;
 }
 
+/** The existing clamd scanner, built from the configured scan connection document storage uses (loadConfig, installed at bootstrap). */
+function excelScanner(): Scanner | null {
+  const scan = scanConfig();
+  if (scan.mode !== 'clamd') return null;
+  return new ClamdScanner({
+    socket: scan.socket,
+    host: scan.host,
+    port: scan.port,
+    timeoutMs: scan.timeoutMs,
+  });
+}
+
 /**
+ * Rate limit first (cheap), then the virus scan. `scanner` is injectable for tests; by default the
+ * configured clamd scanner is used, exactly as document storage builds it.
  * Rate limit first (cheap), then the virus scan. `scanner` is injectable for tests; by default
  * the one Settings scanner document storage registered is used.
  */
 export async function runExcelUploadGate(
   input: { userId: string; source: string; buffer: Buffer; skipRateLimit?: boolean },
   settings: ExcelSecuritySettings = excelSecuritySettings(),
+  scanner: Scanner | null = excelScanner(),
   scanner: Scanner | null = settingsScanner(),
 ): Promise<ExcelGateVerdict> {
   // skipRateLimit is only for a surface that already counts this upload in the database limiter
@@ -105,6 +122,9 @@ export async function runExcelUploadGate(
   if (!settings.enabled || !settings.virus_scan_required) {
     return { scan_status: 'not_required', rate_remaining: rateRemaining };
   }
+  if (!scanner) {
+    if (processGates().nodeEnv === 'production' && settings.scan_failure === 'fail_closed') {
+      throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not configured, and the Excel security settings require it. Enable the scanner or change Settings > Data > Imports > Excel security.');
   const scannerOff = (): ExcelGateVerdict => {
     if (settings.scan_failure === 'fail_closed') {
       throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not configured, and the Excel security settings require it. Enable it in Settings > Scan connectors or change Settings > Data > Imports > Excel security.');
@@ -146,6 +166,7 @@ export async function gateExcelUploadOrReject(
     const verdict = await runExcelUploadGate(
       { userId: gate.userId, source: gate.source, buffer, skipRateLimit: gate.skipRateLimit },
       deps.settings ?? excelSecuritySettings(),
+      deps.scanner === undefined ? excelScanner() : deps.scanner,
       deps.scanner === undefined ? settingsScanner() : deps.scanner,
     );
     onVerdict?.(verdict);

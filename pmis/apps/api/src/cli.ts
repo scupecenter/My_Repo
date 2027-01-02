@@ -2,7 +2,7 @@ import { stdin } from 'node:process';
 import { PASSWORD_MAX, PASSWORD_MIN, passwordPolicyErrors } from './auth/password.policy';
 import { hashPassword } from './auth/password.service';
 import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode, parseEncKey } from './common/totp';
-import { readEnvWithFallback } from './common/env-fallback';
+import { infraEnv, readEnvWithFallback } from './common/infra-env';
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
@@ -25,9 +25,9 @@ function enrolCode(userId: string | undefined): number {
     console.error('usage: TOTP_ENC_KEY=... node dist/cli.js enrol-code <user-uuid>');
     return 2;
   }
-  const key = parseEncKey(process.env.TOTP_ENC_KEY ?? '');
+  const key = parseEncKey(infraEnv('TOTP_ENC_KEY') ?? '');
   if (!key) {
-    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in sham.env.');
+    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in the server environment file.');
     return 1;
   }
   const code = generateEnrolCode();

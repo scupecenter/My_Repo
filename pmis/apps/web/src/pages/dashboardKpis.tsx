@@ -8,12 +8,12 @@ import { Card } from "./dashboardBits";
  * A tile that counts sites counts the sites that REACHED THE LAST STAGE of the stream (stream `done`), out of the sites the stream applies to
  * (every count but `na`). It never sums weights. Read only: the figures come from the dashboard streams and the ops section already loaded.
  */
-export interface StreamLike {
+interface StreamLike {
   code: string;
   counts: { not_due?: number; not_started?: number; in_progress?: number; done?: number; na?: number };
 }
 
-export interface KpiTile {
+interface KpiTile {
   key: string;
   /** sites at the last stage, or null when the tile is not a site count */
   done: number | null;

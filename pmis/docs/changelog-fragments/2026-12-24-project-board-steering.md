@@ -12,5 +12,5 @@
   settings engine with where-used, audit, step-up and rollback to default.
 - Relations registry links, six Outbox events with echo guard, four
   escalation rules linked to the authority matrix, optional Zero-Code
-  template, Command Center badge and proposal-only Copilot template.
+  template, Command Center badge and proposal-only Assistant template.
   Board hidden while off.

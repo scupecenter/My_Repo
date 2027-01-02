@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { jsonObjectSchema } from '../common/json-value';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -8,11 +9,14 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
+import { ClamdScanner } from '../documents/clamav';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { settingsScanner } from '../documents/clamav';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
+import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { SupportAccessService } from '../security/support-access.service';
 import {
   assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sha256Hex, ticketDeliveryPayload, ticketEmailDedupKey, ticketMailAttachments, validateAttachment, webhookSignature,
@@ -38,7 +42,7 @@ const ticketBody = z.object({
   title: z.string().trim().min(3).max(300), body: z.string().trim().min(3).max(20000),
   category: z.enum(TICKET_CATEGORIES), priority: z.enum(TICKET_PRIORITIES),
   delivery_mode: z.enum(DELIVERY_MODES).optional(), include_diagnostics: z.boolean().optional(),
-  diagnostics: z.unknown().optional(), reason: reason.optional(),
+  diagnostics: jsonObjectSchema.optional(), reason: reason.optional(),
 }).strict();
 const attachBody = z.object({
   name: z.string().trim().min(1).max(255), content_type: z.string().trim().min(1).max(128),
@@ -79,7 +83,7 @@ export class SupportCentreService {
   private async requireAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw problems.forbidden('action_forbidden', 'Only a System Admin manages support settings.');
   }
-  private vault() { return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey)); }
+  private vault() { return vaultForConfig(this.config); }
 
   async config_(): Promise<Json> {
     await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
@@ -92,7 +96,13 @@ export class SupportCentreService {
     await this.requireAdmin();
     const b = parse(settingsBody, raw);
     if (b.portal_url && !b.portal_url.startsWith('https://')) throw problems.validation([{ path: '/portal_url', code: 'invalid', message: 'support.portal_url must be https.' }]);
-    if (b.webhook_url) { try { assertWebhookUrl(b.webhook_url); } catch (e) { throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: e instanceof Error ? e.message : 'Invalid webhook URL.' }]); } }
+    if (b.webhook_url) {
+      try { assertWebhookUrl(b.webhook_url); } catch (e) { throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: e instanceof Error ? e.message : 'Invalid webhook URL.' }]); }
+      // ARC-18: a name that resolves to a loopback/private/metadata address
+      // is refused at save time, not only when a ticket is delivered.
+      const bad = await checkWebhookUrl(b.webhook_url);
+      if (bad) throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: `support.webhook_url refused: ${bad}` }]);
+    }
     await this.stepUp.require(auth);
     const entries: [string, unknown][] = [
       ['support.company_name', b.company_name], ['support.company_email', b.company_email],
@@ -129,7 +139,7 @@ export class SupportCentreService {
 
   /** Redacted diagnostics preview: exactly what would be attached, shown before the ticket is sent. */
   async diagnosticsPreview(raw: unknown): Promise<Json> {
-    const b = parse(z.object({ diagnostics: z.unknown() }).strict(), raw);
+    const b = parse(z.object({ diagnostics: jsonObjectSchema }).strict(), raw);
     const extra = (await this.setting('support.redact_extra_patterns')) as string[] | null;
     return { diagnostics: redactDiagnostics(b.diagnostics ?? {}, Array.isArray(extra) ? extra : []) as Json };
   }
@@ -232,19 +242,25 @@ export class SupportCentreService {
             attachments: ticketMailAttachments(attachments),
           });
         } else if (channel === 'webhook') {
-          const url = assertWebhookUrl(await this.str('support.webhook_url'));
+          const url = assertWebhookUrl(await this.str('support.webhook_url')).toString();
           const envelopeRows = await this.door.rows<{ v: string | null }>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
           const envelope = envelopeRows[0]?.v;
           if (!envelope) throw new Error('support webhook secret is not set in the Secret Vault');
           const secret = this.vault().decrypt('support.webhook_secret', envelope);
           const body = JSON.stringify(ticketDeliveryPayload(t, await this.attachmentsPayload(id)));
+          // ARC-18: resolve once, validate every address, connect only to
+          // the pinned addresses (the HMAC-signed ticket body rides along).
           const resolved = await resolveWebhookUrl(url);
+          if ('error' in resolved) throw new Error(`webhook URL refused: ${resolved.error}`);
+          const status = await requestPinnedHttps(resolved.target, {
+            method: 'POST', timeoutMs: 15000,
           if ('error' in resolved) throw new Error(resolved.error);
           const r = await requestPinnedHttpsBody(resolved.target, {
             method: 'POST', timeoutMs: 15000, maxResponseBytes: 262144,
             headers: { 'content-type': 'application/json', 'x-support-signature': webhookSignature(secret, body), 'x-support-ticket': String(t.ref) },
             body: Buffer.from(body, 'utf8'),
           });
+          if (status < 200 || status >= 300) throw new Error(`webhook answered ${status}`);
           if (r.status < 200 || r.status >= 300) throw new Error(`webhook answered ${r.status}`);
         }
         // airgapped_file: the file itself is the delivery (download endpoint); recording it here closes the loop.

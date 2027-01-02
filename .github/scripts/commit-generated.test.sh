@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for commit-generated.sh against a throwaway bare remote:
 #   1. no generated diff -> no commit, exit 0
-#   2. generated diff -> commit pushed directly to main
-#   3. main push rejected (protection) -> automation branch + PR fallback
+#   2. generated diff -> commit pushed directly to main with [skip ci]
+#   3. main push rejected -> visible failure, no fallback branch or PR
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -21,16 +21,18 @@ echo v1 > docs/generated.md
 git add . && git commit -qm init && git push -q origin main
 
 # 1. No diff.
-bash "$script" automation/test "chore: regenerate" docs/generated.md
+bash "$script" "chore: regenerate" docs/generated.md
 [ "$(git rev-list --count HEAD)" = "1" ] || { echo "FAIL: no-diff created a commit"; exit 1; }
 
-# 2. Direct commit on main.
+# 2. Direct commit on main, with [skip ci] added by the script.
 echo v2 > docs/generated.md
-bash "$script" automation/test "chore: regenerate" docs/generated.md
+bash "$script" "chore: regenerate" docs/generated.md
 git fetch -q origin main
 [ "$(git show origin/main:docs/generated.md)" = "v2" ] || { echo "FAIL: direct commit not on main"; exit 1; }
+git log -1 --format=%s origin/main | grep -q '\[skip ci\]' || { echo "FAIL: [skip ci] missing"; exit 1; }
 
-# 3. Protection rejects main: a git shim refuses pushes to main only.
+# 3. Protection rejects main: a git shim refuses pushes to main only. The
+# script must fail visibly and must not create a fallback branch.
 mkdir -p "$tmp/bin"
 real_git="$(command -v git)"
 cat > "$tmp/bin/git" <<SHIM
@@ -47,24 +49,14 @@ exec "$real_git" "\$@"
 SHIM
 chmod +x "$tmp/bin/git"
 export PATH="$tmp/bin:$PATH"
-cat > "$tmp/bin/gh" <<'GH'
-#!/bin/sh
-echo "$@" >> "$GH_LOG"
-# A closed pull request already exists for the branch (the
-# automation/architecture-diagrams #4424 shape): pr view reports
-# CLOSED, and a fresh fallback pull request must still be created.
-case "$1 $2" in
-  "pr view") echo "CLOSED" ;;
-  *) exit 0 ;;
-esac
-GH
-chmod +x "$tmp/bin/gh"
-export GH_BIN="$tmp/bin/gh" GH_LOG="$tmp/gh.log"
 echo v3 > docs/generated.md
-bash "$script" automation/test "chore: regenerate" docs/generated.md
-git fetch -q origin automation/test
-[ "$(git show origin/automation/test:docs/generated.md)" = "v3" ] || { echo "FAIL: fallback branch missing commit"; exit 1; }
-grep -q "pr create" "$tmp/gh.log" || { echo "FAIL: fallback PR not created"; exit 1; }
-grep -q "pr merge automation/test --auto --merge" "$tmp/gh.log" || { echo "FAIL: auto-merge not enabled"; exit 1; }
+if bash "$script" "chore: regenerate" docs/generated.md; then
+  echo "FAIL: rejected direct push unexpectedly succeeded"
+  exit 1
+fi
+if git ls-remote --exit-code origin 'refs/heads/automation/*' >/dev/null 2>&1; then
+  echo "FAIL: fallback branch was created"
+  exit 1
+fi
 
-echo "commit-generated tests passed: no-diff, direct main commit, protection fallback PR."
+echo "commit-generated tests passed: no-diff, direct main commit, protection rejection fails without fallback."

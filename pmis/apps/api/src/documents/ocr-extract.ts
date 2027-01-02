@@ -19,6 +19,9 @@ export const OCR_LANGS = ['eng', 'ara'];
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
  * the repository under apps/api/assets/ocr and ship with the package, so the worker never downloads anything at run
  * time: it is always given a local langPath and a cacheMethod of none, which also stops it from writing a cache.
+ * The operator OCR_LANG_PATH infrastructure value, parsed by loadConfig and installed at bootstrap,
+ * may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
+ * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
  * No environment path is read (package 30: activation and data come from
  * the package + Settings only). When the data cannot be loaded the worker
  * factory rejects and the batch logs a System Log error instead of crashing.
@@ -28,7 +31,15 @@ export function ocrLangPathDefault(): string {
   return resolve(__dirname, '..', '..', 'assets', 'ocr');
 }
 
+let configuredLangPath: string | undefined;
+
+/** Bootstrap installs the operator OCR language-data directory (loadConfig); unset keeps the vendored assets. */
+export function configureOcrLangPath(path: string | undefined): void {
+  configuredLangPath = path && path.trim() !== '' ? path.trim() : undefined;
+}
+
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
+  return { langPath: configuredLangPath || ocrLangPathDefault(), cacheMethod: 'none', gzip: true };
   return { langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true };
 }
 

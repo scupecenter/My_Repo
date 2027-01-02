@@ -26,7 +26,7 @@ const LIVE: Record<string, Record<string, unknown>> = {
       outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0,
     },
     owner_door: 'admin_set_automation_orchestration_settings',
-    screen: '/settings/alerts/automation-flows', scopes: ['global'],
+    screen: '/admin/settings/alerts/automation-flows', scopes: ['global'],
   },
   'automation.governance': {
     group: 'automation', kind: 'object',
@@ -39,7 +39,7 @@ const LIVE: Record<string, Record<string, unknown>> = {
       permission: { enabled: false, renew_within_days: 7, extend_days: 30, max_renewals: 3, include_assignments: true, include_delegations: true, exclude_system_admins: true, max_per_run: 100 },
     },
     owner_door: 'admin_set_governance_automation_settings',
-    screen: '/settings/alerts/automation-flows', scopes: ['global'],
+    screen: '/admin/settings/alerts/automation-flows', scopes: ['global'],
   },
 };
 

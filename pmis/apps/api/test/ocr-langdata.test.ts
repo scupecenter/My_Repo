@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { OCR_LANGS, ocrLangPathDefault, ocrWorkerOptions } from '../src/documents/ocr-extract';
+import { OCR_LANGS, configureOcrLangPath, ocrLangPathDefault, ocrWorkerOptions } from '../src/documents/ocr-extract';
 
 /** The OCR language data is vendored in the package: the worker never downloads it at run time. */
 describe('OCR language data is vendored', () => {
@@ -14,15 +14,16 @@ describe('OCR language data is vendored', () => {
     }
   });
   it('points the worker at the local folder with no cache and no download', () => {
-    const saved = process.env.SHAM_OCR_LANG_PATH;
-    delete process.env.SHAM_OCR_LANG_PATH;
+    configureOcrLangPath(undefined);
     try {
       expect(ocrWorkerOptions()).toEqual({ langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true });
+      configureOcrLangPath(' /opt/ocr ');
+      expect(ocrWorkerOptions().langPath).toBe('/opt/ocr');
       process.env.SHAM_OCR_LANG_PATH = ' /opt/ocr ';
       // Package 30: zero env in the activation/data path; the packaged data always wins.
       expect(ocrWorkerOptions().langPath).toBe(ocrLangPathDefault());
     } finally {
-      if (saved === undefined) delete process.env.SHAM_OCR_LANG_PATH; else process.env.SHAM_OCR_LANG_PATH = saved;
+      configureOcrLangPath(undefined);
     }
   });
 });

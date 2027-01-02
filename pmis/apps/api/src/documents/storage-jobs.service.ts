@@ -64,7 +64,18 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     const id = await this.runs.start('storage_purge');
     try {
       const r = await purgeExpiredExports(this.storage.meta, this.storage.store);
-      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done, r.failed > 0 ? `${r.failed} export(s) could not be purged` : null, { purged: r.done, failed: r.failed });
+      // ARC-06 step 4: key rewrap rides this existing nightly pass through
+      // storage_meta_rotation_batch (rewrapBatch), bounded per night, so
+      // envelopes under vault1/old env keys move to the active master key
+      // with no new queue and no human step. A locked vault simply leaves
+      // those rows for the next night (failed count, never data loss).
+      let rewrapped = 0; let rewrapFailed = 0;
+      for (let i = 0; i < 20; i++) {
+        const batch = await this.storage.store.rewrapBatch(500).catch(() => ({ rewrapped: 0, failed: 0 }));
+        rewrapped += batch.rewrapped; rewrapFailed += batch.failed;
+        if (batch.rewrapped === 0) break;
+      }
+      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done, r.failed > 0 ? `${r.failed} export(s) could not be purged` : null, { purged: r.done, failed: r.failed, rewrapped, rewrap_failed: rewrapFailed });
       return { purged: r.done, failed: r.failed };
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';

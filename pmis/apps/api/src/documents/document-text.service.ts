@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -30,7 +31,6 @@ interface Pending { file_id: string; storage_key: string; original_name: string;
 @Injectable()
 export class DocumentTextService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DocumentText');
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
 
   constructor(
@@ -44,13 +44,11 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'document_text_index', () => this.indexBatch()).then(() => gated(this.db, 'document_ocr', () => this.ocrBatch())).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('document_text_index', TEXT_INDEX_EVERY_MS, () => gated(this.db, 'document_text_index', () => this.indexBatch()).then(() => gated(this.db, 'document_ocr', () => this.ocrBatch())).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    unifiedScheduler.unregister('document_text_index');
   }
 
   /** One batch. Returns how many files were indexed and how many ended in a failure status. Skips quietly when nothing is pending. */

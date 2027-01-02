@@ -9,7 +9,7 @@ import type { Page, SiteListItem } from '@/api/types';
  * FR-12 (F9): the one search-and-pick box for an entity (a person today; other kinds plug in with their own search hook). Type 2+ characters, pick from
  * the list. It only searches and reports the pick; what happens to the pick (a chip, one value, many) belongs to the screen.
  */
-export type EntityHit<D = unknown> = { id: string; label: string; hint?: string | null; key?: string; node?: ReactNode; data?: D };
+type EntityHit<D = unknown> = { id: string; label: string; hint?: string | null; key?: string; node?: ReactNode; data?: D };
 export type EntitySearchHook = (q: string) => { hits: EntityHit[]; done: boolean };
 
 /** People by name or employee ID (GET /users/picker). */

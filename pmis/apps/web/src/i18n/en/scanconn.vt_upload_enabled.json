@@ -1,0 +1,3 @@
+{
+  "scanconn.vt_upload_enabled": "Upload file bytes to VirusTotal when the hash is unknown"
+}

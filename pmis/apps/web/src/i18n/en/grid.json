@@ -1,0 +1,26 @@
+{
+  "grid": {
+    "title": "Task grid",
+    "code": "Code",
+    "task": "Task",
+    "ball": "Ball in court",
+    "plan": "Plan",
+    "actual": "Actual",
+    "sla": "SLA",
+    "status": "Status",
+    "docs": "Docs",
+    "template": "Template",
+    "late": "late",
+    "returned": "Returned",
+    "absent": "Absent",
+    "why_locked": "Why locked?",
+    "locked_title": "This task is locked",
+    "locked_none": "No lock reason was reported.",
+    "template_download": "Download template for {{code}}",
+    "template_upload": "Upload filled template for {{code}}",
+    "downloaded": "Downloaded {{name}}",
+    "uploaded": "Template uploaded. A batch was created for review.",
+    "template_rejected": "The template was rejected (wrong ID or version).",
+    "keys": "Keyboard: arrows move, Enter edits a date or opens the task, Esc cancels."
+  }
+}
