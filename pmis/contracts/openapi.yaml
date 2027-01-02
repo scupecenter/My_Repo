@@ -14242,7 +14242,7 @@ paths:
       description: '0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
       x-db-path: presence_of
       parameters:
-        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, any number.' }
+        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
       responses:
         '200':
           description: Status by user id.
@@ -15382,7 +15382,7 @@ paths:
         - { name: card_limit, in: query, description: 'Cards per cell (column and lane).', schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - { name: include_cancelled, in: query, schema: { type: boolean, default: false } }
         - { name: q, in: query, description: 'Site code, owner ID or name.', schema: { type: string } }
-        - { name: site_codes, in: query, description: 'A pasted list of Site IDs (as on `GET /sites`).', schema: { type: string } }
+        - { name: site_codes, in: query, description: 'A pasted list of Site IDs (as on `GET /sites`).', schema: { type: string, maxLength: 8000 } }
         - name: region_id
           in: query
           style: form
@@ -18345,7 +18345,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - $ref: '#/components/parameters/SiteSearch'
-        - { name: site_codes, in: query, description: '0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (any number). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found).', schema: { type: string } }
+        - { name: site_codes, in: query, description: '0.15.19 (F4): a pasted list of Site IDs, separated by commas, spaces or new lines (at most 500). Keeps only those sites; the match ignores case. IDs out of reach or unknown simply match nothing here (see POST /search/site-ids for the list of IDs not found).', schema: { type: string, maxLength: 8000 } }
         - name: region_id
           in: query
           style: form
@@ -19858,7 +19858,7 @@ paths:
       description: |
         Region scope applies (a site outside the caller's regions is not listed) and so does the register scope of each document type. Needs `view` on the Documents screen.
         Columns are the active document types that have a placement (task, QC or register), grouped by stage, register or QC. Each cell has one status: missing, pending (uploaded or in review), approved, expired (approved, past its expiry date), rejected, not_required (a site override, or a slot marked not required), generatable (a generated form that can be issued now; generation itself is not in this version), blocked (a generated form that cannot be issued yet, with `reason`) or not_applicable (the type does not apply to the site).
-        `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (any number). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
+        `site_code` takes many Site IDs at once, separated by commas, spaces or new lines (at most 500). `status`, `uploaded_from` and `uploaded_to` keep a row when at least one of its cells has that status or a current file uploaded in the range; the server reads ahead until the page is full. `download_allowed` says whether the caller may download the files of the row.
       parameters:
         - { name: site_code, in: query, schema: { type: string, maxLength: 6000 }, description: 'Site IDs, separated by commas, spaces or new lines.' }
         - name: region_id
@@ -41878,7 +41878,7 @@ paths:
       summary: The cached forecast per site (0.15.2770)
       description: |
         0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
-        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (any number); absent means every active site the caller can see.
+        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
         The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
       x-db-path: weather_forecast_json
       parameters:

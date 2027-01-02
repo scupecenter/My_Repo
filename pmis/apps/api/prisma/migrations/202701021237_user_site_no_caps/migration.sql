@@ -85,10 +85,7 @@ $q$, ''],
     ARRAY['public.pmo_report_schedule_save(jsonb)', 'recipients is a list of at most 20 report readers.',
       'recipients is a list of at most 20 report readers.', 'recipients is a list of report readers.'],
     ARRAY['public.pmo_settings_digest_send(uuid[],text,text,text,text)', 'at most 200 recipients',
-      'A channel, a title and at most 200 recipients.', 'A channel and a title.'],
-    ARRAY['public.ops_limits_catalogue()', '''prefill.max_sites''',
-      $q$'key', 'prefill.max_sites',         'group', 'rows',     'unit', 'sites',   'default', 5000,   'min', 100, 'max', 50000$q$,
-      $q$'key', 'prefill.max_sites',         'group', 'rows',     'unit', 'sites',   'default', 0,      'min', 0,   'max', 2147483647$q$]
+      'A channel, a title and at most 200 recipients.', 'A channel and a title.']
   ];
   i int; fn text; d text; mk text; o text; n text;
 BEGIN
@@ -98,15 +95,24 @@ BEGIN
     d := pg_get_functiondef(to_regprocedure(fn));
     IF position(o IN d) > 0 THEN
       d := replace(d, o, n);
-      IF mk <> '''prefill.max_sites''' AND position(mk IN d) > 0 THEN
+      IF position(mk IN d) > 0 THEN
         RAISE EXCEPTION 'user_site_no_caps: the cap of % was not removed', fn;
       END IF;
       EXECUTE d;
-    ELSIF position(mk IN d) > 0 AND mk <> '''prefill.max_sites''' THEN
+    ELSIF position(mk IN d) > 0 THEN
       RAISE EXCEPTION 'user_site_no_caps: the text of % changed, patch not applied', fn;
     END IF;
   END LOOP;
 END $$;
+
+-- Since 202612282201 the ops-limits catalogue is read from cat_ops_limit,
+-- so prefill.max_sites is opened in the catalogue row itself (columns and
+-- attrs together), not by patching the reader function text.
+UPDATE public.cat_ops_limit
+SET default_value = 0, min = 0, max = 2147483647,
+    attrs = jsonb_set(jsonb_set(jsonb_set(coalesce(attrs, '{}'::jsonb),
+      '{default}', '0'::jsonb), '{min}', '0'::jsonb), '{max}', '2147483647'::jsonb)
+WHERE key = 'prefill.max_sites';
 
 DO $$
 DECLARE e jsonb;
