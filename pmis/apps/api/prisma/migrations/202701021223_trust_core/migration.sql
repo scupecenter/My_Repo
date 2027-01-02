@@ -766,24 +766,14 @@ BEGIN
   END IF;
 END $$;
 
-DO $$
-DECLARE def text; t text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  FOREACH t IN ARRAY ARRAY['trust_key_purposes', 'trust_key_purpose_events', 'trust_event_catalog',
-    'trust_evidence_log', 'trust_assurance_policies', 'trust_exceptions', 'trust_subject_links'] LOOP
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''company_score_config''' IN def) > 0 THEN
-        def := regexp_replace(def, '''company_score_config''', '''company_score_config'', ''' || t || '''', 1, 1);
-      ELSIF position('''data_reset_marker''' IN def) > 0 THEN
-        def := regexp_replace(def, '''data_reset_marker''', '''data_reset_marker'', ''' || t || '''', 1, 1);
-      ELSE
-        RAISE EXCEPTION 'data_reset_plan: no anchor found for %', t;
-      END IF;
-    END IF;
-  END LOOP;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021223_trust_core).
+SELECT public.cat_reset_table_upsert('trust_key_purposes', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_key_purpose_events', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_event_catalog', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_evidence_log', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_assurance_policies', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_exceptions', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
+SELECT public.cat_reset_table_upsert('trust_subject_links', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021223_trust_core)');
 
 -- Card 19: the periodic anchor rides the daily job (registry switch trust_anchor,
 -- daily, on by default; the SQL door decides due-ness and activation).
