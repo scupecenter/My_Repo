@@ -33,3 +33,10 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
+# 202701021130_reset_site_gate_order: data_reset_core still reads its
+# ord/cascaded arrays and its KEEP/security counts from stored text, so the
+# RESTRICT children (site_gate_events, register_level_voters) and the
+# security-log strict-mark count need the idempotent anchor patch; their
+# cat_reset_table classification is unchanged. Remove when the core reads
+# delete order and log counts from cat_reset_table.
+202701021130_reset_site_gate_order
