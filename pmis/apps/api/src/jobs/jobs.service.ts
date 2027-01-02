@@ -261,6 +261,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
           }
           // derive_rules evaluates at write time in the database: it holds
           // its priority slot in the plan but has no daily step to run.
+        }
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
@@ -911,8 +912,13 @@ Open the app or reply to this email to answer.
   private async pmoTicks(): Promise<number> {
     if (!(await this.jobEnabled('pmo_ticks'))) return 0;
     const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
       this.log.warn('pmo ticks failed');
       await this.syslog.write('error', 'pmo ticks failed', {});
+      return 0;
+    }
+    return n;
+  }
 
   /** 4234 (G-C10): the due PM schedules that opted into automatic creation: one entry draft each, as the named user, through the register's own create path. A failure is logged and leaves the other steps alone. */
   private async pmSchedules(): Promise<number> {
@@ -940,8 +946,13 @@ Open the app or reply to this email to answer.
       }
       return created;
     });
+    if (n === null) {
       this.log.warn('pm schedules failed');
       await this.syslog.write('error', 'pm schedules failed', {});
+      return 0;
+    }
+    return n;
+  }
 
   /** 0702 (L8): one in-app notice per System Admin and module, the first time a module with registers has no permission grant. Notify only; grants nothing. A failure is logged and leaves the other steps alone. */
   private async noGrantNotices(): Promise<number> {
