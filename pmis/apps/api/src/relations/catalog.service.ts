@@ -4,7 +4,7 @@ import { AccessService } from "../access/access.service";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { regionAllows, type Regions } from "./entity-related.rules";
 
 /**
@@ -29,11 +29,11 @@ const catalogPatch = z
 export type CatalogJson = { version: number; [k: string]: unknown };
 
 export interface CatalogConfig<J extends CatalogJson> {
-  list: (db: DbService) => Promise<J[]>;
-  save: (db: DbService, key: string, patchJson: string, reason: string, version: number | null) => Promise<J>;
+  list: (db: DbCallService) => Promise<J[]>;
+  save: (db: DbCallService, key: string, patchJson: string, reason: string, version: number | null) => Promise<J>;
   /** The rows-of-one-record door, when the catalogue has one. */
   ofRecord?: {
-    rows: (db: DbService, kind: string, id: string) => Promise<Record<string, unknown>[]>;
+    rows: (db: DbCallService, kind: string, id: string) => Promise<Record<string, unknown>[]>;
     regionOf: (x: Record<string, unknown>, ownerRegion: number | null) => number | null;
     isGlobal: (x: Record<string, unknown>) => boolean;
     stripKeys: string[];
@@ -45,17 +45,15 @@ export function catalogConfig<J extends CatalogJson>(
   listFn: string, saveFn: string, ofRecord?: CatalogConfig<J>['ofRecord'],
 ): CatalogConfig<J> {
   return {
-    list: async (db) => (await db.tx.$queryRaw<{ j: J[] }[]>(
-      Prisma.sql`SELECT ${Prisma.raw(listFn)}() AS j`))[0]?.j ?? [],
-    save: async (db, key, patchJson, reason, version) => (await db.tx.$queryRaw<{ j: J }[]>(
-      Prisma.sql`SELECT ${Prisma.raw(saveFn)}(${key}::text, ${patchJson}::jsonb, ${reason}::text, ${version}::int) AS j`))[0]!.j,
+    list: async (db) => await db.jsonOr<J[]>(Prisma.sql`SELECT ${Prisma.raw(listFn)}() AS j`, []),
+    save: async (db, key, patchJson, reason, version) => await db.json<J>(Prisma.sql`SELECT ${Prisma.raw(saveFn)}(${key}::text, ${patchJson}::jsonb, ${reason}::text, ${version}::int) AS j`),
     ofRecord,
   };
 }
 
 export abstract class CatalogService<J extends CatalogJson> {
   protected constructor(
-    protected readonly db: DbService,
+    protected readonly db: DbCallService,
     protected readonly access: AccessService,
     private readonly cfg: CatalogConfig<J>,
   ) {}
@@ -84,10 +82,10 @@ export abstract class CatalogService<J extends CatalogJson> {
     const { rows, regionOf, isGlobal, stripKeys } = this.cfg.ofRecord!;
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
-    const k = await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT x ->> 'module_key' AS module_key FROM jsonb_array_elements(entity_kinds_json()) x WHERE x ->> 'kind' = ${kind} AND (x ->> 'is_active')::boolean`;
+    const k = await this.db.rows<{ module_key: string }>(Prisma.sql`SELECT x ->> 'module_key' AS module_key FROM jsonb_array_elements(entity_kinds_json()) x WHERE x ->> 'kind' = ${kind} AND (x ->> 'is_active')::boolean`);
     if (!k[0]) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     const own = await this.access.requireRegions(k[0].module_key, "view");
-    const e = await this.db.tx.$queryRaw<{ region_id: number | null }[]>`SELECT region_id FROM entity_ref(${kind}::text, ${id}::uuid)`;
+    const e = await this.db.rows<{ region_id: number | null }>(Prisma.sql`SELECT region_id FROM entity_ref(${kind}::text, ${id}::uuid)`);
     if (!e[0] || !regionAllows(own, e[0].region_id, true)) throw problems.notFound();
     const have = new Map<string, Regions>();
     const items: Record<string, unknown>[] = [];

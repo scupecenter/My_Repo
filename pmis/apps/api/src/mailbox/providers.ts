@@ -16,7 +16,8 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/outbound.service';
+import { isBlockedAddress } from '../integrations/pinned-https';
+import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
 
 export interface MailboxAccountShape {
   id: string;
@@ -57,10 +58,8 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
-/** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-function mailHostAllowlisted(host: string): boolean {
-  return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
-}
+/** Exact hosts the operator allowlisted for legitimate on-prem mail servers (MAIL_HOST_ALLOWLIST via APP_CONFIG). */
+function mailHostAllowlisted(host: string): boolean { return mailHostAllowlistedShared(host); }
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
 export function isPrivateAddress(address: string): boolean {

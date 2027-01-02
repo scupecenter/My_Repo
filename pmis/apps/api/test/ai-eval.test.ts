@@ -43,7 +43,7 @@ describe('the AI evaluation set', () => {
     for (const c of fixture.cases) {
       expect(ids.has(c.id), c.id).toBe(false);
       ids.add(c.id);
-      expect(['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading']).toContain(c.feature);
+      expect(['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf']).toContain(c.feature);
       expect(c.prompt.length).toBeGreaterThan(5);
       const e = c.expect;
       expect((e.contains?.length ?? 0) + (e.not_contains?.length ?? 0) + (e.min_chars !== undefined ? 1 : 0) + (e.max_chars !== undefined ? 1 : 0), c.id).toBeGreaterThan(0);

@@ -1,0 +1,25 @@
+{
+  "count": {
+    "button": "Stock count",
+    "hint": "Count the stock; the difference posts as an adjustment",
+    "title": "Stock count",
+    "note": "Add the items you counted (scan or search). The system quantity is the on-hand the Stock tab shows. Only the lines that differ post, as one adjustment with your reason, through the ordinary approval.",
+    "search": "Search an item by code or name",
+    "add": "Add",
+    "empty_lines": "No items yet. Scan a label or search to add the items you count.",
+    "item": "Item",
+    "system": "System",
+    "counted": "Counted",
+    "variance": "Variance",
+    "reason": "Reason",
+    "reason_hint": "Why this count (at least 3 characters)",
+    "submit": "Post the adjustment ({{count}})",
+    "toast": "The adjustment is posted",
+    "posted_as": "Posted as adjustment {{doc}}.",
+    "done_note": "It waits for the ordinary approval; the stock moves when it is approved.",
+    "settings_title": "Warehouse stock count",
+    "settings_note": "While this is on, the Stock tab of the Warehouse page shows the Stock count button. A count posts the difference as an ordinary adjustment with a reason; nothing else changes.",
+    "enabled": "Show the Stock count button on the Warehouse Stock tab",
+    "confirm_note": "The change is written to the audit log with your reason."
+  }
+}

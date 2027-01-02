@@ -14,4 +14,4 @@ Run it locally (from `pmis/`):
 
 Regenerate `THIRD_PARTY_NOTICES.md` after a dependency change: run `npx license-checker-rseidelsohn@4.3.0 --production --json --excludePrivatePackages` in `apps/api` and `apps/web` and update the two tables.
 
-Fonts: the Cairo license text sits next to the font files (`apps/web/src/assets/fonts/OFL.txt`), as the Barlow one does in the reference folder.
+Fonts: the IBM Plex license text sits next to the font files (`apps/web/src/assets/fonts/OFL.txt`), as the Barlow one does in the reference folder.

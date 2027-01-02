@@ -1,3 +1,3 @@
 # 2026-12-12 — Engine unification G (10900)
 
-محرك واحد للاستيراد بملفات تعريف وعقد تجهيز، وباب واحد للتصدير والطباعة بسجل أنواع، ومحرك واحد للقوالب والنماذج: سجل واحد وصيغة عناصر نائبة واحدة وعارض واحد ومنقّي واحد ونموذج تعريف حقول واحد، مع إعدادات كاملة ومدققة. لا تتغير حقوق أي استيراد أو تصدير أو نموذج قائم.
+One import engine with definition files and a staging contract, one door for export and printing with a type register, and one engine for templates and forms: one register, one placeholder format, one renderer, one sanitiser and one field-definition model, with complete audited settings. The rights of no existing import, export or form change.

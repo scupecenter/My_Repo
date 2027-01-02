@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-/** Adapted Primer foundation: a labelled group of Checkbox/Switch/Radio children with one
+/** Adapted Carbon foundation: a labelled group of Checkbox/Switch/Radio children with one
  *  caption and one validation message, announced as a single fieldset. The caller owns the
  *  values; this only groups and describes them (RTL logical sides throughout). */
 interface CheckboxGroupProps {

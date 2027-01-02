@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: a banner (Primer flash). Tones read the existing status and
+/** Adapted Carbon foundation: a banner (Carbon flash). Tones read the existing status and
  *  info tokens only, so status meaning and every brand keep working unchanged. A danger
  *  banner is an alert; the others are a status. Dismissing only reports to the caller. */
 type BannerTone = 'info' | 'success' | 'warning' | 'danger';

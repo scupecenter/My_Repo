@@ -144,7 +144,10 @@ export class DelegationsService {
     await this.stepUp.require(auth);
     const b = parse(revokeSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const cur = await this.db.tx.delegation.findUnique({ where: { id }, select: { from_user_id: true, revoked: true } });
+    // 12622: a non-party cannot read the delegation row (party-scoped RLS), so
+    // the exists/403/404 distinction goes through the narrow definer door.
+    const cur = (await this.db.tx.$queryRaw<{ from_user_id: string; revoked: boolean }[]>(
+      Prisma.sql`SELECT from_user_id::text AS from_user_id, revoked FROM delegation_revoke_state(${id}::uuid)`))[0];
     if (!cur) throw problems.notFound();
     if (cur.from_user_id !== auth.user.id && !(await this.access.isSystemAdmin())) {
       throw new ProblemException(403, (await this.holdsDelegation(auth)) ? 'delegate_forbidden' : 'action_forbidden', {

@@ -22,7 +22,7 @@ export const OPS_OF: Record<RuleKind, RuleOp[]> = {
 };
 export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && op !== 'rag';
 /** ENG-19 (0.15.4918): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
-export type RagResolver = (ctx: string) => RagThreshold | undefined;
+type RagResolver = (ctx: string) => RagThreshold | undefined;
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
 export const TONE_CLASS: Record<RuleTone, string> = {
   red: 'bg-lateBg text-lateInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', blue: 'bg-openBg text-openInk', grey: 'bg-card2 text-mute',

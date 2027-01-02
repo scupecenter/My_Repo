@@ -1,0 +1,1022 @@
+# arc20-order: 1697
+  /warehouse/materials-flow:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialsFlow
+      summary: Materials flow per item, with the differences (0.15.1414)
+      description: FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/MaterialsFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1698
+  /warehouse/dispatch-status:
+    get:
+      tags: [warehouse]
+      operationId: listSiteDispatch
+      summary: TE dispatch of the sites (D6), the Q65 date and the need-based status
+      description: >-
+        TE sites (TE Full or IP Router Only) of the caller's Warehouse regions, by site code. Each item is a `SiteDispatch` without `lines`. 0.13.1 (Q281): a site whose overall status is Cancelled is left out (also with `need_status`); it stays visible on its own page, `GET /warehouse/dispatch-status/{site_id}`.
+      parameters:
+      - name: need_status
+        in: query
+        schema: {$ref: '#/components/schemas/DispatchNeedStatus'}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: q
+        in: query
+        description: Part of the site code.
+        schema: {type: string}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Sites.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/SiteDispatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1699
+  /warehouse/dispatch-status/{site_id}:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    get:
+      tags: [warehouse]
+      operationId: getSiteDispatch
+      summary: TE dispatch of one site, line by line (shown on the site and in the Warehouse)
+      description: TE dispatch of one site, line by line (shown on the site and in the Warehouse)
+      x-db-path: wh_site_dispatch
+      responses:
+        '200':
+          description: The dispatch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteDispatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1700
+  /warehouse/region-vendors:
+    get:
+      tags: [warehouse]
+      operationId: listRegionVendors
+      summary: The WL vendor of each region (Setting tblRegionVendor, D58)
+      description: The WL vendor of each region (Setting tblRegionVendor, D58)
+      responses:
+        '200':
+          description: The seven regions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/RegionVendor'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1701
+  /warehouse/region-vendors/{region_id}:
+    parameters:
+    - name: region_id
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/RegionId'}
+    put:
+      tags: [warehouse]
+      operationId: putRegionVendor
+      summary: Set or clear the WL vendor of a region (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional (the first setting of a region has no version); when it is sent, a stale version answers 412.'
+      x-db-path: admin_save_region_vendor
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [wl_vendor]
+                properties:
+                  wl_vendor: {type: [string, 'null'], maxLength: 60}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegionVendor'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1702
+  /warehouse/reorder-limits:
+    get:
+      tags: [warehouse]
+      operationId: listReorderLimits
+      summary: Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
+      description: Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
+      parameters:
+      - {name: below, in: query, required: false, schema: {type: string, enum: ['true']}, description: 'Only the items at or under their level.'}
+      responses:
+        '200':
+          description: The items that have a limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ReorderLimit'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1703
+  /warehouse/reorder-limits/{item_id}:
+    parameters:
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [warehouse]
+      operationId: putReorderLimit
+      summary: Set or clear the reorder limit of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`reorder_level` null clears the limit. `If-Match` is optional (the first setting has no version); a stale version answers 412. Audited with a reason.'
+      x-db-path: admin_save_reorder_limit
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [reorder_level]
+                properties:
+                  reorder_level: {type: [number, 'null'], minimum: 0}
+                  reorder_qty: {type: [number, 'null'], exclusiveMinimum: 0}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1704
+  /warehouse/items/{item_id}/suppliers:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemSuppliers
+      summary: Suppliers of an item, the preferred one first (contract 0.15.1541)
+      description: Suppliers of an item, the preferred one first (contract 0.15.1541)
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The suppliers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/WarehouseItemSupplier'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1705
+  /warehouse/items/{item_id}/suppliers/{party_id}:
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseItemSupplier
+      summary: List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+      x-db-path: admin_save_item_supplier
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [state]
+                properties:
+                  state: {type: string, enum: [listed, preferred, removed]}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1706
+  /warehouse/rma:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseRma
+      summary: Supplier returns (RMA), newest first (contract 0.15.342)
+      description: Supplier returns (RMA), newest first (contract 0.15.342)
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [sent, replaced, credited, rejected, closed]}}
+      responses:
+        '200':
+          description: Up to 500 supplier returns.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/WarehouseRma'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseRma
+      summary: Record a supplier return (needs the warehouse create right). Tracking only, no stock effect
+      description: 'The stock leaves quarantine through the existing "returned to supplier" quarantine exit (`POST /warehouse/quarantine-exits`); this records what the supplier does with it. `movement_id`, when given, must be such an exit. The number (`RMA-00001`...) is never reused.'
+      x-db-path: wh_rma_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [item_id, qty, reason]
+              properties:
+                item_id: {type: string, format: uuid}
+                qty: {type: number, exclusiveMinimum: 0}
+                supplier: {type: string, maxLength: 200, description: '1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`).'}
+                supplier_party_id: {type: [string, 'null'], format: uuid, description: '1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                movement_id: {type: [string, 'null'], format: uuid}
+                sent_on: {type: string, format: date}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1707
+  /warehouse/rma/suppliers:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseRmaSuppliers
+      summary: Active supplier parties for the RMA picker (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).'
+      responses:
+        '200':
+          description: Suppliers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1708
+  /warehouse/rma/prefill:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseRmaPrefill
+      summary: A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.'
+      parameters:
+      - {name: item_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [movement, supplier, supplier_party_id]
+                properties:
+                  movement: { type: [object, 'null'], required: [movement_id, qty, at], properties: { movement_id: { type: string, format: uuid }, qty: { type: number }, at: { type: string } } }
+                  supplier: { type: [string, 'null'] }
+                  supplier_party_id: { type: [string, 'null'], format: uuid }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1709
+  /warehouse/rma/{rma_id}/status:
+    parameters:
+    - {name: rma_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [warehouse]
+      operationId: setWarehouseRmaStatus
+      summary: Move a supplier return on (sent, then replaced, credited or rejected, then closed)
+      description: Move a supplier return on (sent, then replaced, credited or rejected, then closed)
+      x-db-path: wh_rma_set_status
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: {type: string, enum: [replaced, credited, rejected, closed]}
+                note: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1710
+  /warehouse/config-gaps:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseConfigGaps
+      summary: The owner data still missing (Q107, D58, Q32)
+      description: The owner data still missing (Q107, D58, Q32)
+      x-db-path: wh_config_gaps
+      responses:
+        '200':
+          description: The gaps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseConfigGaps'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1720
+  /warehouse/item-columns:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemColumns
+      summary: Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
+      description: Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
+      parameters:
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Columns, hidden ones included.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WarehouseItemColumn' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseItemColumn
+      summary: Add an extra column to the item master
+      description: Add an extra column to the item master
+      x-db-path: admin_item_field_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseItemColumnCreate'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseItemColumn'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1721
+  /warehouse/item-columns/{code}:
+    parameters:
+    - name: code
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+    patch:
+      tags: [warehouse]
+      operationId: updateWarehouseItemColumn
+      summary: Edit, order or hide an extra column (hiding keeps the values)
+      description: Edit, order or hide an extra column (hiding keeps the values)
+      x-db-path: admin_item_field_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseItemColumnPatch'}
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseItemColumn'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1722
+  /warehouse/items:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItems
+      summary: Item master
+      description: Item master
+      parameters:
+      - name: q
+        in: query
+        schema: {type: string}
+      - name: category
+        in: query
+        schema: {type: string}
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Items.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/WarehouseItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseItem
+      summary: Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
+      description: Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
+      x-db-path: admin_save_warehouse_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseItemInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1726
+  /warehouse/items/{item_id}/history:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseItemHistory
+      summary: History of one item (0.15.410)
+      description: The audit trail of the item, newest first, with the field changes. System Admin or a warehouse_items delegate. Restore is a PATCH of the old values through `PATCH /warehouse/items/{item_id}` (rights, locks, reason and audit as for any edit).
+      x-db-path: wh_item_history
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The trail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HistoryEntries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1727
+  /warehouse/items/{item_id}:
+    parameters:
+    - {$ref: '#/components/parameters/WarehouseItemId'}
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseItem
+      summary: One item with need rules
+      description: One item with need rules
+      responses:
+        '200':
+          description: Item.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [warehouse]
+      operationId: updateWarehouseItem
+      summary: Edit or deactivate (never deleted)
+      description: Edit or deactivate (never deleted)
+      x-db-path: admin_save_warehouse_item
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseItemPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [warehouse]
+      operationId: deleteWarehouseItem
+      summary: Hide an item (never deleted since 0.15.408)
+      description: Since 0.15.408 (migration 0565) the item is hidden, not deleted (`is_active` false, version moves, reason and audit `warehouse_item_hide`). Its movements, serials and history stay. A locked item answers 403 `register_locked`.
+      x-db-path: admin_delete_warehouse_item
+      parameters:
+      - name: reason
+        in: query
+        required: true
+        schema: {type: string, minLength: 3}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1729
+  /warehouse/stock/lots:
+    get:
+      tags: [warehouse]
+      operationId: listStockLots
+      summary: Stock per lot, oldest expiry first (0.15.3822)
+      description: 'Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.'
+      parameters:
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: include_empty
+        in: query
+        schema: {type: boolean}
+      responses:
+        '200':
+          description: Lots.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: { type: boolean }
+                  items: { type: array, items: { $ref: '#/components/schemas/LotLevel' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1730
+  /warehouse/lots/suggest:
+    get:
+      tags: [warehouse]
+      operationId: suggestStockLots
+      summary: First-expiry-first suggestion for a quantity (0.15.3822)
+      description: 'Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.'
+      parameters:
+      - name: item_id
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: qty
+        in: query
+        required: true
+        schema: {type: number, exclusiveMinimum: 0}
+      responses:
+        '200':
+          description: The suggestion.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, allocations, short]
+                properties:
+                  enabled: { type: boolean }
+                  allocations: { type: array, items: { $ref: '#/components/schemas/StockMovementLot' } }
+                  short: { type: number }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1731
+  /warehouse/pac-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWarehousePacSettings
+      summary: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+      description: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+      responses:
+        '200':
+          description: The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty_source, version]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: putWarehousePacSettings
+      summary: Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.'
+      x-db-path: admin_save_pac_qty_source
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [qty_source]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty_source, version]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1732
+  /warehouse/stock:
+    get:
+      tags: [warehouse]
+      operationId: listStockLevels
+      summary: On hand, reserved and pending quantities
+      description: On hand, reserved and pending quantities
+      parameters:
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+        description: Net quantity on a site (DN minus RN).
+      - name: q
+        in: query
+        schema: {type: string}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Levels.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/StockLevel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1733
+  /warehouse/gate-log:
+    get:
+      tags: [warehouse]
+      operationId: listGateLog
+      summary: The material gate log
+      description: '0.15.851 (N-101). The gate passes of the sites in the caller''s warehouse regions, newest first, keyset paged. Filters: site_id, direction.'
+      parameters:
+        - name: site_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: direction
+          in: query
+          schema: { type: string, enum: ['in', 'out'] }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The gate passes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GateLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [warehouse]
+      operationId: addGateLog
+      summary: Log one gate pass
+      description: '0.15.851 (N-101). The movement must be a posted, site-scoped warehouse document; the write needs the warehouse create grant of its region and is audited (`warehouse_gate_log`).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GateLogInput' }
+      responses:
+        '201':
+          description: The logged pass.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GateLogEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1734
+  /warehouse/demand:
+    get:
+      tags: [warehouse]
+      operationId: warehouseDemand
+      summary: The material demand of the plan
+      description: '0.15.851 (N-101). Read only. The confirmed need of the sites with open planned tasks in the next `days` days (default 90), aggregated per need group from the need lines of each site; `pending` marks a group whose need is not fully configured.'
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 365 }
+      responses:
+        '200':
+          description: The demand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WarehouseDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1735
+  /warehouse/movements:
+    get:
+      tags: [warehouse]
+      operationId: listStockMovements
+      summary: Stock movements
+      description: Stock movements
+      parameters:
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [issue, return, receipt, adjustment, quarantine_exit]
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [pending, posted, cancelled]
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Movements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/StockMovement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createStockMovement
+      summary: Create a warehouse document (DN, RN, PL, OPEN or ADJ) with its lines
+      description: |
+        The document is a record of the Warehouse register in entry state; submit, review and approve it through `/registers/warehouse/records/{register_record_id}/...`.
+        A pending DN (or negative ADJ) reserves its stock, which cannot be issued twice (422 `insufficient_stock`); an RN cannot return more than the site holds
+        (DN minus RN). The stock, the serials and the site quantity post on the final approval. A serial-tracked item on a PL, DN or RN line needs one serial per unit.
+        Duplicate Doc No. answers 409.
+      x-db-path: wh_create_movement
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StockMovementInput'}
+      responses:
+        '201':
+          description: Pending.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StockMovement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1736
+  /warehouse/quarantine-exits:
+    post:
+      tags: [warehouse]
+      operationId: createQuarantineExit
+      summary: Take quarantined stock out of quarantine (repaired, written off or returned to the supplier)
+      description: |
+        Q270 (0.13.1). One Warehouse document with a reason, a record of the Warehouse register in entry state; submit, review and approve it through
+        `/registers/warehouse/records/{register_record_id}/...` (L2 approves, as for every warehouse document). `exit_kind`: `repaired` moves the quantity from
+        quarantine to the available stock (an ADJ, record type `adj`), `written_off` takes it out for good (an ADJ), `returned_to_supplier` sends it back to the
+        vendor (a DN to the vendor, record type `sup_dn`). A pending exit holds its quantity (`StockLevel.quarantine_pending`), so the same units cannot be taken
+        twice; cancelling it (`POST /warehouse/movements/{movement_id}/cancel`) releases them. The stock and the serials move on the final approval. Without
+        `doc_no` the next number of the sequence of the type is issued (`ADJ-WH`, `DN-SUP-WH`); without `doc_date` it is today (Africa/Tripoli).
+      x-db-path: wh_create_quarantine_exit
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuarantineExitInput'}
+      responses:
+        '201':
+          description: Pending.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StockMovement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1737
+  /warehouse/movements/{movement_id}:
+    parameters:
+    - {$ref: '#/components/parameters/MovementId'}
+    get:
+      tags: [warehouse]
+      operationId: getStockMovement
+      summary: One movement
+      description: One movement
+      responses:
+        '200':
+          description: Movement.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StockMovement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1738
+  /warehouse/movements/{movement_id}/cancel:
+    parameters:
+    - {$ref: '#/components/parameters/MovementId'}
+    post:
+      tags: [warehouse]
+      operationId: cancelStockMovement
+      summary: Cancel a pending movement and release the reservation
+      description: Cancel a pending movement and release the reservation
+      x-db-path: wh_cancel_movement
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Cancelled.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StockMovement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2681
+  /warehouse/stock-count-settings:
+    get:
+      tags: [warehouse]
+      operationId: getStockCountView
+      summary: Whether the warehouse stock count is switched on
+      description: '0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.'
+      responses:
+        '200':
+          description: The public view of the stock count setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }

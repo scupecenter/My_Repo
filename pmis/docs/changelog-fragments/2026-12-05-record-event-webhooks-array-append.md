@@ -1,2 +1,2 @@
-إصلاح: مُشغِّل أحداث قيود السجلات كان يتعطّل بخطأ عند تشغيل مفتاح الإرسال الخارجي، فيفشل إدخال القيد نفسه؛ يعمل الآن ويُرسِل أحداث الإنشاء وتغيّر الحالة والاعتماد والحذف كما هو مقرر. لا تغيير في أي سلوك آخر.
-استُبدل دمج المصفوفة `||` بـ array_append في outbound_on_register_record (ترحيل 9405). إصلاح فقط، بلا جدول أو صلاحية جديدة.
+Fix: the register-record events trigger used to crash with an error when the outbound sending key was on, so inserting the record itself failed; it now works and sends creation, status-change, approval and deletion events as intended. No change to any other behaviour.
+Array concatenation `||` was replaced with array_append in outbound_on_register_record (migration 9405). Fix only, with no new table or permission.

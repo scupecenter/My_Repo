@@ -1,7 +1,7 @@
-## 2026-12-04 (G-2): متابعات سجل اختبارات القبول
+## 2026-12-04 (G-2): Acceptance-test register follow-ups
 
-**إضافة**
-- قسم «قبول» جديد في إعداد ميزات الواجهة، وكل جزء فيه مغلق افتراضياً.
-- سجل اختبار قبول محفوظ بنتيجة «راسب» يفتح ملاحظة جودة تلقائياً عند تفعيل المفتاح وتحديد نوع الملاحظة.
-- تقرير أداء المقاولين يضيف بند «قبول» اختيارياً (نسبة النجاح من أول مرة) عند تفعيل مفتاحه.
-- الهجرة 1421 إضافية، دون تغيير في الصلاحيات.
+**Added**
+- A new "Acceptance" section in the interface-features setting, with every part of it closed by default.
+- A saved acceptance-test record with a "fail" result opens a quality note automatically when the switch is enabled and the note type is set.
+- The contractor performance report adds an optional "Acceptance" item (first-time pass rate) when its switch is enabled.
+- Migration 1421 is additive, with no change to permissions.

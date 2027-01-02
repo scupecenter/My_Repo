@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 23 files changed, 1169 insertions(+), 62 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1461_warehouse_stock_count.sql
+- Migration: 202701021242_warehouse_stock_count.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -52,7 +52,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/1461_warehouse_stock_count/migration.sql`
+- `apps/api/prisma/migrations/202701021242_warehouse_stock_count/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/stockcount/stock-count.controller.ts`
 - `apps/api/src/stockcount/stock-count.service.ts`
@@ -69,7 +69,7 @@ Code:
 - `apps/web/src/pages/settings/StockCountSettings.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1461_warehouse_stock_count.sql`
+- `db/sql/202701021242_warehouse_stock_count.sql`
 Tests:
 - `apps/api/test/stock-count-wiring.test.ts`
 - `apps/web/src/pages/stockCount.test.tsx`

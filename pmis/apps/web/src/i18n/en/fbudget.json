@@ -1,0 +1,13 @@
+{
+  "fbudget": {
+    "no_category": "No category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "category": "Category",
+    "title": "Budgets (planned cost)",
+    "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
+    "empty": "No budget set yet.",
+    "planned": "Planned amount",
+    "add_site": "Add a site",
+    "add_party": "Add a contractor"
+  }
+}

@@ -1,5 +1,5 @@
-## أمن الصفوف لجداول التكاملات الخارجية والإصدارات (V2-3)
+## Row security for external-integration and version tables (V2-3)
 
-### أمان
-- جداول التكاملات الخارجية (SCIM والتوقيع الإلكتروني والمزامنة) وإدارة الإصدارات: أمن الصفوف مفعّل وبلا أي سياسة لدور التطبيق.
-- تفعيل أمن الصفوف (RLS) على الجداول المذكورة وتكرار سحب كل الصلاحيات من دور التطبيق `pmis_app`؛ الوصول يبقى حصراً عبر دوال SECURITY DEFINER كما كان.
+### Security
+- External-integration tables (SCIM, e-signature and sync) and version management: row security enabled with no policy for the application role.
+- Enabling row security (RLS) on the named tables and repeating the revocation of all privileges from the application role `pmis_app`; access remains exclusively through SECURITY DEFINER functions as before.

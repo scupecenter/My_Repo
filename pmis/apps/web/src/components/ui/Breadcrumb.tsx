@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: breadcrumbs. The last item is the current page
+/** Adapted Carbon foundation: breadcrumbs. The last item is the current page
  *  (aria-current="page", never a link); earlier items link or report to the caller.
  *  Order follows the reading direction, so Arabic RTL mirrors with no second rule. */
 interface BreadcrumbItem { label: ReactNode; href?: string; onClick?: () => void }

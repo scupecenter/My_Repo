@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import { useGrantSupport, useRevokeAllSupport, useRevokeSupport, useSetSupportAccess, useSupportAccess, useSupportGrants } from '@/api/settings';
+import { useBreakGlass } from '@/api/supportCentre';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -23,13 +24,14 @@ export function SupportAccess() {
   const ar = i18n.language === 'ar';
   const q = useSupportAccess();
   const grants = useSupportGrants(q.isSuccess);
-  const set = useSetSupportAccess(), grant = useGrantSupport(), revoke = useRevokeSupport(), revokeAll = useRevokeAllSupport();
+  const set = useSetSupportAccess(), grant = useGrantSupport(), revoke = useRevokeSupport(), revokeAll = useRevokeAllSupport(), breakGlass = useBreakGlass();
   const [draft, setDraft] = useState<{ enabled: boolean; max: number; def: number } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [search, setSearch] = useState('');
   const [who, setWho] = useState<{ id: string; name: string } | null>(null);
   const [rights, setRights] = useState<string[]>([]);
   const [hours, setHours] = useState<number | null>(null);
+  const [ticketRef, setTicketRef] = useState('');
   const picker = usePicker(who ? '' : search);
   if (q.isError && (q.error as { status?: number }).status === 403) return <section className="card p-4" data-testid="support-readonly"><p className="text-sm text-mute">{t('supportaccess.readonly')}</p></section>;
   if (!q.data) return <QueryFallback queries={[q]} testid="support-loading" />;
@@ -82,6 +84,8 @@ export function SupportAccess() {
             ))}
           </fieldset>
           <label>{t('supportaccess.hours')}<input type="number" min={1} max={cur.max_hours} className="input ms-2 w-24" data-testid="support-hours" disabled={!cur.enabled} value={h} onChange={(e) => setHours(Number(e.target.value))} /></label>
+          <label className="block">{t('supportcentre.break_glass_ref')}<input className="input ms-2 w-48" data-testid="support-ticket-ref" dir="ltr" placeholder="TKT-2026-0001" disabled={!cur.enabled} value={ticketRef} onChange={(e) => setTicketRef(e.target.value)} />
+            <span className="block text-xs text-mute">{t('supportcentre.break_glass_note')}</span></label>
         </div>
         <button className="btn btn-accent" data-testid="support-grant" disabled={!canGrant} onClick={() => setPending({ kind: 'grant' })}>{t('supportaccess.grant_btn')}</button>
       </div>
@@ -113,8 +117,12 @@ export function SupportAccess() {
         </FormDialog>
       )}
       {pending?.kind === 'grant' && who && (
-        <FormDialog open onClose={close} testid="support-dialog" title={t('supportaccess.grant')} busy={grant.isPending} error={err(grant)}
-          onSubmit={(reason) => grant.mutate({ to_user_id: who.id, rights, hours: h, reason }, { onSuccess: () => { toast(t('settings.audited')); close(); setWho(null); setSearch(''); setRights([]); setHours(null); } })}>
+        <FormDialog open onClose={close} testid="support-dialog" title={t('supportaccess.grant')} busy={grant.isPending || breakGlass.isPending} error={err(grant) ?? err(breakGlass)}
+          onSubmit={(reason) => {
+            const done = () => { toast(t('settings.audited')); close(); setWho(null); setSearch(''); setRights([]); setHours(null); setTicketRef(''); };
+            if (ticketRef.trim()) breakGlass.mutate({ to_user_id: who.id, rights, hours: h, ticket_ref: ticketRef.trim(), reason }, { onSuccess: done });
+            else grant.mutate({ to_user_id: who.id, rights, hours: h, reason }, { onSuccess: done });
+          }}>
           <p className="text-sm text-mute">{t('supportaccess.confirm_grant', { who: who.name, hours: h })}</p>
         </FormDialog>
       )}

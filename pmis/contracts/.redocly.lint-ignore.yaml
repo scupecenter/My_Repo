@@ -16,6 +16,13 @@
 #   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
 # - /exports/{id}/download vs /exports/schedules/{id} (engine unification G, 10900): {id} on the download
 #   door is the export job uuid, never the word "schedules", and "download" is never a schedule id.
+# - /pmo/initiation-resource-drafts/{id}/transition vs .../initiation-ai-drafts/{id}: {id} is a uuid
+#   (format: uuid in the contract), never the word "initiation-ai-drafts", and "transition" is never a uuid.
+# - /reports/source-index/versions/{reportKey} vs /reports/source-index/{sourceKey}/quality|refresh:
+#   {sourceKey} must match ^src_[a-z][a-z0-9_]{1,60}$ (report-source-governance.service.ts), never "versions",
+#   and quality/refresh are never a reportKey in the versions position.
+# - /site360/columns/{ord} vs /site360/{menu}/rows: same doors as site-master above; {menu} is one of
+#   master, design_acq, sow, cw, te, hoto, dismantle, om, never "columns"; {ord} is an integer, never "rows".
 # A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
   no-ambiguous-paths:
@@ -35,6 +42,10 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
     - '#/paths/~1exports~1{id}~1download'
+    - '#/paths/~1pmo~1initiation-resource-drafts~1initiation-ai-drafts~1{id}'
+    - '#/paths/~1reports~1source-index~1{sourceKey}~1quality'
+    - '#/paths/~1reports~1source-index~1{sourceKey}~1refresh'
+    - '#/paths/~1site360~1{menu}~1rows'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
