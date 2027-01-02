@@ -1,0 +1,30 @@
+{
+  "mobileRole": {
+    "role": {
+      "field": "Field interface",
+      "contractor": "Contractor interface",
+      "reviewer": "Reviewer interface",
+      "executive": "Executive interface"
+    },
+    "tab": {
+      "portal": "Portal",
+      "attendance": "Attendance"
+    },
+    "chip": {
+      "offline": "Offline queue on",
+      "geofence_qc": "Geofence QC on",
+      "readonly": "Read-only",
+      "online_only": "Deciding online-only",
+      "executive_pulse": "Executive pulse (live)"
+    },
+    "heavy": {
+      "title": "Open this on the web",
+      "body": "This screen is a heavy desktop surface and does not open inside the mobile app. Your work and permissions are unchanged on the web.",
+      "back": "Back to my start screen"
+    },
+    "killed": {
+      "title": "Mobile is switched off",
+      "body": "Connect Mobile is disabled or its kill switch is on. Sign-in, push and sync are stopped; pending offline work on this device is kept."
+    }
+  }
+}

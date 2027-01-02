@@ -34,7 +34,7 @@ export function ConnectDraftsSettings() {
         <h2 className="flex items-center gap-2 font-bold"><FileText size={16} aria-hidden />{t('dr_set.title')}</h2>
         <p className="text-sm text-mute">{t('dr_set.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('dr_set.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="dr-set-enabled" disabled={ro} checked={!!v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('dr_set.enabled')}</span><span className="block text-xs text-mute">{t('dr_set.enabled_note')}</span></span>
       </label>

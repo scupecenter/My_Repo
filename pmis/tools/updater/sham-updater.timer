@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a signed Sham EPM update (mode/window/approval decide whether anything applies)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

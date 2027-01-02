@@ -8,7 +8,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import type { DepartmentRef, UserRef } from '../users/users.repo';
+import type { DepartmentRef, UserRef } from '../me/users.repo';
 
 const ids = (max: number) => z.array(z.guid()).max(max).default([]);
 const sendSchema = z.object({

@@ -1,0 +1,13 @@
+{
+  "employeeId": {
+    "title": "Link your employee ID",
+    "body": "Enter your 4-digit employee ID once. It must exist in the staff registry.",
+    "label": "Employee ID",
+    "submit": "Link ID",
+    "invalid": "Enter exactly 4 digits.",
+    "not_in_registry": "This ID is not in the staff registry.",
+    "duplicate": "This ID is already linked to another account.",
+    "unavailable": "Linking an employee ID is part of the company sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles.",
+    "rate_limited": "Too many attempts. Wait a minute and try again."
+  }
+}

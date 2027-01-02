@@ -1,117 +1,17 @@
-# 02 — سجل التعديلات للعميل | Change Log for the Customer
+# 02 — Change Log for the Customer
 
-> **حالة الوثيقة:** النظام في **نهاية المرحلة P0** (التصميم مكتمل) و**التنفيذ يبدأ في P1**. الشاشات المذكورة من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. هذه الوثيقة تلخّص القرارات والتعديلات منذ **2026-10-24** مجمّعة حسب الموضوع، بلغة الأعمال؛ المصدر `CHANGELOG.md` و`owner-answers-2026-11-04.md`. الرمز بين قوسين (B2…B13) هو رمز القرار عند وجوده.
->
 > **Document status:** the system is at the **end of phase P0** (design complete); **implementation starts in P1**. Screens mentioned come from the **prototype** with **synthetic data**. This document summarises decisions and changes since **2026-10-24**, grouped by topic, in business language; sources are `CHANGELOG.md` and `owner-answers-2026-11-04.md`. The code in brackets (B2…B13) is the decision code where one exists.
-> **حالة الوثيقة:** التطبيق مبني، وبعض الشاشات المذكورة مأخوذة من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. هذه الوثيقة تلخّص القرارات والتعديلات منذ **2026-10-24** مجمّعة حسب الموضوع، بلغة الأعمال؛ المصدر `CHANGELOG.md` و`owner-answers-2026-11-04.md`. الرمز بين قوسين (B2…B13) هو رمز القرار عند وجوده.
 >
 > **Document status:** the application is built; some screens mentioned come from the **prototype** with **synthetic data**. This document summarises decisions and changes since **2026-10-24**, grouped by topic, in business language; sources are `CHANGELOG.md` and `owner-answers-2026-11-04.md`. The code in brackets (B2…B13) is the decision code where one exists.
 
-> ملاحظة: في المصدر عدة قرارات مؤرخة «2026-10-25» دون ساعة، فالترتيب داخل اليوم الواحد غير محدد. | Note: several decisions in the source share the date 2026-10-25 with no finer ordering.
-
----
-
-# القسم العربي
-
-## أ. المنصة والأساس (2026-10-24)
-
-- NestJS مع PostgreSQL على **خادم داخلي، وليس سحابة**.
-- الدخول بـ Microsoft 365 لموظفي Company فقط؛ التحقق الثنائي عبر Entra لاحقاً.
-- ألوان ERPNext (frappe-ui 1.0.2) بخط Cairo؛ وخط الإنجاز (pipeline) بأسلوب لوحة المتابعة القديمة.
-- **الإطلاق:** تجربة في منطقة واحدة أسبوعين، ثم تشغيل موازٍ مع الـMaster شهراً.
-- أُنجز في P0: فريق الوكلاء، والمواصفات (69 مهمة، 92 قصة، القواعد، الأسئلة المفتوحة)، ومخطط البيانات (75 نموذجاً) وربط أعمدة الـMaster الـ187، ورموز التصميم والنموذج الأولي، ثم في 2026-10-25: عشر وثائق قرارات معمارية (ADR 0001–0010)، وعقد API الإصدار 0.1، وتقرير بوابة P0.
-
-## ب. الأدوار والمستخدمون والتفويض
-
-| التاريخ | القرار | الرمز |
-|---|---|---|
-| 2026-10-24 | إسناد الأدوار **متعدد-لمتعدد في الاتجاهين**، والمجموعات تُستخدم في خلايا المصفوفة. | — |
-| 2026-10-24 | شبكة صلاحيات لكل وحدة وشاشة. | — |
-| 2026-10-25 | **الأدوار يعرّفها المدير بالكامل** (مثال دور «الإدارة» للاطلاع على لوحة المتابعة فقط). | — |
-| 2026-10-25 | **مدير النظام مجموعة من شخص أو أكثر**، ويفوّض أي صلاحية لأي شخص أو دور أو مجموعة. | — |
-| 2026-10-25 | **رؤية من يحمل أكثر من دور:** مجموع أدواره، وكل دور محصور في مناطقه ووحداته؛ النطاقات لا تتقاطع. | B3 |
-| 2026-10-25 | **المعتمد الافتراضي:** الدور الرئيسي للمرحلة، وProject Manager يعتمد Final Closure؛ قابل للتعديل. | B2 |
-
-## ج. الدخول والأمان
-
-| التاريخ | القرار | الرمز |
-|---|---|---|
-| 2026-10-25 | **سجل الموظفين:** رقم الموظف (4 أرقام) يظهر بجانب اسم كل مكلّف وببطاقة صغيرة بالمرور عليه؛ لا حذف نهائي بل تعطيل. | B13 (حسب owner-answers-2026-11-04.md) |
-| 2026-10-25 | **إعفاء مستخدم من التحقق الثنائي داخل Workspace** (بسبب وتحقق إضافي من المدير، لا أحد يعفي نفسه، تدقيق وبريد للمستخدم). لا يلغي MFA المفروض من Entra. | — |
-| 2026-10-25 (3) | **خانة دخول واحدة:** بريد أو رقم وظيفي أو هاتف، ثم يُجري Microsoft 365 الدخول فعلياً. لا كلمات مرور في المنظومة، والشاشة لا تكشف إن كان الشخص مسجلاً. | — |
-| 2026-10-25 (3) | **الدخول المحلي (رقم/هاتف + كلمة مرور) مؤجل لمرحلة لاحقة.** | — |
-| 2026-10-25 (3) | **ظهور الهاتف والبريد في البطاقة:** افتراضياً لكل الموظفين المسجلين، وللمدير تحديد من يرى كل حقل أو إخفاؤه لموظف بعينه. | — |
-| 2026-10-24 / 25 | أمان قاعدة البيانات: فلترة بالمناطق على مستوى الصفوف، وعدم الكتابة المباشرة على جداول الهوية، وفحوص ضد المنح الذاتي، وتصعيد التحقق للإجراءات الحساسة، وحماية حقول الهاتف والبريد، وقوالب النماذج. | — |
-
-## د. دورة الاعتماد
-
-| التاريخ | القرار | الرمز |
-|---|---|---|
-| 2026-10-25 | **الاعتماد الذاتي** مسموح عند حمل شخص لكل المستويات، مع تحقق إضافي وعلامة «اعتماد ذاتي». | B5 |
-| 2026-10-25 | **الرفض بعد التخطّي التلقائي** يعود إلى من تصرّف فعلاً، يصحح ويعيد الإرسال، ويُسجَّل التخطّي من جديد. | B6 |
-| 2026-10-25 | **تغيير عدد مستويات الاعتماد** يسري على المهام الجديدة وغير المُرسَلة؛ والمهمة تحفظ مسارها عند أول إرسال. | B7 |
-| 2026-10-25 | **مهمة بلا صاحب** تذهب لصندوق مديري النظام مع تنبيه فوري ولا تُتخطّى؛ وفي «كل الأعضاء يجب أن يعتمدوا» رفض عضو واحد يرفض المهمة. | B10 |
-| 2026-10-25 | **صفوف المصفوفة للسجلات والتفكيك:** صف لكل سجل وصف للتفكيك، بعدد مستويات (1–3) يحدده المدير. | B11 |
-| 2026-10-25 | **غياب الموظفين وإعادة الإسناد:** لا نقل تلقائي؛ القائد يقرر (إبقاء، أو تكليف غيره، أو العمل نيابةً). لا يمس البيانات ولا يصفّر الـSLA ولا يوقفه. تسجيل الغياب اختياري، وتنبيه عن مهمة متوقفة يومي عمل (قابل للتعديل). | B12b |
-
-## هـ. سير العمل والمراحل والمهام
-
-| التاريخ | القرار | الرمز |
-|---|---|---|
-| 2026-10-25 | **المراحل والبوابات قابلة للتعديل من المدير** (بدل «ثابتة»): تعديلات خفيفة فورية، وهيكلية كنسخة جديدة من تعريف سير العمل. | — |
-| 2026-10-25 | **مهمة مضافة قد تؤخّر المرحلة عن الـMaster:** تحذير عند الإضافة، وتأكيد صريح أثناء التشغيل الموازي، والفرق يُعلَّم «بسبب مهمة مضافة» ولا يُحسب خطأ نقل. | B8 |
-| 2026-10-25 | **تجميد التعديلات الهيكلية** خلال التجربة والتشغيل الموازي؛ يرفعه مدير النظام فقط بسبب ومصادقة إضافية. التعديلات الخفيفة والمهام المضافة داخل مرحلة متاحة. | B9 |
-| 2026-10-25 | **Site RFI** يعمل كمهمة بلا مستند: تاريخه يُفتح عند تحقق شروطه ويُعبَّأ مسبقاً ويمر بالمراجعة والاعتماد. | (owner-answers-2026-11-04.md) |
-| 2026-10-25 | **قياس D-1** من تاريخ Site RFI لا من Site Release. | (owner-answers-2026-11-04.md) |
-| 2026-10-25 | **Project Status** يبقى حتى HOTO، و**Final Closure** مؤشر منفصل (المواقع المغلقة، النسبة، CW/TE FAC المعلّقة وأعمارها). | — |
-| 2026-10-24 | SLA (أدنى/أقصى بأيام العمل) وأوزان Project Status **قابلة للتعديل ومُصدَّرة بنسخ**. | — |
-
-## و. التقويم والعطل
-
-- **العطل الرسمية** (2026-10-25، B12): شاشة «إعدادات ← تقويم العمل» لإضافة وتعديل وحذف واستيراد العطل الوطنية والدينية وأيام نهاية الأسبوع. مسودة 2026–2027 فيها 28 عطلة؛ الدينية «تقريبية» حتى يؤكدها المدير مع تذكير قبل 14 يوماً. التعديل يعيد حساب SLA للمهام المفتوحة فقط.
-- *مفتوح:* تأكيد التواريخ الدينية وعدد أيام العيد (HANDOVER.md).
-
-## ز. المستندات والجودة والنماذج
-
-- **نماذج CW (DN وRN وPAC وFAC)** يصدرها النظام وتُملأ تلقائياً؛ جداول الأصناف من حركات المخزن لا من النموذج؛ **نماذج TE مؤجلة**. أُضيفت قوالب النماذج الأربعة ومحرك الطباعة PDF وعينات البيانات وقائمة 28 صنفاً.
-- **فترة ضمان العيوب (DLP):** CW = 3 أشهر وTE = 12 شهراً من تاريخ PAC، كإعدادين قابلين للتعديل، وتُحفظ القيمة على كل PAC. عيّنات PAC/FAC أُعدّت بثلاثة أشهر.
-- **القوالب المعتمدة فقط، والحقول المخصصة، ومكتبة المستندات** كلها بيانات يديرها المدير بنسخ وتدقيق (قرارات 2026-10-24/25).
-
-## ح. السجلات والتدقيق
-
-- **من يرى سجل التدقيق** (2026-10-25، B4): مديرو النظام وProject Manager كاملاً؛ قائد الفريق لوحداته ومناطقه؛ غيرهم بصلاحية `view_audit`. كل اطلاع على السجل يُسجَّل.
-- السجلات: التجهيز لـ13 سجلاً مستقلاً، منها سجل المشاكل (عدة مشاكل للموقع).
-
-## ط. الوثائق والتصميم والتسليم
-
-- 2026-10-24: المواصفات في `docs/spec/`، ومخطط Prisma، ورموز التصميم، والنموذج الأولي v2.
-- 2026-10-25: لقطات النموذج الأولي (حتى 13 لقطة)، وبطاقة الموظف في الشاشات الرئيسية، و`HANDOVER.md` لمطوّر P1، ومواصفة سجل الموظفين ومسودة 25 صفاً وهمياً.
-- تعديل العقد: مسار `return_to` مقيّد وقائمة سماح، وفصل `GET /users/picker`.
-
-## ي. بنود ما زالت مفتوحة (من السجل)
-
-- تنفيذ **B3** في قاعدة البيانات (مناطق لكل وحدة) في P1، **والجلسة الموقّعة** قبل التجربة.
-- جدول الغياب وإجراء `reassign` وتنبيه المهمة المتوقفة، وتعديل جدول العطل، وإعفاء 2FA، وإعدادات ظهور الهاتف والبريد: كلها P1.
-- تسجيل تطبيق Entra لدى IT (B1)، وأسئلة البوابة المتبقية.
-- عند تفعيل الدخول المحلي لاحقاً: تأكيد «الهاتف + كلمة المرور»، وصلاحية Graph `User.Read.All` من IT.
-
-## ك. ما أُزيل أو نُقل في تنظيف المستودع (2026-10-25، التحديث 4)
-
-- **حُذف:** اللوحة القديمة في جذر المستودع مع ملفي السجل والمرجع الخاصين بها؛ تجارب التصميم الأولى (مفهوم صفحة الموقع، واتجاهات الألوان، وملف ألوان قديم غير مستخدم)؛ 3 لقطات شاشة قديمة.
-- **نُقل:** مجلد اللوحة إلى `docs/reference/legacy-dashboard/` (مرجع قراءة فقط لمؤشرات لوحة P3)؛ وملف القرارات D1–D88 إلى `docs/reference/`.
-- **تعديل:** README جديد خاص بالنظام، وتحديث المسارات في الملفات المرجعية.
-- **أُبقي عمداً:** ملف Master ومولّده، ومهارات الوكلاء (لأن سكربت إعداد حساب المالك ينسخها)، وهي أدوات تطوير لا جزء من النظام.
-- **تحقق:** النموذج الأولي 120 اختباراً ناجحاً بلا فشل، ونماذج الطباعة الأربعة تعمل.
-
----
-
-# English section
+> Note: several decisions in the source share the date 2026-10-25 with no finer ordering.
 
 ## A. Platform and foundation (2026-10-24)
 
 - NestJS with PostgreSQL on an **internal server, never cloud**.
 - Microsoft 365 sign-in for Company employees only; two-factor authentication through Entra later.
 - ERPNext colours (frappe-ui 1.0.2) with the Cairo font; the pipeline component follows the style of the previous dashboard.
+- **Launch:** a two-week pilot in one region, then one month running in parallel with the Master.
 - Delivered in P0: the agent team; the specification (69 tasks, 92 stories, rules, open questions); the data model (75 models) with the mapping of all 187 Master columns; design tokens and the prototype; then on 2026-10-25 ten architecture decision records (ADR 0001–0010), API contract v0.1 and the P0 gate report.
 
 ## B. Roles, users and delegation
@@ -152,8 +52,8 @@
 | Date | Decision | Code |
 |---|---|---|
 | 2026-10-25 | **Milestones and gates are admin-configurable** (replacing "fixed"): light changes at once, structural changes as a new workflow-definition version. | — |
-| 2026-10-25 | **An added task may delay a milestone versus the Master:** a warning when added, explicit confirmation, and the difference is tagged "caused by an added task", not counted as an import error. | B8 |
-| 2026-10-25 | **Freeze of structural changes**; only a System Admin can lift it with a reason and extra authentication. Light changes and tasks added inside a stage stay allowed. | B9 |
+| 2026-10-25 | **An added task may delay a milestone versus the Master:** a warning when added, explicit confirmation during the parallel run, and the difference is tagged "caused by an added task", not counted as an import error. | B8 |
+| 2026-10-25 | **Freeze of structural changes** during the pilot and the parallel run; only a System Admin can lift it with a reason and extra authentication. Light changes and tasks added inside a stage stay allowed. | B9 |
 | 2026-10-25 | **Site RFI** works like a task with no document: its date unlocks when its conditions are met, is pre-filled, then reviewed and approved. | (owner-answers-2026-11-04.md) |
 | 2026-10-25 | **D-1 is measured** from the Site RFI date, not from Site Release. | (owner-answers-2026-11-04.md) |
 | 2026-10-25 | **Project Status** stays up to HOTO; **Final Closure** is a separate KPI (sites closed, %, pending CW/TE FAC and their age). | — |

@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MailService } from '../src/mail/mail.service';
 import type { MailMessage } from '../src/mail/mail.service';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // External channels (migration 8078, contract 0.15.9879; design docs/spec/connect-external-channel.md): the guarded
 // master door connect.features.external_channels (OFF by default), a channel flagged external at creation
@@ -19,8 +19,8 @@ let db: Pg;
 const sent: { to: string; m: MailMessage }[] = [];
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CEXT as string });
+  db = await superDbFor('CEXT');
   vi.spyOn(app.get(MailService), 'sendToAddress').mockImplementation(async (to: string, m: MailMessage) => {
     sent.push({ to, m });
     return null;
@@ -281,7 +281,7 @@ describe('the email bridge and the digest', () => {
     await db.query('UPDATE message_participants SET last_digest_at = now() - interval \'2 hours\' WHERE thread_id = $1 AND user_id = $2', [id, user.id]);
     const due = await db.query('SELECT * FROM msg_external_digest_due()');
     expect(due.rows.some((r: { msg_external_digest_due: { user_id: string } }) => r.msg_external_digest_due.user_id === user.id)).toBe(true);
-    await db.query(`SELECT msg_external_digest_send($1::uuid, $2::uuid, 'Sham PMIS: new messages', 'a digest body')`, [id, user.id]);
+    await db.query(`SELECT msg_external_digest_send($1::uuid, $2::uuid, 'Workspace: new messages', 'a digest body')`, [id, user.id]);
     const mail = await db.query(`SELECT kind, to_address FROM mail_outbox WHERE kind = 'connect.external_digest' AND to_address = lower($1)`, [email]);
     expect(mail.rows).toHaveLength(1);
     const mark = (await db.query('SELECT last_digest_at FROM message_participants WHERE thread_id = $1 AND user_id = $2', [id, user.id])).rows[0];
@@ -307,7 +307,7 @@ describe('the email bridge and the digest', () => {
 
 describe('housekeeping', () => {
   it('external_channel_invites is KEEP in the data reset plan', async () => {
-    const def = await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`);
+    const def = await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`);
     expect(def.rows[0].d as string).toContain("'external_channel_invites'");
   });
 });
