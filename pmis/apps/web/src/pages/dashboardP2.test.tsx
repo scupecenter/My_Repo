@@ -101,11 +101,12 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
     expect(screen.getByTestId('dash-central-line')).toHaveTextContent('their weighted progress 40%');
   });
 
-  it('Q177: the label is "progress vs plan index" and the partial index is shown with its coverage while Planned is not available', async () => {
+  it('Q177 (wording of 2026-11-29: SPI shown with a status and a plain-words line): the partial index is shown with its coverage while Planned is not available', async () => {
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('dash-spi')).toHaveTextContent('Progress vs plan index: not available');
-    expect(screen.getByTestId('dash-spi')).toHaveAttribute('title', expect.stringMatching(/not an EVM SPI/));
+    expect(await screen.findByTestId('dash-spi')).toHaveTextContent('SPI: not available');
+    // the hover hint sits on the status chip inside the reading (IndexReading), not on its wrapper
+    expect(within(screen.getByTestId('dash-spi')).getByTitle(/Progress divided by planned progress/)).toBeInTheDocument();
     expect(screen.getByTestId('dash-partial-index')).toHaveTextContent('Partial index 0.912 over 42% of the weight');
   });
 });
