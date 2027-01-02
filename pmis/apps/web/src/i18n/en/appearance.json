@@ -1,0 +1,180 @@
+{
+  "appearance": {
+    "title": "Appearance",
+    "subtitle": "Your own look of the whole app: density, type size, corners, motion, icons, the menu and the accent. Every change shows at once before you save it.",
+    "preset": "Ready-made profile",
+    "preset_classic": "Classic",
+    "preset_comfortable": "Comfortable",
+    "preset_night": "Night",
+    "preset_compact": "Compact",
+    "apply": "Apply",
+    "revert": "Revert",
+    "preview_note": "What you see now is a preview. Apply saves it to your account; Revert returns to the saved appearance.",
+    "org_default": "Organization default ({{name}})",
+    "dim": {
+      "density": "Density",
+      "font_scale": "Type size",
+      "radius": "Corners",
+      "motion": "Motion",
+      "icon_style": "Icon weight",
+      "menu_style": "Side menu",
+      "accent": "Accent colour",
+      "contrast": "Contrast",
+      "inbox_panel": "Notification panel",
+      "inbox_anchor": "Floating panel corner",
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode",
+      "show_confirmations": "Confirmation dialogs",
+      "confirm_countdown": "Confirmation countdown",
+      "home_screen": "Home screen"
+    },
+    "opt": {
+      "density": {
+        "comfortable": "Comfortable",
+        "standard": "Standard",
+        "compact": "Compact"
+      },
+      "font_scale": {
+        "small": "Small",
+        "standard": "Standard",
+        "large": "Large"
+      },
+      "radius": {
+        "sharp": "Sharp",
+        "standard": "Standard",
+        "rounded": "Rounded"
+      },
+      "motion": {
+        "full": "Full",
+        "reduced": "Reduced"
+      },
+      "icon_style": {
+        "light": "Light",
+        "regular": "Regular",
+        "bold": "Bold"
+      },
+      "menu_style": {
+        "default": "Default",
+        "rail": "Icons only",
+        "autohide": "Hide until the edge"
+      },
+      "accent": {
+        "default": "Of the design",
+        "teal": "Teal",
+        "blue": "Blue",
+        "violet": "Violet",
+        "green": "Green",
+        "orange": "Orange",
+        "red": "Red",
+        "amber": "Amber"
+      },
+      "contrast": {
+        "standard": "Standard",
+        "high": "High"
+      },
+      "inbox_panel": {
+        "overlay": "Overlay (default)",
+        "floating": "Floating window",
+        "docked": "Docked at the edge"
+      },
+      "inbox_anchor": {
+        "end-top": "End, top",
+        "end-bottom": "End, bottom",
+        "start-top": "Start, top",
+        "start-bottom": "Start, bottom"
+      },
+      "more_menu": {
+        "list": "List (default)",
+        "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
+      },
+      "show_confirmations": {
+        "on": "On",
+        "off": "Off",
+        "standard": "On"
+      },
+      "confirm_countdown": {
+        "0": "No wait",
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "standard": "5 seconds"
+      },
+      "home_screen": {
+        "default": "Default for my role",
+        "my_work": "My Work",
+        "daily_plan": "Daily Plan",
+        "inbox": "Inbox",
+        "approvals": "Approvals",
+        "workload": "Workload",
+        "status_updates": "Status updates",
+        "dashboard": "Dashboard",
+        "messages": "Messages",
+        "sites": "Site 360°",
+        "dismantle": "Dismantle",
+        "procurement": "Procurement",
+        "gecol": "GECOL Power",
+        "hlc": "HLC Fiber",
+        "permits_hse": "Permits & HSE",
+        "incidents": "Incidents & Security",
+        "lessons_learned": "Lessons Learned",
+        "invoices": "Invoices",
+        "deliverables": "Deliverables",
+        "tools_equipment": "Tools & Equipment",
+        "contract_boq": "Contract Quantities (BOQ)",
+        "warranty_dlp": "Warranty / DLP Tracker",
+        "warehouse": "Warehouse",
+        "quality": "Quality Control",
+        "issues": "Issue Log",
+        "risks": "Risk Register",
+        "change_control": "Change Control Log",
+        "readiness": "Readiness & Handover",
+        "as_built": "As-Built",
+        "meetings": "Meetings",
+        "rf_design": "RF & Design",
+        "acquisition": "Acquisition",
+        "contractors": "Companies",
+        "car_dispatcher": "Car Dispatcher",
+        "finance_hub": "Finance hub",
+        "financial_advances": "Financial Advances",
+        "registers.custom": "Custom registers",
+        "data_hub": "Data hub",
+        "templates": "Templates",
+        "master_import": "Master import and comparison",
+        "column_mapping": "Column mapping",
+        "data_reset": "Data reset",
+        "recycle_bin": "Recycle bin",
+        "library.forms": "Forms",
+        "library.archive": "Archive",
+        "admin.users": "Users & Roles",
+        "admin.roles": "Roles",
+        "admin.groups": "Groups",
+        "admin.delegation": "Delegation",
+        "capacity": "Capacity planning",
+        "absence": "Absence & cover",
+        "field": "Field mode",
+        "admin.matrix": "Responsibility Matrix",
+        "admin.settings": "Settings",
+        "admin.online": "Online now",
+        "announcements": "Announcements",
+        "audit": "Audit Log",
+        "logs.field_changes": "Field changes",
+        "admin.security_log": "Security log",
+        "logs.system": "System Log",
+        "logs.online": "Online now (sessions)",
+        "logs.alerts": "Security alerts",
+        "logs.job_runs": "Job runs",
+        "logs.deployments": "Deployments",
+        "logs.activity_report": "Monthly activity report",
+        "logs.integrity": "Integrity checks",
+        "logs.mail": "Mail delivery"
+      }
+    }
+  }
+}

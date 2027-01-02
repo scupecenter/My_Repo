@@ -1,0 +1,9 @@
+{
+  "sigpad": {
+    "label": "Signature area: draw with a finger, a pen or the mouse",
+    "undo": "Undo",
+    "clear": "Clear",
+    "hint": "Sign inside the box.",
+    "strokes": "{{count}} stroke(s)"
+  }
+}

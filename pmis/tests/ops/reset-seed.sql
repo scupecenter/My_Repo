@@ -146,24 +146,24 @@ INSERT INTO register_level_actors (record_id, level, user_id, how) VALUES (pg_te
 INSERT INTO register_record_locks (record_id, register_key, reason, locked_by) VALUES (pg_temp.i('proc_r'), 'procurement', 'synthetic lock', pg_temp.i('admin'));
 INSERT INTO vehicle_reservations (vehicle_entity_id, booking_entity_id, booking_record_id, period) VALUES (pg_temp.i('vehicle_e'), pg_temp.i('booking_e'), pg_temp.i('booking_r'), daterange('2026-11-20', '2026-11-22'));
 INSERT INTO assignment_readiness (procurement_entity_id, readiness) VALUES (pg_temp.i('proc_e'), 'not_ready');
-INSERT INTO procurement_records (site_id, region_id, scope, register_record_id) VALUES (pg_temp.i('site1'), 1, 'CW', pg_temp.i('proc_r'));
-INSERT INTO issues (site_id, region_id, title, raised_date) VALUES (pg_temp.i('site1'), 1, 'Synthetic issue', date '2026-11-10');
-INSERT INTO risks (risk_code, statement, probability, impact, is_global) VALUES ('R-RST-1', 'Synthetic risk', 2, 3, true);
-INSERT INTO meetings (id, title, meeting_date, is_global) VALUES ('a0000000-0000-4000-8000-000000000080', 'Synthetic meeting', now(), true);
-INSERT INTO meeting_actions (meeting_id, description) VALUES ('a0000000-0000-4000-8000-000000000080', 'Synthetic action');
+INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES
+  (gen_random_uuid(), 1, true, 'issues', pg_temp.i('site1'), 1, 'approved', '{"pending_issue":"Synthetic issue","raised_date":"2026-11-10"}');
+INSERT INTO register_records (entity_id, version_no, is_current, register_key, is_global, state, data) VALUES
+  (gen_random_uuid(), 1, true, 'meetings', true, 'approved', '{"title":"Synthetic meeting","meeting_date":"2026-11-10","action_items_list":[{"description":"Synthetic action"}]}'),
+  (gen_random_uuid(), 1, true, 'risks', true, 'approved', '{"risk_id":"R-RST-1","risk_statement":"Synthetic risk","probability":2,"impact":3}');
 INSERT INTO register_records (id, entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES
   ('a0000000-0000-4000-8000-00000000002b', gen_random_uuid(), 1, true, 'hlc', pg_temp.i('site1'), 1, 'entry', '{}');
 INSERT INTO hlc_pr_links (hlc_record_id, procurement_entity_id, site_id, region_id) VALUES ('a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('site1'), 1);
 INSERT INTO hlc_legacy_migrations (hlc_entity_id, hlc_record_id, procurement_entity_id, procurement_record_id, outcome, site_id, region_id, migrated_by, reason)
 VALUES (gen_random_uuid(), 'a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('proc_r'), 'created', pg_temp.i('site1'), 1, pg_temp.i('admin'), 'synthetic');
-INSERT INTO rf_design_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
-INSERT INTO acquisition_candidates (site_id, region_id, candidate_no) VALUES (pg_temp.i('site1'), 1, 'C1');
-INSERT INTO gecol_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
-INSERT INTO hlc_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
-INSERT INTO permit_records (site_id, region_id, permit_type) VALUES (pg_temp.i('site1'), 1, (SELECT code FROM permit_types ORDER BY code LIMIT 1));
-INSERT INTO quality_inspections (record_code, record_type, site_id, region_id) VALUES ('QC-RST-1', 'qc', pg_temp.i('site1'), 1);
-INSERT INTO readiness_handover (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
-INSERT INTO as_built_records (site_id, region_id, quantities) VALUES (pg_temp.i('site1'), 1, '{}');
+INSERT INTO register_records (entity_id, version_no, is_current, register_key, record_type, site_id, region_id, state, data) VALUES
+  (gen_random_uuid(), 1, true, 'rf_design', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
+  (gen_random_uuid(), 1, true, 'acquisition', NULL, pg_temp.i('site1'), 1, 'entry', '{"candidate":"C1"}'),
+  (gen_random_uuid(), 1, true, 'gecol', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
+  (gen_random_uuid(), 1, true, 'permits_hse', NULL, pg_temp.i('site1'), 1, 'entry', '{"permit_type":"STA"}'),
+  (gen_random_uuid(), 1, true, 'quality', 'qc', pg_temp.i('site1'), 1, 'entry', '{"record_code":"QC-RST-1"}'),
+  (gen_random_uuid(), 1, true, 'readiness_handover', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
+  (gen_random_uuid(), 1, true, 'as_built', 'cw_part', pg_temp.i('site1'), 1, 'entry', '{}');
 INSERT INTO task_level_voters (task_id, level, round, user_id) SELECT id, 2, 1, pg_temp.i('admin') FROM t1;
 INSERT INTO task_cover_decisions (bulk_action_id, task_id, region_id, decision, level, from_user_id, to_user_id, decided_by, reason)
 SELECT gen_random_uuid(), id, 1, 'reassign', 1, pg_temp.i('user2'), pg_temp.i('admin'), pg_temp.i('admin'), 'synthetic cover' FROM t1;
@@ -202,12 +202,12 @@ INSERT INTO import_batch_rows (id, batch_id, row_no, target_entity, payload, act
 INSERT INTO site_drafts (id, site_code, region_id, data, created_by, batch_id, batch_row_id) VALUES (pg_temp.i('draft'), 'RST-00003', 1, '{}', pg_temp.i('user2'), pg_temp.i('proj_batch'), pg_temp.i('proj_row'));
 INSERT INTO import_batch_jobs (batch_id, kind, action, actor_id, stepup_verified, prev_status, rows_total) VALUES (pg_temp.i('proj_batch'), 'submit', NULL, pg_temp.i('user2'), false, 'validated', 1);
 INSERT INTO master_reconciliation_runs (id, file_name, file_sha256, file_size, structure, created_by, storage_key)
-VALUES (pg_temp.i('mi_run'), 'GSDN_Site_Master.xlsx', repeat('9', 64), 100, '{}', pg_temp.i('admin'), 'imports/2026/11/project-master-file');
+VALUES (pg_temp.i('mi_run'), 'PMIS_Site_Master.xlsx', repeat('9', 64), 100, '{}', pg_temp.i('admin'), 'imports/2026/11/project-master-file');
 INSERT INTO master_reconciliation_rows (run_id, row_no, cells) VALUES (pg_temp.i('mi_run'), 1, '{}');
 INSERT INTO master_reconciliation_diffs (run_id, ord, sheet, row_no, kind, reason) VALUES (pg_temp.i('mi_run'), 1, 'Master', 1, 'missing_in_pmis', 'synthetic');
 INSERT INTO mi_apply_jobs (run_id, actor_id, mode, reason, sites_total) VALUES (pg_temp.i('mi_run'), pg_temp.i('admin'), 'submit', 'synthetic', 1);
 INSERT INTO import_uploads (actor_id, kind, file_name, file_sha256, mode, units_total, file_rows, unit_rows_total, run_id)
-VALUES (pg_temp.i('admin'), 'legacy', 'GSDN_Site_Master.xlsx', repeat('8', 64), 'submit', 1, 1, 1, pg_temp.i('mi_run'));
+VALUES (pg_temp.i('admin'), 'legacy', 'PMIS_Site_Master.xlsx', repeat('8', 64), 'submit', 1, 1, 1, pg_temp.i('mi_run'));
 INSERT INTO hrf_stage_marks (xid, actor_id, run_id) VALUES (1, pg_temp.i('admin'), pg_temp.i('mi_run'));
 INSERT INTO hgd_marks (xid, kind, key) VALUES (1, 'synthetic', 'k');
 

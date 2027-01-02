@@ -1,0 +1,7 @@
+{
+  "holderStatus": {
+    "active": "Active",
+    "deactivated": "deactivated",
+    "deleted": "deleted"
+  }
+}

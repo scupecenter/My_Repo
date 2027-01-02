@@ -1,6 +1,8 @@
 # Report builder
 
-Status: built (PR #574, web only: no migration, no contract change). Ops page: `docs/ops/scheduled-exports.md` (section Report builder).
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
+## Done (verified 2026-12-09)
 
 ## Agreed details
 Build, save, run and schedule a report from any register, on the page `/reports` (a plain link in the Data hub).

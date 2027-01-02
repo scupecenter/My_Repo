@@ -1,0 +1,180 @@
+{
+  "appearance": {
+    "title": "المظهر",
+    "subtitle": "مظهرك الخاص للتطبيق كله: الكثافة وحجم الخط والزوايا والحركة والأيقونات والقائمة ولون التمييز. كل تغيير يظهر فورا قبل حفظه.",
+    "preset": "ملف جاهز",
+    "preset_classic": "كلاسيكي",
+    "preset_comfortable": "مريح",
+    "preset_night": "ليلي",
+    "preset_compact": "مضغوط",
+    "apply": "تطبيق",
+    "revert": "تراجع",
+    "preview_note": "ما تراه الآن معاينة. تطبيق يحفظه في حسابك؛ تراجع يعيد المظهر المحفوظ.",
+    "org_default": "افتراضي المؤسسة ({{name}})",
+    "dim": {
+      "density": "الكثافة",
+      "font_scale": "حجم الخط",
+      "radius": "الزوايا",
+      "motion": "الحركة",
+      "icon_style": "سماكة الأيقونات",
+      "menu_style": "القائمة الجانبية",
+      "accent": "لون التمييز",
+      "contrast": "التباين",
+      "inbox_panel": "لوحة الإشعارات",
+      "inbox_anchor": "ركن اللوحة العائمة",
+      "more_menu": "قائمة المزيد",
+      "settings_mode": "وضع الإعدادات",
+      "show_confirmations": "حوارات التأكيد",
+      "confirm_countdown": "العد التنازلي للتأكيد",
+      "home_screen": "شاشة البداية"
+    },
+    "opt": {
+      "density": {
+        "comfortable": "مريحة",
+        "standard": "قياسية",
+        "compact": "مضغوطة"
+      },
+      "font_scale": {
+        "small": "صغير",
+        "standard": "قياسي",
+        "large": "كبير"
+      },
+      "radius": {
+        "sharp": "حادة",
+        "standard": "قياسية",
+        "rounded": "مستديرة"
+      },
+      "motion": {
+        "full": "كاملة",
+        "reduced": "مخفّضة"
+      },
+      "icon_style": {
+        "light": "خفيفة",
+        "regular": "عادية",
+        "bold": "سميكة"
+      },
+      "menu_style": {
+        "default": "افتراضية",
+        "rail": "أيقونات فقط",
+        "autohide": "تختفي حتى الحافة"
+      },
+      "accent": {
+        "default": "لون التصميم",
+        "teal": "تركوازي",
+        "blue": "أزرق",
+        "violet": "بنفسجي",
+        "green": "أخضر",
+        "orange": "برتقالي",
+        "red": "أحمر",
+        "amber": "كهرماني"
+      },
+      "contrast": {
+        "standard": "عادي",
+        "high": "عالٍ"
+      },
+      "inbox_panel": {
+        "overlay": "فوق الصفحة (الافتراضي)",
+        "floating": "نافذة عائمة",
+        "docked": "مثبتة على الحافة"
+      },
+      "inbox_anchor": {
+        "end-top": "النهاية، أعلى",
+        "end-bottom": "النهاية، أسفل",
+        "start-top": "البداية، أعلى",
+        "start-bottom": "البداية، أسفل"
+      },
+      "more_menu": {
+        "list": "قائمة (الافتراضي)",
+        "grid": "شبكة أيقونات مع بحث"
+      },
+      "settings_mode": {
+        "basic": "أساسي (إخفاء التبويبات النادرة)",
+        "advanced": "متقدم (كل التبويبات)"
+      },
+      "show_confirmations": {
+        "on": "مفعّلة",
+        "off": "متوقفة",
+        "standard": "مفعّلة"
+      },
+      "confirm_countdown": {
+        "0": "بلا انتظار",
+        "3": "3 ثوانٍ",
+        "5": "5 ثوانٍ",
+        "8": "8 ثوانٍ",
+        "10": "10 ثوانٍ",
+        "15": "15 ثانية",
+        "30": "30 ثانية",
+        "standard": "5 ثوانٍ"
+      },
+      "home_screen": {
+        "default": "الافتراضي لدوري",
+        "my_work": "عملي",
+        "daily_plan": "الخطة اليومية",
+        "inbox": "صندوق الوارد",
+        "approvals": "الموافقات",
+        "workload": "حمل العمل",
+        "status_updates": "تحديثات الحالة",
+        "dashboard": "لوحة المؤشرات",
+        "messages": "الرسائل",
+        "sites": "الموقع 360°",
+        "dismantle": "الفك",
+        "procurement": "المشتريات",
+        "gecol": "كهرباء GECOL",
+        "hlc": "الفايبر",
+        "permits_hse": "التصاريح والسلامة",
+        "incidents": "الحوادث والأمن",
+        "lessons_learned": "الدروس المستفادة",
+        "invoices": "الفواتير",
+        "deliverables": "المخرجات",
+        "tools_equipment": "الأدوات والمعدات",
+        "contract_boq": "كميات العقد (BOQ)",
+        "warranty_dlp": "متابعة الضمان وفترة العيوب",
+        "warehouse": "المخزن",
+        "quality": "ضبط الجودة",
+        "issues": "سجل المشاكل",
+        "risks": "سجل المخاطر",
+        "change_control": "سجل التغييرات",
+        "readiness": "الجاهزية والتسليم",
+        "as_built": "كما نُفّذ",
+        "meetings": "الاجتماعات",
+        "rf_design": "الترددات والتصميم",
+        "acquisition": "الاستحواذ",
+        "contractors": "الشركات",
+        "car_dispatcher": "توزيع السيارات",
+        "finance_hub": "المركز المالي",
+        "financial_advances": "العهد المالية",
+        "registers.custom": "السجلات المخصصة",
+        "data_hub": "مركز البيانات",
+        "templates": "القوالب",
+        "master_import": "استيراد الماستر والمقارنة",
+        "column_mapping": "ربط الأعمدة",
+        "data_reset": "إعادة ضبط البيانات",
+        "recycle_bin": "سلة المحذوفات",
+        "library.forms": "النماذج",
+        "library.archive": "الأرشيف",
+        "admin.users": "المستخدمين والأدوار",
+        "admin.roles": "الأدوار",
+        "admin.groups": "المجموعات",
+        "admin.delegation": "التفويضات",
+        "capacity": "تخطيط القدرات",
+        "absence": "الغياب والتغطية",
+        "field": "وضع الميدان",
+        "admin.matrix": "مصفوفة المسؤوليات",
+        "admin.settings": "الإعدادات",
+        "admin.online": "المتصلون الآن",
+        "announcements": "التنبيهات",
+        "audit": "سجل التدقيق",
+        "logs.field_changes": "تغييرات الحقول",
+        "admin.security_log": "سجل الأمان",
+        "logs.system": "سجل النظام",
+        "logs.online": "المتصلون الآن (الجلسات)",
+        "logs.alerts": "تنبيهات الأمان",
+        "logs.job_runs": "تشغيلات المهام",
+        "logs.deployments": "عمليات النشر",
+        "logs.activity_report": "تقرير النشاط الشهري",
+        "logs.integrity": "فحوص السلامة",
+        "logs.mail": "تسليم البريد"
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // 'default' + the key of every plain-route screen in the web navigation registry. Adding a nav
 // screen without extending the migration (or renaming a key) fails this test.
 const root = resolve(process.cwd(), '../../..'); // vitest runs in pmis/apps/web
-const sql = readFileSync(`${root}/pmis/db/sql/4071_home_pref.sql`, 'utf8');
+const sql = readFileSync(`${root}/pmis/db/sql/202701021442_home_pref.sql`, 'utf8');
 const nav = readFileSync(`${root}/pmis/apps/web/src/components/navItems.ts`, 'utf8');
 
 const sqlKeys = (sql.match(/'home_screen', ARRAY\[([^\]]+)\]/)?.[1] ?? '')

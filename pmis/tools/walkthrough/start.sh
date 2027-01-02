@@ -10,7 +10,7 @@ NODE_ENV=development
 HOST=127.0.0.1
 PORT=3000
 COOKIE_SECURE=false
-DATABASE_URL=postgresql://pmis_app:walk-pass@127.0.0.1:5433/pmis_walk?connection_limit=10
+DATABASE_URL=postgresql://sham_app:walk-pass@127.0.0.1:5433/pmis_walk?connection_limit=10
 LOG_HMAC_KEY=$(k)
 TOTP_ENC_KEY=$(k)
 SHAM_CONTEXT_KEY=$(k)

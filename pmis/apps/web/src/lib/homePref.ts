@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { discardDraft, getDraft, saveDraft } from '@/api/views';
+import { NAV } from '@/lib/navItems';
 import { discardDraft, getDraft } from '@/api/views';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { NAV } from '@/components/navItems';

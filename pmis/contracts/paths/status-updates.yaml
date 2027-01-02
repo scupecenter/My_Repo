@@ -1,0 +1,98 @@
+# arc20-order: 1800
+  /status-updates:
+    get:
+      tags: [status-updates]
+      operationId: listStatusUpdates
+      summary: Weekly status updates (0.4.10, X7)
+      description: Newest week first. Needs `view` on `sites`; only updates of the caller's regions, plus updates that cover all regions.
+      parameters:
+      - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
+      - {name: week_start, in: query, schema: {type: string, format: date}}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Updates.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items: {type: array, items: {$ref: '#/components/schemas/StatusUpdate'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [status-updates]
+      operationId: createStatusUpdate
+      summary: Write this week's update (0.4.10, X7)
+      description: For a lead of the region, that is a holder of the `reassign` grant there, or a System Admin (403 otherwise). The week is the current working week (it opens on Sunday). A team update without `region_id` covers all regions and needs the grant for all regions. Audited.
+      x-db-path: x_status_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StatusUpdateInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StatusUpdate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1801
+  /status-updates/region-health:
+    get:
+      tags: [status-updates]
+      operationId: getRegionHealth
+      summary: Region health of the current week (0.15.241, item 12)
+      description: One row per region the caller may view on `sites` (all seven when unrestricted). `health`, `summary`, `author` and `updated_at` come from the region's Weekly status update of the current working week (it opens on Sunday); they are null and `missing_update` is true when the region has not posted this week. Read only.
+      responses:
+        '200':
+          description: Region health.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegionHealthBoard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1803
+  /status-updates/{update_id}:
+    parameters:
+    - {name: update_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [status-updates]
+      operationId: editStatusUpdate
+      summary: Edit an update (0.4.10, X7)
+      description: Only the author, only until the end of the update's week (409 `invalid_transition` after). Never deleted; the audit row keeps before and after.
+      x-db-path: x_status_edit
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StatusUpdatePatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StatusUpdate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

@@ -1,0 +1,22 @@
+{
+  "ext_set.bridge": "جسر البريد",
+  "ext_set.bridge_note": "يستلم الضيوف بريد القناة ويردون عليه بالرد على البريد.",
+  "ext_set.confirm": "التغيير موثّق بمن ومتى والسبب.",
+  "ext_set.digest": "وتيرة الملخصات",
+  "ext_set.digest_daily": "يومي",
+  "ext_set.digest_hourly": "كل ساعة",
+  "ext_set.digest_immediate": "فوري",
+  "ext_set.digest_note": "كم مرة يخرج بريد القناة إلى الضيوف.",
+  "ext_set.enabled": "تفعيل القنوات الخارجية",
+  "ext_set.enabled_note": "معطّل افتراضيًا. ما دام معطّلًا، لا قناة خارجية ولا حساب ضيف.",
+  "ext_set.inviter_channel_admin": "مدير القناة",
+  "ext_set.inviter_system_admin": "مدير النظام",
+  "ext_set.inviters": "من يحق له دعوة الضيوف",
+  "ext_set.max_guests": "حد الضيوف في القناة",
+  "ext_set.max_guests_note": "على الأكثر هذا العدد من الضيوف والدعوات المعلّقة في القناة الخارجية (1-500).",
+  "ext_set.note": "قنوات تنفتح على ضيوف من خارج المنظومة بدعوة بريدية. ما دامت معطّلة، لا شيء خارجيًا يوجد.",
+  "ext_set.options": "خيارات",
+  "ext_set.session_days": "وصول الضيف (أيام)",
+  "ext_set.session_days_note": "وصول الضيف ينتهي بعد هذا العدد من الأيام من قبوله (1-365)؛ دعوة جديدة تعيد فتحه.",
+  "ext_set.title": "القنوات الخارجية"
+}

@@ -1,0 +1,18 @@
+{
+  "procAssign": {
+    "title": "التكليف",
+    "role": "الدور",
+    "supervisor": "مشرف",
+    "executor": "منفّذ",
+    "lead": "رئيس الفريق",
+    "none": "لا يوجد أعضاء بعد.",
+    "readiness": "الجاهزية",
+    "ready": {
+      "not_ready": "غير جاهز",
+      "awaiting_vehicle": "بانتظار سيارة",
+      "awaiting_advance": "بانتظار العهدة",
+      "awaiting_both": "بانتظار السيارة والعهدة",
+      "ready_to_mobilize": "جاهز للتحرك"
+    }
+  }
+}
