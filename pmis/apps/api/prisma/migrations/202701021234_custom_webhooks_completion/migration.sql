@@ -17,9 +17,10 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO %s USING (true) WITH CHECK (true)', t,
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO %s TO sham_app, pmis_app
+  USING (true) WITH CHECK (true)', t,
       (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
-        WHERE rolname IN ('sham_definer', 'sham_definer', 'pmis_reset_owner', 'sham_reset_owner')));
+        WHERE rolname IN ('sham_definer', 'sham_definer', 'sham_reset_owner', 'sham_reset_owner')));
   END LOOP;
 END $$;
 

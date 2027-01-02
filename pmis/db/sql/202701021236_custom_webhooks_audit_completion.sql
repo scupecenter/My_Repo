@@ -55,9 +55,10 @@ ALTER TABLE public.outbound_inbound_events FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_definer ON public.outbound_inbound_events;
 DO $$
 BEGIN
-  EXECUTE format('CREATE POLICY rls_definer ON public.outbound_inbound_events TO %s USING (true) WITH CHECK (true)',
+  EXECUTE format('CREATE POLICY rls_definer ON public.outbound_inbound_events TO %s TO sham_app, pmis_app
+  USING (true) WITH CHECK (true)',
     (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
-      WHERE rolname IN ('sham_definer', 'sham_definer', 'pmis_reset_owner', 'sham_reset_owner')));
+      WHERE rolname IN ('sham_definer', 'sham_definer', 'sham_reset_owner', 'sham_reset_owner')));
 END $$;
 REVOKE ALL ON public.outbound_inbound_events FROM PUBLIC;
 
@@ -123,6 +124,7 @@ DECLARE d public.outbound_destinations; ch text := p_channel; recip uuid := p_re
   v_status text := 'queued'; v_error text; v_source text := 'outbound';
   v_event text := 'delivery'; v_dedupe text; v_id uuid; v_kind text;
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_delivery_enqueue');
   IF p_destination IS NOT NULL THEN
     SELECT * INTO d FROM public.outbound_destinations WHERE id = p_destination;
     IF NOT FOUND THEN RETURN NULL; END IF;
@@ -189,6 +191,7 @@ CREATE OR REPLACE FUNCTION public.outbound_delivery_finish(
   p_id uuid, p_ok boolean, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_delivery_finish');
   IF p_id IS NULL THEN RETURN; END IF;
   UPDATE public.automation_event_outbox
      SET status = CASE WHEN p_ok THEN 'done' ELSE 'dead' END,
@@ -258,6 +261,7 @@ CREATE OR REPLACE FUNCTION public.outbound_delivery_redirect() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v_id uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_delivery_redirect');
   IF NEW.status = 'queued' THEN
     v_id := public.outbound_delivery_enqueue(NEW.destination_id, NEW.event,
       NEW.notification_id, NEW.payload, NEW.channel, NEW.recipient_id);
@@ -420,6 +424,7 @@ CREATE OR REPLACE FUNCTION public.outbound_mark(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a int; src text; cap int;
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_mark');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
     RAISE EXCEPTION 'permission denied: outbound_mark runs only as the signed outbound_send job'
       USING ERRCODE = 'insufficient_privilege';
@@ -466,6 +471,7 @@ CREATE OR REPLACE FUNCTION public.outbound_mark_channel(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a integer; ch text; m integer; bo integer[];
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_mark_channel');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
     RAISE EXCEPTION '%: only the outbound_send job may call it', 'outbound_worker'
       USING ERRCODE = 'insufficient_privilege';
@@ -577,6 +583,7 @@ DECLARE cfg jsonb := coalesce((SELECT value -> 'dead_letter' FROM public.setting
   WHERE key = 'integrations.global'), '{}'::jsonb);
   d record; n int := 0; delay_min int; cap int;
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_deadletter_auto');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
     RAISE EXCEPTION 'permission denied: outbound_deadletter_auto runs only as the signed outbound_send job'
       USING ERRCODE = 'insufficient_privilege';
@@ -623,6 +630,7 @@ CREATE OR REPLACE FUNCTION public.outbound_defer_adaptive(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE wait_s int := least(greatest(coalesce(p_seconds, 30), 1), 86400);
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_defer_adaptive');
   IF public.app_ctx_get('job_name') NOT IN ('outbound_send', 'integration_send') THEN
     RAISE EXCEPTION 'permission denied: adaptive defer runs only as a signed send job'
       USING ERRCODE = 'insufficient_privilege';
@@ -641,6 +649,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.outbound_mark_suppressed(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_mark_suppressed');
   IF public.app_ctx_get('job_name') NOT IN ('outbound_send', 'connector_self_healing') THEN
     RAISE EXCEPTION 'permission denied: suppression mark runs only as a signed send job'
       USING ERRCODE = 'insufficient_privilege';
@@ -977,8 +986,8 @@ BEGIN
     def := replace(def, anchor, anchor || '''outbound_inbound_events'', ');
     EXECUTE def;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.outbound_inbound_events TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;

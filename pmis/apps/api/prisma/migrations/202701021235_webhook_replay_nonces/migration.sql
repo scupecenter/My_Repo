@@ -34,17 +34,18 @@ BEGIN
   EXECUTE 'ALTER TABLE public.webhook_nonces ENABLE ROW LEVEL SECURITY';
   EXECUTE 'ALTER TABLE public.webhook_nonces FORCE ROW LEVEL SECURITY';
   EXECUTE 'DROP POLICY IF EXISTS webhook_nonces_definer ON public.webhook_nonces';
-  EXECUTE format('CREATE POLICY webhook_nonces_definer ON public.webhook_nonces TO %s USING (true) WITH CHECK (true)',
+  EXECUTE format('CREATE POLICY webhook_nonces_definer ON public.webhook_nonces TO %s TO sham_app, pmis_app
+  USING (true) WITH CHECK (true)',
     (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
-      WHERE rolname IN ('sham_definer', 'sham_definer', 'sham_identity_owner', 'pmis_identity_owner',
-                        'sham_reset_owner', 'pmis_reset_owner')));
+      WHERE rolname IN ('sham_definer', 'sham_definer', 'sham_identity_owner', 'sham_identity_owner',
+                        'sham_reset_owner', 'sham_reset_owner')));
   EXECUTE 'REVOKE ALL ON public.webhook_nonces FROM PUBLIC';
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.webhook_nonces TO %s',
     (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
       WHERE rolname IN ('sham_definer', 'sham_definer')));
   EXECUTE format('GRANT SELECT, UPDATE ON public.webhook_nonces TO %s',
     (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
-      WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner')));
+      WHERE rolname IN ('sham_reset_owner', 'sham_reset_owner')));
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')) THEN
     EXECUTE format('REVOKE ALL ON public.webhook_nonces FROM %s',
       (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'sham_app')));
@@ -125,12 +126,5 @@ BEGIN
 END $$;
 
 -- Data reset: KEEP (claimed nonces are replay-protection and audit history).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('webhook_nonces' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''webhook_nonces'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021235_webhook_replay_nonces).
+SELECT public.cat_reset_table_upsert('webhook_nonces', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021235_webhook_replay_nonces)');
