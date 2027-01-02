@@ -21,7 +21,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   const date = (d?: string | null) => (d ? <span className="mono" dir="ltr">{d}</span> : dash);
   if (!tasks.length) return <p className="card p-6 text-mute">{t('site.no_tasks')}</p>;
   return (
-    <div className="card gx max-h-[70vh] overflow-auto" data-testid="task-row">
+    <div className="card gx relative max-h-[70vh] overflow-auto" data-testid="task-row">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
         <thead className="sticky top-0 z-30">
           <tr className="gx-head">

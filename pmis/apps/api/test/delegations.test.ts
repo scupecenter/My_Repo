@@ -93,7 +93,7 @@ describe('POST /delegations', () => {
       expect(r.status, name).toBe(422);
       expect(r.body.errors.map((e: { path: string }) => e.path), name).toContain(path);
     }
-    expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, region_codes: [9] })).status).toBe(422);
+    expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, region_codes: [100] })).status).toBe(422);
     expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, reason: 'no' })).status).toBe(422);
     expect(await db.query('SELECT 1 FROM delegations WHERE from_user_id = $1', [admin.id]).then((r) => r.rowCount)).toBe(0);
   });

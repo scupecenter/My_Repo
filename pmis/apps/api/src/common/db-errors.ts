@@ -105,6 +105,12 @@ export function mapWfError(message: string): ProblemException | null {
     case 'self_approval_forbidden':
       // D230b (migration 0056): the raiser, finder or fixer of a QC snag may not approve its closure
       return new ProblemException(403, 'self_approval_forbidden', { detail: detail ?? 'You may not approve this yourself.' });
+    case 'procurement_pending':
+      // 0824: a field trip waits for the site's procurement to be approved first
+      return new ProblemException(422, 'procurement_pending', { detail: detail ?? 'Procurement at this site is not approved yet: the purchase orders come before a field trip.' });
+    case 'permit_missing':
+      // 0824: a field trip waits for a registered access permit or permit request at the site (access is the last prerequisite)
+      return new ProblemException(422, 'permit_missing', { detail: detail ?? 'The site has no registered access permit or permit request yet: access comes before a field trip.' });
     case 'document_rule_pending':
       // Q226 (migration 0056): a conditional document whose rule cannot be decided yet blocks the approval
       return new ProblemException(422, 'document_rule_pending', {

@@ -52,13 +52,16 @@ describe('issue category map', () => {
 
 describe('derived stopped rows', () => {
   it('answers a list with counts and never writes a register record', async () => {
-    const api = await loggedIn(app, await makeAdmin(db));
-    const before = await db.query(`SELECT count(*)::int AS n FROM register_records`);
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    // only this admin's rows: other test files insert register_records into the same database in parallel, so a global count drifts
+    const mine = `SELECT count(*)::int AS n FROM register_records WHERE created_by = $1`;
+    const before = await db.query(mine, [admin.id]);
     const r = await api.call('get', '/issues/stopped-rows');
     expect(r.status).toBe(200);
     expect(r.body.counts.total).toBe(r.body.items.length);
     for (const i of r.body.items as Array<{ why: string }>) expect(['late', 'rejected', 'suspended']).toContain(i.why);
-    const after = await db.query(`SELECT count(*)::int AS n FROM register_records`);
+    const after = await db.query(mine, [admin.id]);
     expect(after.rows[0].n).toBe(before.rows[0].n);
   });
 });

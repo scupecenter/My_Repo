@@ -25,7 +25,7 @@ This folder holds the whole application. The product overview is in the root [`R
 
 ## Run it
 
-Requirements: Node.js 22 and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
+Requirements: Node.js 24 (the CI version; the API accepts Node 22 or newer) and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
 
 ## API documentation
 

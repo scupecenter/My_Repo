@@ -18,6 +18,7 @@ vi.mock('@/api/library', () => ({
 }));
 const dialog = vi.fn((_p: { recordId?: string }) => null);
 vi.mock('@/pages/library/Forms', () => ({ GenerateDialog: (p: { recordId?: string }) => dialog(p) }));
+vi.mock('./LabelPicker', () => ({ LabelPicker: () => null }));
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 

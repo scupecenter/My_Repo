@@ -217,7 +217,10 @@ export class AuthService {
             await this.syslog.write('info', 'local_sign_in_device_code_sent', { identifier_hmac: masked, ip }, row.user_id, requestId);
             return { device: true as const, token: gate.token, expiresAt: gate.expiresAt, deviceId };
           }
-          if (gate.via === 'no_mail') await this.syslog.write('warn', 'local_sign_in_device_code_skipped', { identifier_hmac: masked, ip, reason: 'mail_unavailable' }, row.user_id, requestId);
+          if (gate.via === 'no_mail') {
+            await this.syslog.write('warn', 'local_sign_in_device_code_skipped', { identifier_hmac: masked, ip, reason: 'mail_unavailable' }, row.user_id, requestId);
+            await this.newDevice.alertMailFailed(row.user_id);
+          }
           if (gate.via === 'not_required') deviceId = deviceCookie;
         }
         const next = tf?.required ? (tf.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;

@@ -61,8 +61,11 @@ describe('defaults', () => {
     expect(limit('session.idle_hours')).toBe(8);
   });
 
-  it('every signed-in user reads; only a System Admin can edit', async () => {
-    for (const [who, can] of [[plain, false], [delegateAll, false], [admin, true]] as [Actor, boolean][]) {
+  it('a plain user is refused (N-050); a settings editor and a System Admin read; only a System Admin can edit', async () => {
+    const refused = await read(plain);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('module_forbidden');
+    for (const [who, can] of [[delegateAll, false], [admin, true]] as [Actor, boolean][]) {
       const r = await read(who);
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);

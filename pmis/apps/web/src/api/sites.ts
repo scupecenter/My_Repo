@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { api, ApiError } from './client';
-import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
+import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWeeklyStatusDraft, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
 
 export type SiteFilters = { q: string; region_id: string; scenario: string; overall_status: string; stage_code: string; stream?: string; view?: string; bucket?: string; coordinates?: string;
   /** 0.15.4: locked / open */ workflow_locks?: string; /** 0.15.4: with / without */ data_gaps?: string;
@@ -25,6 +26,8 @@ export const useImportSites = (source: 'run' | 'batch', id: string, gapsOnly: bo
   useQuery({ queryKey: ['import-sites', source, id, gapsOnly], enabled: enabled && !!id,
     queryFn: () => api.get<Page<SiteImportStatus>>(source === 'run' ? `/master-import/runs/${id}/sites` : `/import-batches/${id}/sites`, { query: { limit: 200, ...(gapsOnly ? { gaps: 'only' } : {}) } }) });
 
+/** N-044: a region choice of a scope picker, with the number of sites it holds (the sites the viewer can see). */
+export const regionChoice = (r: Region, ar: boolean, t: TFunction): [number, string] => [r.id, `${(ar && r.name_ar) || r.name_en} (${t('regions.sites_count', { count: r.site_count ?? 0 })})`];
 export const useRegions = () => useQuery({ queryKey: ['regions'], staleTime: Infinity, queryFn: () => api.get<{ items: Region[] }>('/regions').then((r) => r.items) });
 
 /** `stream` set = `GET /sites?stream=X` (each site's status in that stream only; sites where it does not apply are left out by the server). */
@@ -140,7 +143,7 @@ export function useUpload(task: TaskDetail) {
 export function useAddComment(taskId: string) {
   const qc = useQueryClient();
   // `mention_user_ids` is optional (X3); the server also reads @1234 tokens in the text and keeps only the people who can read the task.
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
 }
 
 // 0.15.94: Responsibility Matrix coverage (Settings > Workflow > Matrix coverage)
@@ -208,3 +211,8 @@ export function useDecideSiteDraft() {
     onSettled: () => settleDrafts(qc),
   });
 }
+
+/** 0.15.825 (B5): the assembled weekly status draft of one site (read only; nothing is stored or sent). */
+export const useSiteWeeklyDraft = (siteId: string, enabled = true) =>
+  useQuery({ queryKey: ['site-weekly-draft', siteId], enabled: enabled && !!siteId,
+    queryFn: () => api.get<SiteWeeklyStatusDraft>(`/sites/${siteId}/weekly-status-draft`) });

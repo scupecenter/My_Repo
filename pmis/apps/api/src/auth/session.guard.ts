@@ -5,12 +5,17 @@ import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
 import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
+import { ApiTokenAuthService } from './api-token-auth.service';
+import { RateLimiter } from './rate-limiter';
+import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from '../logs/security-log.service';
 import { contextFromRequest } from '../logs/context';
+import { apiPath, guestMayCall } from './guest-routes';
 
 /** The app route the screen reports in X-PMIS-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
 
+const TOKEN_PER_MINUTE = 120;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -24,6 +29,8 @@ export class SessionGuard implements CanActivate {
     private readonly sessions: SessionService,
     private readonly states: UserStateService,
     private readonly securityLog: SecurityLogService,
+    private readonly apiTokens: ApiTokenAuthService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -33,7 +40,11 @@ export class SessionGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<Request>();
     const token = parseCookie(req.headers.cookie, COOKIE_NAME);
-    if (!token) throw problems.unauthenticated();
+    if (!token) {
+      const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
+      if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
+      throw problems.unauthenticated();
+    }
     const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)));
     if (!found) throw problems.unauthenticated('The session has ended. Sign in again.');
     const { session, user } = found;
@@ -53,6 +64,14 @@ export class SessionGuard implements CanActivate {
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
 
+    // Guest account (migration 0872): it stops at its end date or when an admin ends it, and it only reads (see guest-routes.ts).
+    if (state.guest) {
+      if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
+      if (!guestMayCall(req.method, apiPath(req.originalUrl))) {
+        throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
+      }
+    }
+
     if (!incompleteOk) {
       if (session.authMethod === 'local' && state.mustChange) {
         throw new ProblemException(403, 'password_change_required', { detail: 'Change your password first (POST /auth/local/password).' });
@@ -61,6 +80,31 @@ export class SessionGuard implements CanActivate {
         throw new ProblemException(403, 'pending_assignment', { detail: 'Your account is waiting for an assignment by an administrator.' });
       }
     }
+    return true;
+  }
+  /**
+   * A personal API token (migration 0890) instead of a session: read only, on the scopes of the token, as its owner. No cookie, no CSRF, no session is made,
+   * and the step-up never applies. The same account gates run (pending assignment, password change). A token the database does not know answers 401.
+   */
+  private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {
+    const id = await this.apiTokens.identify(secret);
+    if (!id) throw problems.unauthenticated('The API token is not valid.');
+    const wait = this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    if (!tokenMayCall(id.scopes, req.method, apiPath(req.originalUrl))) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This API token may only read the data of its scopes.' });
+    }
+    const owner = await this.sessions.loadUser(id.userId);
+    if (!owner || owner.status !== 'active') throw problems.unauthenticated('The API token is not valid.');
+    const state = await this.states.get(owner.id, owner.email, owner.status);
+    if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
+    if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
+    const now = new Date();
+    req.auth = {
+      session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, dbNow: now },
+      user: owner, state, ip: req.ip ?? null, live: false, apiToken: { id: id.id, scopes: id.scopes },
+    };
+    await this.apiTokens.markUsed(id.hash);
     return true;
   }
 }

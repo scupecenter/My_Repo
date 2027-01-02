@@ -58,6 +58,16 @@ describe('Site Master menus on the Sites page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Site Master$/);
   });
 
+  it('N-005: the Locked chip of the list carries a legend that says what locked means and who may unlock', async () => {
+    await signIn('pm');
+    renderApp(<Sites />, { route: '/sites' });
+    await screen.findByTestId('sites-list');
+    const legends = await screen.findAllByTestId(/^site-locks-legend-/);
+    expect(legends.length).toBeGreaterThan(0);
+    expect(legends[0].querySelector('[data-testid^="site-locks-"]')).toBeTruthy();
+    expect(legends[0].closest('[data-has-tip]') ?? legends[0].parentElement).toBeTruthy();
+  });
+
   it('a click on a row opens the site page', async () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=cw' });

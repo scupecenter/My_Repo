@@ -335,7 +335,7 @@ export class KanbanService {
     const mine = boolParam(q, 'mine') ?? false;
     const regionIds = (Array.isArray(q.region_id) ? q.region_id : q.region_id === undefined ? [] : [q.region_id]).map((x) => {
       const n = typeof x === 'string' && /^[0-9]{1,3}$/.test(x) ? Number(x) : NaN;
-      if (!Number.isInteger(n) || n < 1 || n > 7) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer from 1 to 7.' }]);
+      if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer from 1 to 99.' }]);
       return n;
     });
 

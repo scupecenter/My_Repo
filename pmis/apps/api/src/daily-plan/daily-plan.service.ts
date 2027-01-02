@@ -87,6 +87,14 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT daily_plan_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
   }
 
+  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0826). The closed rule - completed by the
+      workflow's final milestone and no open problem - is computed live in dp_needs_action; the discipline default is a view, not a permission. */
+  needsAction(q: Query): Promise<J> {
+    const r = oneParam(q, 'region_id');
+    if (r === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'A region id is required.' }]);
+    return this.one(Prisma.sql`SELECT dp_needs_action(${region(r)}::integer) AS j`);
+  }
+
   /** PATCH /daily-plans/{date}/regions/{region_id}/sites/{site_id} */
   saveRow(d: string, r: string, site: string, ifMatch: string | undefined, body: unknown): Promise<J> {
     const version = parseIfMatch(ifMatch);

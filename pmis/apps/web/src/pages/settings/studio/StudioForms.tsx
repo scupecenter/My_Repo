@@ -17,7 +17,6 @@ import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
 import { Field, OptionRow} from '@/components/ui';
-import { Field } from '@/components/ui';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -28,7 +27,6 @@ export function StudioCard({ title, children, testid, aside }: { title: string; 
     </section>
   );
 }
-const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
 function Chip({ code, name, onClick, testid }: { code: string; name?: string; onClick?: () => void; testid: string }) {

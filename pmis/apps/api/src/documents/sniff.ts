@@ -39,7 +39,6 @@ const IMAGE = new Set(['jpg', 'png', 'gif', 'webp', 'tiff', 'heic', 'svg']);
 const VIDEO = new Set(['webm', 'mp4', 'mov']);
 const MP4_BRANDS = new Set(['isom', 'iso2', 'iso5', 'mp41', 'mp42', 'avc1', 'mmp4', 'm4v ', 'qt  ']);
 
-export const mimeOfExt = (ext: string): string => MIME[ext] ?? 'application/octet-stream';
 /** jpeg and jpg are one format. */
 export const canonicalExt = (ext: string): string => {
   const e = ext.toLowerCase().replace(/^\./, '');

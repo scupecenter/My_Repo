@@ -443,7 +443,7 @@ describe('Q477: an approved region move tells the Team Leads of the new region',
     for (const nt of notes) {
       expect(nt).toMatchObject({ kind: 'site_region_moved', link: `/sites/${site.id}`, region_id: TO, module_key: 'sites', read_at: null });
       expect(nt.title).toContain(site.code);
-      expect(nt.body).toContain(`${site.code} moved from GM to Benghazi`);
+      expect(nt.body).toContain(`${site.code} moved from Region 6 to Region 5`);
       expect(nt.body).toMatch(/2 open task\(s\) keep their holders and their SLA; nothing was reassigned/);
       expect(nt.body).toMatch(/- A1 .*\[open\], with .*\(/);                             // the holder is named with the employee ID
       expect(nt.body).toContain(leadFrom.user.name);

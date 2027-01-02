@@ -122,3 +122,47 @@ describe('dashboard share links (0561)', () => {
     expect(bogus.status).toBe(404);
   });
 });
+
+describe('dashboard share links: row-level security (1120)', () => {
+  it('the app role reads a link only by its exact token; the doors and the list still work', async () => {
+    const api = await person();
+    const res = await api.call('post', '/dashboard/share-links', { params, reason: 'rls probe', days: 7 });
+    expect(res.status).toBe(201);
+    const link = res.body as Record<string, unknown>;
+    const token = link.token as string;
+
+    expect((await db.query("SELECT relrowsecurity FROM pg_class WHERE relname = 'dashboard_share_links'")).rows[0].relrowsecurity).toBe(true);
+
+    // as the app role: no row without the token, the row with it, nothing for another token
+    await db.query('SET ROLE pmis_app');
+    try {
+      expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
+      await db.query("SELECT set_config('app.dashboard_share_token', $1, false)", [token]);
+      const one = await db.query('SELECT id, token FROM dashboard_share_links');
+      expect(one.rows).toHaveLength(1);
+      expect(one.rows[0].token).toBe(token);
+      await db.query("SELECT set_config('app.dashboard_share_token', $1, false)", ['x'.repeat(32)]);
+      expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
+      await db.query("SELECT set_config('app.dashboard_share_token', '', false)");
+      expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
+    } finally {
+      await db.query('RESET ROLE');
+      await db.query("SELECT set_config('app.dashboard_share_token', '', false)");
+    }
+
+    // the list (a definer door now) shows the caller's link without the token; the link still opens
+    const mine = await api.call('get', '/dashboard/share-links');
+    expect(mine.status).toBe(200);
+    const row = (mine.body.items as Record<string, unknown>[]).find((l) => l.id === link.id);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('token');
+    expect(row?.mine).toBe(true);
+    const open = await api.call('get', `/dashboard/shared/${token}`);
+    expect(open.status).toBe(200);
+
+    // another person does not see it in the list
+    const other = await person();
+    const theirs = await other.call('get', '/dashboard/share-links');
+    expect((theirs.body.items as Record<string, unknown>[]).some((l) => l.id === link.id)).toBe(false);
+  });
+});

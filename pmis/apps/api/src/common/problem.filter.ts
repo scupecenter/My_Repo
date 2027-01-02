@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { mapDbError } from './db-errors';
 import { ProblemException, problemTitle, ErrorCode } from './problem';
+import { redactString } from './redact';
 import { SyslogService } from '../auth/syslog.service';
 
 const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
@@ -57,6 +58,8 @@ export class ProblemFilter implements ExceptionFilter {
     if (problem.opts.extra) Object.assign(body, problem.opts.extra);
 
     for (const [k, v] of Object.entries(problem.opts.headers ?? {})) res.setHeader(k, v);
+    // RFC 9110: a 401 carries the challenge, so API, OData and BI clients know to send a bearer token.
+    if (status === 401 && !res.hasHeader('WWW-Authenticate')) res.setHeader('WWW-Authenticate', 'Bearer');
     res.status(status).type('application/problem+json').send(JSON.stringify(body));
   }
 
@@ -81,7 +84,7 @@ export class ProblemFilter implements ExceptionFilter {
     const name = e instanceof Error ? e.name : typeof e;
     const message = e instanceof Error ? e.message.split('\n')[0] : String(e);
     const prismaCode = e instanceof Prisma.PrismaClientKnownRequestError ? ` prisma=${e.code}` : '';
-    this.log.error(`${req.method} ${req.originalUrl.split('?')[0]} request_id=${requestId} ${name}${prismaCode}: ${message}`);
+    this.log.error(`${req.method} ${req.originalUrl.split('?')[0]} request_id=${requestId} ${name}${prismaCode}: ${redactString(message ?? '')}`);
     // The System Log row names the cause an administrator can act on without the service journal (owner request 2026-11-10): for an operating-system
     // error its code, call and path (for example EACCES, mkdir, a folder of the document store), for a database error its Prisma code. The free text
     // of other errors is not stored, as before: it can quote values.

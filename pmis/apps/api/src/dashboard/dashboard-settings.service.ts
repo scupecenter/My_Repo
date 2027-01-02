@@ -14,7 +14,7 @@ interface SettingsJson {
   version: number;
   targets: { sites_per_batch: number | null; monthly_on_air: number | null };
   thresholds: Record<string, { green: number; amber: number }>;
-  tabs: Record<string, { order: string[]; hidden: string[] }>;
+  tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string> }>;
   stale_idle_days: number;
   updated_at: string | null;
   updated_by: string | null;

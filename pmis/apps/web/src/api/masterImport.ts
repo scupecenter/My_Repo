@@ -13,6 +13,12 @@ export type TemplateMappingChange = S['TemplateMappingChange'];
 export type TemplateMappingResult = S['TemplateMappingResult'];
 export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
+export type IntakeRow = S['IntakeRow'];
+export type IntakeQueue = S['IntakeQueue'];
+export type IntakeStageInput = S['IntakeStageInput'];
+export type IntakeStageResult = S['IntakeStageResult'];
+export type IntakeDecideInput = S['IntakeDecideInput'];
+export type IntakeDecideResult = S['IntakeDecideResult'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
@@ -105,12 +111,30 @@ export function useSaveMapping() {
 }
 
 /** Q8 / Q10: the role and region aliases of the import. */
-export const useImportAliases = (kind: 'region' | 'role') =>
+export const useImportAliases = (kind: ImportAliasInput['kind']) =>
   useQuery({ queryKey: ['import-aliases', kind], queryFn: () => api.get<{ items: ImportAlias[]; can_edit: boolean }>('/import-aliases', { query: { kind } }) });
 export function useSaveAlias() {
   const qc = useQueryClient();
   return useMutation<ImportAlias, ApiError, ImportAliasInput>({
     mutationFn: (body) => api.put('/import-aliases', { body }),
     onSuccess: (_r, v) => void qc.invalidateQueries({ queryKey: ['import-aliases', v.kind] }),
+  });
+}
+
+/** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
+  useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export function useStageIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
+    mutationFn: (body) => api.post('/import-intake/stage', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['import-intake'] }),
+  });
+}
+export function useDecideIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
+    mutationFn: (body) => api.post('/import-intake/decide', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }

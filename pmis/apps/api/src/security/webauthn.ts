@@ -10,7 +10,6 @@ import {
  * without touching the services. Rules fixed here: attestation is not requested (we only need the public key), user verification is required, only ES256 and RS256.
  */
 const ALGS = [-7, -257];
-export const CHALLENGE_BYTES = 32;
 
 export interface RpConfig { rpId: string; rpName: string; origins: string[] }
 export interface StoredPasskey { credentialId: string; publicKey: Uint8Array; signCount: number; transports?: string[] }

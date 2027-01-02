@@ -34,6 +34,7 @@ export function ShortcutsHelp() {
             <li><kbd className="chip">Ctrl K</kbd> {t('shortcuts.palette')}</li>
             <li><kbd className="chip">?</kbd> {t('shortcuts.help')}</li>
             <li data-testid="shortcut-jk"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.rows')}</li>
+            <li data-testid="shortcut-dash-cards"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.dash_cards')}</li>
             <li data-testid="shortcut-rowkeys"><kbd className="chip">Enter</kbd> <kbd className="chip">X</kbd> <kbd className="chip">E</kbd> <kbd className="chip">N</kbd> {t('shortcuts.row_keys')}</li>
             <li data-testid="shortcut-search"><kbd className="chip">/</kbd> {t('shortcuts.search_focus')}</li>
             <li data-testid="shortcut-row-open"><kbd className="chip">Enter</kbd> / <kbd className="chip">Space</kbd> {t('shortcuts.row_open')}</li>
