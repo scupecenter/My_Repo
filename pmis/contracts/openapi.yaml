@@ -1301,7 +1301,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5847,7 +5846,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6387,7 +6385,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7539,7 +7536,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7613,7 +7609,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -26110,7 +26105,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -28319,6 +28313,610 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external:
+    get:
+      tags: [settings]
+      operationId: getExternalIntegrations
+      summary: The external integrations, their config and on/off
+      description: |
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The integrations.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/{kind}:
+    put:
+      tags: [settings]
+      operationId: saveExternalIntegration
+      summary: Enable and configure one external integration (reason, audited)
+      description: |
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+      x-db-path: ext_integration_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 16, maxLength: 500}
+                clear_secret: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/sync/links:
+    get:
+      tags: [settings]
+      operationId: listExternalSyncLinks
+      summary: The sync links of one integration
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [settings]
+      operationId: saveExternalSyncLink
+      summary: Link a local entity to an external one (reason, audited)
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `entity_type` task, record, site, contractor, invoice or document; the
+        local and external ids; direction two_way, inbound or outbound. `reason` 3 to 1000 characters.
+      x-db-path: ext_sync_link_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, external_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_id: {type: string, minLength: 1, maxLength: 512}
+                external_key: {type: string, maxLength: 200}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                local_version: {type: string, maxLength: 200}
+                external_version: {type: string, maxLength: 200}
+                payload: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/sync/links/{link_id}/push:
+    post:
+      tags: [settings]
+      operationId: pushExternalSyncLink
+      summary: Push one linked entity out now (reason, audited)
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown link. Optional `payload`; `reason` 3 to
+        1000 characters.
+      x-db-path: ext_sync_link_push
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      - {name: link_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                payload: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pushed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /scim/v2/Users:
+    post:
+      tags: [integrations]
+      operationId: scimCreateUser
+      summary: SCIM 2.0 - create or upsert a user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
+        Runs only as the signed job context of the door.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [integrations]
+      operationId: scimListUsers
+      summary: SCIM 2.0 - list users (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
+      security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The users.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Groups:
+    get:
+      tags: [integrations]
+      operationId: scimListGroups
+      summary: SCIM 2.0 - the groups (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+      security: []
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/envelopes:
+    post:
+      tags: [integrations]
+      operationId: createEsignEnvelope
+      summary: Create an e-signature envelope (reason, audited)
+      description: |
+        0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+        email, optional role). `reason` 3 to 1000 characters.
+      x-db-path: esign_envelope_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, document_ref, signers, reason]
+              properties:
+                subject: {type: string, minLength: 1, maxLength: 300}
+                document_ref: {type: string, minLength: 1, maxLength: 1000}
+                record_register: {type: string, pattern: '^[a-z][a-z_]{1,30}$'}
+                record_id: {type: string, format: uuid}
+                signers:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      email: {type: string, format: email, maxLength: 320}
+                      role: {type: string, maxLength: 60}
+                    additionalProperties: false
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The envelopes.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/envelopes/{envelope_id}:
+    get:
+      tags: [integrations]
+      operationId: getEsignEnvelope
+      summary: One e-signature envelope
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/esign/envelopes/{envelope_id}/send:
+    post:
+      tags: [integrations]
+      operationId: sendEsignEnvelope
+      summary: Send an e-signature envelope to its signers
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id.
+      x-db-path: esign_envelope_send
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/esign/callback:
+    post:
+      tags: [integrations]
+      operationId: esignCallback
+      summary: The e-signature provider callback (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-39. Public. The provider signs the raw body with the configured secret (`X-Signature`); 401 on a bad signature.
+      security: []
+      parameters:
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/sync/{kind}/webhook:
+    post:
+      tags: [integrations]
+      operationId: syncWebhook
+      summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
+        redelivery safe.
+      security: []
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /releases:
+    get:
+      tags: [integrations]
+      operationId: listReleases
+      summary: The releases
+      description: |
+        0.15.4296. FT-43. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The releases.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [integrations]
+      operationId: createRelease
+      summary: Create a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. Name, version label, status (planned, in_progress, released, archived), optional target date and notes. `reason` 3 to 1000
+        characters.
+      x-db-path: release_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, version_label, reason]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                version_label: {type: string, minLength: 1, maxLength: 80}
+                status: {type: string, enum: [planned, in_progress, released, archived]}
+                target_date: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                notes: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /releases/hub:
+    get:
+      tags: [integrations]
+      operationId: getReleaseHub
+      summary: The release hub
+      description: |
+        0.15.4296. FT-43. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The hub.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /releases/{release_id}:
+    put:
+      tags: [integrations]
+      operationId: updateRelease
+      summary: Update a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. 404 `not_found` for an unknown id. The same body as the create; `reason` 3 to 1000 characters.
+      x-db-path: release_save
+      parameters:
+      - {name: release_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, version_label, reason]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                version_label: {type: string, minLength: 1, maxLength: 80}
+                status: {type: string, enum: [planned, in_progress, released, archived]}
+                target_date: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                notes: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /releases/{release_id}/items:
+    post:
+      tags: [integrations]
+      operationId: saveReleaseItem
+      summary: Add or update one item of a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. 404 `not_found` for an unknown release. `item_type` task, record, site or manual; `item_ref`; optional title and status
+        (included, done, deferred, removed). `reason` 3 to 1000 characters.
+      x-db-path: release_item_save
+      parameters:
+      - {name: release_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_type, item_ref, reason]
+              properties:
+                item_type: {type: string, enum: [task, record, site, manual]}
+                item_ref: {type: string, minLength: 1, maxLength: 300}
+                title: {type: string, maxLength: 300}
+                status: {type: string, enum: [included, done, deferred, removed]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /scim/v2/Users/{id}:
+    get:
+      tags: [integrations]
+      operationId: scimGetUser
+      summary: SCIM 2.0 - one user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). 404 `not_found` for an unknown id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integrations]
+      operationId: scimReplaceUser
+      summary: SCIM 2.0 - replace a user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Replaces the user whose `externalId`
+        is the id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [integrations]
+      operationId: scimDeactivateUser
+      summary: SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
+        404 `not_found` for an unknown id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Deactivated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [integrations]
+      operationId: scimPatchUser
+      summary: SCIM 2.0 PATCH of one provisioned user (deprovision or reactivate, migration 8109)
+      description: |
+        The form Microsoft Entra ID sends: `Operations` with `replace` or `add` on `active`,
+        `displayName`, `userName` or `emails` (with or without a `path`). No session: the
+        `Authorization: Bearer` value is the configured SCIM secret, and the answer is 401 while
+        SCIM is off or the secret does not match. Setting `active` to false deprovisions the
+        account and revokes its live sessions. The other SCIM doors (POST/GET Users, GET/PUT/DELETE Users/{id}, GET Groups) are documented in this contract under their own entries (0.15.8109).
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, description: 'The SCIM user id (the external id the provider holds).', schema: { type: string, minLength: 1, maxLength: 512 } }
+        - { name: Authorization, in: header, required: true, description: 'Bearer value of the configured SCIM secret.', schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              required: [Operations]
+              properties:
+                schemas:
+                  type: array
+                  items: { type: string }
+                  examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
+                Operations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, maxLength: 20, examples: [replace] }
+                      path: { type: string, maxLength: 120, examples: [active] }
+                      value: { description: 'The new value; for `active` a boolean, for `emails` a list of `{ value, primary }`.' }
+          application/json:
+            schema:
+              type: object
+              required: [Operations]
+              properties:
+                Operations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, maxLength: 20 }
+                      path: { type: string, maxLength: 120 }
+                      value: {}
+      responses:
+        '200':
+          description: The SCIM user after the patch.
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                properties:
+                  schemas: { type: array, items: { type: string } }
+                  id: { type: string }
+                  externalId: { type: string }
+                  userName: { type: string }
+                  displayName: { type: string }
+                  active: { type: boolean }
+                  emails:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        value: { type: string }
+                        primary: { type: boolean }
+                  meta:
+                    type: object
+                    properties:
+                      resourceType: { type: string, examples: [User] }
+                      created: { type: string, format: date-time }
+                      lastModified: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 components:
   securitySchemes:
     cookieAuth:
