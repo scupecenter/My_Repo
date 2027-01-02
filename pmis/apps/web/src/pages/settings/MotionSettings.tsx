@@ -4,11 +4,8 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
-import { SettingRow } from "@/components/ChangedBadge";
-import { Toggle } from "@/components/Toggle";
-import { SaveModelNote } from "@/components/SaveModelNote";
-import { useToast } from "@/components/Toast";
 import { Switch } from '@/components/ui';
+import { SaveModelNote } from "@/components/SaveModelNote";
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 

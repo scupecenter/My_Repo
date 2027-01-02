@@ -12,6 +12,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -42,7 +43,7 @@ export function FinanceHubSettings() {
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         <SaveModelNote model="button" />
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k] ?? false} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
+          <Switch label={<>{t(`fhs.widget_${k}`)}</>} disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">

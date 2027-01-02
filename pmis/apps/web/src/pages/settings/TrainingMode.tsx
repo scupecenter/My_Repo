@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
 
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
@@ -37,7 +38,7 @@ export function TrainingModeSettings() {
         <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
-      <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />
+      <Switch label={t('training.on')} description={t('training.on_note')} data-testid="training-on" disabled={ro} checked={v.on} onChange={(e) => patch({ on: e.target.checked })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
           <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>
