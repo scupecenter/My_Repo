@@ -1,0 +1,60 @@
+# arc20-order: 1855
+  /presence/editing:
+    get:
+      tags: [presence]
+      operationId: listEditPresence
+      summary: The other current editors of an entity (0.15.246)
+      description: >-
+        0.15.246 (migration 0345). Advisory "… is editing" presence: the editors of the entity other than the caller whose heartbeat is fresh
+        (2 minutes). The caller themself is never listed.
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [record, task]}}
+        - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The other current editors, oldest heartbeat first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [editors]
+                properties:
+                  editors: {type: array, items: {$ref: '#/components/schemas/EditPresenceEditor'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [presence]
+      operationId: pingEditPresence
+      summary: The caller is editing this entity (heartbeat, 0.15.246)
+      description: 0.15.246 (migration 0345). Upserts the caller's row and sweeps stale rows. Send every 30 seconds while the editor is open.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditPresencePing'}
+      responses:
+        '200': {description: Noted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1856
+  /presence/editing/stop:
+    post:
+      tags: [presence]
+      operationId: stopEditPresence
+      summary: The caller stopped editing this entity (0.15.246)
+      description: 0.15.246 (migration 0345). Removes the caller's row at once instead of letting it fade out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditPresencePing'}
+      responses:
+        '200': {description: Removed (also when there was none).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /presence/editing/hide:
+    post:
+      tags: [locks]
+      summary: Hide (or show again) the caller's own presence on this record.
+      responses: { '200': { description: 'ok, hidden.' } }

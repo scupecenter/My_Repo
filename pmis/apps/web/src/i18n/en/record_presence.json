@@ -1,0 +1,7 @@
+{
+  "record_presence": {
+    "lock_warning": "Locked by {{by}}: {{reason}}. Your draft is kept — do not lose your work.",
+    "editing_field": "Editing {{field}}",
+    "nobody": "Nobody else is here."
+  }
+}

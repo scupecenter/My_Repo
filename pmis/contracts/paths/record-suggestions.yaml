@@ -1,0 +1,32 @@
+# arc20-order: 2682
+  /record-suggestions/presence-settings:
+    get:
+      tags: [locks]
+      summary: Presence settings (enabled, idle seconds, version for If-Match).
+      responses: { '200': { description: 'Presence settings.' } }
+    put:
+      tags: [locks]
+      summary: Save the presence settings. System Admin, reason, step-up, If-Match.
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+# arc20-order: 2683
+  /record-suggestions/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: Suggestions on one record (pending suggestions of an unlocked record are voided first).
+      responses: { '200': { description: 'Suggestions.' } }
+    post:
+      tags: [locks]
+      summary: Suggest a change to a field of a locked record (field, value, reason).
+      responses: { '201': { description: 'Suggestion created.' }, '409': { description: 'The record is not locked.' } }
+# arc20-order: 2684
+  /record-suggestions/{id}/decide:
+    post:
+      tags: [locks]
+      summary: Accept or reject a suggestion (reason, step-up). Accept applies the value as a system write.
+      responses: { '200': { description: 'Suggestion decided.' } }
+# arc20-order: 2685
+  /record-suggestions/{id}/withdraw:
+    post:
+      tags: [locks]
+      summary: Withdraw a suggestion (suggester or System Admin, reason).
+      responses: { '200': { description: 'Suggestion withdrawn.' } }

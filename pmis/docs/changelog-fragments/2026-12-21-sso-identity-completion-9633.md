@@ -1,0 +1,4 @@
+## feat(sso): identity completion — multiple SAML IdPs, Enforce SSO, consent linking, Identity page, Microsoft 365 preset (9633)
+
+### إضافة
+- The seven unique items of the competing SSO carriers #853 and #3600 now live in the one SSO stack of #4058 (migration 9633): multiple SAML identity providers with complete per-IdP settings, providers list and per-IdP login (ACS by issuer); Enforce SSO globally and per IdP (local password answers the same 401, System Admins never blocked); admin-consent identity linking with a one-time audited allowance and soft-deleted accounts never linking; the Identity panels in Settings > Security > SSO (preset, OIDC, SAML SP + IdPs, SCIM status); the Microsoft 365 preset door `GET`/`PUT /settings/m365-sso` merged into the SSO settings behind the guarded key; the integration doors gate for esign/sync; and the email_in_drafts RLS policy. #853 and #3600 close as fully contained. Additive, every carrier still off by default.

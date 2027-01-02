@@ -1,0 +1,12 @@
+{
+  "userIdentity": {
+    "open": "Edit name and ID",
+    "title": "Edit {{name}}",
+    "name": "Display name",
+    "employee_id": "Employee number (4 digits)",
+    "saved": "Saved",
+    "duplicate": "Another account already has this employee number.",
+    "note": "Saved with your reason and kept in the audit log. E-mail and phone change only through the verified request (Email changes, Phone changes).",
+    "self_note": "You cannot change your own employee number. E-mail and phone change only through the verified request."
+  }
+}
