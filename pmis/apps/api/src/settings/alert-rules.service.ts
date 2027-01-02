@@ -51,6 +51,9 @@ interface RuleRow {
  * The closed list lives here (no table); `params` and `audience` are exactly what admin_alert_rule_save accepts.
  */
 const TEMPLATES = [
+  { id: 'data-completeness', kind: 'data_gaps', params: { min_sites: 1 }, audience: { type: 'module', module: 'sites' }, link: '/sites?data_gaps=with',
+    title_en: 'Data to complete: {{region}}', title_ar: 'بيانات تحتاج استكمالاً: {{region}}',
+    body_en: '{{count}} site(s) in {{region}} have missing data for the week of {{week}}. Open the sites with data gaps and complete them.', body_ar: '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.' },
   { id: 'links-conflict', kind: 'link_conflict', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Closed records with open links: {{register}}', title_ar: 'سجلات مغلقة مرتبطة بسجلات مفتوحة: {{register}}',
     body_en: '{{count}} approved row(s) of {{register}} point to a record that is still open ({{field}}).', body_ar: '{{count}} صف معتمد في {{register}} يشير إلى سجل لا يزال مفتوحاً ({{field}}).' },
@@ -148,6 +151,7 @@ export class AlertRulesService extends RuleSaveService<typeof bodySchema> {
           { kind: 'task_overdue', params: ['days_late', 'repeat_days', 'holders'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'data_gaps', params: ['min_sites'] },
           { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
           // R1-3 (0900) + DIRECT-ACT-49 (9995): deviation kinds carry pending/cooldown plus explicit project scope, exception-report key and central-matrix type; channels are chosen only by the matrix.
           { kind: 'report_threshold', params: ['source', 'metric', 'op', 'value', 'pending_minutes', 'cooldown_hours', 'project_id', 'exception_report_key', 'notification_type'] },

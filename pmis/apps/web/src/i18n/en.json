@@ -920,6 +920,9 @@
     "auto_snag_severity": "Severity",
     "auto_snag_scope": "Stream",
     "auto_snag_note": "The snag is raised by the internal System actor, and the audit log names System with the reason \"automatic, rule\" and the rule code. Nothing is written to the record.",
+        "kind_data_gaps": "Sites with missing data",
+    "kind_data_gaps_help": "Fires weekly for every region with at least the minimum sites (1 when empty, no upper cap) that have missing data: no delivery scenario, or a task with no actual date while a later task of the site already has one. Placeholders: {{region}}, {{count}}, {{week}}.",
+    "min_sites": "Minimum sites",
     "kind_link_conflict": "Closed record with an open linked record",
     "kind_link_conflict_help": "Fires weekly for every declared register link that has at least the minimum number of approved records whose linked record in the target register is still open (neither approved nor voided). Leave register and field empty to check every link. Only a notification is sent; no record is changed. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "kind_link_orphans": "Links leave records dangling",
@@ -1925,6 +1928,7 @@
     "when_kpi_threshold": "{{kpi}} goes {{op}} {{value}}",
     "when_advance_unsettled": "an advance stays unsettled for {{days}} days",
     "when_invoice_due_soon": "an invoice is due within {{days}} days",
+        "when_data_gaps": "Weekly, when at least {{min}} site(s) in a region have missing data",
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   },

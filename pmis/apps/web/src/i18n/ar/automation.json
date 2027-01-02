@@ -40,6 +40,7 @@
     "when_kpi_threshold": "يصبح {{kpi}} {{op}} {{value}}",
     "when_advance_unsettled": "تبقى سلفة دون تسوية لمدة {{days}} يوماً",
     "when_invoice_due_soon": "تستحق فاتورة خلال {{days}} يوماً",
+    "when_data_gaps": "أسبوعيًا، عندما تنقص بيانات {{min}} موقع على الأقل في منطقة",
     "when_link_conflict": "يشير {{min}} صف معتمد على الأقل من رابط سجل إلى سجل لا يزال مفتوحاً",
     "when_link_orphans": "يشير {{min}} صف على الأقل من رابط سجل إلى سجل غير موجود"
   }
