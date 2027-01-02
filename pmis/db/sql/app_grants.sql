@@ -127,7 +127,7 @@ REVOKE ALL ON SEQUENCE site_gate_events_id_seq FROM sham_app, pmis_app;  -- 0052
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON doc_sequences, doc_sequence_counters, doc_number_issues, warehouse_region_vendors FROM sham_app, pmis_app;  -- 0053 (P7): numbering sequences, their counters, issued numbers and the region WL vendor only through admin_save_doc_sequence, doc_next_number (via wh_create_movement) and admin_save_region_vendor (audited, with a reason)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmis_app;  -- 0054: the conversion record of the two-level change (Q215-Q217) is written only by levels_convert_two, levels_conversion_notify and levels_hold_guard; the API reads it for the "previous path" label
 REVOKE ALL ON log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
--- 12734: the 7 parallel outbox tables are views over automation_event_outbox
+-- 12734 + 202701021100 (D10/D22): the parallel outbox tables are views over automation_event_outbox
 -- now; the blanket grant above covers views too, and 6 of them carry an
 -- INSTEAD OF trigger into the one outbox, so revoke all 7 (guarded: before
 -- 12734 they are tables and mail_outbox was already revoked by 0055). The
@@ -138,12 +138,14 @@ REVOKE ALL ON log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the int
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['mail_outbox','ai48_outbox','plc15_outbox',
                            'plc22_outbox','plc28_outbox','perf57_outbox',
-                           'plc_governance_outbox'] LOOP
+                           'plc_governance_outbox','integration_outbox',
+                           'zoom_sync_queue'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
   END LOOP;
 END $$;
+REVOKE ALL ON SEQUENCE integration_outbox_legacy_id_seq FROM sham_app, pmis_app;  -- D10: legacy ids only through the definer enqueue/view doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner sham_definer)
