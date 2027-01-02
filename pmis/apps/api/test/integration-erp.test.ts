@@ -17,7 +17,7 @@ beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id
 afterAll(async () => { await db.end(); });
 
 const NEW_TABLES = ['integration_links', 'integration_identities', 'integration_value_maps', 'integration_conflicts', 'integration_runs',
-  'integration_record_refs', 'integration_field_provenance', 'integration_outbox', 'integration_deliveries', 'integration_edi_templates',
+  'integration_record_refs', 'integration_field_provenance', 'integration_deliveries', 'integration_edi_templates',
   'integration_attachments', 'integration_subscriptions'];
 
 describe('ERP linkage, the Integration backend (9569-9580)', () => {
@@ -32,8 +32,14 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const rls = (await db.query(`SELECT count(*)::int AS n FROM pg_tables t JOIN pg_class c ON c.relname = t.tablename
       WHERE t.schemaname = 'public' AND t.tablename = ANY($1::text[]) AND c.relrowsecurity`, [NEW_TABLES])).rows[0].n;
     expect(rls).toBe(NEW_TABLES.length);
+    // D10 (202701021100): integration_outbox is an updatable view over the
+    // one automation_event_outbox (FORCE RLS), no parallel physical queue.
+    const obKind = (await db.query(`SELECT c.relkind, a.relrowsecurity AS rls FROM pg_class c, pg_class a
+      WHERE c.relname = 'integration_outbox' AND a.relname = 'automation_event_outbox'
+        AND c.relnamespace = 'public'::regnamespace AND a.relnamespace = 'public'::regnamespace`)).rows[0];
+    expect(obKind).toMatchObject({ relkind: 'v', rls: true });
     const plan = (await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`)).rows[0].d as string;
-    for (const t of NEW_TABLES) expect(plan, `reset plan lists ${t}`).toContain(`'${t}'`);
+    for (const t of [...NEW_TABLES, 'integration_outbox']) expect(plan, `reset plan lists ${t}`).toContain(`'${t}'`);
 
     // global settings: a validated whole save with a reason
     const g0 = (await db.query(`SELECT integrations_global_json() AS j`)).rows[0].j as J;

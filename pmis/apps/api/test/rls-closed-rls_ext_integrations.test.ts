@@ -6,7 +6,7 @@ import { startApp, superDb } from "./helpers";
 /** V2-3 / #3325 (migration 9178): the tables below are closed to pmis_app by grants AND by row-level security. */
 let app: NestExpressApplication;
 let db: PgClient;
-const TABLES = ["ext_integration_settings", "scim_identities", "esign_envelopes", "sync_links", "sync_events", "releases", "release_items", "teams_messages", "teams_meeting_links", "teams_connection_tests", "jira_sync_runs", "slack_messages", "zoom_meetings", "zoom_invites", "zoom_artifacts", "zoom_attendance", "zoom_events", "zoom_sync_queue", "zoom_decision_links", "zoom_oauth_tokens", "zoom_oauth_states"];
+const TABLES = ["ext_integration_settings", "scim_identities", "esign_envelopes", "sync_links", "sync_events", "releases", "release_items", "teams_messages", "teams_meeting_links", "teams_connection_tests", "jira_sync_runs", "slack_messages", "zoom_meetings", "zoom_invites", "zoom_artifacts", "zoom_attendance", "zoom_events", "zoom_decision_links", "zoom_oauth_tokens", "zoom_oauth_states"];
 
 beforeAll(async () => {
   app = await startApp();
@@ -26,6 +26,18 @@ describe("closed tables (V2-3 / #3325)", () => {
         const r = await db.query(`SELECT has_table_privilege('pmis_app', $1, $2) AS ok`, [`public.${t}`, p]);
         expect(r.rows[0].ok, `${t} ${p}`).toBe(false);
       }
+    }
+  });
+
+  it("zoom_sync_queue is a closed view over the FORCE-RLS automation_event_outbox (D22)", async () => {
+    const kind = (await db.query(`SELECT c.relkind, a.relrowsecurity AS rls, a.relforcerowsecurity AS force
+      FROM pg_class c, pg_class a
+      WHERE c.relname = 'zoom_sync_queue' AND a.relname = 'automation_event_outbox'
+        AND c.relnamespace = 'public'::regnamespace AND a.relnamespace = 'public'::regnamespace`)).rows[0];
+    expect(kind).toMatchObject({ relkind: "v", rls: true, force: true });
+    for (const p of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES"]) {
+      const r = await db.query(`SELECT has_table_privilege('pmis_app', 'public.zoom_sync_queue', $1) AS ok`, [p]);
+      expect(r.rows[0].ok, `zoom_sync_queue ${p}`).toBe(false);
     }
   });
 

@@ -49,12 +49,12 @@ import { fileURLToPath } from 'node:url';
 export const BASELINES = {
   outboxTables: [
     'ai48_outbox', 'automation_event_outbox', 'integration_deliveries',
-    'integration_outbox', 'm365_decision_queue', 'mail_outbox',
+    'm365_decision_queue', 'mail_outbox',
     'mail_outbox_attachments', 'outbound_deliveries', 'perf57_outbox',
     'plc15_outbox', 'plc22_outbox', 'plc28_outbox', 'plc_governance_outbox',
     'pmo_demand_project_queue', 'pmo_gate_decision_deliveries',
     'pmo_gate_execution_queue', 'steering_connect_alert_deliveries',
-    'support_ticket_deliveries', 'zoom_sync_queue',
+    'support_ticket_deliveries', // D10/D22 (202701021100): integration_outbox + zoom_sync_queue are views over automation_event_outbox, removed from this baseline
   ],
   setIntervalFiles: 27,
   setIntervalCalls: 34,
@@ -104,7 +104,14 @@ export function checkEngines(root, baselines = BASELINES) {
   const apiFiles = walk(apiSrc, ['.ts']);
 
   // 1. engine duplication: outbox/queue tables in migrations
-  const migFiles = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']).sort();
+  // ARC-05 two-phase order (lib-migrate.sh): legacy folders lexicographic,
+  // then YYYYMMDDHHMM timestamp folders chronological. Plain lexicographic
+  // would replay a timestamp DROP TABLE before the legacy CREATE it removes
+  // (D10/D22 queue unification) and count dead tables as live.
+  const migFiles = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']).sort((a, b) => {
+    const ts = (f) => /(?:^|[/\\])\d{12}_/.test(f) ? 1 : 0;
+    return ts(a) - ts(b) || (a < b ? -1 : a > b ? 1 : 0);
+  });
   // Live objects, not history: migrations apply in name order, so a table or
   // trigger a later migration drops no longer counts. Counting every CREATE
   // ever written would fail the union that unifies (9999996 drops 10 domain
