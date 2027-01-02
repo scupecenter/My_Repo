@@ -339,11 +339,14 @@
             application/json:
               schema:
                 type: object
-                required: [movement, supplier, supplier_party_id]
+                required: [movement, supplier, supplier_party_id, order_supplier, order_supplier_party_id, region_vendor]
                 properties:
                   movement: { type: [object, 'null'], required: [movement_id, qty, at], properties: { movement_id: { type: string, format: uuid }, qty: { type: number }, at: { type: string } } }
                   supplier: { type: [string, 'null'] }
                   supplier_party_id: { type: [string, 'null'], format: uuid }
+                  order_supplier: { type: [string, 'null'], description: "0.15.1592 (WH-10): the supplier of the order named on the item's latest warehouse document that has one (0320)." }
+                  order_supplier_party_id: { type: [string, 'null'], format: uuid }
+                  region_vendor: { type: [string, 'null'], description: "0.15.1592 (WH-10): the WL vendor of the region of the item's latest site movement (warehouse_region_vendors, D58); the text fill of last resort." }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -1006,3 +1009,32 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2681
+  /warehouse/movements/last-line:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseMovementLastLine
+      summary: The unit and last quantity of an item on a document (0.15.1592)
+      description: "0.15.1592 (WH-10). Needs the warehouse view right; the caller's regions apply. `qty`, `record_type`, `doc_no` and `at` describe the line of the item on its latest not-cancelled document (of `record_type` and on `site_id` when given), or null when there is none; `uom` is the item's unit. The prefill of a new site document's line; a suggestion only, nothing is written."
+      parameters:
+      - {name: item_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: record_type, in: query, required: false, schema: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj]}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The prefill.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty, record_type, doc_no, at, uom]
+                properties:
+                  qty: { type: [number, 'null'] }
+                  record_type: { type: [string, 'null'] }
+                  doc_no: { type: [string, 'null'] }
+                  at: { type: [string, 'null'] }
+                  uom: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

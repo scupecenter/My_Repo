@@ -311,10 +311,15 @@ export class EntityRelatedService implements OnModuleInit {
       case 'task':
         parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));
         if (a.site_id) parts.push(plans(a.site_id));
+        parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`),
+          // WH-10 (1592): a warehouse document can name its task in its own data (no workflow link)
+          reg(Prisma.sql`r.register_key = 'warehouse' AND r.data ->> 'task_id' = ${id}::text`));
         break;
       case 'snag':
         if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
-        parts.push(reg(Prisma.sql`r.entity_id = (SELECT register_entity_id FROM snags WHERE id = ${id}::uuid)`));
+        parts.push(reg(Prisma.sql`r.entity_id = (SELECT register_entity_id FROM snags WHERE id = ${id}::uuid)`),
+          // WH-10 (1592): a warehouse document can name its snag in its own data
+          reg(Prisma.sql`r.register_key = 'warehouse' AND r.data ->> 'snag_id' = ${id}::text`));
         break;
       case 'document':
         if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
