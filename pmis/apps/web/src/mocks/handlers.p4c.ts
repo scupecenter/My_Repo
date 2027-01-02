@@ -57,10 +57,12 @@ const mockLinksOf = (key: string): { field: string; target_register: string }[] 
   if (ORDER_LINKS[key]) l.push({ field: ORDER_LINKS[key]!, target_register: 'procurement' });
   if (key === 'financial_advances') l.push({ field: 'advance_id', target_register: 'financial_advances' });
   return l;
+};
 const pickJson = () => {
   const c = pickCfg();
   return { rows: c.rows, version: c.version, updated_at: null, updated_by: null,
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, links: mockLinksOf(d.register_key), fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
 
 export const p4cHandlers = [
   http.get(`${B}/settings/pick-fills`, () => { const g = guard(); if (g) return g; const j = pickJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),

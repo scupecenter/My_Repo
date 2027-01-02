@@ -369,7 +369,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       setData((d) => ({ ...d, ...patch }));
       setPickFilled((p) => new Set([...p, ...codes]));
       setServer((sv) => { const n = { ...sv }; for (const c of codes) delete n[c]; return n; });
+      setDirty(true);
     }).catch((err: unknown) => { console.warn('[p1] RegisterDrawer.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+  };
   const set = (code: string, v: unknown) => { setPickFilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
@@ -597,7 +599,6 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : (f.code === 'procurement_order_id' || f.code === 'procurement_record_id') && ['warehouse', 'car_dispatcher', 'financial_advances', 'issues', 'quality', 'change_control', 'invoices'].includes(key)
                         ? <WarehouseOrderSelect registerKey={key as 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => { set(f.code, v); if (v) void fillDerived(f.code, v); }} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
