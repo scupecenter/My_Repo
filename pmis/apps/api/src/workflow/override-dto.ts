@@ -1,4 +1,4 @@
-import type { TaskViewService, UserRefDto } from './task-view.service';
+import type { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 export interface OverrideJson {
   id: string; entity: 'site' | 'task'; task_id: string | null; site_id: string; kind: string; reason: string; before: Record<string, unknown>; after: Record<string, unknown>;

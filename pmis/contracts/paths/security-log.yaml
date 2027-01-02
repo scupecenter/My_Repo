@@ -1,0 +1,101 @@
+# arc20-order: 730
+  /security-log:
+    get:
+      tags: [security]
+      operationId: listSecurityLog
+      summary: Sign-in and security log (append-only; no write endpoint exists)
+      description: |
+        Needs a System Admin or the grant `view_security_log`. Newest first. Reading is itself audited (Audit Log action `security_log.read`, with the filters used). Separate from the Audit Log and the System Log; kept for `security_log_days` (`GET /settings/log-retention`).
+        An identifier typed in the one-box sign-in that matches no registry row is never stored raw (see `identifier_masked`). `ip` is shown to System Admins only.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: event, in: query, description: 'One or more events, comma separated.', style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/SecurityEvent' } } }
+        - { name: outcome, in: query, schema: { $ref: '#/components/schemas/SecurityOutcome' } }
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: ip, in: query, description: 'System Admins only (ignored, matching nothing, for others).', schema: { type: string } }
+        - { name: q, in: query, description: 'Free text over name, employee ID, `identifier_masked` and `request_id`.', schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/SecurityLogEntry' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 731
+  /security-log/exports:
+    post:
+      tags: [security]
+      operationId: exportSecurityLog
+      summary: Export the filtered security log as CSV (job; the export is itself audited)
+      description: Goes through the existing export service (job kind `security_export`). Needs a System Admin, or `view_security_log` with the `export` grant on `admin.security_log`. `ip` follows the same rule as the list. When done, `result.download_path` points at `GET /security-log/exports/{export_id}/download`. At most 100 000 rows per file; more answers 422 `too_many_rows` with `row_count` and `max_rows` (0.12.3, Q170).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                event: { type: array, items: { $ref: '#/components/schemas/SecurityEvent' } }
+                outcome: { $ref: '#/components/schemas/SecurityOutcome' }
+                user_id: { type: string, format: uuid }
+                ip: { type: string }
+                q: { type: string }
+      responses:
+        '202':
+          description: Job started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 732
+  /security-log/integrity:
+    get:
+      tags: [security]
+      operationId: getSecurityLogIntegrity
+      summary: Verify the hash chain of the security log (System Admins only)
+      description: Same contract as `GET /audit-log/integrity` for the security log, which is also an append-only hash chain. The check is audited. A break raises the mandatory alert `audit_integrity_failure`.
+      parameters:
+        - { name: from_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: to_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+      responses:
+        '200':
+          description: Result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogIntegrity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 733
+  /security-log/exports/{export_id}/download:
+    get:
+      tags: [security]
+      operationId: downloadSecurityLogExport
+      summary: Download a finished security log export (CSV; only the person who started it; audited)
+      description: Download a finished security log export (CSV; only the person who started it; audited)
+      parameters:
+        - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }

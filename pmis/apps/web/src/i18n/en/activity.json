@@ -1,0 +1,11 @@
+{
+  "activity": {
+    "title": "Activity",
+    "filter": "Filter the activity",
+    "kind_all": "All",
+    "kind_comment": "Comments",
+    "kind_step": "Workflow",
+    "kind_change": "Field changes",
+    "empty": "No activity yet."
+  }
+}

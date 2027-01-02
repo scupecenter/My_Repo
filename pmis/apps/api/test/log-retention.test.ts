@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Settings deep review item 27 (migration 3272, contract 0.15.3272): the retention overview and the mail outbox editor. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '3272_log_retention_overview', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '3272_log_retention_overview.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021225_log_retention_overview', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '202701021225_log_retention_overview.sql'), 'utf8');
 
 describe('log retention overview (3272)', () => {
   it('the prisma mirror is byte-identical to db/sql', () => {

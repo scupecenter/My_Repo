@@ -1,0 +1,10 @@
+{
+  "curveSource": {
+    "title": "Progress curve source",
+    "note": "Where the progress curve (planned against actual, weekly velocity and forecast) reads its figures. Snapshots: the saved weekly Project Status snapshots (default). Task data: computed from the tasks, planned dates against approved dates. Task data and daily reports: the same, with the Site Daily Reports added once that register exists. Values typed by hand in Project Status stay there as an override and are not part of the curve unless the source is Snapshots.",
+    "source": "Source",
+    "snapshots": "Saved weekly snapshots",
+    "tasks": "Task data",
+    "tasks_reports": "Task data and daily reports"
+  }
+}
