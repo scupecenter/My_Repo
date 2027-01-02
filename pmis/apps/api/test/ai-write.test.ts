@@ -185,7 +185,7 @@ describe('AI write HITL lock (#1775 owner decision 2027-01-02)', () => {
       scopes: Object.fromEntries(Object.entries(WRITE.scopes).map(([k, v]) => [k, { ...v, approval_required: false }])) };
     const ok = await saveWrite(relaxed);
     expect(ok.status).toBe(200);
-    for (const scope of Object.values(ok.body.write.scopes)) expect(scope.approval_required).toBe(true);
+    for (const scope of Object.values(ok.body.write.scopes) as Array<{ approval_required: boolean }>) expect(scope.approval_required).toBe(true);
     reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
     const p = await propose(writer, 'client-hitl-0001');
     expect(p.status).toBe(201);
