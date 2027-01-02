@@ -1,3 +1,4 @@
+import { IconSegmented } from '@/components/IconSegmented';
 import { ShieldAlert, Undo2 } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -112,8 +113,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
             {fields.map((f) => (
               <label className="flex flex-col gap-1" key={f.code}><span className="text-mute">{(i18n.language === 'ar' && f.label_ar) || f.label_en}</span>
                 {f.type === 'bool'
-                  ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
-                    <option value="">{t('adminOverride.none')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>
+                  ? <IconSegmented label={(i18n.language === 'ar' && f.label_ar) || f.label_en} testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(v) => setForm({ ...form, custom: { ...form.custom, [f.code]: v } })} items={[{ id: '', label: t('adminOverride.none'), testid: `site-admin-custom-${f.code}-none` }, { id: 'true', label: t('common.yes'), testid: `site-admin-custom-${f.code}-true` }, { id: 'false', label: t('common.no'), testid: `site-admin-custom-${f.code}-false` }]} />
                   : <input className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })} />}
                 {errAt(`/custom/${f.code}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/custom/${f.code}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
               </label>
