@@ -189,7 +189,8 @@ SELECT sec_alert_ack(gen_random_uuid(), 'nothing to see');
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 admin.settings edit required
-SELECT log_set_retention(1, 1, 'Forged by SQL', NULL);
+-- 1844 added the audit-log days argument: log_set_retention(system, security, audit, reason, version); the admin check still refuses first.
+SELECT log_set_retention(1, 1, 1, 'Forged by SQL', NULL);
 -- @end
 
 -- @case LOG-23

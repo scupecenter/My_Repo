@@ -14,9 +14,9 @@ import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { StorageService } from '../documents/storage.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { SyslogService } from '../auth/syslog.service';
-import { limit } from '../ops/ops-limits';
-import { GeoService } from './geo.service';
-import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from './thumbs';
+import { limit } from '../common/ops-limits';
+import { GeoService } from '../documents/geo.service';
+import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from '../common/thumbs';
 
 /**
  * The central Media gallery (Library > Media, owner decision GAL-1 and LIB-1, 2026-11-27, migration 0396, contract 0.15.292).
@@ -125,7 +125,7 @@ export class MediaService {
 
     // documents (document_files)
     if (cfg.document_kinds.length > 0 && source !== 'snags' && (only === undefined || only.kind === 'document_file')) {
-      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql()];
+      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql(), await this.docs.classificationOkSql()];
       if (regions !== null) c.push(Prisma.sql`(s.region_id = ANY(${regions}::int[]) OR s.is_global)`);
       if (cfg.image_only) c.push(Prisma.sql`f.mime_type LIKE 'image/%'`);
       if (cfg.register_keys.length > 0) c.push(cfg.include_site_documents ? Prisma.sql`(s.register_key IS NULL OR s.register_key = ANY(${cfg.register_keys}::text[]))` : Prisma.sql`s.register_key = ANY(${cfg.register_keys}::text[])`);
@@ -273,7 +273,7 @@ export class MediaService {
       WHERE ${Prisma.join(c, ' AND ')} GROUP BY dt.code, dt.name_en, dt.name_ar, s.register_key ORDER BY dt.name_en`);
     const snags = !cfg.snag_photos ? [] : await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
       SELECT code, name_en, name_ar FROM snag_types WHERE is_active ORDER BY name_en`);
-    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort();
+    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const byCode = new Map<string, { code: string; name_en: string; name_ar: string | null; count: number }>();
     for (const t of types) { const e = byCode.get(t.code); if (e) e.count += t.n; else byCode.set(t.code, { code: t.code, name_en: t.name_en, name_ar: t.name_ar, count: t.n }); }
     return { document_types: [...byCode.values()], snag_types: snags, registers };

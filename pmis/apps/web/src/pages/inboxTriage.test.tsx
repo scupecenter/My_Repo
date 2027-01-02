@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Inbox } from './Inbox';
 
 const inbox = (route = '/inbox') => renderApp(<Routes><Route path="/inbox" element={<Inbox />} /></Routes>, { route, locale: 'en' });
@@ -34,7 +34,7 @@ describe('UX-2 inbox triage', () => {
     await screen.findByTestId('inbox-list');
     expect(screen.getByTestId('inbox-group')).toHaveValue('kind');
     expect(screen.getAllByTestId(/^inbox-group-k:/).length).toBeGreaterThan(0);
-    await u.selectOptions(screen.getByTestId('inbox-group'), 'none');
+    await pickSelect(u, screen.getByTestId('inbox-group'), 'none');
     expect(screen.queryAllByTestId(/^inbox-group-k:/)).toHaveLength(0);
   });
 });
