@@ -24,7 +24,7 @@ export function ViewLogSettingsPage() {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<string | null>(null);
   const log = useViewLog(type);
-  if (!q.data) return <QueryFallback queries={[q]} testid="viewlog-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="viewlog-loading" variant="table" />;
   const cur = q.data;
   const v = draft ?? cur.entity_types;
   const dirty = JSON.stringify([...v].sort()) !== JSON.stringify([...cur.entity_types].sort());
@@ -69,7 +69,7 @@ export function ViewLogSettingsPage() {
             <button key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} data-testid={`viewlog-filter-${k}`} onClick={() => setType(k)}>{t(`viewlog.type_${k}`)}</button>
           ))}
         </div>
-        {!log.data && <QueryFallback queries={[log]} testid="viewlog-rows-loading" />}
+        {!log.data && <QueryFallback queries={[log]} testid="viewlog-rows-loading" variant="table" />}
         {log.data && (
           rows.length === 0
             ? <p className="text-sm text-mute" data-testid="viewlog-empty">{t('viewlog.empty')}</p>

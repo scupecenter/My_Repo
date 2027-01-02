@@ -2301,7 +2301,7 @@ export const settingsHandlers = [
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
-    if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
+    if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
@@ -2356,7 +2356,7 @@ export const settingsHandlers = [
           else if (Object.keys(ln).length > 100 || Object.values(ln).some((v) => (v as unknown[]).length > 2)) errs.push({ path: `${path}/lines`, code: 'out_of_range' });
         }
       } else if (name === 'unsaved_guard') {
-        const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'];
+        const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: o[k] === undefined ? 'required' : 'invalid' });
       } else if (name === 'data_hub') {
@@ -2454,6 +2454,11 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'loading') {
+        for (const k of Object.keys(o)) if (!['enabled', 'level', 'count_up', 'skeleton', 'charts', 'count_up_ms'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const b of ['enabled', 'count_up', 'skeleton', 'charts']) if (o[b] !== undefined && typeof o[b] !== 'boolean') errs.push({ path: `${path}/${b}`, code: 'invalid' });
+        if (o.count_up_ms !== undefined && (!Number.isInteger(o.count_up_ms) || (o.count_up_ms as number) < 100 || (o.count_up_ms as number) > 2000)) errs.push({ path: `${path}/count_up_ms`, code: 'invalid' });
+        if (o.level !== undefined && !['full', 'subtle'].includes(o.level as string)) errs.push({ path: `${path}/level`, code: 'invalid' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });

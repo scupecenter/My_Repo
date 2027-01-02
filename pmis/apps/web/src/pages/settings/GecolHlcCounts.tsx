@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useGecolHlcCounts } from '@/api/settings';
+import { CountUp } from '@/components/CountUp';
 import { QueryFallback } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
@@ -17,7 +18,8 @@ function States({ rows, empty }: { rows: StateRow[]; empty: string }) {
 }
 
 function Stat({ label, value, testid }: { label: string; value: number; testid: string }) {
-  return <div className="flex justify-between gap-6 text-sm"><span>{label}</span><span className="tabular-nums font-semibold" data-testid={testid}>{value}</span></div>;
+  // UX-14: the count counts up once on the first load; a refresh keeps the old figure and swaps quietly.
+  return <div className="flex justify-between gap-6 text-sm"><span>{label}</span><CountUp value={value} className="tabular-nums font-semibold" data-testid={testid} /></div>;
 }
 
 /**

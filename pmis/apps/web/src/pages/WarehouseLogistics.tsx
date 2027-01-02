@@ -111,6 +111,7 @@ export function SupplierReturns() {
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
+  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   const rmaCols: StdCol<NonNullable<typeof list.data>['items'][number]>[] = [
     { id: 'rma', label: t('wh.rma_no'), w: 130, pinned: true, card: 'title', text: (r) => r.rma_no, cell: (r) => (
 <>

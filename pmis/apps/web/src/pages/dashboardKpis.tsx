@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { CountUp } from "@/components/CountUp";
 
 /**
  * DB-K and DB-X: one KPI tile per discipline (Design, Procurement, Civil, TE, Handover) plus Power and Fiber readiness.
@@ -103,7 +104,7 @@ export function KpiDisciplinesCard({
               ) : x.extra ? (
                 <>
                   <b className="text-2xl tnum" data-testid={`dash-kpi-${x.key}-value`}>
-                    {x.extra.open_orders ?? "–"}
+                    <CountUp value={x.extra.open_orders} format={(n) => String(Math.round(n))} />
                   </b>
                   <span className="text-xs text-mute">
                     {t("dash.kpis.open_orders")}
@@ -113,7 +114,7 @@ export function KpiDisciplinesCard({
               ) : (
                 <>
                   <b className="text-2xl tnum" data-testid={`dash-kpi-${x.key}-value`}>
-                    {pct === null ? "–" : `${pct}%`}
+                    <CountUp value={pct} format={(n) => `${Math.round(n * 10) / 10}%`} />
                   </b>
                   <span className="text-xs text-mute">{t("dash.kpis.sites_of", { done: x.done ?? 0, total: x.total ?? 0 })}</span>
                 </>
