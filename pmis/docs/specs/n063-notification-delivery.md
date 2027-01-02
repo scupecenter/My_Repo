@@ -148,3 +148,4 @@ escalation as an automation `engine_event` {source: `notifications`, event: `cha
 (through `automation_emit_event` when the automation carrier is installed; rules start off) and/or
 one deduped in-app escalation notice to the System Admins. Channel, delivery id and error only,
 never the recipient or the message; a failing feed never fails the worker mark.
+

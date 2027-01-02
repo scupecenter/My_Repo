@@ -7,6 +7,9 @@ export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "
 export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
 export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; enabled: boolean; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
 
+export type OutboundKind = "webhook" | "email" | "whatsapp" | "sms" | "telegram" | "mock";
+export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
+
 export interface OutboundDestination {
   id: string;
   kind: OutboundKind;
@@ -68,28 +71,27 @@ export interface OutboundChannel {
   sent_24h: number;
   dead_24h: number;
   last_error: string | null;
-}
 interface OutboundChannels {
   master_enabled: boolean;
   locked: boolean;
   channels: OutboundChannel[];
-}
 interface OutboundChannelInput {
   reason: string;
-  enabled: boolean;
   provider?: "default" | "custom";
-  sender: string;
   secret?: string;
   clear_key?: boolean;
   to_recipient?: boolean;
-  templates: Record<string, string>;
-  max_attempts: number;
-  backoff_minutes: number[];
   version?: number;
+
+  provider: "default";
+export interface OutboundChannels {
+export interface OutboundChannelInput {
+  provider?: "default";
 }
 interface OutboundDestinationInput {
   kind: OutboundKind;
   format?: "signed" | "slack" | "teams";
+export interface OutboundDestinationInput {
   label: string;
   target: string;
   secret?: string;
@@ -144,12 +146,21 @@ export function useSaveOutboundChannel() {
 }
 
 export function useAddCustomChannel() {
-  const qc = useQueryClient();
   return useMutation<OutboundChannels, ApiError, { reason: string; definition: CustomChannelDefinition; secret?: string }>({
     mutationFn: (body) => api.post(`${BASE}/channels/custom`, { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
-  });
-}
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
+
+
+
+export function useTestOutboundDestination() {
+  return useMutation<{ delivery_id: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] }),
+
+export function useRequeueOutboundDelivery() {
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/deliveries/${id}/requeue`, { body: { reason } }),
+      void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] });

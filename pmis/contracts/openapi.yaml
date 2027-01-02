@@ -8504,19 +8504,18 @@ paths:
               additionalProperties: false
               properties:
                 digest_frequency: { type: string, enum: [default, daily, weekly, off] }
-                digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652 personal digest hour; null = organisation policy.' }
-                digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652 personal weekly digest weekday; null = organisation policy.' }
                 types:
                   type: object
-                  description: 'Per type code, the caller''s choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused.'
                   additionalProperties:
                     type: object
-                    propertyNames: { pattern: '^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$' }
-                    additionalProperties: { type: boolean }
+                    additionalProperties: false
+                    properties:
+                      in_app: { type: boolean }
+                      email: { type: boolean }
                 channel_optout:
                   type: array
-                  maxItems: 4
-                  items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
+                  maxItems: 2
+                  items: { type: string, enum: [whatsapp, sms] }
                   description: Channels the person does not want on their own phone (0.15.4039).
                 dnd:
                   type: object
@@ -9340,7 +9339,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -11157,7 +11155,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25617,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25628,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25645,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25662,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25679,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25716,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25733,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25752,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25769,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25788,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25807,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25824,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25843,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25862,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25879,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25896,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25913,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25926,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28955,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -42429,7 +42407,7 @@ paths:
       summary: Save one channel (reason, audited, key write-only)
       description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
       parameters:
-      - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
+      - {name: key, in: path, required: true, schema: {type: string, enum: [whatsapp, sms, telegram, mock]}}
       requestBody:
         required: true
         content:
@@ -45742,7 +45720,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73626,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76629,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76691,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76701,6 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
 components:
   securitySchemes:
     cookieAuth:
@@ -80144,8 +80117,6 @@ components:
       properties:
         version: { type: integer }
         digest_frequency: { type: string, enum: [default, daily, weekly, off], description: 'default keeps the daily digest and the weekly summary (0.15.1009).' }
-        digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652; null = organisation policy.' }
-        digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652; null = organisation policy.' }
         types:
           type: array
           items:
@@ -80158,10 +80129,6 @@ components:
               mandatory: { type: boolean }
               in_app: { type: boolean }
               email: { type: boolean }
-              channels:
-                type: object
-                description: The choice for every channel (0.15.9651), custom_* included; default on.
-                additionalProperties: { type: boolean }
         dnd:
           type: object
           required: [enabled, start, end, days, effective_timezone]
@@ -80175,17 +80142,6 @@ components:
         snooze_until: { type: [string, 'null'], format: date-time }
         quiet_now: { type: boolean }
         channel_optout: { type: array, items: { type: string, enum: [whatsapp, sms] } }
-        custom_channels:
-          type: array
-          description: Admin-defined channels (0.15.9651), extra personal-choice columns with their labels.
-          items:
-            type: object
-            required: [key, label_en, label_ar, enabled]
-            properties:
-              key: { type: string }
-              label_en: { type: string }
-              label_ar: { type: string }
-              enabled: { type: boolean }
         recipient_channels: { type: array, items: { type: string, enum: [whatsapp, sms] }, description: 'Channels the organisation sends to the recipient on.' }
         org:
           type: object
@@ -97800,13 +97756,12 @@ components:
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:
       type: object
-      required: [id, kind, format, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
+      required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
-        format: {type: string, enum: [signed, slack, teams], description: '0.15.2785. signed = a webhook or an email; slack or teams = a `chat` destination, worked out from the URL host (no column).'}
+        kind: {type: string, enum: [webhook, email, whatsapp, sms, telegram, mock]}
         label: {type: string}
-        target: {type: string, description: 'The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. For a messenger channel the number in international form or the chat id.'}
+        target: {type: string, description: 'The https URL, the email address, or for a messenger channel the number in international form or the chat id.'}
         has_secret: {type: boolean}
         events: {type: array, items: {type: string}}
         registers: {type: array, items: {type: string}, description: '0.15.860. Registers a record event applies to; empty means every register.'}
@@ -97820,11 +97775,10 @@ components:
       required: [kind, label, target, events]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
-        format: {type: string, enum: [signed, slack, teams], description: "0.15.2785. Optional. slack or teams for a `chat` destination, checked against the URL host; signed for a webhook or an email. Cannot change after create."}
+        kind: {type: string, enum: [webhook, email, whatsapp, sms, telegram, mock]}
         label: {type: string, minLength: 1, maxLength: 120}
         target: {type: string, minLength: 5, maxLength: 500}
-        secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL.'}
+        secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only.'}
         events: {type: array, minItems: 1, items: {type: string}}
         registers: {type: array, maxItems: 100, items: {type: string}, description: '0.15.860. Existing register keys; empty or absent means every register.'}
         active: {type: boolean, default: true}
@@ -97849,10 +97803,9 @@ components:
       type: object
       required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
       properties:
-        channel: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}
+        channel: {type: string, enum: [whatsapp, sms, telegram, mock]}
         enabled: {type: boolean}
-        provider: {type: string, enum: [default, custom]}
-        definition: {type: object, description: 'Admin-defined channel definition (custom channels only; never the secret).'}
+        provider: {type: string, enum: [default]}
         sender: {type: string}
         has_key: {type: boolean}
         to_recipient: {type: boolean, description: 'Send to the profile phone of the person a notice is for (whatsapp and sms).'}
@@ -97880,7 +97833,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         enabled: {type: boolean}
-        provider: {type: string, enum: [default, custom], default: default}
+        provider: {type: string, enum: [default], default: default}
         sender: {type: string, maxLength: 100}
         secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
         clear_key: {type: boolean, default: false}

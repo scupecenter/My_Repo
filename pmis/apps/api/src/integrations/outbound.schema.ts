@@ -55,6 +55,7 @@ export const outboundDestinationSchema = z
     kind: z.union([z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "mock"]), z.string().regex(/^custom_[a-z][a-z0-9_]{1,39}$/)]),
     /** N-094: slack or teams for a chat destination (checked against the URL host), signed for a webhook or email. Optional: worked out from the URL when absent. */
     format: z.enum(["signed", "slack", "teams"]).optional(),
+    kind: z.enum(["webhook", "email", "whatsapp", "sms", "telegram", "mock"]),
     label: z.string().trim().min(1).max(120),
     target: z.string().trim().min(5).max(500),
     secret: z.string().min(16).max(200).optional(),
@@ -101,9 +102,7 @@ export const outboundCustomChannelSchema = z.object({
     auth: z.enum(["none", "bearer", "basic", "api_key_header", "hmac_sha256"]),
     auth_header: z.string().trim().max(64).optional(),
     timestamp_header: z.string().trim().max(64).optional(),
-    sender: z.string().trim().max(100).default(""),
     payload_template: z.string().min(1).max(2000),
-    templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
     max_text: z.number().int().min(1).max(4000).default(1000),
     max_attempts: z.number().int().min(1).max(8).default(3),
@@ -129,3 +128,7 @@ export function chatText(payload: { event?: unknown; title?: unknown }, productN
   const title = oneLine(payload?.title).slice(0, 300).trimEnd();
   return title ? `${product}: ${kind} - ${title}` : `${product}: ${kind}`;
 }
+
+    provider: z.literal("default").default("default"),
+
+export const outboundChannelKeySchema = z.enum(["whatsapp", "sms", "telegram", "mock"]);

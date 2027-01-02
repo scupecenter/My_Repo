@@ -30,19 +30,18 @@
               additionalProperties: false
               properties:
                 digest_frequency: { type: string, enum: [default, daily, weekly, off] }
-                digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652 personal digest hour; null = organisation policy.' }
-                digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652 personal weekly digest weekday; null = organisation policy.' }
                 types:
                   type: object
-                  description: 'Per type code, the caller''s choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused.'
                   additionalProperties:
                     type: object
-                    propertyNames: { pattern: '^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$' }
-                    additionalProperties: { type: boolean }
+                    additionalProperties: false
+                    properties:
+                      in_app: { type: boolean }
+                      email: { type: boolean }
                 channel_optout:
                   type: array
-                  maxItems: 4
-                  items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
+                  maxItems: 2
+                  items: { type: string, enum: [whatsapp, sms] }
                   description: Channels the person does not want on their own phone (0.15.4039).
                 dnd:
                   type: object
@@ -343,7 +342,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]

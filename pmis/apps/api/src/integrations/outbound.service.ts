@@ -21,8 +21,36 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { applyContext, jobContext } from "../logs/context";
+import { JobRunsService } from "../logs/job-runs.service";
+import { AdapterRegistry, ChannelKey, createAdapters, recipientOk, renderMessage } from "./channels";
+import { isBlockedAddress } from "./pinned-https";
+export { isBlockedAddress } from "./pinned-https";
+import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
+const TIMEOUT_MS = 10_000;
+
+/** True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local. */
+
+/** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. */
+export async function checkWebhookUrl(raw: string): Promise<string | null> {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return "not a URL";
+  }
+  if (u.protocol !== "https:") return "https only";
+  if (u.username || u.password) return "no credentials in the URL";
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
+    const all = await lookup(host, { all: true });
+    if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return "address not allowed";
+    return "host not found";
+  return null;
+}
 
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
 export function signPayload(secret: string, timestamp: string, body: string): string {
@@ -70,6 +98,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     this.adapters = a;
     registerAdaptersIntoCenter(a);
   }
+
 
   private key(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
@@ -163,12 +192,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${b.definition.key}`, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_add_custom_channel(${JSON.stringify(definition)}::jsonb, ${enc}::text, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** PUT /settings/integrations/outbound/channels/:key. The provider key is encrypted with the existing key (AES-256-GCM, the channel is the authenticated data) and never returned. */
   async saveChannel(_auth: AuthContext, key: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
     if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
@@ -181,33 +207,29 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (b.secret && !CUSTOM_KEY.test(ck)) {
       const bad = ck === "sms" ? validateSmsSecret(b.provider, b.secret) : this.adapters[ck as MessengerChannelKey].validateSecret(b.secret);
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
-    }
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
         ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);
     if (b.to_recipient === undefined || CUSTOM_KEY.test(ck)) return r[0]!.j;
     const t = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_set_outbound_to_recipient(${ck}::text, ${b.to_recipient}::boolean, ${b.reason}::text) AS j`);
     return t[0]!.j;
-  }
 
   /** POST /settings/integrations/outbound/destinations/:id/test: one test message through the real queue (refused while the channel is off). */
   async test(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
     const did = parse(uuidSchema, id);
     const b = parse(outboundReasonSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_outbound_test(${did}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
 
   /** POST /settings/integrations/outbound/deliveries/:id/requeue: a dead delivery goes back to the queue. */
   async requeue(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const did = parse(uuidSchema, id);
-    const b = parse(outboundReasonSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_outbound_requeue(${did}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
+
+
+    if (b.secret) {
+      const bad = this.adapters[ck].validateSecret(b.secret);
+    if (b.to_recipient === undefined) return r[0]!.j;
+
+
 
   // ------------------------------------------------------------------ the worker
   /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
@@ -221,7 +243,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
-    try {
       const rows = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
         return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
@@ -230,39 +251,29 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const j = rows[0]?.j ?? {};
       return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
     } catch { return { allowed: true, retryAfter: 0 }; }
-  }
 
   private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
     await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext("outbound_send"));
       await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`);
     }).catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
-  }
 
   private async circuitDefer(id: string, retryAfter: number): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext("outbound_send"));
       await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('outbound'::text, ${id}::uuid, ${retryAfter}::int) AS j`);
     }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
-  }
 
   /** Adaptive 429/503 defer (AUTO-01): settings-bounded Retry-After/exponential delay. */
   private async deferAdaptive(id: string, retryAfterSeconds: number | null): Promise<boolean> {
-    try {
-      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
         Prisma.sql`SELECT value AS v FROM settings WHERE key = 'integrations.self_healing'`);
       const cfg = selfHealingSettings(rows[0]?.v ?? {});
       if (!cfg.enabled || !cfg.adaptive_backoff) return false;
       const seconds = adaptiveBackoffSeconds(cfg, 1, retryAfterSeconds, id);
       await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext("outbound_send"));
         await tx.$queryRaw(Prisma.sql`SELECT outbound_defer_adaptive(${id}::uuid, ${seconds}::int, 'rate_limited'::text) AS j`);
-      });
       return true;
     } catch {
       return false;
     }
-  }
 
   /** One circuit-gated pass over claimed deliveries (99994): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
   private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null; http?: number | null; retryAfterSeconds?: number }>(
@@ -299,7 +310,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (!r.ok && (r.http === 429 || r.http === 503) && r.retryAfterSeconds != null) {
         const healed = await this.deferAdaptive(d.id, r.retryAfterSeconds);
         if (healed) { out.failed++; continue; }
-      }
       // 03: a permanent recipient failure feeds the unified suppression list.
       if (!r.ok && ident && this.selfHealing) {
         const kind = permanentFailureKind(ident.channel, r.http ?? null);
@@ -307,18 +317,14 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
           await this.selfHealing.recordSendFailure("outbound_send", ident.channel, ident.identity,
             kind, ident.channel, r.error ?? `HTTP ${r.http}`, d.id);
         }
-      }
       await this.circuitRecord(key, cfg, r.ok, r.error ?? null);
       try {
         await mark(d, r);
       } catch (e) {
         this.log.warn(`${markFailLabel}: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
       if (r.ok) out.sent++;
       else out.failed++;
-    }
     return out;
-  }
 
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
@@ -340,6 +346,51 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** The messenger channels (N-063): claim, build the text from the template, call the adapter of the channel, mark the answer. Never throws. */
   private async drainChannels(): Promise<{ claimed: number; sent: number; failed: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0 };
+    type Claimed = { id: string; destination_id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; attempts: number; provider: string; sender: string; secret_enc: string | null; templates: Record<string, unknown> };
+    let claimed: Claimed[];
+    try {
+      claimed = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        return tx.$queryRaw<Claimed[]>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, channel, target, payload, attempts, provider, sender, secret_enc, templates FROM outbound_claim_channels(10::int)`);
+      });
+    } catch (e) {
+      this.log.warn(`channel claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      return out;
+    }
+    if (claimed.length === 0) return out;
+    out.claimed = claimed.length;
+    const run = await this.runs.start("outbound_send");
+    for (const d of claimed) {
+      const r = await this.sendOne(d);
+      try {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("outbound_send"));
+          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
+        });
+      } catch (e) {
+        this.log.warn(`channel mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      }
+      if (r.ok) out.sent++;
+      else out.failed++;
+    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} message(s) not delivered` : null, { sent: out.sent, failed: out.failed, kind: "channels" });
+    return out;
+  }
+
+  /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
+  private async sendOne(d: { id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown> }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+      const adapter = this.adapters[d.channel];
+      if (!adapter) return { ok: false, retry: false, error: "no adapter" };
+      if (!recipientOk(d.channel, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
+      let secret = "";
+      if (d.channel !== "mock") {
+        if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
+        secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
+      const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
+      return await adapter.send({ to: d.target, text, key: d.id }, { sender: d.sender }, secret);
+      return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
+
+  private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
     const out = { claimed: 0, sent: 0, failed: 0 };
     type Claimed = { id: string; destination_id: string; channel: string; target: string; payload: Record<string, unknown>; attempts: number; provider: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition: Record<string, unknown> | null };
     let claimed: Claimed[];

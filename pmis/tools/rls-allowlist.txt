@@ -87,3 +87,4 @@ inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app
 # real fail-closed RLS since 12622 (ARCH46-22; 12315 was nominal USING (true) for reads),
 # so they are not listed here.
 job_runs # job run log; REVOKE ALL from sham_app/pmis_app in app_grants.sql, definer only (0045)
+outbound_channels # messenger channel config with the encrypted key; pmis_app has no INSERT/UPDATE/DELETE and SELECT only on the columns other than secret_enc (db/sql/app_grants.sql), written only by definer functions, definer and reset owner hold the table grants (4038_notification_channels)

@@ -61206,10 +61206,6 @@ export interface components {
              * @enum {string}
              */
             digest_frequency?: "default" | "daily" | "weekly" | "off";
-            /** @description 0.15.9652; null = organisation policy. */
-            digest_hour?: number | null;
-            /** @description 0.15.9652; null = organisation policy. */
-            digest_weekday?: number | null;
             types: {
                 code: string;
                 kind: string;
@@ -61217,10 +61213,6 @@ export interface components {
                 mandatory: boolean;
                 in_app: boolean;
                 email: boolean;
-                /** @description The choice for every channel (0.15.9651), custom_* included; default on. */
-                channels?: {
-                    [key: string]: boolean;
-                };
             }[];
             dnd: {
                 enabled: boolean;
@@ -61234,13 +61226,6 @@ export interface components {
             snooze_until: string | null;
             quiet_now: boolean;
             channel_optout?: ("whatsapp" | "sms")[];
-            /** @description Admin-defined channels (0.15.9651), extra personal-choice columns with their labels. */
-            custom_channels?: {
-                key: string;
-                label_en: string;
-                label_ar: string;
-                enabled: boolean;
-            }[];
             /** @description Channels the organisation sends to the recipient on. */
             recipient_channels?: ("whatsapp" | "sms")[];
             org: {
@@ -79011,14 +78996,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
-            /**
-             * @description 0.15.2785. signed = a webhook or an email; slack or teams = a `chat` destination, worked out from the URL host (no column).
-             * @enum {string}
-             */
-            format: "signed" | "slack" | "teams";
+            kind: "webhook" | "email" | "whatsapp" | "sms" | "telegram" | "mock";
             label: string;
-            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. For a messenger channel the number in international form or the chat id. */
+            /** @description The https URL, the email address, or for a messenger channel the number in international form or the chat id. */
             target: string;
             has_secret: boolean;
             events: string[];
@@ -79034,15 +79014,10 @@ export interface components {
         };
         OutboundDestinationInput: {
             /** @enum {string} */
-            kind: "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
-            /**
-             * @description 0.15.2785. Optional. slack or teams for a `chat` destination, checked against the URL host; signed for a webhook or an email. Cannot change after create.
-             * @enum {string}
-             */
-            format?: "signed" | "slack" | "teams";
+            kind: "webhook" | "email" | "whatsapp" | "sms" | "telegram" | "mock";
             label: string;
             target: string;
-            /** @description Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL. */
+            /** @description Webhook only. Write-only. */
             secret?: string;
             events: string[];
             /** @description 0.15.860. Existing register keys; empty or absent means every register. */
@@ -79075,12 +79050,11 @@ export interface components {
             held_since?: string | null;
         };
         OutboundChannel: {
-            channel: string;
+            /** @enum {string} */
+            channel: "whatsapp" | "sms" | "telegram" | "mock";
             enabled: boolean;
             /** @enum {string} */
-            provider: "default" | "custom";
-            /** @description Admin-defined channel definition (custom channels only; never the secret). */
-            definition?: Record<string, never>;
+            provider: "default";
             sender: string;
             has_key: boolean;
             /** @description Send to the profile phone of the person a notice is for (whatsapp and sms). */
@@ -79111,7 +79085,7 @@ export interface components {
              * @default default
              * @enum {string}
              */
-            provider: "default" | "custom";
+            provider: "default";
             sender?: string;
             /** @description Write-only. Optional on update (kept when absent). */
             secret?: string;
@@ -100339,18 +100313,14 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     digest_frequency?: "default" | "daily" | "weekly" | "off";
-                    /** @description 0.15.9652 personal digest hour; null = organisation policy. */
-                    digest_hour?: number | null;
-                    /** @description 0.15.9652 personal weekly digest weekday; null = organisation policy. */
-                    digest_weekday?: number | null;
-                    /** @description Per type code, the caller's choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
-                            [key: string]: boolean;
+                            in_app?: boolean;
+                            email?: boolean;
                         };
                     };
                     /** @description Channels the person does not want on their own phone (0.15.4039). */
-                    channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
+                    channel_optout?: ("whatsapp" | "sms")[];
                     dnd?: {
                         enabled?: boolean;
                         start?: number;
@@ -144372,7 +144342,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: string;
+                key: "whatsapp" | "sms" | "telegram" | "mock";
             };
             cookie?: never;
         };

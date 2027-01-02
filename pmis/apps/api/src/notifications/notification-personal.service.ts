@@ -24,6 +24,7 @@ const prefsSchema = z
     /** personal digest schedule (9652): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
     digest_hour: z.number().int().min(0).max(23).nullable().optional(),
     digest_weekday: z.number().int().min(0).max(6).nullable().optional(),
+    channel_optout: z.array(z.enum(['whatsapp', 'sms'])).max(2).optional(),
     dnd: z
       .object({
         enabled: z.boolean().optional(),
@@ -136,6 +137,8 @@ export class NotificationPersonalService extends DoorService {
     const saved = await this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
     const schedule = await this.run<Json>(Prisma.sql`SELECT notif_my_digest_schedule_get() AS r`);
     return { ...saved, digest_hour: schedule.digest_hour ?? null, digest_weekday: schedule.digest_weekday ?? null };
+    if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) AS r`);
+    return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 
   snooze(_auth: AuthContext, raw: unknown): Promise<Json> {
