@@ -74,6 +74,7 @@ CREATE OR REPLACE FUNCTION public.om_connector_unmapped_resolve(p jsonb) RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_noc_events%ROWTYPE; v_ok boolean; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_connector_unmapped_resolve');
   PERFORM public.om_connector_guard('edit');
   IF nullif(p ->> 'site_id', '') IS NOT NULL AND to_regclass('public.sites') IS NOT NULL THEN
     EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sites WHERE id = $1)'
@@ -178,6 +179,7 @@ CREATE OR REPLACE FUNCTION public.om_connector_consume_failed(p jsonb) RETURNS j
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE subj jsonb; k text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_connector_consume_failed');
   PERFORM public.om_connector_guard('create');
   k := 'om-connector-consume-failed:' || coalesce(p ->> 'dedupe_key', md5(coalesce(p ->> 'payload', '')));
   subj := jsonb_build_object('topic', p ->> 'topic', 'protocol', p ->> 'protocol',
@@ -435,6 +437,7 @@ DECLARE n int := 0; expired int := 0; x record; d int; subj jsonb; k text;
                           coalesce(public.om_permits_settings('om.leases_permits') -> 'alert_days',
                                    '[90,60,30]'::jsonb)) AS e);
 BEGIN
+  PERFORM public.arc19_caller_check('om_permits_expiry_sweep');
   UPDATE public.om_lease_permit_obligations
      SET status = 'expired', updated_at = now()
    WHERE status = 'active' AND valid_to IS NOT NULL AND valid_to < current_date;
@@ -1210,6 +1213,7 @@ DECLARE
   prio text; parent public.om_tickets%ROWTYPE; t public.om_tickets%ROWTYPE;
   wo uuid; dedupe text; subj jsonb; occ text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ticket_from_alarm');
   SELECT * INTO e FROM public.om_noc_events WHERE id = p_event FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ticket', false, 'reason', 'event_not_found',
@@ -1697,6 +1701,7 @@ CREATE OR REPLACE FUNCTION public.om_ptw_expiry_sweep() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record; n int := 0; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ptw_expiry_sweep');
   IF coalesce((public.om_permits_settings('om.ptw_loto') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RETURN jsonb_build_object('expired', 0, 'skipped', 'ptw_off', 'can_execute', false);
   END IF;

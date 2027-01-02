@@ -301,6 +301,7 @@ DECLARE
   prio text; parent public.om_tickets%ROWTYPE; t public.om_tickets%ROWTYPE;
   wo uuid; dedupe text; subj jsonb; occ text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ticket_from_alarm');
   SELECT * INTO e FROM public.om_noc_events WHERE id = p_event FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ticket', false, 'reason', 'event_not_found',

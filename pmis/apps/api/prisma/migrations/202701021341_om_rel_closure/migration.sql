@@ -231,6 +231,7 @@ DECLARE n int := 0; expired int := 0; x record; d int; subj jsonb; k text;
                           coalesce(public.om_permits_settings('om.leases_permits') -> 'alert_days',
                                    '[90,60,30]'::jsonb)) AS e);
 BEGIN
+  PERFORM public.arc19_caller_check('om_permits_expiry_sweep');
   UPDATE public.om_lease_permit_obligations
      SET status = 'expired', updated_at = now()
    WHERE status = 'active' AND valid_to IS NOT NULL AND valid_to < current_date;

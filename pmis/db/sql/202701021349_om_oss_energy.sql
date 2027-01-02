@@ -439,6 +439,7 @@ CREATE OR REPLACE FUNCTION public.om_telemetry_delete(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_telemetry_readings%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('om_telemetry_delete');
   SELECT * INTO r FROM public.om_telemetry_readings
    WHERE id = nullif(p ->> 'id', '')::uuid FOR UPDATE;
   IF NOT FOUND THEN

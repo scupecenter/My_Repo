@@ -745,6 +745,7 @@ DECLARE
   v_id uuid := nullif(p ->> 'id', '')::uuid;
   v_region int; v_before jsonb; v_table text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ops_delete');
   IF v_id IS NULL THEN
     RAISE EXCEPTION 'om operations: delete needs an id' USING ERRCODE = 'check_violation';
   END IF;
@@ -826,3 +827,32 @@ VALUES ('om_operations_applied', 'workflow', NULL,
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('om_operations', 'registers', 96, '999724')
 ON CONFLICT (key) DO NOTHING;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021346_om_operations); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.om_noc_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_noc_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_noc_events FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_tickets FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_tickets FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_oncall_shifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_oncall_shifts FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_owner_read ON public.om_oncall_shifts FOR SELECT TO sham_app, pmis_app USING (user_id = public.app_actor());
+ALTER TABLE public.om_sla_pauses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_sla_pauses FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_sla_pauses FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_dispatches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_dispatches FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_dispatches FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_pm_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_pm_plans FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_pm_plans FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_pm_dues ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_pm_dues FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_pm_dues FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_runbooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_runbooks FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_runbooks FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_technician_skills ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_technician_skills FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_owner_read ON public.om_technician_skills FOR SELECT TO sham_app, pmis_app USING (user_id = public.app_actor());

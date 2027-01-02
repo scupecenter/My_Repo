@@ -535,3 +535,14 @@ SELECT 'om_readiness_sla_applied', 'setting', 'om.readiness',
         jsonb_build_object('migration', 999728, 'slice', 'readiness+sla+indicators'),
         'Migration 999728: Operational Readiness Go/Conditional Go/No-Go gate, Hypercare window and SLA clock with indicators; NULL when N=0; no parallel dashboard.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_readiness_sla_applied');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021347_om_readiness_sla); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.om_readiness_assessments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_readiness_assessments FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_readiness_assessments FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_hypercare_windows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_hypercare_windows FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_hypercare_windows FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_sla_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_sla_measurements FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_sla_measurements FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);

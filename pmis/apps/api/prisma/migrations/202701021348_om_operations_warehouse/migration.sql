@@ -18,7 +18,7 @@
 --   * sham_definer: SELECT, INSERT, UPDATE, DELETE on wh_boms / wh_bom_lines, plus the
 --     narrow reads/writes its doors need on existing tables (below).
 --     EXECUTE on every om_* function below (owner sham_definer).
---   * pmis_reset_owner: SELECT, DELETE on wh_boms / wh_bom_lines (project data).
+--   * sham_reset_owner: SELECT, DELETE on wh_boms / wh_bom_lines (project data).
 --   * sham_app and sham_app (when present): EXECUTE on the four doors only
 --     (om_tag_movement_lines, om_set_spare_part, om_save_bom, om_boms_json). No table
 --     grant: both BOM tables are REVOKE ALL from PUBLIC, sham_app and sham_app with
@@ -445,18 +445,9 @@ END $$;
 
 -- Data-reset decisions: BOM tables are project data deleted with the warehouse part,
 -- after wh_movement_lines (which points at wh_bom_lines). Patched in place, idempotent.
-DO $$
-DECLARE def text; row text; hits integer;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''wh_boms''' IN def) = 0 THEN
-    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
-    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
-    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
-    def := replace(def, row, row || $q$, ('wh_bom_lines', 'delete', 'warehouse', 'ARRAY[''warehouse'']'), ('wh_boms', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021348_om_operations_warehouse).
+SELECT public.cat_reset_table_upsert('wh_bom_lines', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021348_om_operations_warehouse)');
+SELECT public.cat_reset_table_upsert('wh_boms', 'delete', 'warehouse', 'ARRAY[''warehouse'']', 0, NULL, 'ARC-03 catalogue row (202701021348_om_operations_warehouse)');
 DO $$
 DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'',';
   found boolean := false;
@@ -483,3 +474,11 @@ WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_operations_a
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('om_warehouse', 'registers', 97, '999729')
 ON CONFLICT (key) DO NOTHING;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021348_om_operations_warehouse); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.wh_boms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wh_boms FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.wh_boms FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.wh_bom_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wh_bom_lines FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.wh_bom_lines FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);

@@ -246,6 +246,7 @@ CREATE OR REPLACE FUNCTION public.om_permits_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_lease_permit_obligations%ROWTYPE; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_permits_save');
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
   IF coalesce((public.om_permits_settings('om.leases_permits') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'leases/permits are switched off (om.leases_permits)'
@@ -276,6 +277,7 @@ CREATE OR REPLACE FUNCTION public.om_ptw_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_ptw_loto%ROWTYPE; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ptw_save');
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
   IF coalesce((public.om_permits_settings('om.ptw_loto') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'PTW/LOTO is switched off (om.ptw_loto)'
@@ -320,6 +322,7 @@ CREATE OR REPLACE FUNCTION public.om_windows_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_maintenance_windows%ROWTYPE; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_windows_save');
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
   IF coalesce((public.om_permits_settings('om.maintenance_windows') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'maintenance windows are switched off (om.maintenance_windows)'
@@ -350,6 +353,7 @@ CREATE OR REPLACE FUNCTION public.om_permits_expiry_sweep() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int := 0; x record; d int; subj jsonb; k text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_permits_expiry_sweep');
   FOR x IN SELECT * FROM public.om_lease_permit_obligations
             WHERE status = 'active' AND valid_to IS NOT NULL
               AND valid_to BETWEEN current_date AND current_date + 90 LOOP
@@ -381,6 +385,7 @@ DECLARE
   v_id uuid := nullif(p ->> 'id', '')::uuid;
   v_region int; v_before jsonb; v_table text;
 BEGIN
+  PERFORM public.arc19_caller_check('om_permits_delete');
   IF v_id IS NULL THEN
     RAISE EXCEPTION 'om permits: delete needs an id' USING ERRCODE = 'check_violation';
   END IF;
@@ -519,3 +524,14 @@ VALUES ('om_permits_ptw_windows_applied', 'workflow', NULL,
           'can_execute', false,
           'note', 'Lease/permit obligations, PTW/LOTO, maintenance windows/change freeze over existing registers; off by default.'),
         'Items 43/49/50 (999752): FK RESTRICT, DB guards, Outbox dedupe, settings OFF, FORCE RLS.');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021350_om_permits_ptw_windows); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.om_lease_permit_obligations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_lease_permit_obligations FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_lease_permit_obligations FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_ptw_loto ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_ptw_loto FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_ptw_loto FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.om_maintenance_windows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_maintenance_windows FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.om_maintenance_windows FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);

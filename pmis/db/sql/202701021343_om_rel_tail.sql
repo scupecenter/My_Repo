@@ -171,6 +171,7 @@ CREATE OR REPLACE FUNCTION public.om_ptw_expiry_sweep() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record; n int := 0; subj jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('om_ptw_expiry_sweep');
   IF coalesce((public.om_permits_settings('om.ptw_loto') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RETURN jsonb_build_object('expired', 0, 'skipped', 'ptw_off', 'can_execute', false);
   END IF;
