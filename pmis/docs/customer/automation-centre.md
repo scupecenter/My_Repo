@@ -15,3 +15,11 @@ The rule kind "Closed record with an open linked record" checks the register lin
 ## Preview and log of a rule
 
 Each rule card has two buttons. "Preview now" shows what the rule would send today (how many items and how many notifications, with the targets) and sends nothing; it also works for a rule that is switched off. "Log" shows the last times the rule fired. Both are for System Admins and only read.
+
+## Late task reminder
+
+The rule kind "Late task reminder" reminds people about tasks that are past their planned date while they still wait for their entry (open, entry or returned). Approvals already had reminders; this covers the entry step, which had none.
+
+- It fires for every such task once the days late you set (default 1) have passed, and again every "repeat" days (default 7) until the task moves on (submitted, approved, N/A).
+- It notifies the rule audience (System Admins or a module) and, when "Also remind the person who holds the task" is on (default), the person the task is with, or else the people who may enter it in the Matrix cell of the task. Each person gets one notice per step.
+- The task is never changed. The rule can be previewed with "Preview now", locked, and run on the daily job like every rule. Use the template "Late task reminder" to start.

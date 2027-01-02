@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -11,6 +11,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let admin: Actor;
 let owner: Actor;
 let boss: Actor;
@@ -30,20 +31,29 @@ const got = async (user: string) => (await db.query(`SELECT count(*)::int AS n F
 const tick = async () => (await db.query('SELECT notif_escalation_tick() AS n')).rows[0].n as number;
 
 beforeAll(async () => {
+  // Serialise with the suites that switch the shared notification settings (see helpers): while
+  // notification-channels.test.ts has alert grouping on, its BEFORE INSERT gate can suppress the
+  // inserts below (RETURNING id yields no row), and it also rewrites the escalation steps.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
+  // State the gate state this suite needs explicitly, so a crashed suite that left grouping or the
+  // quiet summary on cannot suppress its inserts either.
+  await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.alert_dedupe', '{"version": 0, "enabled": false, "window_minutes": 60, "grouping_keys": ["kind", "title", "link"], "urgent_bypass": true}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"enabled": false}'::jsonb`);
+  await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.quiet_summary', '{"version": 0, "quiet_summary": false, "channel_digest": false}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"quiet_summary": false, "channel_digest": false}'::jsonb`);
   admin = await plainAdmin(app, db);
   owner = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   boss = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [6], modules: null });
   saved = (await db.query(`SELECT value FROM settings WHERE key = 'notifications.escalation'`)).rows[0]?.value;
   await db.query('UPDATE users SET manager_id = $2 WHERE id = $1', [owner.user.id, boss.user.id]);
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.query('UPDATE users SET manager_id = NULL WHERE id = $1', [owner.user.id]);
   if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'notifications.escalation'`, [JSON.stringify(saved)]);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 describe('notify-only escalation', () => {
@@ -58,7 +68,7 @@ describe('notify-only escalation', () => {
     expect((await put([{ kind: 'task_assigned', after_hours: 5, to_role: 'no-such-role' }])).status).toBe(422);
     const ok = await put([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2 }]);
     expect(ok.status).toBe(200);
-    expect(ok.body.steps).toEqual([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2 }]);
+    expect(ok.body.steps).toEqual([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2, channels: ['in_app'], method: 'in_app_only', respect_quiet_hours: false, quiet_hours_action: 'defer' }]);  // 9652 defaults
     expect((await admin.api.call('put', '/admin/notification-escalation', { steps: [], reason: 'stale' }, { 'If-Match': `"${g.body.version}"` })).status).toBe(412);
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'notification_escalation_update'`)).rows[0].n).toBeGreaterThan(0);
   });

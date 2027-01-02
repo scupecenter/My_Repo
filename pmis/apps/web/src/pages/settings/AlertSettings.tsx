@@ -59,7 +59,7 @@ export function AlertSettingsPanel() {
           version: cur.version,
           body: { reason, failed_sign_ins: cur.failed_sign_ins, failed_by_ip: cur.failed_by_ip, large_export_rows: cur.large_export_rows, new_ip: cur.new_ip, severity: v.sev, email_min_severity: v.floor, trusted_networks: nets },
         }, { onSuccess: () => { setEdit(null); res(true); }, onError: () => res(false) }))} />
-      <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button className="btn btn-accent" data-testid="rules-save" data-sui-save="" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="rules-dialog" title={t('rules.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({

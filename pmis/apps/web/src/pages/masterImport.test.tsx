@@ -8,13 +8,16 @@ import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
-import { MappingRedirect } from '@/App';
+import { LegacyDataHubRedirect, MappingRedirect } from '@/App';
+import { DataHubMapping } from './DataHubMapping';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.12.8 (P3): the legacy Master import and the comparison report (Q1, Q211), the template mapping screen and the aliases (Q207, Q8, Q10), the upload mode (Q206). */
 const Routed = () => (
   <Routes>
-    <Route path="/templates/master-import" element={<ReconciliationPage />} />
+    <Route path="/data-hub/master-import" element={<ReconciliationPage />} />
+    <Route path="/data-hub/mapping" element={<DataHubMapping />} />
+    <Route path="/templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
     <Route path="/templates/mapping" element={<MappingRedirect />} />
     <Route path="/admin/settings/*" element={<SettingsRoutes />} />
   </Routes>
@@ -26,7 +29,7 @@ describe('Master import and comparison (Q1, Q211)', () => {
     renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'GSDN_Site_Master.xlsx'));
+    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     const detail = await screen.findByTestId('mi-run-detail');
     expect(within(detail).getByTestId('mi-identified')).toHaveTextContent('187 of 187');
@@ -113,13 +116,34 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     await u.type(screen.getByTestId('alias-reason'), 'owner mapping');
     await u.click(screen.getByTestId('alias-save'));
     await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)')).toHaveAttribute('data-status', 'mapped'));
+    // DI-9: unlink switches the name off (reason, audited, nothing deleted)
+    await u.click(screen.getByTestId('tmap-alias-toggle-team lead (cw)'));
+    expect(await screen.findByTestId('alias-unlink-note')).toBeInTheDocument();
+    await u.type(screen.getByTestId('alias-reason'), 'wrong link');
+    await u.click(screen.getByTestId('alias-save'));
+    await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)').className).toContain('line-through'));
+  });
+
+  it('marks an alias the review queue learned with a Learned chip, and leaves a typed alias without one (DI-4)', async () => {
+    server.use(http.get(`${API_BASE}/import-aliases`, () => HttpResponse.json({
+      items: [
+        { kind: 'site', alias: 'north gate', label: 'North Gate', target: 'S-001', target_name: 'North Gate site', status: 'mapped', is_active: true, note: null, updated_at: '2026-12-04T08:00:00Z', source: 'learned' },
+        { kind: 'site', alias: 'south gate', label: 'South Gate', target: 'S-002', target_name: 'South Gate site', status: 'mapped', is_active: true, note: null, updated_at: '2026-12-04T08:00:00Z', source: 'manual' },
+      ],
+      can_edit: true,
+    })));
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/templates/mapping?tab=site' });
+    expect(await screen.findByTestId('tmap-alias-learned-north gate')).toHaveTextContent('Learned');
+    expect(screen.getByTestId('tmap-alias-south gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('tmap-alias-learned-south gate')).not.toBeInTheDocument();
   });
 
   it('renders in Arabic', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates/mapping?tab=region', locale: 'ar' });
     expect(await screen.findByTestId('tmap-alias-tripoli area')).toHaveTextContent('مربوط');
-    expect(screen.getByText('ربط القوالب')).toBeInTheDocument();
+    expect(screen.getByTestId('dhub-tab-mapping')).toBeInTheDocument();
   });
 });
 

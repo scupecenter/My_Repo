@@ -17,7 +17,7 @@ vi.mock('@/components/EChart', () => ({
   ),
 }));
 
-/** Contract 0.15.49: saved views of the Site Master menus (site360-<menu>) and of the dashboard, and the server-side search of a truncated value list. */
+/** Contract 0.15.49: saved views of the Site Master menus (site-master-<menu>) and of the dashboard, and the server-side search of a truncated value list. */
 const options = () =>
   within(screen.getByTestId('views-select'))
     .getAllByRole('option')
@@ -46,7 +46,7 @@ describe('saved views of a Site Master sub-menu', () => {
     await screen.findByTestId('site-master-list');
     expect(screen.getByTestId('saved-views')).toHaveAttribute(
       'data-screen',
-      'site360-cw',
+      'site-master-cw',
     );
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'CW Tripoli');
@@ -54,7 +54,7 @@ describe('saved views of a Site Master sub-menu', () => {
     await waitFor(() => expect(options()).toContain('CW Tripoli'));
     // the server keeps it under the menu's own screen key, with the layout as a quick parameter
     const mine = await api.get<{ items: SavedView[] }>('/saved-views', {
-      query: { screen_key: 'site360-cw' },
+      query: { screen_key: 'site-master-cw' },
     });
     expect(mine.items.map((v) => v.name)).toEqual(['CW Tripoli']);
     expect(mine.items[0]!.filters).toMatchObject({
@@ -64,7 +64,7 @@ describe('saved views of a Site Master sub-menu', () => {
     expect(
       (
         await api.get<{ items: SavedView[] }>('/saved-views', {
-          query: { screen_key: 'site360-te' },
+          query: { screen_key: 'site-master-te' },
         })
       ).items,
     ).toEqual([]);
@@ -80,7 +80,7 @@ describe('saved views of a Site Master sub-menu', () => {
   it('applies a saved view on a sub-menu: the quick filter, the tree and the wide layout reach the URL and the rows request', async () => {
     await signIn('pm');
     await make({
-      screen_key: 'site360-cw',
+      screen_key: 'site-master-cw',
       name: 'CW B3 wide',
       filters: {
         region_id: '1',
@@ -93,7 +93,7 @@ describe('saved views of a Site Master sub-menu', () => {
       },
     });
     await make({
-      screen_key: 'site360-cw',
+      screen_key: 'site-master-cw',
       name: 'CW plain',
       filters: { layout: 'list' },
     });
@@ -139,7 +139,7 @@ describe('saved views of a Site Master sub-menu', () => {
 
   it('the generic Site Master list keeps the views of its own screen', async () => {
     await signIn('pm');
-    await make({ screen_key: 'site360-cw', name: 'Only for CW', filters: {} });
+    await make({ screen_key: 'site-master-cw', name: 'Only for CW', filters: {} });
     renderApp(<Sites />, { route: '/sites?layout=list' });
     await screen.findByTestId('sites-list');
     expect(screen.getByTestId('saved-views')).toHaveAttribute(

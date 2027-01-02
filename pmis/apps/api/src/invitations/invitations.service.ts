@@ -11,7 +11,7 @@ import {
   passwordPolicyErrors,
 } from "../auth/password.policy";
 import { RateLimiter } from "../auth/rate-limiter";
-import { loginLimits } from "../ops/ops-limits";
+import { loginLimits } from "../common/ops-limits";
 import { StepUpService } from "../auth/step-up.service";
 import {
   decodeTypedCursor,
@@ -161,15 +161,15 @@ const toDto = (r: Row): InvitationDto => ({
 });
 
 /** The text of the invitation mail. It carries the link, which is the secret: the mail is stored as sensitive and never reaches a log. */
-export const INVITE_MAIL = {
+const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
-    subject: "GSDN Workspace: you are invited to join",
+    subject: "Sham EPM: you are invited to join",
     sensitive: true,
     text:
-      `Hello ${name},\n\nYou are invited to GSDN Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
+      `Hello ${name},\n\nYou are invited to Sham EPM. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
       `{{app_url}}/invite/${token}\n\nThe link works once and expires at ${until.toISOString()}. If you did not expect this invitation, ignore this message.\n\n` +
-      `تمت دعوتك للانضمام إلى نظام GSDN Workspace. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
+      `تمت دعوتك للانضمام إلى نظام Sham EPM. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
       "الرابط يعمل مرة واحدة وينتهي في الموعد المذكور أعلاه. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.\n",
   }),
 };
@@ -392,7 +392,7 @@ export class InvitationsService {
     const key = `invite:ip:${ip ?? "unknown"}`;
     // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
-    let wait = 0;
+    let wait: number;
     try {
       wait = await this.limiter.progressiveWait(
         key,

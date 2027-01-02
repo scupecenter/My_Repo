@@ -4,9 +4,10 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
+import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -18,6 +19,58 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
     throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
   }
   return { reason: typeof reason === 'string' ? reason : null, rest };
+}
+
+
+/** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
+export interface ReminderSource { enabled: boolean; lead_days: number[] }
+/** The delegation/role/group end reminders: the source plus which end dates are watched. */
+export interface DelegationEnds extends ReminderSource { roles: boolean; delegations: boolean; groups: boolean }
+
+const DEFAULT_LEADS = [7, 14];
+
+/** The stored value as the screen reads it: off and [7, 14] when absent or unreadable; the end-date toggles default on. */
+function normSource(v: unknown): ReminderSource {
+  const o = (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const leads = Array.isArray(o.lead_days)
+    ? [...new Set(o.lead_days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 365))].sort((a, b) => a - b)
+    : [];
+  return { enabled: o.enabled === true, lead_days: leads.length > 0 ? leads : [...DEFAULT_LEADS] };
+}
+function normDelegationEnds(v: unknown): DelegationEnds {
+  const o = (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  return { ...normSource(v), roles: o.roles !== false, delegations: o.delegations !== false, groups: o.groups !== false };
+}
+
+/** Checks one reminder source of a save body (closed keys, 1 to 6 different lead times of 1 to 365 days); absent toggles keep the current value. */
+function parseSource(name: string, v: unknown, toggles: string[], current: Record<string, boolean>, errs: FieldError[]): Record<string, unknown> {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) {
+    errs.push({ path: `/${name}`, code: 'invalid', message: 'An object with enabled and lead_days.' });
+    return {};
+  }
+  const o = v as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (!['enabled', 'lead_days', ...toggles].includes(k)) errs.push({ path: `/${name}/${k}`, code: 'unknown_key', message: 'Unknown key.' });
+  }
+  if (typeof o.enabled !== 'boolean') errs.push({ path: `/${name}/enabled`, code: 'invalid', message: 'true or false.' });
+  const leads = o.lead_days;
+  if (!Array.isArray(leads) || leads.length < 1 || leads.length > 6) {
+    errs.push({ path: `/${name}/lead_days`, code: 'invalid', message: 'From 1 to 6 lead times.' });
+  } else {
+    if (leads.some((d) => typeof d !== 'number' || !Number.isInteger(d) || d < 1 || d > 365)) {
+      errs.push({ path: `/${name}/lead_days`, code: 'out_of_range', message: 'Whole days from 1 to 365.' });
+    }
+    if (new Set(leads).size !== leads.length) errs.push({ path: `/${name}/lead_days`, code: 'duplicate', message: 'Each lead time once.' });
+  }
+  const out: Record<string, unknown> = {
+    enabled: o.enabled === true,
+    lead_days: Array.isArray(leads) ? [...(leads as number[])].sort((a, b) => a - b) : [],
+  };
+  for (const t of toggles) {
+    if (o[t] !== undefined && typeof o[t] !== 'boolean') errs.push({ path: `/${name}/${t}`, code: 'invalid', message: 'true or false.' });
+    out[t] = typeof o[t] === 'boolean' ? o[t] : current[t] !== false;
+  }
+  return out;
 }
 
 /**
@@ -78,17 +131,47 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_idle_task_alert(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ expiry radar (migration 0760)
-  /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times and the date fields that can be chosen) */
-  expiryRadar(): Promise<{ version: number }> {
-    return this.one(Prisma.sql`SELECT expiry_radar_json() AS j`);
+  // ------------------------------------------------------------------ expiry radar (migration 0760; reminder sources 4731)
+  /** The two reminder keys of expiry.radar as stored (the register door does not carry them). */
+  private async reminderKeys(): Promise<{ contract_payments: ReminderSource; delegation_ends: DelegationEnds }> {
+    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`,
+    );
+    const v = rows[0]?.v ?? {};
+    return { contract_payments: normSource(v.contract_payments), delegation_ends: normDelegationEnds(v.delegation_ends) };
   }
 
-  /** PUT /settings/expiry-radar (If-Match) */
-  setExpiryRadar(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times, the date fields that can be chosen, and the contract-payment and end reminders) */
+  async expiryRadar(): Promise<{ version: number } & Record<string, unknown>> {
+    const base = await this.one<Record<string, unknown> & { version: number }>(Prisma.sql`SELECT expiry_radar_json() AS j`);
+    return { ...base, ...(await this.reminderKeys()) };
+  }
+
+  /**
+   * PUT /settings/expiry-radar (If-Match). The register list goes through admin_set_expiry_radar (rights, reason, version, audit); that door
+   * replaces the whole setting value, so the two reminder keys are merged back in the same transaction through
+   * admin_set_expiry_radar_reminders. A body without them keeps the stored values, so no save can silently drop or switch them.
+   */
+  async setExpiryRadar(ifMatch: string | undefined, raw: unknown): Promise<{ version: number } & Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
-    return this.one(Prisma.sql`SELECT admin_set_expiry_radar(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    const { contract_payments, delegation_ends, ...registers } = rest;
+    const current = await this.reminderKeys();
+    const errs: FieldError[] = [];
+    const contract = contract_payments === undefined
+      ? current.contract_payments
+      : parseSource('contract_payments', contract_payments, [], {}, errs);
+    const delegation = delegation_ends === undefined
+      ? current.delegation_ends
+      : parseSource('delegation_ends', delegation_ends, ['roles', 'delegations', 'groups'], current.delegation_ends as unknown as Record<string, boolean>, errs);
+    if (errs.length > 0) throw problems.validation(errs);
+    const saved = await this.one<Record<string, unknown> & { version: number }>(
+      Prisma.sql`SELECT admin_set_expiry_radar(${JSON.stringify(registers)}::jsonb, ${reason}::text, ${version}::int) AS j`,
+    );
+    const merged = await this.one<{ contract_payments: ReminderSource; delegation_ends: DelegationEnds }>(
+      Prisma.sql`SELECT admin_set_expiry_radar_reminders(${JSON.stringify(contract)}::jsonb, ${JSON.stringify(delegation)}::jsonb, ${reason}::text) AS j`,
+    );
+    return { ...saved, ...merged };
   }
 
   // ------------------------------------------------------------------ table display (W8, migration 0148)
@@ -117,6 +200,51 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
+  /** GET /settings/one-click-grant (the one-click access grant switch, off by default) */
+  oneClickGrant(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT one_click_grant_json() AS j`);
+  }
+
+  /** PUT /settings/one-click-grant (If-Match; step-up; the database door is System Admin only, validates the reason and audits) */
+  async setOneClickGrant(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    if (typeof rest.enabled !== 'boolean' || typeof rest.notify_requester !== 'boolean') {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Send enabled and notify_requester, both true or false.' }]);
+    }
+    if (reason === null || reason.trim().length < 3) {
+      throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3 to 1000 characters.' }]);
+    }
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_one_click_grant(${rest.enabled}::boolean, ${rest.notify_requester}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ due date escalation (migration 9886)
+  /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
+   * with the pure-helper preview the screen shows — labels, the seeded default, whether the
+   * current hour is inside quiet hours, and the notify/escalate action per overdue day. */
+  async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
+    const stored = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+    const policy: DueDateEscalationPolicy = {
+      ...DUE_DATE_ESCALATION_DEFAULT,
+      ...(stored as Partial<DueDateEscalationPolicy>),
+      channels: { ...DUE_DATE_ESCALATION_DEFAULT.channels,
+        ...((stored.channels ?? {}) as Partial<DueDateEscalationPolicy['channels']>) },
+    };
+    const hour = new Date().getUTCHours();
+    return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
+      quiet_now: inQuietHours(hour, policy),
+      preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
+  }
+
+  /** PUT /settings/due-date-escalation (If-Match) */
+  setDueDateEscalation(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_due_date_escalation(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ notification policy
   /** GET /settings/notification-policy (view on admin.settings) */
   policy(): Promise<{ version: number }> {
@@ -133,5 +261,22 @@ export class SettingsScreensService {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notification_policy(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ unified notifications module (ENG-24, 3030)
+  /** GET /settings/notifications-module (view on admin.settings) */
+  notificationsModule(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT notifications_module_json() AS j`);
+  }
+
+  /** PUT /settings/notifications-module (If-Match; the database door is System Admin only and asks the step-up, validates the reason and audits) */
+  setNotificationsModule(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    const keys = Object.keys(rest);
+    if (keys.length !== 1 || typeof rest.enabled !== 'boolean') {
+      throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
+    }
+    return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
   }
 }

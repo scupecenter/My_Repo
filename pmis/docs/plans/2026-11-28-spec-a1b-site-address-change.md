@@ -1,5 +1,6 @@
 # Spec: A1b, the address as a Change Control field
-Status: built in this PR (migration 0611, contract 0.15.471).
+
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 ## Requirement
 A1 offers to propose the latitude and longitude of the selected acquisition candidate. The candidate also carries an address, and the change proposal had no address field. Cover it with an additive change: the optional `address` on the identity proposal, with the same approval path.
@@ -12,3 +13,9 @@ A1 offers to propose the latitude and longitude of the selected acquisition cand
 
 ## Places covered and excluded
 Covered: Change Control, Site identity, admin edit with revert, audit, openapi, customer docs. Excluded with reason: Settings, matrix, lookups, filters, dashboards, notifications, exports and search need no change, since the address column and its existing reads are unchanged.
+
+## Done (verified 2026-12-09)
+
+- 0611_site_address_change (site.address item, ten functions patched)
+- address on the proposal path (sites.service.ts)
+- address fields in components/SiteIdentity.tsx and SiteAdminEdit.tsx

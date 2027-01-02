@@ -1,27 +1,19 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 
 /**
  * Soft "… is editing this record" notice (contract 0.15.246, migration 0345; owner request 2026-11-27, research item 17). Advisory only, never
  * a lock. The editor's heartbeat keeps a row fresh (2 minutes); the list shows the other current editors of the entity. Kinds: `record` (a register record) and `task` (a workflow task).
  */
 @Controller('presence')
-export class PresenceController {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class PresenceController extends DoorService {
+  constructor(db: DbService) {
+    super(db);
   }
+
 
   private static readonly KINDS = new Set(['record', 'task']);
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

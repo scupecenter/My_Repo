@@ -1,3 +1,4 @@
+import { readEnvWithFallback } from '../common/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
@@ -10,9 +11,8 @@ import { createWorker } from 'tesseract.js';
  * and shared by the batch's files.
  */
 export const OCR_MAX_BYTES = 15 * 1024 * 1024;
-export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
-export const OCR_PDF_MAX_PAGES = 20;
+const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
 
@@ -20,7 +20,7 @@ export const OCR_LANGS = ['eng', 'ara'];
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
  * the repository under apps/api/assets/ocr and ship with the package, so the worker never downloads anything at run
  * time: it is always given a local langPath and a cacheMethod of none, which also stops it from writing a cache.
- * PMIS_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
+ * SHAM_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
  * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
  */
 export function ocrLangPathDefault(): string {
@@ -29,13 +29,13 @@ export function ocrLangPathDefault(): string {
 }
 
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
-  const langPath = process.env.PMIS_OCR_LANG_PATH?.trim() || ocrLangPathDefault();
+  const langPath = readEnvWithFallback('SHAM_OCR_LANG_PATH', 'PMIS_OCR_LANG_PATH')?.trim() || ocrLangPathDefault();
   return { langPath, cacheMethod: 'none', gzip: true };
 }
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-export async function ocrWorkerCreate(): Promise<OcrWorker> {
+async function ocrWorkerCreate(): Promise<OcrWorker> {
   const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
@@ -47,9 +47,10 @@ export async function ocrWorkerCreate(): Promise<OcrWorker> {
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-export let ocrWorkerFactory: () => Promise<OcrWorker> = ocrWorkerCreate;
-export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactory = f; }
-export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCreate; }
+let ocrWorkerFactoryImpl: () => Promise<OcrWorker> = ocrWorkerCreate;
+export const ocrWorkerFactory = (): Promise<OcrWorker> => ocrWorkerFactoryImpl();
+export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
+export function ocrWorkerFactoryReset(): void { ocrWorkerFactoryImpl = ocrWorkerCreate; }
 
 /**
  * Renders the first pages of a scanned PDF to PNG images for the OCR worker. Uses pdf-parse (already the text reader of

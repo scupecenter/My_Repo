@@ -2,7 +2,7 @@
 
 Status (checked against main 2026-12-04): built, code found: `/workflow/versions/{v}` and `/workflow/site-migrations` routes, `apps/web/src/pages/settings/studio/`.
 
-Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: https://claude.ai/artifact/GXE6ETLkupZPqKozeFNQwm (4 artboards: task selected, gate selected, review and publish, add new).
+Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: 4 artboards: task selected, gate selected, review and publish, add new).
 
 ## Owner decisions (2026-11-22)
 - Approved the design ("مناسب جدا"); the design must look professional.
@@ -28,10 +28,10 @@ Owner request: one screen in Settings to see the whole workflow and edit it dire
 ## Phases
 | Phase | Scope | Branch / PR | Status |
 |---|---|---|---|
-| S1 | Studio UI on the existing API: tree, selection, one form per kind (milestone, gate, task), "+ Add new" menu and add screen for task / milestone / gate, draft bar with pending changes, review and publish screen. Replaces the three-column editor as the default of Settings > Workflow (the old editor stays reachable until S4). | claude/workflow-studio-ui, PR #175 | merged 2026-11-22 |
-| S2 | API for Site Master columns: create a column (band, group, place, type, dropdown list, source: a task input or a site field), rename, change type with a preview, change dropdown, deactivate; Master-format export carries new columns after the 187. Migration 0133, contract 0.15.43. | claude/workflow-studio-columns, PR #174 | merged 2026-11-22 |
-| S3 | Wire S2 into the studio: the task's "Site Master columns" table and the "Site Master column" add type. | claude/workflow-studio-s3, PR #179 | merged 2026-11-22 |
-| S4 | Pending-changes list with undo per change, impact counts in review, Arabic RTL pass, remove the old editor route. | claude/workflow-studio-s4, PR #180 | merged 2026-11-22 |
+| S1 | Studio UI on the existing API: tree, selection, one form per kind (milestone, gate, task), "+ Add new" menu and add screen for task / milestone / gate, draft bar with pending changes, review and publish screen. Replaces the three-column editor as the default of Settings > Workflow (the old editor stays reachable until S4). | agent/workflow-studio-ui, PR #175 | merged 2026-11-22 |
+| S2 | API for Site Master columns: create a column (band, group, place, type, dropdown list, source: a task input or a site field), rename, change type with a preview, change dropdown, deactivate; Master-format export carries new columns after the 187. Migration 0133, contract 0.15.43. | agent/workflow-studio-columns, PR #174 | merged 2026-11-22 |
+| S3 | Wire S2 into the studio: the task's "Site Master columns" table and the "Site Master column" add type. | agent/workflow-studio-s3, PR #179 | merged 2026-11-22 |
+| S4 | Pending-changes list with undo per change, impact counts in review, Arabic RTL pass, remove the old editor route. | agent/workflow-studio-s4, PR #180 | merged 2026-11-22 |
 
 ## Numbers reserved
 - Migration 0133 (S2; main took 0132 for the Master import header report). Next free after it: 0134.
@@ -43,6 +43,6 @@ Owner request: one screen in Settings to see the whole workflow and edit it dire
 - 2026-11-22: S2 committed (contract 0.15.43, migration 0132, later renumbered 0133), PR #174. Local DB tests 32/32 plus neighbours 129/129. Open: db-security cases for the new doors; unify `admin.settings` (menus) and `fields` (other writes) rights is an owner decision.
 - 2026-11-22: S1 committed, PR #175. vitest 1185/1185. Open: SLA-to-open-tasks option disabled (not in publish body), no optimistic undo yet (S4), closing-task action only in classic editor.
 - 2026-11-22: main merged #172 and #173 (migration 0132, CHANGELOG 174/175). S2 renumbered to migration 0133 and CHANGELOG 177, S1 to CHANGELOG 176; both branches merged main.
-- 2026-11-22: S1 merged (#175). S3 (CHANGELOG 179), S4 (CHANGELOG 180) and the db-security cases for the S2 doors (branch claude/site360-columns-dbsec) started in parallel; Site Master navigation and dashboard tab names on branch claude/site-master-nav (CHANGELOG 178).
+- 2026-11-22: S1 merged (#175). S3 (CHANGELOG 179), S4 (CHANGELOG 180) and the db-security cases for the S2 doors (branch agent/site360-columns-dbsec) started in parallel; Site Master navigation and dashboard tab names on branch agent/site-master-nav (CHANGELOG 178).
 - 2026-11-22: S2 merged (#174) with the owner decision "one right" for every column change. db-security cases PR #176. S3 PR #179 and S4 PR #180 committed from interrupted agent sessions (CI decides the fixes). Site Master navigation PR #177 (CHANGELOG 179, migration 0135 for the register page names). Re-import of the reviewed Site Master Excel dropped by the owner.
 - 2026-11-22: all phases done. Merged: S1 #175, S2 #174, db-security #176, S3 #179, S4 #180, Site Master navigation #177 (Dismantle under Registers & Logs, six sub-menus with their own columns, no Grid button, register and dashboard tab renames, migration 0135). This plan merges last.

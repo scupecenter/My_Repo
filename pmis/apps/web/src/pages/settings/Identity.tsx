@@ -1,19 +1,86 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePutUiLogo, useSetUiIdentity, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
+import type { TFunction } from 'i18next';
+import { usePutUiLogo, useSetUiIdentity, useSetUiProductName, useUiProductName, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
+import { BRAND_SWATCHES, BRANDS, type Brand, type BrandSwatch } from '@/lib/brands';
 import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/appearance';
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
+import { DEFAULT_PRODUCT_NAME } from '@/lib/useProductName';
+
+/** 0920: the product name of the browser tab title and the app manifest: one organization label, edited with a reason (audited). */
+function ProductNameCard({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useUiProductName(), set = useSetUiProductName();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="identity-product-loading" />;
+  const cur = q.data;
+  const v = draft ?? cur.name;
+  const clean = v.trim();
+  const valid = clean.length >= 2 && clean.length <= 60;
+  const dirty = clean !== cur.name;
+  return (
+    <fieldset data-testid="identity-product">
+      <legend className="mb-1 text-sm font-semibold">{t('identity.product_title')}</legend>
+      <p className="mb-2 text-xs text-mute">{t('identity.product_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input w-80 max-w-full" data-testid="identity-product-name" value={v} maxLength={60} disabled={!canEdit}
+          aria-label={t('identity.product_title')} onChange={(e) => setDraft(e.target.value)} />
+        {canEdit && <button className="btn btn-accent" data-testid="identity-product-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        {canEdit && !cur.is_default && <button className="btn" data-testid="identity-product-default" onClick={() => setDraft(DEFAULT_PRODUCT_NAME)}>{t('identity.product_default')}</button>}
+      </div>
+      {draft !== null && !valid && <p className="mt-1 text-xs text-lateInk" role="alert" data-testid="identity-product-invalid">{t('identity.product_invalid')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="identity-product-dialog" title={t('identity.product_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, name: clean, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="identity-product-confirm">{t('identity.product_confirm', { name: clean })}</p>
+        </FormDialog>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Preview colours of the Carbon colour/identity profile, in its light form: plain surfaces, clear
+ * borders and a blue accent. The profile itself is added by the design foundation; until a profile
+ * carries its own swatch in BRAND_SWATCHES, its preview falls back to these colours, so a profile
+ * listed from BRANDS never renders without a preview. Status colours are never part of a profile.
+ */
+export const CARBON_PREVIEW_SWATCH: BrandSwatch = {
+  side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#4589FF',
+  accent: '#0F62FE', accentInk: '#FFFFFF', accentSoft: '#D0E2FF', accentText: '#0043CE',
+  bg: '#F4F4F4', card: '#FFFFFF', line: '#E0E0E0', ink: '#161616', mute: '#525252',
+};
+
+/** The preview swatch of a profile, with the Carbon preview as the safe fallback for a profile whose own swatch has not landed yet. */
+export function brandSwatch(brand: Brand): BrandSwatch {
+  return (BRAND_SWATCHES as Partial<Record<Brand, BrandSwatch>>)[brand] ?? CARBON_PREVIEW_SWATCH;
+}
+
+/** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Carbon keeps its own name). */
+function brandLabel(t: TFunction, brand: Brand): string {
+  return t(`brand.${brand}`, { defaultValue: (brand as string) === 'carbon' ? 'Carbon' : brand });
+}
+function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
+  const fallback = (brand as string) === 'carbon'
+    ? (ar ? 'Carbon للبيانات المؤسسية الكثيفة: جداول وقوائم وحقول واضحة بخط IBM Plex، وألوان الحالات تبقى كما هي.'
+      : 'Carbon for dense enterprise data: clear tables, menus and fields in IBM Plex. Status colours stay as they are.')
+    : '';
+  return t(`brand.${brand}_desc`, { defaultValue: fallback });
+}
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
-  const s = BRAND_SWATCHES[brand];
+  const s = brandSwatch(brand);
   const bar = (w: string, c: string) => <span className="block h-1.5 rounded" style={{ width: w, background: c }} />;
   return (
     <div aria-hidden className="flex h-24 overflow-hidden rounded-md border border-line" data-testid={`identity-preview-${brand}`} dir="ltr">
@@ -62,8 +129,10 @@ export function Identity() {
     <section className="card space-y-4 p-4" data-testid="page-identity-settings">
       <div>
         <h2 className="font-bold">{t('identity.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('identity.note')}</p>
       </div>
+      <ProductNameCard canEdit={!ro} />
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('identity.default')}</legend>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('identity.default')}>
@@ -71,15 +140,15 @@ export function Identity() {
             const on = v.brand === b;
             return (
               <label key={b} data-testid={`identity-card-${b}`} data-selected={on || undefined}
-                className={`card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
+                className={`card sui-profile-card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
                 <BrandPreview brand={b} />
                 <span className="flex items-center gap-2">
                   <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
                     onChange={() => setDraft({ ...v, brand: b })} />
-                  <span className="font-semibold">{t(`brand.${b}`)}</span>
+                  <span className="font-semibold">{brandLabel(t, b)}</span>
                   {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
                 </span>
-                <span className="text-xs text-mute">{t(`brand.${b}_desc`)}</span>
+                <span className="text-xs text-mute">{brandDesc(t, b, ar)}</span>
               </label>
             );
           })}
@@ -88,10 +157,10 @@ export function Identity() {
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">{t('identity.defaults_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.defaults_note')}</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="identity-defaults">
+        <div className="sui-menu-list" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
-            <label key={k} className="block text-sm font-semibold">{t(`appearance.dim.${k}`)}
-              <select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+            <label key={k} className="sui-menu-row text-sm font-semibold" data-dimension={k}><span>{t(`appearance.dim.${k}`)}</span>
+              <select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
@@ -100,10 +169,7 @@ export function Identity() {
           ))}
         </div>
       </fieldset>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
-        <span><span className="font-semibold">{t('identity.allow')}</span><span className="block text-xs text-mute">{t(v.allow ? 'identity.allow_on' : 'identity.allow_off')}</span></span>
-      </label>
+      <SwitchRow label={t('identity.allow')} hint={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} checked={v.allow} disabled={ro} testid="identity-allow" onChange={(on) => setDraft({ ...v, allow: on })} />
       <fieldset data-testid="identity-logo">
         <legend className="mb-1 text-sm font-semibold">{t('identity.logo_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
@@ -129,16 +195,8 @@ export function Identity() {
         {cur.logo && (
           <div className="mt-3 space-y-1" data-testid="identity-logo-public">
             <p className="text-xs text-mute">{t('identity.logo_public_note')}</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
-              {t('identity.logo_login')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
-              {t('identity.logo_favicon')}
-            </label>
+            <SwitchRow label={t('identity.logo_login')} checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled} testid="identity-logo-login" onChange={(on) => setDisplayDraft({ login: on, fav: cur.logo!.use_as_favicon })} />
+            <SwitchRow label={t('identity.logo_favicon')} checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled} testid="identity-logo-favicon" onChange={(on) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: on })} />
             {!cur.logo.enabled && <p className="text-xs text-mute" data-testid="identity-logo-public-off">{t('identity.logo_public_off')}</p>}
           </div>
         )}
@@ -162,14 +220,14 @@ export function Identity() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="identity-readonly">{t('identity.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="identity-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="identity-dialog" title={t('identity.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason },
             { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="identity-confirm">
-            {t('identity.confirm', { name: t(`brand.${v.brand}`), choice: t(v.allow ? 'identity.choice_on' : 'identity.choice_off') })}
+            {t('identity.confirm', { name: brandLabel(t, v.brand), choice: t(v.allow ? 'identity.choice_on' : 'identity.choice_off') })}
           </p>
         </FormDialog>
       )}
