@@ -214,6 +214,7 @@ CREATE OR REPLACE FUNCTION email_inbox_log_write(p_message_id text, p_sender tex
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nid uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('email_inbox_log_write');
   IF p_result NOT IN ('staged', 'preview', 'quarantined', 'rejected') THEN PERFORM public.wfe_err1('/result', 'invalid', 'result is staged, preview, quarantined or rejected.'); END IF;
   IF p_message_id IS NOT NULL AND btrim(p_message_id) <> '' THEN
     SELECT id INTO nid FROM public.email_inbox_log WHERE message_id = left(btrim(p_message_id), 200);
@@ -278,6 +279,7 @@ CREATE OR REPLACE FUNCTION email_inbox_preview_sheet(p_id uuid, p_sheet text) RE
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE l public.email_inbox_log%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('email_inbox_preview_sheet');
   IF NOT public.app_can('templates', 'edit') THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The email inbox log needs templates edit for all regions (System Admin or a delegate).'));
   END IF;
@@ -301,6 +303,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE errs jsonb := '[]'::jsonb; b text := left(coalesce(nullif(btrim(p_batch), ''), 'batch ' || to_char(now(), 'YYYY-MM-DD HH24:MI')), 80);
   e jsonb; v text; src text; nv text; m jsonb; top jsonb; staged int := 0; known int := 0; dup int := 0; skipped int := 0; sel boolean;
 BEGIN
+  PERFORM public.arc19_caller_check('email_inbox_stage');
   IF p_kind IS NULL OR p_kind NOT IN ('site', 'contractor', 'user') THEN errs := errs || public.reg_err_item('/kind', 'invalid', 'kind is site, contractor or user.'); END IF;
   IF p_values IS NULL OR jsonb_typeof(p_values) <> 'array' OR jsonb_array_length(p_values) NOT BETWEEN 1 AND 500 THEN
     errs := errs || public.reg_err_item('/values', 'invalid', 'A list of 1 to 500 names.');
@@ -332,6 +335,7 @@ CREATE OR REPLACE FUNCTION email_inbox_notify_reviewers(p_filename text, p_count
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int := 0;
 BEGIN
+  PERFORM public.arc19_caller_check('email_inbox_notify_reviewers');
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
   SELECT DISTINCT gm.user_id, 'in_app'::"NotifyChannel", 'system',
     left('Email inbox: ' || btrim(p_filename) || ' staged (' || greatest(coalesce(p_count, 0), 0) || ' names)', 200),

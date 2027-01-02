@@ -76869,6 +76869,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/attachment-intake:
+    put:
+      tags: [settings]
+      operationId: put
+      summary: Put (AttachmentIntakeController)
+      description: Served by AttachmentIntakeController.put in apps/api/src/documents/attachment-intake.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Put result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: get
+      summary: Get (AttachmentIntakeController)
+      description: Served by AttachmentIntakeController.get in apps/api/src/documents/attachment-intake.controller.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: Get result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/mail-host-allowlist:
+    put:
+      tags: [settings]
+      operationId: mailHostAllowlistSettingsPut
+      summary: Put (MailHostAllowlistSettingsController)
+      description: Served by MailHostAllowlistSettingsController.put in apps/api/src/settings/mail-host-allowlist.service.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Put result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: mailHostAllowlistSettingsGet
+      summary: Get (MailHostAllowlistSettingsController)
+      description: Served by MailHostAllowlistSettingsController.get in apps/api/src/settings/mail-host-allowlist.service.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: Get result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:

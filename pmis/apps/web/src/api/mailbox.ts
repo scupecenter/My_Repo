@@ -91,7 +91,7 @@ export const useMailSharedDone = () => {
 };
 
 /** TEST2-35: Settings > Mail > On-prem mail hosts (exact hosts allowed to resolve privately). */
-export interface MailHostAllowlist {
+interface MailHostAllowlist {
   hosts: string[];
   effective: { host: string; source: 'settings' | 'environment' }[];
   version: number;
