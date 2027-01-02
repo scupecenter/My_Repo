@@ -143,6 +143,8 @@ export class FinanceBudgetService {
       const invoiced = Math.round(a.actual * 100) / 100;
       const actual = Math.round((a.actual + advances) * 100) / 100;
       const paid = Math.round((a.paid + advances) * 100) / 100;
+      const pr = l.scope === 'site' ? progress.find((x) => x.site_id === l.ref.toLowerCase()) : undefined;
+      const progress_pct = pr && Number(pr.total) > 0 ? Math.round((Number(pr.done) * 1000) / Number(pr.total)) / 10 : null;
       const siteCode = l.scope === 'site' ? siteNames.find((x) => x.id === l.ref.toLowerCase())?.code : undefined;
       const prog = siteCode ? progress.get(siteCode) : undefined;
       const progress_pct = prog == null ? null : Math.round(prog * 10) / 10;

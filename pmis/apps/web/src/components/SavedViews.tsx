@@ -64,6 +64,11 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const [name, setName] = useState('');
   // N-089: view folders (a text kept in the view's filters), the folder shown in the tabs, and the filters used lately on this screen (this browser only)
   const foldersOn = useExtra('filter_folders');
+  // R3-39: views the person pinned as one-tap chips of this screen (this browser only, off until switched on in Settings)
+  const chipsOn = useExtra('view_chips');
+  const chipKey = `pmis.viewchips.${screen}`;
+  const [chipIds, setChipIds] = useState<string[]>(() => loadPref<string[]>(chipKey, []));
+  const toggleChip = (id: string) => setChipIds((c) => { const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; savePref(chipKey, next); return next; });
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
   const recentKey = `sham.recentfilters.${screen}`;
@@ -134,8 +139,17 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   };
   const update = (v: SavedView) => ops.update.mutate({ view: v, patch: content() }, { onSuccess: () => toast(t('savedViews.updated')), onError: fail });
 
+  const chips = chipsOn ? items.filter((v) => chipIds.includes(v.id)) : [];
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
+      {chips.length > 0 && (
+        <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label={t('savedViews.chips')} data-testid="views-chips">
+          {chips.map((v) => (
+            <button key={v.id} type="button" className={`chip ${cur === v.id ? 'bg-accentBg text-accentText' : ''}`} aria-pressed={cur === v.id} data-testid={`views-chip-${v.id}`}
+              onClick={() => { const next = cur === v.id ? '' : v.id; setCur(next); apply(next ? v : undefined); }}>{v.name}</button>
+          ))}
+        </div>
+      )}
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
         <select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
@@ -162,6 +176,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {chipsOn && view && <button type="button" className="btn px-2" data-testid="views-chip-toggle" aria-pressed={chipIds.includes(view.id)} aria-label={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} title={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} onClick={() => toggleChip(view.id)}><Bookmark size={14} aria-hidden fill={chipIds.includes(view.id) ? 'currentColor' : 'none'} /></button>}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
