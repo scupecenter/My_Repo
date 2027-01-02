@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { redactError } from './redaction';
 
@@ -11,7 +11,7 @@ import { redactError } from './redaction';
  * every failure detail passes through strict redaction, so a preflight
  * result can be audited and shown to a manager with zero leakage.
  */
-export interface PreflightCheck {
+interface PreflightCheck {
   name: string;
   status: 'pass' | 'fail';
   kek_version: number | null;
@@ -114,11 +114,6 @@ export async function runSecurityPreflight(deps: PreflightDeps): Promise<Preflig
         : 'No stored secret envelopes; nothing for a restore to unwrap yet.'));
 
   return { ok: checks.every((c) => c.status === 'pass'), checked_at: new Date().toISOString(), checks };
-}
-
-/** Fingerprint helper for audit metadata: hash prefix, never material. */
-export function kekFingerprint(key: Buffer): string {
-  return createHash('sha256').update(key).digest('hex').slice(0, 16);
 }
 
 /** Read a KEK file's current version key (versioned JSON or single key). */

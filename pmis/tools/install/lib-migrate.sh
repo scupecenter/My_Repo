@@ -43,9 +43,16 @@ sham_apply_migrations() {
   fi
   APPLIED=0
   APPLIED_NAMES=()
-  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
+  # ARC-05: order is two-phase. Legacy folders (everything that is not a
+  # YYYYMMDDHHMM_name timestamp and not the baseline) keep the official lexicographic
+  # order decided 2026-12-14; timestamp folders then run in lexicographic order among
+  # themselves, which is chronological. A timestamp name alone would sort before the
+  # legacy 9xxx folders in byte order and run against a schema that does not exist yet
+  # on a fresh install while running last on an upgrade: the two paths must end equal.
+  apply_dir() {
+    local d=$1 n sum
     n=$(basename "$d")
-    [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
+    [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && return 0
     echo "   $n"
     # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
     # migration ran, so the inserts are built at run time instead of naming a fixed schema.
@@ -64,6 +71,31 @@ sham_apply_migrations() {
       echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
     APPLIED=$((APPLIED + 1))
     APPLIED_NAMES+=("$n")
+  }
+  # ARC-05 baseline: 000000_baseline (schema + catalogue seed folded from the verified
+  # upgraded database) loads only into an empty database; every name it folds, listed
+  # one per line in its folded.txt, is recorded as applied so the legacy loop skips it.
+  # No baseline folder ships yet: until the integrated database is frozen into one,
+  # this branch is inert and a fresh install replays the legacy folders as before.
+  if [[ -d "$MIGRATIONS_DIR/000000_baseline" && $RECORDED == 0 && $HAS_USERS == 0 ]]; then
+    apply_dir "$MIGRATIONS_DIR/000000_baseline"
+    if [[ -f "$MIGRATIONS_DIR/000000_baseline/folded.txt" ]]; then
+      while IFS= read -r folded; do
+        [[ -n $folded ]] || continue
+        psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$folded') ON CONFLICT DO NOTHING"
+      done < "$MIGRATIONS_DIR/000000_baseline/folded.txt"
+    fi
+  fi
+  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
+    n=$(basename "$d")
+    [[ $n =~ ^[0-9]{12}_ ]] && continue
+    [[ $n == 000000_baseline ]] && continue
+    apply_dir "$d"
+  done
+  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
+    n=$(basename "$d")
+    [[ $n =~ ^[0-9]{12}_ ]] || continue
+    apply_dir "$d"
   done
   (( APPLIED )) || echo "   Nothing new."
 }

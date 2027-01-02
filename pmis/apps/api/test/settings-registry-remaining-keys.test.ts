@@ -20,37 +20,37 @@ const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9654_set
 const mirror = readFileSync(join(root, 'db', 'sql', '9654_settings_registry_remaining_keys.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
-  'calc.rfi_not_before_gate': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
+  'calc.rfi_not_before_gate': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'] },
   security_alerts: {
-    group: 'security', kind: 'object', owner_door: 'log_set_alert_settings', screen: '/settings/security-alerts', scopes: ['global'],
+    group: 'security', kind: 'object', owner_door: 'log_set_alert_settings', screen: '/admin/settings/security-alerts', scopes: ['global'],
     validation: { required_keys: ['failed_sign_ins', 'failed_by_ip', 'large_export_rows', 'new_ip', 'version'] },
   },
-  'forms.blank_rows.DN': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'], validation: { min: 0 } },
-  'forms.blank_rows.RN': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'], validation: { min: 0 } },
-  'forms.blank_rows.PAC': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'], validation: { min: 0 } },
+  'forms.blank_rows.DN': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'], validation: { min: 0 } },
+  'forms.blank_rows.RN': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'], validation: { min: 0 } },
+  'forms.blank_rows.PAC': { group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/admin/settings/registry', scopes: ['global'], validation: { min: 0 } },
   'email_change.verify_hours': {
-    group: 'email_change', kind: 'int', default: 24, owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'email_change', kind: 'int', default: 24, owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { min: 1, max: 168 },
   },
   stepup_max_age_seconds: {
-    group: 'security', kind: 'int', default: 300, owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'security', kind: 'int', default: 300, owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { min: 30, max: 3600 },
   },
   'system.contract_version': {
-    group: 'system', kind: 'text', default: null, owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'system', kind: 'text', default: null, owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { pattern: '^0\\.15\\.[0-9]+$', max_length: 40 },
   },
   'logs.integrity.sync_max_rows': {
-    group: 'logs', kind: 'int', default: 200000, owner_door: 'admin_save_setting', screen: '/settings/registry',
+    group: 'logs', kind: 'int', default: 200000, owner_door: 'admin_save_setting', screen: '/admin/settings/registry',
     scopes: ['global'], validation: { min: 1 },
   },
   'library.archive': {
-    group: 'library', kind: 'object', owner_door: 'admin_set_library_archive', screen: '/settings/library-archive',
+    group: 'library', kind: 'object', owner_door: 'admin_set_library_archive', screen: '/admin/settings/library-archive',
     scopes: ['global'], validation: { required_keys: ['config', 'version'] },
   },
   'mobile.features': {
     group: 'mobile', kind: 'object', default: { enabled: false }, owner_door: 'admin_set_mobile_features',
-    screen: '/settings/connect/mobile', scopes: ['global'], validation: { required_keys: ['enabled'] },
+    screen: '/admin/settings/connect/mobile', scopes: ['global'], validation: { required_keys: ['enabled'] },
   },
 };
 

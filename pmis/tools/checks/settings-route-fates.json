@@ -1,4 +1,5 @@
 {
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-31 on union of carrier #4544 with main dc865b99: 867 served operations, 762 ui, 105 api-only, 0 unclassified. The contract carries 867 settings operations, equal to the served count.",
   "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on union of carrier with main a50341c8 (#3345): 809 served operations, 733 ui, 76 api-only, 0 unclassified. The contract carries 786 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
@@ -65,6 +66,16 @@
       "fate": "ui"
     },
     "GET /settings/access-review": {
+      "fate": "ui"
+    },
+    "GET /settings/activation-check/{}": {
+      "fate": "api-only",
+      "reason": "operational: per-key activation check for support and API consumers; the Settings health screen reads the aggregate health-states door, no screen calls the per-key door"
+    },
+    "GET /settings/activation-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/activation-packs/{}/preview": {
       "fate": "ui"
     },
     "GET /settings/advanced-ops": {
@@ -146,6 +157,15 @@
       "reason": "embedded: the sector-blueprints screen reads settings embedded in GET /settings/automation-blueprints and writes through the wired PUT; this standalone read is the contract door."
     },
     "GET /settings/automation-flows": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/all-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/chain-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/run-log": {
       "fate": "ui"
     },
     "GET /settings/automation-flows/event-bus": {
@@ -349,6 +369,13 @@
     "GET /settings/dashboard": {
       "fate": "ui"
     },
+    "GET /settings/dashboard-evm": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard-evm/{}": {
+      "fate": "api-only",
+      "reason": "operational: per-site EVM drill-down for API consumers; the dashboard screen reads the aggregate dashboard-evm door, no screen calls the per-site door"
+    },
     "GET /settings/dashboard-finance-readers": {
       "fate": "ui"
     },
@@ -471,11 +498,19 @@
     "GET /settings/engine/defaults": {
       "fate": "ui"
     },
+    "GET /settings/engine/direct-readers": {
+      "fate": "api-only",
+      "reason": "operational: settings-engine direct-reader census for diagnosis; the Registry screen shows coverage/where-used through the wired doors, no production web caller for this census."
+    },
     "GET /settings/engine/keys": {
       "fate": "ui"
     },
     "GET /settings/engine/matrix": {
       "fate": "ui"
+    },
+    "GET /settings/engine/scope-consumers": {
+      "fate": "api-only",
+      "reason": "operational: settings-engine scope-consumer census for diagnosis; no production web caller."
     },
     "GET /settings/engine/search": {
       "fate": "ui"
@@ -519,6 +554,9 @@
     "GET /settings/goals": {
       "fate": "ui"
     },
+    "GET /settings/governance/tailoring": {
+      "fate": "ui"
+    },
     "GET /settings/group-values": {
       "fate": "ui"
     },
@@ -526,6 +564,9 @@
       "fate": "ui"
     },
     "GET /settings/health-checks": {
+      "fate": "ui"
+    },
+    "GET /settings/health-states": {
       "fate": "ui"
     },
     "GET /settings/historical-waiver": {
@@ -579,6 +620,10 @@
     },
     "GET /settings/integrations/connections": {
       "fate": "ui"
+    },
+    "GET /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public URL read for mail/share links and connector callbacks (INT-13); the value is managed as the system.public_url Settings value, no dedicated web caller yet."
     },
     "GET /settings/integrations/connections/subscriptions": {
       "fate": "ui"
@@ -710,6 +755,9 @@
     "GET /settings/knowledge-governance": {
       "fate": "ui"
     },
+    "GET /settings/label-gaps": {
+      "fate": "ui"
+    },
     "GET /settings/library-archive": {
       "fate": "ui"
     },
@@ -790,6 +838,12 @@
       "fate": "ui"
     },
     "GET /settings/messaging-reactions": {
+      "fate": "ui"
+    },
+    "GET /settings/methodology": {
+      "fate": "ui"
+    },
+    "GET /settings/methodology-linkage": {
       "fate": "ui"
     },
     "GET /settings/multi-project": {
@@ -891,7 +945,14 @@
     "GET /settings/rag-thresholds": {
       "fate": "ui"
     },
+    "GET /settings/readiness": {
+      "fate": "api-only",
+      "reason": "operational: settings readiness probe for operators/installer checks; no production web caller."
+    },
     "GET /settings/ready-notify": {
+      "fate": "ui"
+    },
+    "GET /settings/register-fold": {
       "fate": "ui"
     },
     "GET /settings/register-link-derive": {
@@ -901,6 +962,9 @@
       "fate": "ui"
     },
     "GET /settings/register-links/check": {
+      "fate": "ui"
+    },
+    "GET /settings/register-links/mapping-queue": {
       "fate": "ui"
     },
     "GET /settings/register-rules": {
@@ -917,6 +981,10 @@
     },
     "GET /settings/release-signing": {
       "fate": "ui"
+    },
+    "GET /settings/report-embeds": {
+      "fate": "api-only",
+      "reason": "operational: report-embed settings read through the report signed-embed doors in the web app; this settings door has no production web caller."
     },
     "GET /settings/reports/where-used": {
       "fate": "ui"
@@ -993,6 +1061,9 @@
     "GET /settings/sla-tasks": {
       "fate": "ui"
     },
+    "GET /settings/specialist-surfaces": {
+      "fate": "ui"
+    },
     "GET /settings/sso": {
       "fate": "ui"
     },
@@ -1026,6 +1097,9 @@
     "GET /settings/system": {
       "fate": "ui"
     },
+    "GET /settings/system-health/ci-gates": {
+      "fate": "ui"
+    },
     "GET /settings/system-health/processes": {
       "fate": "api-only",
       "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
@@ -1033,6 +1107,9 @@
     "GET /settings/system-health/replication": {
       "fate": "api-only",
       "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
+    },
+    "GET /settings/system-values/engines": {
+      "fate": "ui"
     },
     "GET /settings/system-values/{}": {
       "fate": "ui"
@@ -1054,6 +1131,10 @@
     },
     "GET /settings/training-mode": {
       "fate": "ui"
+    },
+    "GET /settings/transfer/export": {
+      "fate": "api-only",
+      "reason": "operational: signed settings-bundle export (SET-02) run by an operator; no production web caller yet."
     },
     "GET /settings/ui-features": {
       "fate": "ui"
@@ -1135,6 +1216,12 @@
     "PATCH /settings/sla-rule-sets/{}": {
       "fate": "ui"
     },
+    "POST /settings/activation-packs/runs/{}/undo": {
+      "fate": "ui"
+    },
+    "POST /settings/activation-packs/{}/apply": {
+      "fate": "ui"
+    },
     "POST /settings/ai/automation/simulate": {
       "fate": "api-only",
       "reason": "operational: AI automation simulation (dry run) for the AI operations API, not a Settings screen."
@@ -1198,7 +1285,25 @@
     "POST /settings/automation-flows": {
       "fate": "ui"
     },
+    "POST /settings/automation-flows/core/chain-packs/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/deactivation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/convert": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/run-log/retry": {
+      "fate": "ui"
+    },
     "POST /settings/automation-flows/event-bus/{}/replay": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/{}/test-with-record": {
       "fate": "ui"
     },
     "POST /settings/automation-reliability/conflict-policies": {
@@ -1339,6 +1444,14 @@
     "POST /settings/email-in-drafts/{}/review": {
       "fate": "ui"
     },
+    "POST /settings/engine/pmo-enforce": {
+      "fate": "api-only",
+      "reason": "operational: PMO settings enforcement pass run by an operator; no production web caller."
+    },
+    "POST /settings/engine/restore-default": {
+      "fate": "api-only",
+      "reason": "operational: restore-default for a settings key run by an operator; the Registry screen rolls back layers through the wired rollback door."
+    },
     "POST /settings/engine/rollback": {
       "fate": "ui"
     },
@@ -1360,6 +1473,9 @@
     "POST /settings/engines-hub/tick": {
       "fate": "api-only",
       "reason": "operational: engines-hub scheduler tick, called by the scheduler, never by a screen."
+    },
+    "POST /settings/health-states/run": {
+      "fate": "ui"
     },
     "POST /settings/holidays": {
       "fate": "ui"
@@ -1403,6 +1519,14 @@
     },
     "POST /settings/integrations/connections/expiry-check": {
       "fate": "ui"
+    },
+    "POST /settings/integrations/connections/itsm/{}/webhook": {
+      "fate": "api-only",
+      "reason": "operational: signed ServiceNow/Zendesk webhook receiver (INT-06), called by the provider with HMAC signature and nonce, never by a browser."
+    },
+    "POST /settings/integrations/connections/{}/acceptance": {
+      "fate": "api-only",
+      "reason": "operational: connector acceptance proof run (INT-11) recorded by the acceptance tooling; the IntegrationFramework screen manages the connection through the wired action door."
     },
     "POST /settings/integrations/connections/{}/activation": {
       "fate": "ui"
@@ -1695,6 +1819,14 @@
     "POST /settings/integrations/slack/{}/verification": {
       "fate": "ui"
     },
+    "POST /settings/link-rules": {
+      "fate": "api-only",
+      "reason": "operational: link-rule save door (999609) driven through the automation settings doors; no production web caller yet, the LinkTriggers screen reads and saves triggers through the wired link-triggers doors."
+    },
+    "POST /settings/link-rules/convert-chain": {
+      "fate": "api-only",
+      "reason": "operational: one-shot register_chain_rules conversion into automation_link_rules (999609); run by an operator, no production web caller."
+    },
     "POST /settings/link-triggers": {
       "fate": "ui"
     },
@@ -1750,6 +1882,12 @@
       "fate": "api-only",
       "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
     },
+    "POST /settings/register-links/mapping-apply": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/reenforce": {
+      "fate": "ui"
+    },
     "POST /settings/registry": {
       "fate": "api-only",
       "reason": "operational: registers one settings key in the catalogue, called by module installation tooling; the Registry screen edits declared keys, it does not register new ones."
@@ -1799,6 +1937,21 @@
     "POST /settings/system-health/partition-maintain": {
       "fate": "api-only",
       "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
+    },
+    "POST /settings/system-values/signing-key": {
+      "fate": "ui"
+    },
+    "POST /settings/transfer/import": {
+      "fate": "api-only",
+      "reason": "operational: signed settings-bundle import (SET-02) run by an operator; no production web caller yet."
+    },
+    "POST /settings/transfer/preview": {
+      "fate": "api-only",
+      "reason": "operational: settings-bundle import preview (SET-02) run by an operator; no production web caller yet."
+    },
+    "POST /settings/transfer/signing-key": {
+      "fate": "api-only",
+      "reason": "operational: settings transfer signing-key creation inside Settings (SET-02), sealed value never returned; no production web caller yet."
     },
     "POST /settings/updater/approve": {
       "fate": "ui"
@@ -2150,6 +2303,9 @@
     "PUT /settings/goals": {
       "fate": "ui"
     },
+    "PUT /settings/governance/tailoring": {
+      "fate": "ui"
+    },
     "PUT /settings/guest-access": {
       "fate": "ui"
     },
@@ -2206,6 +2362,10 @@
     },
     "PUT /settings/integrations/connections": {
       "fate": "ui"
+    },
+    "PUT /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public URL write for mail/share links and connector callbacks (INT-13); the value is managed as the system.public_url Settings value, no dedicated web caller yet."
     },
     "PUT /settings/integrations/external/{}": {
       "fate": "ui"
@@ -2334,6 +2494,12 @@
     "PUT /settings/messaging-reactions": {
       "fate": "ui"
     },
+    "PUT /settings/methodology": {
+      "fate": "ui"
+    },
+    "PUT /settings/methodology-linkage": {
+      "fate": "ui"
+    },
     "PUT /settings/multi-project": {
       "fate": "ui"
     },
@@ -2445,6 +2611,10 @@
     },
     "PUT /settings/release-signing": {
       "fate": "ui"
+    },
+    "PUT /settings/report-embeds": {
+      "fate": "api-only",
+      "reason": "operational: report-embed settings save through the report signed-embed doors in the web app; this settings door has no production web caller."
     },
     "PUT /settings/rollout-plan": {
       "fate": "ui"

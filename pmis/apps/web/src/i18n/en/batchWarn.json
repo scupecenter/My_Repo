@@ -1,0 +1,14 @@
+{
+  "batchWarn": {
+    "sla_negative": "The actual date is before the SLA start: the duration is negative and raises a data-quality alert.",
+    "sla_late": "The actual date is after the SLA limit: the task is late.",
+    "date_order": "The actual start is after the actual date.",
+    "calculated_column": "Calculated or register-owned column: the value was not read.",
+    "held_predecessor": "The row waits until its predecessor is approved.",
+    "held_open_submission": "The task is in review: the row waits until that is decided.",
+    "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
+    "outside_libya": "These coordinates are outside Libya. Check them.",
+    "list_other": "This value is not in the list; the list allows another value.",
+    "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\"."
+  }
+}

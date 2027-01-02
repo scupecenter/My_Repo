@@ -1,0 +1,7 @@
+{
+  "settingsUse": {
+    "title": "Where this is used",
+    "hint": "The screens, reports and rules that read this setting.",
+    "open": "Open the screen"
+  }
+}

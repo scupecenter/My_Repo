@@ -18,7 +18,7 @@ import {
  * path moves every row to current without downtime or re-entry.
  * Status answers metadata only; key material never leaves this module.
  */
-export type KekProviderKind = 'local-file' | 'docker-secret' | 'systemd-credential' | 'vault-transit';
+type KekProviderKind = 'local-file' | 'docker-secret' | 'systemd-credential' | 'vault-transit';
 
 export interface KekSettings {
   enabled: boolean;
@@ -35,7 +35,7 @@ export interface KekSettings {
   token_path: string;
 }
 
-export const KEK_DEFAULTS: KekSettings = {
+const KEK_DEFAULTS: KekSettings = {
   enabled: true,
   provider: 'local-file',
   path: '/etc/pmis/trust-kek.json',

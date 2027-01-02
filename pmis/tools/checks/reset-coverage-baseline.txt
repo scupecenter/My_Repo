@@ -1,0 +1,1 @@
+# ARC-03 tables without a cat_reset_table row, accepted with a reason. Only shrinks.

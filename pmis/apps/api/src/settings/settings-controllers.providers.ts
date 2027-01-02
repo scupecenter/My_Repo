@@ -125,6 +125,9 @@ import { UpdaterService } from './updater.service';
 import { SupportCentreService } from './support-centre.service';
 
 import { ContractorsPortalSettingsController } from './contractors-portal.controller';
+import { GovernanceTailoringSettingsController } from './governance-tailoring.controller';
+import { MethodologySettingsController } from './methodology.controller';
+import { MethodologyLinkageController } from './methodology-linkage.controller';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
@@ -162,6 +165,12 @@ export const SETTINGS_CONTROLLERS = [
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
   SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController,
+  // Governance/methodology settings doors register with the settings
+  // bundle (their own files live in settings/); registering them from
+  // the governance/methodology bundles pulled settings back into the
+  // module import cycle. Appended last, as they mounted after every
+  // other settings controller before.
+  GovernanceTailoringSettingsController, MethodologySettingsController, MethodologyLinkageController,
 ];
 
 /**

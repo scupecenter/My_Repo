@@ -1,0 +1,16 @@
+{
+  "entity_locks": {
+    "locked_badge": "Locked",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "lock_title": "Lock this record",
+    "unlock_title": "Unlock this record",
+    "lock_note": "A locked record is read-only for everyone except a System Admin. A reason is required and is kept in the audit.",
+    "unlock_note": "The record becomes editable again. A reason is required and is kept in the audit.",
+    "columns_title": "Locked columns",
+    "column_select": "Choose a column to lock",
+    "lock_column": "Lock column",
+    "unlock_column": "Unlock column",
+    "none": "No column is locked."
+  }
+}

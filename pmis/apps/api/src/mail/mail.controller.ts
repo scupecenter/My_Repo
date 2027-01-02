@@ -86,13 +86,14 @@ export class HealthController {
       const pdf = on('check_pdf') ? await this.checks.pdf() : 'disabled' as const;
       // ARC-06: seal vault word (ok/locked), never detail; a locked vault degrades.
       const seal = this.checks.seal();
+      const trust = this.checks.trust();
       const degraded = mail === 'failing' || integrity === 'broken'
         || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
-        || jobs === 'failing' || storage === 'failing' || migrations === 'behind' || seal === 'locked';
-      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf, seal } };
+        || jobs === 'failing' || storage === 'failing' || migrations === 'behind' || seal === 'locked' || trust === 'missing';
+      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf, seal, trust } };
     } catch {
       res.status(503);
-      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown', seal: 'unknown' } };
+      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown', seal: 'unknown', trust: 'unknown' } };
     }
   }
 }

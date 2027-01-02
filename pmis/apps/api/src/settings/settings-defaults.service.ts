@@ -27,7 +27,7 @@ export interface SettingsDefaults {
 
 /**
  * Migration 10181 (contract 0.15.10181): the shipped defaults of every setting that has an audit row, read from the audit log
- * (settings_defaults()). The database owns the rule (who may read: view on admin.settings; the shipped basis and its limits);
+ * (settings_defaults_json()). The database owns the rule (who may read: view on admin.settings; the shipped basis and its limits);
  * the service only shapes the call. The web maps the keys to Settings sections for the Changed dots; a key with no section
  * mapping gets no dot, never a wrong one.
  */
@@ -38,6 +38,6 @@ export class SettingsDefaultsService {
   /** GET /settings/defaults (view on admin.settings) */
   async defaults(): Promise<SettingsDefaults> {
     await this.access.requireAdmin('admin.settings', 'view');
-    return this.db.doorJson<SettingsDefaults>(Prisma.sql`SELECT settings_defaults() AS j`);
+    return this.db.doorJson<SettingsDefaults>(Prisma.sql`SELECT settings_defaults_json() AS j`);
   }
 }

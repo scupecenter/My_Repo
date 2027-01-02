@@ -67,6 +67,29 @@ describe('outbound SSRF guard', () => {
     ]);
   });
 
+  it('ARC-18: the four former bare-fetch callers are pinned (or deleted) and lint bans a new bare fetch', () => {
+    const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
+    for (const rel of [
+      'src/automation-suite/automation-suite.service.ts',
+      'src/jira-sync/jira-sync.service.ts',
+      'src/integrations/external-integrations.service.ts',
+      'src/settings/support-centre.service.ts',
+    ]) {
+      const s = read(rel);
+      expect(s, rel).not.toMatch(/(^|[^.\w])fetch\s*\(/m);
+    }
+    expect(read('src/automation-suite/automation-suite.service.ts')).toContain('requestPinnedHttpsBody(resolved.target');
+    expect(read('src/jira-sync/jira-sync.service.ts')).toContain('requestPinnedHttpsBody(resolved.target');
+    expect(read('src/settings/support-centre.service.ts')).toContain('requestPinnedHttps(resolved.target');
+    // The dead duplicate is gone; slackPost stays the one pinned Slack path.
+    const ext = read('src/integrations/external-integrations.service.ts');
+    expect(ext).not.toContain('slackWebhookPost');
+    expect(ext).toContain('this.pinnedFetch(webhookUrl');
+    const lint = read('eslint.config.mjs');
+    expect(lint).toContain("'no-restricted-globals'");
+    expect(lint).toContain("name: 'fetch'");
+  });
+
   it('delivery never re-resolves by name: the service has no unpinned request path left', () => {
     const s = readFileSync(join(__dirname, '..', 'src', 'integrations', 'pinned-https.ts'), 'utf8');
     expect(s).not.toMatch(/\bfetch\s*\(/);

@@ -530,6 +530,6 @@ describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () =>
       "delivery_log: z.literal('intfw_events')", 'imposed: z.boolean()', 'pkcs11_mode: z.enum(']) {
       expect(svc, s).toContain(s);
     }
-    expect(read('../src/trust/trust-conditional.service.ts')).toContain('dead_letter: true');
+    expect(read('../src/trust/trust-conditional.service.ts')).toContain('trust_outbox_emit_json');
   });
 });

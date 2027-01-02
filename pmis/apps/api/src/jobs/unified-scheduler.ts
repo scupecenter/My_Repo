@@ -26,7 +26,7 @@
  * outcome reporter that writes the audit row and the deduped
  * automation_event_outbox failure event (dead-letter visible there).
  */
-export interface ScheduledJob {
+interface ScheduledJob {
   code: string;
   intervalMs: number;
   handler: () => unknown;
@@ -38,7 +38,7 @@ export interface ScheduledJob {
   lastOutcome: 'ok' | 'failed' | null;
 }
 
-export type JobOutcomeReporter = (
+type JobOutcomeReporter = (
   code: string,
   outcome: 'ok' | 'failed',
   error?: string,
@@ -46,7 +46,7 @@ export type JobOutcomeReporter = (
 
 const MIN_TICK_MS = 1_000;
 
-export class UnifiedScheduler {
+class UnifiedScheduler {
   private readonly jobs = new Map<string, ScheduledJob>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private tickMs = 0;

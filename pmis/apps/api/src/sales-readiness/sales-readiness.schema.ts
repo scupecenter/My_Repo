@@ -422,6 +422,10 @@ export const salesProtectionSettingsSchema = z
     integrity_status: z.enum(["unknown", "ok", "mismatch", "not_configured"]),
     integrity_detail: z.string().trim().max(1000),
     integrity_checked_at: z.string().nullable(),
+    // Optional on save: the screen does not send them; the database door
+    // preserves the stored evaluation state (999601).
+    evaluation_days: z.number().int().min(0).max(365).optional(),
+    evaluation_started_at: z.string().nullable().optional(),
   })
   .strict();
 

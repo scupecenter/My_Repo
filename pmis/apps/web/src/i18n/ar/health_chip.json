@@ -1,0 +1,7 @@
+{
+  "health_chip": {
+    "title": "الصحة",
+    "hint": "درجة الصحة {{score}} ({{band}})",
+    "label": "درجة صحة الموقع {{score}}، {{band}}"
+  }
+}

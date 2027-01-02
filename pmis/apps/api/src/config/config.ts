@@ -7,6 +7,9 @@ import type { TrustAnchors } from '../common/trust-anchors';
 import { readFileSync } from 'node:fs';
 import { assertTrustBundleForBoot, parseTrustBundle, type TrustBundle } from '../common/release-trust';
 import type { AiOperatorLock } from '../common/operator-lock';
+import type { ScanConfig } from '../common/scan-config';
+
+export type { ScanConfig } from '../common/scan-config';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -54,12 +57,8 @@ const schema = z.object({
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
-  // FT-42 Jira sync (0.15.7230): the connection of the inbound mirror. All four must be set for the sync to run; the system-values group
-  // `jira` switches it on and tunes it. The token never reaches the database or a response body.
-  JIRA_BASE_URL: z.string().url().optional(),
-  JIRA_EMAIL: z.string().email().optional(),
-  JIRA_API_TOKEN: z.string().min(1).optional(),
-  JIRA_PROJECT_KEY: z.string().regex(/^[A-Z][A-Z0-9_]{0,9}$/).optional(),
+  // FT-42/INT-14 Jira sync: no Jira environment variables; the connection lives in the sealed
+  // Settings integration connection. The system-values group `jira` switches it on and tunes it.
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -95,7 +94,6 @@ const schema = z.object({
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
   // setting would let a settings writer widen the SSRF boundary.
   MAIL_HOST_ALLOWLIST: z.string().optional(),
-  ASK_MODEL_HOST_ALLOWLIST: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -117,8 +115,8 @@ const schema = z.object({
   INTEGRITY_MANIFEST_PATH: z.string().optional(),
   UPDATE_DESCRIPTOR_PATH: z.string().optional(),
   // ARC-21: public trust bundle path (trust-bundle.json, public keys only)
-  // and the explicit development/test REPLACE bypass flag. Production
-  // refuses an empty/REPLACE bundle and ignores the bypass flag.
+  // and the explicit development/test REPLACE bypass flag. A missing or
+  // empty bundle degrades health and refuses packages; it never blocks boot.
   TRUST_BUNDLE_PATH: z.string().optional(),
   ALLOW_REPLACE_TRUST_DEV: z.enum(['true', 'false']).optional(),
   // Dedicated Excel template signing secret and verify-only rotation keys:
@@ -131,15 +129,6 @@ const schema = z.object({
   AI_ACTIONS_COST_CAP_PER_DAY: z.coerce.number().min(0).max(1_000_000_000).optional(),
   AI_ACTIONS_CIRCUIT_BREAKER: z.string().optional(),
 });
-
-export interface ScanConfig {
-  mode: 'off' | 'clamd';
-  socket?: string;
-  host: string;
-  port: number;
-  timeoutMs: number;
-  onFailure: 'fail_closed' | 'fail_open';
-}
 
 interface StorageConfig {
   driver: 's3' | 'local';
@@ -217,8 +206,6 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
   mailHostAllowlist?: string[];
-  /** Exact private/on-prem Ask model hosts the operator allowlisted (ASK_MODEL_HOST_ALLOWLIST). */
-  askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
   /** systemd credentials directory (CREDENTIALS_DIRECTORY), for the systemd-credential KEK provider. */
@@ -325,8 +312,10 @@ interface JiraConfig {
   projectKey: string | null;
 }
 
-function jiraFrom(v: z.infer<typeof schema>): JiraConfig {
-  return { baseUrl: v.JIRA_BASE_URL ?? null, email: v.JIRA_EMAIL ?? null, token: v.JIRA_API_TOKEN ?? null, projectKey: v.JIRA_PROJECT_KEY ?? null };
+function jiraFrom(_v: z.infer<typeof schema>): JiraConfig {
+  // INT-14: no Jira environment configuration; the one Jira connection lives
+  // in Settings (sealed) and is read through jiraOwnerConnection().
+  return { baseUrl: null, email: null, token: null, projectKey: null };
 }
 
 
@@ -380,10 +369,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
     }
   }
-  // ARC-21 fail-closed boot gate (decision 806): production needs a public
-  // trust bundle with a currently active Ed25519 key; empty/REPLACE/revoked/
-  // expired refuses boot. Development/test bypass only with the explicit
-  // ALLOW_REPLACE_TRUST_DEV=true flag, which production ignores.
+  // ARC-21/RUN-01: parse the public trust bundle when configured. Missing,
+  // empty, REPLACE, revoked or expired state is reported through health and
+  // package verification; it is not a boot failure.
   let trustBundle: TrustBundle | null = null;
   if (v.TRUST_BUNDLE_PATH && v.TRUST_BUNDLE_PATH.trim() !== '') {
     try { trustBundle = parseTrustBundle(JSON.parse(readFileSync(v.TRUST_BUNDLE_PATH.trim(), 'utf8'))); }
@@ -421,7 +409,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
-    askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {
       vendorPublicKeyPem: v.VENDOR_PUBLIC_KEY_PEM,
       vendorPublicKeyPath: v.VENDOR_PUBLIC_KEY_PATH,
@@ -446,3 +433,4 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+

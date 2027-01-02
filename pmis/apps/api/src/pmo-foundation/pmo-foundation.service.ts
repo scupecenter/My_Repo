@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -43,6 +43,8 @@ const regionIdSchema = z.number().int().min(1).max(99);
  */
 @Injectable()
 export class PmoFoundationService extends PmoJsonDoorService {
+  private readonly log = new Logger('PmoFoundation');
+
   constructor(
     door: DbDoorService,
     access: AccessService,
@@ -189,14 +191,24 @@ export class PmoFoundationService extends PmoJsonDoorService {
 
   /** GET /pmo/metrics/definitions: the stored dictionary plus the telecom dictionary
    * additions (11613) and their settings, one source for the metrics screen. */
+  /** PMO-05/10: stored pmo.telecom_metrics merged over constant defaults. */
+  async telecomSettings(): Promise<Record<string, unknown>> {
+    const stored = await this.one<Record<string, unknown> | null>(
+      this.door.queryRows<{ j: Record<string, unknown> | null }[]>`
+        SELECT (SELECT value FROM public.settings WHERE key = 'pmo.telecom_metrics') AS j`)
+      .catch((e: unknown) => { this.log.error(`pmo.telecom_metrics settings read failed: ${e instanceof Error ? e.message : 'error'}`); return null; }) ?? {};
+    return { ...TELECOM_METRICS_SETTINGS, ...stored };
+  }
+
   async metricDefinitions(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     const door = await this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_metric_definitions_json() AS j`,
     );
-    return { ...door, telecom_metrics: TELECOM_METRICS, telecom_metrics_settings: TELECOM_METRICS_SETTINGS,
-      telecom_dictionary: TELECOM_METRICS, telecom_settings: TELECOM_METRICS_SETTINGS };
+    const telecom = await this.telecomSettings();
+    return { ...door, telecom_metrics: TELECOM_METRICS, telecom_metrics_settings: telecom,
+      telecom_dictionary: TELECOM_METRICS, telecom_settings: telecom };
   }
 
   /** POST /pmo/metrics/telecom/assess (compute-only): the same pure math the compute door
@@ -204,6 +216,7 @@ export class PmoFoundationService extends PmoJsonDoorService {
    * completeness over caller-supplied inputs; a metric without inputs stays null. */
   async telecomMetricsAssess(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "dashboard");
+    const telecomCfg = await this.telecomSettings();
     const b = parse(z.object({
       scope_complete: z.number().min(0).optional(), scope_in_scope: z.number().min(0).optional(),
       on_air_actual: z.number().min(0).optional(), on_air_planned: z.number().min(0).optional(),
@@ -220,8 +233,8 @@ export class PmoFoundationService extends PmoJsonDoorService {
         ? { on_air_rate_pct: onAirRatePct(b.on_air_actual, b.on_air_planned) } : {}),
       ...(b.on_air_actual !== undefined && b.planned_total !== undefined && b.trailing_on_air !== undefined
         ? { on_air_forecast: onAirForecast({ actual: b.on_air_actual, plannedTotal: b.planned_total,
-            trailingOnAir: b.trailing_on_air, trailingWeeks: b.trailing_weeks ?? TELECOM_METRICS_SETTINGS.trailing_rate_weeks,
-            horizonWeeks: b.horizon_weeks ?? TELECOM_METRICS_SETTINGS.forecast_horizon_weeks }) } : {}),
+            trailingOnAir: b.trailing_on_air, trailingWeeks: b.trailing_weeks ?? Number(telecomCfg.trailing_rate_weeks ?? TELECOM_METRICS_SETTINGS.trailing_rate_weeks),
+            horizonWeeks: b.horizon_weeks ?? Number(telecomCfg.forecast_horizon_weeks ?? TELECOM_METRICS_SETTINGS.forecast_horizon_weeks) }) } : {}),
       ...(b.total_cost !== undefined && b.on_air_actual !== undefined
         ? { cost_per_on_air: costPerOnAir(b.total_cost, b.on_air_actual) } : {}),
       ...(b.goals ? { goals: b.goals.map((g) => ({ gaps: goalLinkGaps(g), fully_linked: goalFullyLinked(g) })),
