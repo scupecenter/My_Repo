@@ -144,6 +144,7 @@ import { IntegrationTemplates } from './integration/Templates';
 import { IntegrationIdentities } from './integration/Identities';
 import { IntegrationOwnership } from './integration/Ownership';
 import { IntegrationMapping } from './integration/Mapping';
+import { IntegrationAuditorSettings } from './integration/Auditor';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
@@ -613,6 +614,7 @@ export function SettingsRoutes() {
           <Route path="identities" element={<IntegrationIdentities />} />
           <Route path="ownership" element={<IntegrationOwnership />} />
           <Route path="mapping" element={<IntegrationMapping />} />
+          <Route path="auditor" element={<IntegrationAuditorSettings />} />
         </Route>
         <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>

@@ -611,6 +611,9 @@
     "GET /settings/integration/templates": {
       "fate": "ui"
     },
+    "GET /settings/integrations/auditor": {
+      "fate": "ui"
+    },
     "GET /settings/integrations/connections": {
       "fate": "ui"
     },
@@ -1507,6 +1510,12 @@
     "POST /settings/integration/templates/{}/archive": {
       "fate": "ui"
     },
+    "POST /settings/integrations/auditor/findings/{}/actions": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/auditor/runs": {
+      "fate": "ui"
+    },
     "POST /settings/integrations/connections/expiry-check": {
       "fate": "ui"
     },
@@ -2339,6 +2348,9 @@
       "fate": "ui"
     },
     "PUT /settings/integration/templates/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/auditor/settings": {
       "fate": "ui"
     },
     "PUT /settings/integrations/connections": {

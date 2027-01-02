@@ -634,3 +634,103 @@ export const useArchiveTemplate = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'templates'] }),
   });
 };
+
+// ---------------------------------------------------------------- execution auditor (INT-EXEC-AUDITOR)
+
+export interface AuditorSettings {
+  version: number;
+  enabled: boolean;
+  interval_minutes: number;
+  batch_size: number;
+  notify_admins: boolean;
+  notify_min_severity: string;
+  auto_resolve: boolean;
+  retention_days: number;
+  rules: Record<string, boolean>;
+  thresholds: Record<string, number>;
+}
+
+export interface AuditorFinding {
+  id: string;
+  rule: string;
+  severity: string;
+  subject_type: string;
+  subject_id: string;
+  subject_label: string;
+  evidence: Record<string, unknown>;
+  state: string;
+  occurrences: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  resolved_at: string | null;
+  suppressed_until: string | null;
+  row_version: number;
+}
+
+export interface AuditorOverview {
+  settings: AuditorSettings;
+  counts: Record<string, number>;
+  by_rule: Record<string, number>;
+  last_run: { id: string; trigger: string; status: string; started_at: string; finished_at: string | null; summary: Record<string, unknown> } | null;
+  findings: AuditorFinding[];
+}
+
+export const AUDITOR_RULE_KEYS = [
+  'stuck_run', 'failed_runs', 'dead_deliveries', 'stuck_deliveries',
+  'outbox_backlog', 'open_conflicts', 'inbound_dead', 'inbound_rejected',
+  'circuit_open', 'credential_expiry', 'link_no_success',
+] as const;
+
+export const AUDITOR_THRESHOLD_KEYS = [
+  'stuck_run_minutes', 'queued_run_minutes', 'failed_run_count', 'failed_run_window_hours',
+  'dead_delivery_count', 'dead_window_hours', 'stuck_delivery_minutes', 'outbox_oldest_minutes',
+  'outbox_backlog_count', 'conflict_age_hours', 'inbound_dead_count', 'inbound_rejected_count',
+  'inbound_window_hours', 'credential_expiry_days', 'link_no_success_hours',
+] as const;
+
+/** The shipped defaults, for the restore-defaults action of the screen. */
+export const AUDITOR_DEFAULT_SETTINGS: AuditorSettings = {
+  version: 1, enabled: true, interval_minutes: 15, batch_size: 200,
+  notify_admins: true, notify_min_severity: 'high', auto_resolve: true, retention_days: 180,
+  rules: Object.fromEntries(AUDITOR_RULE_KEYS.map((k) => [k, true])),
+  thresholds: {
+    stuck_run_minutes: 120, queued_run_minutes: 240, failed_run_count: 3,
+    failed_run_window_hours: 24, dead_delivery_count: 1, dead_window_hours: 24,
+    stuck_delivery_minutes: 180, outbox_oldest_minutes: 120, outbox_backlog_count: 1000,
+    conflict_age_hours: 72, inbound_dead_count: 1, inbound_rejected_count: 20,
+    inbound_window_hours: 24, credential_expiry_days: 14, link_no_success_hours: 48,
+  },
+};
+
+export const useIntegrationAuditor = (state: string) => useQuery({
+  queryKey: ['integration', 'auditor', state],
+  queryFn: () => api.get<AuditorOverview>('/settings/integrations/auditor', {
+    query: { state: state || undefined, limit: 100 },
+  }),
+});
+
+export const useSaveAuditorSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { settings: AuditorSettings; version: number; reason: string }>({
+    mutationFn: ({ settings, version, reason }) =>
+      api.put('/settings/integrations/auditor/settings', { body: { settings, version, reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'auditor'] }),
+  });
+};
+
+export const useAuditorFindingAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: string; suppress_days?: number; reason: string }>({
+    mutationFn: ({ id, action, suppress_days, reason }) =>
+      api.post(`/settings/integrations/auditor/findings/${id}/actions`, { body: { action, suppress_days, reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'auditor'] }),
+  });
+};
+
+export const useRunAuditor = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.post('/settings/integrations/auditor/runs', { body: { reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'auditor'] }),
+  });
+};

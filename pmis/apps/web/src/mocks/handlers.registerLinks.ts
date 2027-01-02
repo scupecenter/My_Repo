@@ -18,6 +18,24 @@ let deriveVersion = 0;
 export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); version = 1; deriveRules = []; deriveVersion = 0; };
 const isAdmin = () => viewer()?.key === 'pm';
 
+
+/** INT-EXEC-AUDITOR mock state: settings, one open finding, last run. */
+const AUDITOR_DEFAULTS = {
+  version: 1, enabled: true, interval_minutes: 15, batch_size: 200, notify_admins: true,
+  notify_min_severity: 'high', auto_resolve: true, retention_days: 180,
+  rules: { stuck_run: true, failed_runs: true, dead_deliveries: true, stuck_deliveries: true, outbox_backlog: true, open_conflicts: true, inbound_dead: true, inbound_rejected: true, circuit_open: true, credential_expiry: true, link_no_success: true },
+  thresholds: { stuck_run_minutes: 120, queued_run_minutes: 240, failed_run_count: 3, failed_run_window_hours: 24, dead_delivery_count: 1, dead_window_hours: 24, stuck_delivery_minutes: 180, outbox_oldest_minutes: 120, outbox_backlog_count: 1000, conflict_age_hours: 72, inbound_dead_count: 1, inbound_rejected_count: 20, inbound_window_hours: 24, credential_expiry_days: 14, link_no_success_hours: 48 },
+};
+let auditorSettings = structuredClone(AUDITOR_DEFAULTS);
+let auditorFindings = [{
+  id: '00000000-0000-4000-8000-000000000001', rule: 'dead_deliveries', severity: 'high',
+  subject_type: 'integration_link', subject_id: 'lnk-1', subject_label: 'Finance ERP',
+  evidence: { dead: 2, window_hours: 24, source: 'erp' }, state: 'open', occurrences: 1,
+  first_seen_at: '2027-01-02T08:00:00.000Z', last_seen_at: '2027-01-02T08:00:00.000Z',
+  resolved_at: null, suppressed_until: null, row_version: 1,
+}];
+export const resetAuditor = () => { auditorSettings = structuredClone(AUDITOR_DEFAULTS); auditorFindings = auditorFindings.map((f) => ({ ...f, state: 'open' })); };
+
 export const registerLinksHandlers = [
   // L1 (0.15.8020): the auto-fill rules of the links
   http.get(`${B}/settings/register-link-derive`, () => {
@@ -242,6 +260,41 @@ export const integrationHandlers = [
     const rest = b.value as typeof GLOBALS;
     db.globals = { ...db.globals, ...rest, version: db.globals.version + 1 };
     return HttpResponse.json({ ...db.globals });
+  }),
+  http.get(`${B}/settings/integrations/auditor`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const state = new URL(request.url).searchParams.get('state');
+    const counts: Record<string, number> = {};
+    for (const f of auditorFindings) counts[f.state] = (counts[f.state] ?? 0) + 1;
+    return HttpResponse.json({
+      settings: auditorSettings, counts, by_rule: { dead_deliveries: counts.open ?? 0 },
+      last_run: { id: 'run-1', trigger: 'job', status: 'ok', started_at: '2027-01-02T08:00:00.000Z', finished_at: '2027-01-02T08:00:05.000Z', summary: { new: 1, resolved: 0 } },
+      findings: auditorFindings.filter((f) => !state || f.state === state),
+    });
+  }),
+  http.put(`${B}/settings/integrations/auditor/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { settings?: typeof AUDITOR_DEFAULTS; version?: number; reason?: string };
+    if (!reasoned(b)) return noReason();
+    if (b.version !== auditorSettings.version) return problem(409, 'version_conflict', 'The settings changed since you read them.');
+    auditorSettings = { ...(b.settings ?? auditorSettings), version: auditorSettings.version + 1 };
+    return HttpResponse.json({ key: 'integrations.auditor', settings: auditorSettings });
+  }),
+  http.post(`${B}/settings/integrations/auditor/findings/:id/actions`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { action?: string; reason?: string };
+    if (!reasoned(b)) return noReason();
+    const f = auditorFindings.find((x) => x.id === params.id);
+    if (!f) return problem(404, 'not_found', 'Not found');
+    f.state = b.action === 'acknowledge' ? 'acknowledged' : b.action === 'resolve' ? 'resolved' : b.action === 'suppress' ? 'suppressed' : 'open';
+    f.row_version += 1;
+    return HttpResponse.json({ id: f.id, state: f.state, row_version: f.row_version });
+  }),
+  http.post(`${B}/settings/integrations/auditor/runs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { reason?: string };
+    if (!reasoned(b)) return noReason();
+    return HttpResponse.json({ run_id: 'run-2', trigger: 'manual', new: 0, updated: 1, resolved: 0 });
   }),
   http.get(`${B}/integration/links/:id/policies`, ({ params }) => guard() ?? HttpResponse.json({ ...db.policies, id: params.id })),
   http.put(`${B}/integration/links/:id/policies`, async ({ request }) => {

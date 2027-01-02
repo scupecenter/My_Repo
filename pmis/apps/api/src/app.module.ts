@@ -244,6 +244,7 @@ import { GithubController } from './integrations/github.controller'; // FT-14 (4
 import { OutboundService } from './integrations/outbound.service';
 import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
 import { FeedbackController } from './integrations/self-healing/feedback.controller'; // 12702 (own line)
+import { IntegrationAuditorService } from './integrations/auditor/integration-auditor.service'; // INT-EXEC-AUDITOR (own line)
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { SamlProvidersController, SsoAuthController } from './sso/sso.controller'; // 9632 SSO (OIDC/SAML/SCIM) + 9633 identity completion
 import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
@@ -789,6 +790,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       SelfHealingService, // 12702 (own line)
+      IntegrationAuditorService, // INT-EXEC-AUDITOR (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       SsoService, // 9632 SSO (own line)
       InboundService, // 0.15.4084 (own line)
