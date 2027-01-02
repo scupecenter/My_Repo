@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -14,11 +15,14 @@ import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import {
+  GoogleCalendarClient, OutlookCalendarClient, planPull, planPush, signState, verifyState,
+  type ProviderClient, type SyncLink, type SyncTask,
   GoogleCalendarClient, OAUTH_SECRET_RE, OAUTH_STATE_MINUTES, OutlookCalendarClient, newOAuthSecrets, planPull, planPush, sha256Hex,
   type ExternalEvent, type ProviderClient, type SyncLink, type SyncTask,
 } from './calendar-providers';
 
 const EVERY_MS = 60 * 60 * 1000;
+type Provider = 'google' | 'outlook';
 /** The binding cookie of a connect flow. Lax, not Strict: the provider sends the browser back to the callback from another site. */
 export const CAL_STATE_COOKIE = 'sham_calstate';
 const CAL_STATE_COOKIE_PATH = '/api/v1/me/calendar-sync';
@@ -256,6 +260,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
@@ -344,7 +349,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     } catch (e) {
       const msg = (e instanceof Error ? e.message.split('\n')[0] : 'failed') ?? 'failed';
       out.error = msg.slice(0, 500);
-      await this.mark(conn.id, null, out.error).catch(() => undefined);
+      await this.mark(conn.id, null, out.error).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       this.log.warn(`calendar sync ${conn.id}: ${msg}`);
     }
     return out;

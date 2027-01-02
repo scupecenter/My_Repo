@@ -73,6 +73,12 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'mail_off', { detail: detail ?? 'The Mail section is off for this company. A System Admin turns it on in Settings → Mail.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
+    case 'email_in_disabled':
+    case 'email_in_unauthorized':
+    case 'email_in_sender_blocked':
+    case 'email_in_auth_failed':
+      // 0901: the inbound-mail door refuses (off, wrong token, sender not allowlisted, SPF/DKIM not pass)
+      return new ProblemException(403, m[1], { detail: detail ?? 'The message was not accepted.' });
     case 'not_eligible_holder':
       return new ProblemException(403, 'not_eligible_holder', { detail: detail ?? 'You are not a holder of the level the task is at.' });
     case 'already_claimed':
@@ -229,6 +235,11 @@ export function mapWfError(message: string): ProblemException | null {
         extra: Object.keys(rest).length > 0 ? rest : undefined,
       });
     }
+    case 'last_admin':
+      // 9103: deactivating the registry row of the last active System Admin
+      return new ProblemException(409, 'last_admin', { detail: detail ?? 'At least one active System Admin must remain.' });
+    case 'self_beneficiary':
+      return new ProblemException(403, 'self_beneficiary', { detail: detail ?? 'You cannot do this to your own account or rights.' });
     case 'validation_failed':
       return new ProblemException(422, 'validation_failed', {
         detail: detail ?? 'The request is not valid.',

@@ -158,7 +158,7 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
   const cols = useRegisterColumns(reg, !!reg);
   const sites = useSites({ q: siteQ, region_id: '', scenario: '', overall_status: '', stage_code: '' }, !form);
   const askable = (cols.data?.fields ?? []).filter((f) => f.is_active && !f.derived && ASKABLE.has(String(f.type)));
-  const siteRows = (sites.data?.pages ?? []).flatMap((p) => p.items).slice(0, 50);
+  const siteRows = (sites.data?.pages ?? []).flatMap((p) => p.items);
   const toggle = (c: string) => { setCodes((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length < 20 ? [...p, c] : p)); setFixed((p) => { const n = { ...p }; delete n[c]; return n; }); };
   const fixedBody = Object.fromEntries(Object.entries(fixed).filter(([k, v]) => v.trim() !== '' && !codes.includes(k)).map(([k, v]) => [k, v.trim()]));
   const n = Number(perHour);
@@ -178,7 +178,7 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
           <span className="text-xs text-mute">{t('intake.f_register_note')}</span>
         </label>
         <div className="text-sm">{t('intake.f_site')}
-          <input className="input mt-1 w-full" data-testid="intake-f-site-q" placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
+          <input className="input mt-1 w-full" data-testid="intake-f-site-q" aria-label={t('intake.f_site_search')} placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
           <select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
             {siteRows.map((s) => <option key={s.id} value={s.id}>{s.site_code} {s.name}</option>)}
           </select>

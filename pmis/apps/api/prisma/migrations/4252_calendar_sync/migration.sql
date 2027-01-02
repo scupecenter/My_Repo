@@ -52,6 +52,13 @@ CREATE INDEX IF NOT EXISTS calendar_task_links_task_idx ON public.calendar_task_
 REVOKE ALL ON public.calendar_connections, public.calendar_task_links FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_connections, public.calendar_task_links TO pmis_definer;
 
+-- Row-level security from the start (deny by default): enabled and forced, no policy for the application role. The tables are read and
+-- written only by the SECURITY DEFINER doors below (owner pmis_definer, BYPASSRLS), so nothing a person can do changes.
+ALTER TABLE public.calendar_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_connections FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_task_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_task_links FORCE ROW LEVEL SECURITY;
+
 -- The connections of the caller (tokens never returned).
 CREATE OR REPLACE FUNCTION calendar_connections_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

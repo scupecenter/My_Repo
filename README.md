@@ -1,6 +1,6 @@
-# Sham PMIS
+# Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -12,8 +12,8 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 The system models the standard telecom site-delivery pipeline:
 
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Civil works (CW)** — foundations, towers, shelters, and site construction.
 - **Telecom equipment (TE)** — installation, integration, and on-air readiness.
 - **Power and utilities** — utility coordination and power-on evidence.
