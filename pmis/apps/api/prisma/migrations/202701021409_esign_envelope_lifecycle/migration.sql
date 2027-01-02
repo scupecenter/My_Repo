@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS public.esign_envelopes (
 CREATE OR REPLACE FUNCTION public.ext_guarded() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF NOT (public.app_in_admin_path() OR current_user = 'pmis_identity_owner') THEN
+  IF NOT (public.app_in_admin_path() OR current_user = 'sham_identity_owner') THEN
     RAISE EXCEPTION 'permission denied: external integration tables change only through their audited functions (migration 4296)'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -160,10 +160,10 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
   FOREACH f IN ARRAY ARRAY['ext_guarded()', 'ext_enabled(text)', 'ext_require_enabled(text)',
       'ext_can_read()', 'ext_can_write()', 'ext_require_read()', 'ext_require_write()',
@@ -197,7 +197,7 @@ BEGIN
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
 END $$;
 
@@ -209,7 +209,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, sham_app' ELSE 'sham_app' END);
   END LOOP;
 END $$;
@@ -265,15 +265,8 @@ BEGIN
 END $$;
 
 -- Data reset: KEEP (test history is organisation audit history, like the envelopes themselves).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('esign_test_runs' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''esign_test_runs'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021409_esign_envelope_lifecycle).
+SELECT public.cat_reset_table_upsert('esign_test_runs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021409_esign_envelope_lifecycle)');
 
 DO $$
 DECLARE f text;
@@ -551,12 +544,12 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, '
-      'pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, '
+      'sham_reset_owner USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, sham_app' ELSE 'sham_app' END);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
 END $$;
 
@@ -1008,6 +1001,7 @@ DECLARE
   row public.esign_envelopes%ROWTYPE := p_env;
   v_slot uuid; v_group uuid; v_prev uuid; v_version integer; v_file uuid; v_uploader uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('esign_land_internal');
   IF row.landed_file_id IS NOT NULL THEN RETURN row; END IF;  -- landed once, never twice
   IF row.document_ref !~ '^slot:[0-9a-f-]{36}$' THEN
     UPDATE public.esign_envelopes SET landing_status = 'not_applicable',
@@ -1141,6 +1135,7 @@ DECLARE
   v_signer public.esign_signers%ROWTYPE;
   v_signed integer; v_pending integer; v_detail text;
 BEGIN
+  PERFORM public.arc19_caller_check('esign_callback');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_callback' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed esign_callback job'
       USING ERRCODE = 'insufficient_privilege';
@@ -1844,17 +1839,10 @@ BEGIN
 END $$;
 
 -- Data reset: KEEP (signing evidence, webhook ledger and the settings that produced it).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('esign_signers' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker ||
-      '''esign_provider_adapters'', ''esign_policy_rules'', ''esign_signers'', ' ||
-      '''esign_webhook_events'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021409_esign_envelope_lifecycle).
+SELECT public.cat_reset_table_upsert('esign_provider_adapters', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021409_esign_envelope_lifecycle)');
+SELECT public.cat_reset_table_upsert('esign_policy_rules', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021409_esign_envelope_lifecycle)');
+SELECT public.cat_reset_table_upsert('esign_signers', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021409_esign_envelope_lifecycle)');
 
 DO $$
 DECLARE f text;
@@ -1903,3 +1891,26 @@ VALUES ('esign_envelope_lifecycle_applied', 'workflow', NULL,
           'tables', jsonb_build_array('esign_test_runs', 'esign_provider_adapters',
             'esign_policy_rules', 'esign_signers', 'esign_webhook_events')),
         'E-signature provider auth + test-send and envelope lifecycle: routing/quorum, deadline/reminders, signed idempotent webhook, landing, void/supersede (migration 12314).');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021409_esign_envelope_lifecycle); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.ext_integration_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ext_integration_settings FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.ext_integration_settings FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.esign_envelopes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_envelopes FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.esign_envelopes FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.esign_test_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_test_runs FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.esign_test_runs FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.esign_provider_adapters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_provider_adapters FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.esign_provider_adapters FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.esign_policy_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_policy_rules FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.esign_policy_rules FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.esign_signers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_signers FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_owner_read ON public.esign_signers FOR SELECT TO sham_app, pmis_app USING (user_id = public.app_actor());
+ALTER TABLE public.esign_webhook_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.esign_webhook_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.esign_webhook_events FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);

@@ -166,6 +166,7 @@ DECLARE
   v_signer public.esign_signers%ROWTYPE;
   v_signed integer; v_pending integer; v_detail text;
 BEGIN
+  PERFORM public.arc19_caller_check('esign_callback');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_callback' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed esign_callback job'
       USING ERRCODE = 'insufficient_privilege';
@@ -411,32 +412,21 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, pmis_identity_owner, '
-      'pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO sham_definer, sham_identity_owner, '
+      'sham_reset_owner USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, sham_app' ELSE 'sham_app' END);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
   END LOOP;
 END $$;
 
 -- Data reset: KEEP, re-asserted (12314 patches; position-guarded no-ops when present).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('esign_test_runs' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''esign_test_runs'', ');
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  END IF;
-  IF position('esign_signers' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker ||
-      '''esign_provider_adapters'', ''esign_policy_rules'', ''esign_signers'', ' ||
-      '''esign_webhook_events'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021410_esign_late_binding).
+SELECT public.cat_reset_table_upsert('esign_test_runs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021410_esign_late_binding)');
+SELECT public.cat_reset_table_upsert('esign_provider_adapters', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021410_esign_late_binding)');
+SELECT public.cat_reset_table_upsert('esign_policy_rules', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021410_esign_late_binding)');
+SELECT public.cat_reset_table_upsert('esign_signers', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021410_esign_late_binding)');
 
 DO $$
 DECLARE f text;
