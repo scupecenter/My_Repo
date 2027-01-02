@@ -40,7 +40,7 @@ type Cell = string | number | Date | { formula: string; result: string | number 
 
 /** A synthetic legacy Master: the Master sheet (three header rows, data from row 5). */
 async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
-  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
+  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
   const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');

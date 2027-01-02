@@ -11,7 +11,7 @@ import { UploadResult } from './UploadResult';
 
 /**
  * 0.15.3: the batch page of a big upload staged in the background. While the file is checked it shows the real progress (rows checked of the file's rows,
- * the part being staged) and lets the uploader stop it; once staged, a one-batch file opens its batch, a TPL-SITE-REGISTER file lists the batches of its parts and
+ * the part being staged) and lets the uploader stop it; once staged, a one-batch file opens its batch, a TPL-EXCEL-WORKBOOK file lists the batches of its parts and
  * the warnings; a check that ended without a batch says why.
  */
 export function UploadStaging({ batch: b, routeId }: { batch: UploadedBatch; routeId: string }) {

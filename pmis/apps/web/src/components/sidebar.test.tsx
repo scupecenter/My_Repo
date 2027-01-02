@@ -250,7 +250,7 @@ describe('Sidebar tree (N1-N12)', () => {
     const sub = screen.getByTestId('nav-site-master-menus');
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
-    expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
+    expect(screen.getByTestId('nav-group-excel_workbook')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
     expect(regs).toEqual(expect.arrayContaining(['workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO, folded by category (144)
     expect(regs).not.toContain('nav-dismantle');
@@ -262,11 +262,11 @@ describe('Sidebar tree (N1-N12)', () => {
     app();
     const entry = await screen.findByTestId('nav-sites');
     expect(entry).toHaveTextContent(/^Site 360°$/);
-    // Projects is a top-level group with no page of its own (no link to /menu/site_register); its Site 360° entry carries the seven Site Hub sub-menus
-    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Projects');
-    expect(screen.queryByTestId('nav-group-open-site_register')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-site_register')).toContainElement(entry);
-    expect(screen.getByTestId('nav-group-toggle-site_register')).toHaveAttribute('aria-expanded', 'true'); // expanded by default
+    // Projects is a top-level group with no page of its own (no link to /menu/excel_workbook); its Site 360° entry carries the seven Site Hub sub-menus
+    expect(screen.getByTestId('nav-group-name-excel_workbook')).toHaveTextContent('Projects');
+    expect(screen.queryByTestId('nav-group-open-excel_workbook')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-excel_workbook')).toContainElement(entry);
+    expect(screen.getByTestId('nav-group-toggle-excel_workbook')).toHaveAttribute('aria-expanded', 'true'); // expanded by default
     expect(screen.queryByTestId('nav-site-master-master')).not.toBeInTheDocument();
     const menus = screen.getByTestId('nav-site-master-menus');
     expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
@@ -287,7 +287,7 @@ describe('Sidebar tree (N1-N12)', () => {
       await u.click(link);
       await waitFor(() => expect(screen.getByTestId(`nav-site-master-${key}`)).toHaveAttribute('aria-current', 'page'));
       expect(screen.getByTestId('nav-sites')).not.toHaveAttribute('aria-current');
-      expect(screen.getByTestId('nav-group-site_register')).toHaveAttribute('data-active', 'true');
+      expect(screen.getByTestId('nav-group-excel_workbook')).toHaveAttribute('data-active', 'true');
       expect(screen.getByTestId('page-sites')).toBeInTheDocument();
     }
   });
@@ -306,14 +306,14 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
   });
 
-  it('keeps an old ?view=CW link working: the CW view opens, the page is titled and the Site Register entry stays active', async () => {
+  it('keeps an old ?view=CW link working: the CW view opens, the page is titled and the Excel workbook entry stays active', async () => {
     app('/sites?view=CW');
     expect(await screen.findByTestId('page-sites')).toBeInTheDocument();
     await screen.findByTestId('nav-sites');
     expect(screen.queryByTestId('view-tabs')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Site Master: Civil Works');
     expect(screen.getByTestId('nav-sites')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('nav-group-site_register')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('nav-group-excel_workbook')).toHaveAttribute('data-active', 'true');
     expect(screen.queryByTestId('nav-sites-view-CW')).not.toBeInTheDocument();
     expect(screen.getByTestId('breadcrumb')).toHaveTextContent('Site Master');
   });
@@ -337,7 +337,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-quality')).not.toBeInTheDocument();
   });
 
-  it('collapses the Site Register node and remembers it', async () => {
+  it('collapses the Excel workbook node and remembers it', async () => {
     const u = userEvent.setup();
     app();
     await screen.findByTestId('nav-site-master-menus');

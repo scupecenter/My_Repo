@@ -197,7 +197,7 @@ export function quickActions(
   }
   if (extensions.save_share?.enabled) out.push({ key: 'save_share', label_en: 'Save / share conversation', label_ar: 'حفظ / مشاركة المحادثة', kind: 'extension', action: 'save_share' });
   if (extensions.writing?.enabled) out.push({ key: 'writing', label_en: 'Write / summarize / translate', label_ar: 'كتابة / تلخيص / ترجمة', kind: 'extension', action: 'writing' });
-  if (engine === 'count') out.push({ key: 'open_sites', label_en: 'Open the Site Register', label_ar: 'فتح سجل المواقع', kind: 'navigate', href: '/sites' });
+  if (engine === 'count') out.push({ key: 'open_sites', label_en: 'Open the Excel workbook', label_ar: 'فتح ملف Excel', kind: 'navigate', href: '/sites' });
   if (engine === 'kpi') out.push({ key: 'open_dashboard', label_en: 'Open the Dashboard', label_ar: 'فتح لوحة المتابعة', kind: 'navigate', href: '/dashboard' });
   return out;
 }

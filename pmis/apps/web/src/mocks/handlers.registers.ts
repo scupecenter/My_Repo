@@ -211,13 +211,13 @@ function withRowIds(def: RegisterDefinition, data: Record<string, unknown>): Rec
 }
 const invalid = (errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 
-/** 0.15.3: an upload staged in the background (a TPL-SITE-REGISTER test file named with `bigsiteregister<rows>`). */
+/** 0.15.3: an upload staged in the background (a TPL-EXCEL-WORKBOOK test file named with `bigsiteregister<rows>`). */
 interface MockUpload { id: string; file_name: string; parts: ReturnType<typeof makeStreamBatch>[]; rows_total: number; rows_done: number; created_at: string; warnings: UploadWarning[] }
 const UPLOADS = new Map<string, MockUpload>();
 function uploadDto(u: MockUpload): ImportBatch {
   const pct = u.rows_total ? Math.floor((100 * u.rows_done) / u.rows_total) : 0, parts = u.parts.length;
   return {
-    id: u.id, upload_id: u.id, template_id: 'TPL-SITE-REGISTER', template_version: 3, source: 'master_template', file_name: u.file_name, status: 'parsing', current_level: 1, levels_required: 2,
+    id: u.id, upload_id: u.id, template_id: 'TPL-EXCEL-WORKBOOK', template_version: 3, source: 'master_template', file_name: u.file_name, status: 'parsing', current_level: 1, levels_required: 2,
     counts: { create: 0, update: 0, unchanged: 0, error: 0, pending: 0, approved: 0, rejected: 0, held: 0, saved: 0 }, mode: 'submit', file_template_version: null, historical_load: null,
     job_id: null, register_key: null, entity: null, stream: null, group_id: u.id, part_sheet: null, note: null, task_id: null, site_id: null, uploaded_at: u.created_at, version: 0,
     progress: { kind: 'upload', state: 'running', rows_total: u.rows_total, rows_done: u.rows_done, percent: pct, parts_total: parts, parts_done: Math.min(parts - 1, Math.floor((pct * parts) / 100)),
@@ -652,8 +652,8 @@ export const registerHandlers = [
       R().batches.unshift(b); save();
       return HttpResponse.json(toBatch(b), { status: 202, headers: { ETag: `"${b.version}"` } });
     }
-    if ((stream || tpl === 'TPL-SITE-REGISTER') && !fd.get('task_id')) {
-      // contract 0.11.5: a stream file is one batch of task rows; a TPL-SITE-REGISTER file is split into one batch per part, with warnings
+    if ((stream || tpl === 'TPL-EXCEL-WORKBOOK') && !fd.get('task_id')) {
+      // contract 0.11.5: a stream file is one batch of task rows; a TPL-EXCEL-WORKBOOK file is split into one batch per part, with warnings
       if (!f || typeof f === 'string' || f.size === 0) return problem(422, 'validation_failed', 'The file is empty', { errors: [{ path: '/file', code: 'required' }] });
       if (f.name !== 'blob' && !f.name.toLowerCase().endsWith('.xlsx')) return reject(f.name.toLowerCase().endsWith('.xlsm') ? 'macros_not_allowed' : 'not_xlsx', 'Only plain .xlsx workbooks are accepted.');
       const text = await f.text();
@@ -685,15 +685,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Site Register', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Excel workbook', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Site Register', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Site Register', column: 'My own notes', message: 'The column "My own notes" is not owned by Workspace: it is ignored.' },
+        { code: 'column_not_owned', sheet: 'Excel workbook', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Excel workbook', column: 'My own notes', message: 'The column "My own notes" is not owned by Workspace: it is ignored.' },
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
     }
@@ -1086,7 +1086,7 @@ const taskIdOf = (site: number | null, code: string) => `60000000-0000-4000-8000
 function makeStreamBatch(stream: NonNullable<MockBatch['stream']>, template_id: string, file_name: string, group_id?: string): MockBatch {
   const T: Record<string, string[]> = { DESIGN_ACQ: ['A2', 'A5', 'A1', 'A3'], CW: ['B4', 'B5', 'B6', 'B8'], TE: ['D5', 'D6', 'D7', 'D8'], CLOSURE: ['B15', 'D18', 'D17', 'Z1'] };
   const [ok, held, same, locked] = T[stream]!;
-  const sheet = group_id ? 'Site Register' : 'Data', site = 10, code = siteMeta(site).code;
+  const sheet = group_id ? 'Excel workbook' : 'Data', site = 10, code = siteMeta(site).code;
   const ref = (n: number) => `${sheet}!${n}`;
   const rows: MockBatchRow[] = [
     { id: crypto.randomUUID(), row_no: 2, sheet, source_ref: ref(2), task_code: ok, key: `${code} / ${ok}`, action: 'update', decision: 'pending', payload: {}, site_index: site, errors: [],
@@ -1102,7 +1102,7 @@ function makeStreamBatch(stream: NonNullable<MockBatch['stream']>, template_id: 
       errors: [{ column: 'Site ID', field: 'site_code', code: 'site_not_in_scope', message: 'Unknown site, or a site outside your regions.' }] },
   ];
   return { id: crypto.randomUUID(), register_key: null, stream, template_id, file_name, status: 'validated', version: 1, created: Date.now(), uploaded_by: viewer()!.employee_id ?? '9999', uploaded_at: new Date().toISOString(),
-    ...(group_id ? { group_id, part_sheet: 'Site Register' } : { part_sheet: 'Data' }), rows };
+    ...(group_id ? { group_id, part_sheet: 'Excel workbook' } : { part_sheet: 'Data' }), rows };
 }
 function toBatch(b: MockBatch): ImportBatch {
   const n = (a: string) => b.rows.filter((r) => r.action === a).length;

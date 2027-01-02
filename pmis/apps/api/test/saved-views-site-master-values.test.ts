@@ -222,7 +222,7 @@ describe('saved views of a Site Master menu and of the dashboard', () => {
     expect(op.body.errors[0]).toMatchObject({ code: 'invalid_operator' });
   });
 
-  it('saves and loads a dashboard view with the quick parameters and the tree; the dashboard needs the Site Register right as well', async () => {
+  it('saves and loads a dashboard view with the quick parameters and the tree; the dashboard needs the Excel workbook right as well', async () => {
     const a = await actor(app, db, { regions: null, grants: DASH_VIEW });
     const tree = mine(cond('sub_region', 'is', `SVA-${TAG}`));
     const filters = {
@@ -292,7 +292,7 @@ describe('saved views of a Site Master menu and of the dashboard', () => {
           name: nm('Menu with sites only'),
         })
       ).status,
-    ).toBe(201); // the menus need only the Site Register
+    ).toBe(201); // the menus need only the Excel workbook
   });
 });
 
@@ -398,7 +398,7 @@ describe('the same rights model as the other saved views', () => {
         )
       ).status,
     ).toBe(403);
-    // addressed to a user who may open the menu (the Site Register) but not the dashboard (no dashboard right): the menu view, not the dashboard view
+    // addressed to a user who may open the menu (the Excel workbook) but not the dashboard (no dashboard right): the menu view, not the dashboard view
     expect(
       idsOf(
         (
@@ -678,6 +678,6 @@ describe('GET /saved-views/filter-fields/{field}/values', () => {
     });
     expect(
       (await values(dashOnly, 'dashboard', 'sub_region', 'q=x')).status,
-    ).toBe(403); // the dashboard filter also needs the Site Register right
+    ).toBe(403); // the dashboard filter also needs the Excel workbook right
   });
 });

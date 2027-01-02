@@ -1,4 +1,4 @@
-"""Column definitions of the site registers (D45-D56, D61-D62, D70)."""
+"""Column definitions of the excel workbooks (D45-D56, D61-D62, D70)."""
 from common import Col, T, valid, wd
 
 NAME = 'IF([[Site ID]]="","",IFERROR(INDEX(cRF_SiteName,MATCH([[Site ID]],cRF_SiteID,0))&"",""))'

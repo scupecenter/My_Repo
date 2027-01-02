@@ -15,7 +15,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q43 | Default: a register record that is the source of a task is approved by the task's stage row; any other record by the register row. |
 | Q44 | Default: RF & Design and Acquisition each get a register row, seeded with the stage-1 holders. |
 | Q45 | Default: approver and approval-date fields come from Workspace final approval; O&M Accepted By stays typed. |
-| Q46 | Default: new sites are created in the Site Register; identity is stored in the RF & Design record, one approval on the stage-1 row. |
+| Q46 | Default: new sites are created in the Excel workbook; identity is stored in the RF & Design record, one approval on the stage-1 row. |
 | Q47 | Default: planned Site Release is the first baseline date, entered at site creation, approved by the Project Manager with the baseline; later changes go through Change Control. |
 | Q48 | Default: add D-1 to the baseline proposal; the comparison tags the difference "D-1 added". |
 | Q49 | Default: CW DN and TE DN submitted/approved dates are read from the Warehouse register. |
@@ -43,7 +43,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q70 | Default: an issue owner is an employee or an external party; for an external party the Company follow-up person is shown too. |
 | Q71 | Default: a "Deliverables" register with its own Matrix row; entry by Project Support, approval by the Project Manager; each unit needs an acceptance reference and a document. |
 | Q72 | Default: the daily Progress & Plan page has no approval; it is a dated log, and a repeated reason can become an issue. |
-| Q73 | Default: one Site Register template per stream with only that stream's input columns, plus the full Master template; a stream template uploaded in another stream is rejected. |
+| Q73 | Default: one Excel workbook template per stream with only that stream's input columns, plus the full Master template; a stream template uploaded in another stream is rejected. |
 | Q74 | Default: As-Built and Warehouse items are matched by Warehouse item code ("Fiber Patch Cord" = As-Built "Patch Cord Fiber (m)"); concrete stays in As-Built only. |
 
 ## Approval engine questions (from PR scupecenter/My_Repo#43)
@@ -149,6 +149,6 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q127 | Export as **Excel**; the weekly snapshot every **Sunday**; plus a **month-end** snapshot on the last day of each month. |
 | Q128 | The 39 draft documents of stages 4–10 are sent to the owner as a list to mark (task, mandatory, format, issuer) before they are published. |
 | Q129 | Documents stay on the real task codes (STA/ST report on B5; the others on B6–B9); owner-answers-2026-11-04.md is corrected to match. **Confirmed.** |
-| Q130 | Add a yes/no site field **near_airport** (Site Register), and B1 reads the delivery type from the Procurement register, so both conditional documents appear by themselves. |
+| Q130 | Add a yes/no site field **near_airport** (Excel workbook), and B1 reads the delivery type from the Procurement register, so both conditional documents appear by themselves. |
 | Q131 / Q132 | Build document slots for register records and QC snag photos **now**; the snag photo date check allows **one day** of tolerance (EXIF has no time zone). |
 | Q133 / Q134 | The draft file name `SITE_TASK_DOC_DRAFT-<upload date>.ext` is **confirmed**; build the storage protection: encryption at rest, virus scan (ClamAV), automatic clean-up of expired zip files and a backup of stored files. |

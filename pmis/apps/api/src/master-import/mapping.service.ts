@@ -109,16 +109,16 @@ export class MappingService {
     const fields = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT f.id::text AS id, f.task_code, f.field_key, f.label, f.label_ar, f.field_type, f.options, f.master_col, m.header AS master_header, f.read_only, f.is_active,
         f.scenarios, f.projection, f.list_catalogue
-      FROM template_task_fields f LEFT JOIN master_columns m ON m.letter = f.master_col
+      FROM template_task_fields f LEFT JOIN excel_columns m ON m.letter = f.master_col
       ORDER BY coalesce(m.ord, 5000), f.task_code COLLATE "C", f.field_key COLLATE "C"`);
     const columns = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT m.letter, m.header, m.owner, (SELECT count(*)::int FROM template_task_fields f WHERE f.master_col = m.letter AND f.is_active) AS fields
-      FROM master_columns m WHERE m.is_active ORDER BY m.ord`);
+      FROM excel_columns m WHERE m.is_active ORDER BY m.ord`);
     const tasks = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT td.code, td.name_en, td.name_ar, sd.stream_code AS stream, tpl_task_mode(td.code) AS mode
       FROM task_definitions td JOIN stage_definitions sd ON sd.id = td.stage_id AND sd.workflow_id = td.workflow_id
       WHERE td.workflow_id = tpl_active_workflow() AND td.is_active ORDER BY sd.seq, td.sort_order, td.code COLLATE "C"`);
-    return { fields, master_columns: columns, tasks, can_edit: await this.canEdit() };
+    return { fields, excel_columns: columns, tasks, can_edit: await this.canEdit() };
   }
 
   /** POST /template-mapping: test (dry_run) or save. */
@@ -137,7 +137,7 @@ export class MappingService {
     const items = kind === 'master_header'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
           SELECT 'master_header' AS kind, a.alias, a.label, a.target_key AS target, m.header AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
-          FROM entity_aliases a JOIN master_columns m ON m.letter = a.target_key WHERE a.kind = 'master_header' ORDER BY m.ord, a.alias`)
+          FROM entity_aliases a JOIN excel_columns m ON m.letter = a.target_key WHERE a.kind = 'master_header' ORDER BY m.ord, a.alias`)
       : kind === 'region'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
           SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, 'manual' AS source

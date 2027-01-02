@@ -266,7 +266,7 @@ export function Dashboard() {
   const name = (x: { name_en: string; name_ar?: string | null }) =>
     ar && x.name_ar ? x.name_ar : x.name_en;
 
-  /** Link to the Site Register with the filters of this view and the given ones (the register reads region_id, cluster_code, scenario, overall_status, stage_code, bucket and stream). */
+  /** Link to the Excel workbook with the filters of this view and the given ones (the register reads region_id, cluster_code, scenario, overall_status, stage_code, bucket and stream). */
   const sites = (extra: Record<string, string> = {}): string => {
     const p = new URLSearchParams();
     for (const k of ["region_id", "cluster_code", "scenario", "stream", "view"] as const)

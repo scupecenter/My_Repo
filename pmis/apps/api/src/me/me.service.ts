@@ -20,9 +20,9 @@ export const NAV_KEYS = [
   'daily_plan',
   // 0592: the hub of the custom registers (the menu entry opens the list of the enabled custom registers the caller may view)
   'registers.custom',
-  // 0666: resource capacity planning (derived like the workload: Site Register and Reports view)
+  // 0666: resource capacity planning (derived like the workload: Excel workbook and Reports view)
   'capacity',
-  // FT-02 (0.15.4253): the portfolio rollup (derived like the workload: Site Register and Reports view)
+  // FT-02 (0.15.4253): the portfolio rollup (derived like the workload: Excel workbook and Reports view)
   'portfolios',
 ] as const;
 
@@ -168,7 +168,7 @@ export class MeService {
     // N-140 (migration 3210): Ask is for every active user too; the menu entry itself appears only while ask.features is on (the web shell reads the public flags).
     nav.add('ask');
     if (nav.has('sites')) nav.add('status_updates');
-    // 0149 (W7): the Daily Plan lists sites; the Site Register right opens it as well as its own module (the region scope applies in the database)
+    // 0149 (W7): the Daily Plan lists sites; the Excel workbook right opens it as well as its own module (the region scope applies in the database)
     if (nav.has('sites')) nav.add('daily_plan');
     // 0592: view on any custom register opens its hub entry in the menu
     if ([...nav].some((k) => k.startsWith('custom_'))) nav.add('registers.custom');

@@ -53,13 +53,13 @@ const setAsyncRows = (n: number) => db.query(`UPDATE settings SET value = to_jso
 
 interface Col { header: string; kind: string; type: string; derived?: boolean; options?: string[] }
 
-/** The filled TPL-SITE-REGISTER of the admin: every typed task column of the Site Register sheet on every seeded site, an As-Built row per site, . */
+/** The filled TPL-EXCEL-WORKBOOK of the admin: every typed task column of the Excel workbook sheet on every seeded site, an As-Built row per site, . */
 async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
   const tv = await q<{ columns: { kind: string; sheet: string; columns: Col[] }[] }>(db,
-    `SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-SITE-REGISTER' AND v.is_current`);
-  const cols = tv[0]!.columns.find((p) => p.kind === 'master' || p.kind === 'site_register')!.columns;
-  const wb = await load((await downloadTemplate(api, 'TPL-SITE-REGISTER')).buffer);
-  const ws = wb.getWorksheet('Site Register')!;
+    `SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-EXCEL-WORKBOOK' AND v.is_current`);
+  const cols = tv[0]!.columns.find((p) => p.kind === 'master' || p.kind === 'excel_workbook')!.columns;
+  const wb = await load((await downloadTemplate(api, 'TPL-EXCEL-WORKBOOK')).buffer);
+  const ws = wb.getWorksheet('Excel workbook')!;
   const at = new Map<string, number>();
   for (let c = 1; c <= ws.getRow(1).cellCount; c++) at.set(String(ws.getRow(1).getCell(c).value), c);
   sites.forEach((code, i) => {
@@ -125,7 +125,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('a big TPL-SITE-REGISTER upload is staged in the background', () => {
+describe('a big TPL-EXCEL-WORKBOOK upload is staged in the background', () => {
   it('answers 202 parsing with the progress, refuses the same file while it is parsed, resumes after an interruption, and ends with the same batches as the synchronous upload', async () => {
     const file = await masterFile(admin.api, codes);
 
@@ -146,7 +146,7 @@ describe('a big TPL-SITE-REGISTER upload is staged in the background', () => {
     await setAsyncRows(10);
     const up = await uploadFile(admin.api, file);
     expect(up.status).toBe(202);
-    expect(up.body).toMatchObject({ status: 'parsing', template_id: 'TPL-SITE-REGISTER', source: 'master_template', counts: { create: 0, error: 0 } });
+    expect(up.body).toMatchObject({ status: 'parsing', template_id: 'TPL-EXCEL-WORKBOOK', source: 'master_template', counts: { create: 0, error: 0 } });
     expect(up.body.id).toBe(up.body.upload_id);
     expect(up.body.group_id).toBe(up.body.upload_id);
     expect(up.body.progress).toMatchObject({ kind: 'upload', state: 'running', rows_total: SITES + 1 + 20, rows_done: 0, parts_done: 0, percent: 0 });
@@ -204,7 +204,7 @@ describe('a big TPL-SITE-REGISTER upload is staged in the background', () => {
   it('a small upload stays synchronous and unchanged; a stop by the uploader keeps what was staged; rights are checked at the request', async () => {
     await setAsyncRows(10);
     const file = await masterFile(admin.api, codes.slice(0, 20));
-    const small = await uploadFile(admin.api, file);         // 20 Site Register rows + the duplicate row + 20 As-Built rows = 41 > 4 x 10: background
+    const small = await uploadFile(admin.api, file);         // 20 Excel workbook rows + the duplicate row + 20 As-Built rows = 41 > 4 x 10: background
     expect(small.body.status).toBe('parsing');
     // the uploader stops it before it starts: failed (stopped), nothing staged, and the same file can be uploaded again
     const stop = await admin.api.call('post', `/import-batches/${small.body.id}/decisions`, { action: 'discard', scope: 'all' }, { 'If-Match': '"0"' });
@@ -219,7 +219,7 @@ describe('a big TPL-SITE-REGISTER upload is staged in the background', () => {
     // without the import right: 403 before anything is read
     const viewer = await actor(app, db, { level: 'entry', regions: [R], modules: null, grants: G('templates', 'view') });
     expect((await uploadFile(viewer.api, file)).status).toBe(403);
-    // with the import right but no right on the Site Register nor on the register sheets: refused by the request (as the synchronous upload), nothing recorded
+    // with the import right but no right on the Excel workbook nor on the register sheets: refused by the request (as the synchronous upload), nothing recorded
     await setAsyncRows(10);
     const noSites = await actor(app, db, { level: 'entry', regions: [R], modules: null, grants: [...TPL_GRANTS_ENTRY] });
     const refused = await uploadFile(noSites.api, await masterFile(admin.api, codes.slice(0, 20)));
@@ -234,9 +234,9 @@ describe('a big TPL-SITE-REGISTER upload is staged in the background', () => {
 interface MasterCol { letter: string; group_top: string | null; group_mid: string | null; name: string | null }
 
 async function legacyFile(sites: string[]): Promise<Buffer> {
-  const cols = await q<MasterCol>(db, 'SELECT letter, group_top, group_mid, name FROM register_catalog WHERE is_active ORDER BY ord');
+  const cols = await q<MasterCol>(db, 'SELECT letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
   const wb = new Xlsx.Workbook();
-  const ws = wb.addWorksheet('Site Register');
+  const ws = wb.addWorksheet('Excel workbook');
   for (const c of cols) {
     ws.getCell(`${c.letter}1`).value = c.group_top ?? null;
     ws.getCell(`${c.letter}2`).value = c.group_mid ?? null;

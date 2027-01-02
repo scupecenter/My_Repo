@@ -12,7 +12,7 @@ Crews and skills per region against the planned tasks, week by week. Settings > 
 - **Capacity** per week = crew size x working days per week x usable share. A crew with several skills splits its days evenly between them, so no day counts twice.
 - **Demand** = open tasks (locked, open, entry, in review, in approval; not N/A) by planned date, else due date, times the person-days entered for the task definition code. A late task counts in the first week. Tasks with no effort entry are shown as "not estimated" and add no load. Tasks with no date are counted once, outside the weeks.
 - **Status of a cell**: up to 85 % ok, up to 100 % tight, above 100 % over; demand with no crew is over.
-- **Visibility**: the plan follows the Site Register and Reports view rights and their region scope. The menu entry appears with the Workload entry (both need `sites` and `reports`).
+- **Visibility**: the plan follows the Excel workbook and Reports view rights and their region scope. The menu entry appears with the Workload entry (both need `sites` and `reports`).
 - **Not done**: no automatic effort from history, no per-person calendars, no leave. They can be added on the same setting.
 
 ## Checked connections

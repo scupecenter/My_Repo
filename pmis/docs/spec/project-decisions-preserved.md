@@ -21,7 +21,7 @@ Read before any work:
 <!-- the decision file line 11 -->
 2. `docs/reference/GSDN_Rebuild_Decisions.md`: decisions D1–D88 that define the Master logic.
 <!-- the decision file line 12 -->
-3. The system itself is the reference for the Master structure (23 sheets, 187 columns): field names and calculations live in the database (`master_columns`, applied by the migrations), and a Master workbook in the legacy layout is generated on demand by the Master export (`POST /exports/master`). The `GSDN_Site_Master.xlsx` snapshot at the repository root is retired: it is no longer updated and nothing reads it.
+3. The system itself is the reference for the Master structure (23 sheets, 187 columns): field names and calculations live in the database (`excel_columns`, applied by the migrations), and a Master workbook in the legacy layout is generated on demand by the Master export (`POST /exports/master`). The `GSDN_Site_Master.xlsx` snapshot at the repository root is retired: it is no longer updated and nothing reads it.
 <!-- the decision file line 13 -->
 4. `docs/spec/` (written by domain-analyst) and `contracts/openapi.yaml` (owned by tech-lead).
 <!-- the decision file line 15 -->

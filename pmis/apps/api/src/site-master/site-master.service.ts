@@ -108,7 +108,7 @@ export class SiteMasterService {
 
   /**
    * GET /site-master/{menu}/rows (contract 0.15.21, F15, migration 0104): one page of a menu's rows. Visibility (B3), the filters, the sort and the
-   * paging are in SQL; the values come from the set-based view site_master_values in one query for the page (no per-site path).
+   * paging are in SQL; the values come from the set-based view excel_values in one query for the page (no per-site path).
    */
   async rows(auth: AuthContext, rawMenu: string, q: Record<string, unknown>): Promise<SiteMasterRowsDto> {
     if (!(SITE_MASTER_MENU_KEYS as readonly string[]).includes(rawMenu)) {
@@ -175,7 +175,7 @@ export class SiteMasterService {
         return r?.length ? [Prisma.sql`(v.register_key = ${k} AND s.region_id = ANY(${r}::int[]))`] : [];
       });
       const hiddenOrds = [...(await this.hiddenCustomFieldOrds(auth))];
-      sortJoin = Prisma.sql`LEFT JOIN LATERAL (SELECT v.value FROM site_master_values v WHERE v.site_id = s.id AND v.ord = ${Number(ordSort[1])}
+      sortJoin = Prisma.sql`LEFT JOIN LATERAL (SELECT v.value FROM excel_values v WHERE v.site_id = s.id AND v.ord = ${Number(ordSort[1])}
         AND (v.register_key IS NULL ${regConds.length ? Prisma.sql`OR ${Prisma.join(regConds, ' OR ')}` : Prisma.empty})
         AND NOT (v.src_kind = 'custom_field' AND v.ord = ANY(${hiddenOrds}::int[]))) sv ON true`;
     }
@@ -217,7 +217,7 @@ export class SiteMasterService {
       // region-tuple scope, as the values themselves: procurement view in another region matches nothing here
       const procRegs = mod[0] ? await this.access.regions(mod[0].module_key, 'view') : [];
       filters.push(procRegs === null || procRegs.length
-        ? Prisma.sql`EXISTS (SELECT 1 FROM site_master_values cv WHERE cv.site_id = s.id AND cv.ord = 36 AND cv.value = ANY(${contractors}::text[])
+        ? Prisma.sql`EXISTS (SELECT 1 FROM excel_values cv WHERE cv.site_id = s.id AND cv.ord = 36 AND cv.value = ANY(${contractors}::text[])
             AND (${procRegs === null ? Prisma.sql`TRUE` : Prisma.sql`s.region_id = ANY(${procRegs}::int[])`}))`
         : Prisma.sql`FALSE`);
     }
@@ -252,7 +252,7 @@ export class SiteMasterService {
       const ids = page.map((r) => r.id);
       const regionOf = new Map(page.map((r) => [r.id, r.region_id]));
       const vals = await this.db.tx.$queryRaw<{ site_id: string; ord: number; value: string | null; kind: string; register_key: string | null; src_kind: string; src_ref: string | null; src_id: string | null }[]>(Prisma.sql`
-        SELECT v.site_id::text AS site_id, v.ord, v.value, v.kind, v.register_key, v.src_kind, v.src_ref, v.src_id::text AS src_id FROM site_master_values v
+        SELECT v.site_id::text AS site_id, v.ord, v.value, v.kind, v.register_key, v.src_kind, v.src_ref, v.src_id::text AS src_id FROM excel_values v
         WHERE v.site_id = ANY(${ids}::uuid[]) AND v.ord = ANY(${menuOrds}::int[])`);
       // a register-owned value is shown only to a user who may view that register (its module, B3) IN THE SITE'S OWN REGION, as the Master export does;
       // a custom-field value (0.15.35) only to a user for whom the field is not hidden
@@ -325,7 +325,7 @@ export class SiteMasterService {
           JOIN template_task_fields tf ON tf.task_code = td.code AND tf.is_active AND tf.master_col IS NOT NULL
             AND (tf.field_key IN ('planned_date', 'actual_date', 'actual_start') OR tf.field_key LIKE 'v:%')
             AND (tf.scenarios IS NULL OR s.delivery_scenario::text = ANY (tf.scenarios))
-          JOIN master_columns mc ON mc.letter = tf.master_col
+          JOIN excel_columns mc ON mc.letter = tf.master_col
           WHERE s.id = ANY(${page.map((r) => r.id)}::uuid[]) AND mc.ord = ANY(${menuOrds}::int[])
         ) x WHERE x.n = 1`);
       // the dropdown values of the list fields that read a list catalogue (active values, in list order), one query for the page
@@ -411,7 +411,7 @@ export class SiteMasterService {
   /** The Master columns filled by a site custom field that is hidden for the caller (field-level rules). */
   private async hiddenCustomFieldOrds(auth: AuthContext): Promise<Set<number>> {
     const rows = await this.db.tx.$queryRaw<{ ord: number }[]>(Prisma.sql`
-      SELECT mc.ord FROM field_definitions fd JOIN master_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
+      SELECT mc.ord FROM field_definitions fd JOIN excel_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
       WHERE fd.entity_type::text = 'site' AND fd.is_active
         AND coalesce(app_resolve_field_access(${auth.user.id}::uuid, fd.id)::text, 'edit') = 'hidden'`);
     return new Set(rows.map((r) => r.ord));
@@ -420,7 +420,7 @@ export class SiteMasterService {
   /**
    * GET /site-master/sites/{site_id}/sources (contract 0.15.35, migration 0121): the value and the source of every Master column of one site (or of one
    * menu's columns). Per site, not per page, so a page of 1000 sites stays light: the grid asks for it when a cell is opened. The source comes from
-   * the same branch of site_master_values that computes the value, read with the caller's rights (row security): a site outside the caller's
+   * the same branch of excel_values that computes the value, read with the caller's rights (row security): a site outside the caller's
    * regions answers 404, and a value hidden by the register's module view (B3) or by a field rule gives the source kind without value or id.
    */
   async sources(auth: AuthContext, siteId: string, q: Record<string, unknown>): Promise<SiteMasterSourcesDto> {
@@ -441,7 +441,7 @@ export class SiteMasterService {
     const ords = cols.map((c) => c.ord);
     const vals = await this.db.tx.$queryRaw<SourceRow[]>(Prisma.sql`
       SELECT v.ord, v.value, v.kind, v.register_key, v.src_kind, v.src_ref, v.src_id::text AS src_id, v.src_field
-      FROM site_master_values v WHERE v.site_id = ${siteId}::uuid AND v.ord = ANY(${ords}::int[])`);
+      FROM excel_values v WHERE v.site_id = ${siteId}::uuid AND v.ord = ANY(${ords}::int[])`);
     const byOrd = new Map(vals.map((v) => [v.ord, v]));
     const visible = await this.registerVisibility(auth, vals.map((v) => v.register_key));
     const hiddenFieldOrds = vals.some((v) => v.kind === 'custom_field') ? await this.hiddenCustomFieldOrds(auth) : new Set<number>();

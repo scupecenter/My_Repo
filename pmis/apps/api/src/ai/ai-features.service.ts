@@ -236,7 +236,7 @@ export class AiFeaturesService {
       return { id: r0.id, text: r0.text, sources: enrichSources(sources, r0.knowledge) };
     }
     const prompt = [
-      "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
+      "You review data quality of a telecoms excel workbook. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
       ...lines,
     ].join("\n");
     const r = await this.ai.runFeature("data_quality", prompt, [], ["site"]);

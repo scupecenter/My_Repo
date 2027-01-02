@@ -346,7 +346,7 @@ describe("gap repair: app.project_ids stamp, write doors, notification fill, inv
     expect(search).toContain("registerSlotReach"); // register-slot file names
     const notifications = read("../src/notifications/notifications.service.ts");
     expect(notifications).toContain("n.module_key IS NULL AND n.project_id IS NULL"); // NULL = personal only
-    const master = read("../src/exports/site-register-export.service.ts");
+    const master = read("../src/exports/excel-workbook-export.service.ts");
     expect(master).toContain("projsOf.set(m.register_key, await this.access.projects(m.module_key, 'view'))");
     const related = read("../src/relations/entity-related.service.ts");
     expect(related).toContain("visibleRows"); // related panel + counts

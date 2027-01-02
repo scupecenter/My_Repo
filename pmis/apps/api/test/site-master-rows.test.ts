@@ -16,7 +16,7 @@ let dateMap: { task_code: string; ord: number };
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  const r = await db.query(`SELECT tf.task_code, mc.ord FROM template_task_fields tf JOIN master_columns mc ON mc.letter = tf.master_col
+  const r = await db.query(`SELECT tf.task_code, mc.ord FROM template_task_fields tf JOIN excel_columns mc ON mc.letter = tf.master_col
     WHERE tf.field_key = 'actual_date' AND tf.is_active AND tf.scenarios IS NULL AND tf.projection IS NULL
       AND EXISTS (SELECT 1 FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.code = tf.task_code)
     ORDER BY mc.ord LIMIT 1`);
@@ -175,7 +175,7 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
 });
 
 describe('performance: one page of 1000 sites stays under 2 seconds', () => {
-  it('reads the first page and a sorted page on a synthetic 1000-site register', async () => {
+  it('reads the first page and a sorted page on a synthetic 1000-excel workbook', async () => {
     const PERF = `PERF${randomBytes(2).toString('hex').toUpperCase()}`;
     await db.query(`INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_phase, delivery_batch, delivery_scenario, overall_status, current_milestone, updated_at)
       SELECT $1 || lpad(g::text, 4, '0'), 'Synthetic site ' || g, 1 + (g % 7), (SELECT id FROM workflow_definitions WHERE version = 1),

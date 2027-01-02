@@ -138,7 +138,7 @@ SELECT calc_gate_watch('{{SITE_TRI}}');
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE sla_master_columns SET inherited = false WHERE sla_code = 'B-6';
+UPDATE sla_excel_columns SET inherited = false WHERE sla_code = 'B-6';
 -- @end
 
 -- @case P1-16
@@ -183,5 +183,5 @@ WITH u AS (UPDATE settings SET value = 'true' WHERE key = 'calendar.official_con
 -- @actor ALICE
 -- @region 1
 -- @expect output >= 1
-SELECT count(*) FROM scenario_task_rules s JOIN sla_master_columns c ON c.task_code = s.task_code WHERE s.is_active;
+SELECT count(*) FROM scenario_task_rules s JOIN sla_excel_columns c ON c.task_code = s.task_code WHERE s.is_active;
 -- @end

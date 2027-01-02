@@ -1,7 +1,7 @@
 /**
  * Site Master menus (F15, contract 0.15.21). Pure functions: the menus of a Master column and the 3-level
  * grid header (phase band, group, field). A column may belong to several menus (owner decision 2026-11-15): the database
- * holds the set (master_columns.site_master_sections) as the system definition (migration 9911). There is no Excel
+ * holds the set (excel_columns.site_master_sections) as the system definition (migration 9911). There is no Excel
  * range seed and no fallback generator here: a column with no system assignment is a review item, never regenerated.
  */
 

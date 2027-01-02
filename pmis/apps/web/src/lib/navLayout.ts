@@ -14,11 +14,11 @@ export interface NavHead { id: string; name_en: string; name_ar: string; icon: s
 export interface Layout { headings: NavHead[] }
 
 /** The default headings, in order (the groups of navItems.ts). */
-/** The names the Site Register heading had before it was called Site Master (stored in layouts saved at the time). */
+/** The names the Excel workbook heading had before it was called Site Master (stored in layouts saved at the time). */
 const LEGACY_SITE_NAME = /^\s*(site\s?360|سايت\s?360|الموقع\s?360|ماستر المواقع)\s*$/i;
-const DEFAULT_GROUPS = ['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin'] as const;
+const DEFAULT_GROUPS = ['home', 'steering', 'registers', 'excel_workbook', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring. */
-export const NO_PAGE_GROUPS: readonly string[] = ['steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'logs', 'library', 'data', 'reg_quality', 'reg_procurement', 'reg_engineering', 'reg_risk'];
+export const NO_PAGE_GROUPS: readonly string[] = ['steering', 'registers', 'excel_workbook', 'connect', 'notifications', 'ai', 'work', 'logs', 'library', 'data', 'reg_quality', 'reg_procurement', 'reg_engineering', 'reg_risk'];
 export const OTHER_ID = 'other';
 export const NAME_MAX = 60;
 export const MAX_MAIN = 30;
@@ -34,7 +34,7 @@ const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav
  * order: the Steering Committee sits above PMO (its entry arrives with its carrier), the Assignment Hub is a PMO
  * operational unit (not a Dashboard tab), and Dismantle belongs to the project Site Hub, never to PMO.
  */
-const PINNED_GROUP: Record<string, string> = { steering_committee: 'home', assignment_hub: 'registers', dismantle: 'site_register' }; // 144: steering sits prominent in Dashboard, above PMO; pinning it to 'steering' would recreate that heading in every saved 7-group layout
+const PINNED_GROUP: Record<string, string> = { steering_committee: 'home', assignment_hub: 'registers', dismantle: 'excel_workbook' }; // 144: steering sits prominent in Dashboard, above PMO; pinning it to 'steering' would recreate that heading in every saved 7-group layout
 
 /** Moves a screen key from wherever it sits in the headings to the end of the target heading (created in default order when missing). */
 function moveKeyTo(out: NavHead[], key: string, group: string) {
@@ -108,7 +108,7 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
   const headings: NavHead[] = [
     head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
-    head('site_register', group('site_register').filter((k) => k !== 'daily_plan')),
+    head('excel_workbook', group('excel_workbook').filter((k) => k !== 'daily_plan')),
     head('registers', [...registerRest, ...REGISTER_CATEGORIES.map((c) => sub(c.id, c.name_en, c.name_ar, pick(c.keys))).filter((c) => c.children.length)]),
     head('work', pick(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet'])),
     head('connect', [sub('connect_chat', groupName('connect', en), groupName('connect', ar), pick(['messages', 'mail'])),
@@ -151,7 +151,7 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
     ids.add(id);
     let name_en = str(h.name_en) || id, name_ar = str(h.name_ar) || str(h.name_en) || id;
     // Site 360 was renamed Site Master: a layout saved while the heading still carried the old name shows the current default name.
-    if (id === 'site_register') {
+    if (id === 'excel_workbook') {
       if (LEGACY_SITE_NAME.test(name_en)) name_en = groupName(id, en);
       if (LEGACY_SITE_NAME.test(name_ar)) name_ar = groupName(id, ar);
     }
@@ -227,7 +227,7 @@ function addLibrary(out: NavHead[], nav: readonly NavItem[], used: Set<string>) 
 const HIERARCHY_MOVES: Record<string, string[]> = {
   steering: ['steering_committee'],
   registers: ['pmo', 'inbox', 'approvals', 'workload', 'capacity', 'pmo_allocation', 'assignment_hub'],
-  site_register: ['portfolios', 'daily_plan', 'dismantle'],
+  excel_workbook: ['portfolios', 'daily_plan', 'dismantle'],
   connect: ['messages', 'mail'],
   notifications: ['announcements'],
   ai: ['ask', 'ai'],

@@ -42,7 +42,7 @@ export class DelayPeriodsService {
     private readonly access: AccessService,
   ) {}
 
-  /** The task, when the caller may see it in the Site Register (404 otherwise, VI-02). */
+  /** The task, when the caller may see it in the Excel workbook (404 otherwise, VI-02). */
   private async task(rawId: string): Promise<{ id: string; region_id: number; due_date: string | null }> {
     const id = parse(uuidSchema, rawId);
     const regions = await this.access.requireRegions('sites', 'view');

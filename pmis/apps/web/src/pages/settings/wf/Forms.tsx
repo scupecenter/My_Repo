@@ -71,7 +71,7 @@ export function PreviewDialog({ diff, problems, warnings, cycle, loading, canPub
   );
 }
 
-/** The shortcut to the site locks (0.15.4) from the workflow editor: the sites of a region and/or a stream, switched together through the same door as the Site Register. */
+/** The shortcut to the site locks (0.15.4) from the workflow editor: the sites of a region and/or a stream, switched together through the same door as the Excel workbook. */
 export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const regions = useRegions().data ?? [];

@@ -91,7 +91,7 @@ export class GithubService {
     return this.door(Prisma.sql`SELECT github_repo_delete(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
-  /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
+  /** The task id, when the caller may see the task in the Excel workbook (404 otherwise). */
   private visibleTask(rawId: string): Promise<string> {
     return visibleTaskId(this.db, this.access, rawId);
   }

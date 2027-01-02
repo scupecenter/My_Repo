@@ -106,7 +106,7 @@ export class ScenarioService extends SettingsDoorService {
     const v = await this.db.tx.$queryRaw<{ version: number }[]>(Prisma.sql`SELECT version FROM sla_e2e_state`);
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT b.sla_code, c.name_en, c.from_to, c.applies_when, b.min_working_days, b.max_working_days, b.updated_at
-      FROM sla_e2e_bounds b JOIN sla_master_columns c ON c.sla_code = b.sla_code ORDER BY b.sla_code COLLATE "C"`);
+      FROM sla_e2e_bounds b JOIN sla_excel_columns c ON c.sla_code = b.sla_code ORDER BY b.sla_code COLLATE "C"`);
     const version = v[0]?.version ?? 1;
     return { body: { version, items: rows }, version };
   }
@@ -132,7 +132,7 @@ export class ScenarioService extends SettingsDoorService {
   async masterColumns(auth: AuthContext): Promise<{ items: unknown[] }> {
     await this.access.requireModuleView(auth, 'admin.settings');
     const items = await this.db.tx.$queryRaw<unknown[]>(Prisma.sql`
-      SELECT seq, master_column, sla_code, name_en, from_to, applies_when, task_code, flag_condition, inherited, note FROM sla_master_columns ORDER BY seq`);
+      SELECT seq, master_column, sla_code, name_en, from_to, applies_when, task_code, flag_condition, inherited, note FROM sla_excel_columns ORDER BY seq`);
     return { items };
   }
 

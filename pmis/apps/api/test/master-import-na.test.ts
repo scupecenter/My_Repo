@@ -40,7 +40,7 @@ type Cell = string | number | Date | null;
 interface Sheet { name: string; headers: string[]; rows: Cell[][] }
 
 async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[] = [], marker = ''): Promise<Buffer> {
-  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
+  const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
   const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = `Guide ${marker}`;
   const ws = wb.addWorksheet('Master');

@@ -10,7 +10,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
-    // Cold start plus the full tour (six charts, filters, a saved snapshot and the drill-down to the Site Register) can pass
+    // Cold start plus the full tour (six charts, filters, a saved snapshot and the drill-down to the Excel workbook) can pass
     // the 30 s default on a busy runner (the en/light cold-start reds of 2026-12-07/08), so this one test gets the same
     // headroom the a11y walk has. Each step keeps its own checks.
     test.setTimeout(120_000);
@@ -72,7 +72,7 @@ for (const c of CASES) {
     await page.getByTestId('dash-today').click();
     await expect(page.getByTestId('dash-basis')).toHaveAttribute('data-source', 'live');
 
-    // drill-down to the Site Register keeps the filters
+    // drill-down to the Excel workbook keeps the filters
     await page.getByTestId('filter-add').click();
     await page.getByTestId('filter-field-region_id').click();
     await page.getByTestId('filter-value-opt-1').click();

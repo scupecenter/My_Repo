@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { CellMap, TPL_GRANTS_ENTRY, TPL_GRANTS_VIEW, downloadTemplate, fillTemplate } from './tpl-helpers';
 import { Actor, Site, actor, addAssignment, makeSite, makeTask, setCell } from './wf-helpers';
 
-/** Fixtures for the Site Register stream templates and TPL-MASTER (migration 0051): people who hold L1 and L2 of the tasks of one region, and a site with tasks. */
+/** Fixtures for the Excel workbook stream templates and TPL-MASTER (migration 0051): people who hold L1 and L2 of the tasks of one region, and a site with tasks. */
 
 /** A region that only these suites use for task cells (other suites run in parallel on the same database). */
 export const SR = 7;
@@ -64,7 +64,7 @@ export const taskRow = async (db: PgClient, id: string): Promise<{ state: string
   (await q<{ state: string; actual_date: string | null; planned_date: string | null; actual_start: string | null; values: Record<string, unknown> | null; version: number }>(
     db, `SELECT state::text AS state, actual_date::text AS actual_date, planned_date::text AS planned_date, actual_start::text AS actual_start, "values" AS values, version FROM task_instances WHERE id = $1`, [id]))[0]!;
 
-/** A user who also holds the sites grants of an entry holder (for the Master tests that mix a register and the Site Register). */
+/** A user who also holds the sites grants of an entry holder (for the Master tests that mix a register and the Excel workbook). */
 export async function giveSiteGrants(db: PgClient, userId: string, region: number): Promise<void> {
   await addAssignment(db, userId, { level: 'entry', regions: [region], modules: null, grants: SITE_ENTRY_GRANTS });
 }

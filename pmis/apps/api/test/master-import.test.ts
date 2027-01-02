@@ -33,7 +33,7 @@ afterAll(async () => {
 interface MasterCol { ord: number; letter: string; group_top: string | null; group_mid: string | null; name: string | null }
 let colsCache: MasterCol[] | null = null;
 async function masterCols(): Promise<MasterCol[]> {
-  colsCache ??= await q<MasterCol>(db, 'SELECT ord, letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
+  colsCache ??= await q<MasterCol>(db, 'SELECT ord, letter, group_top, group_mid, name FROM excel_columns WHERE is_active ORDER BY ord');
   return colsCache;
 }
 

@@ -7,7 +7,7 @@ import { SiteDraftsService } from './site-drafts.service';
 import { SiteLocksService } from './site-locks.service';
 import { SitesService } from './sites.service';
 
-/** The Site Register (سجل المواقع): site list with streams, site detail, task grid. */
+/** The Excel workbook (ملف Excel): site list with streams, site detail, task grid. */
 @Controller('sites')
 export class SitesController {
   constructor(private readonly sites: SitesService, private readonly drafts: SiteDraftsService, private readonly locks: SiteLocksService) {}

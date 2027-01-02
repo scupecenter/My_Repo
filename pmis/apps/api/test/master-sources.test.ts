@@ -243,7 +243,7 @@ describe('a not-tracked column filled by a hidden site custom field', () => {
   it('is hidden in the sources, and sorting on it does not follow the hidden values', async () => {
     const a = await site(1);
     const b = await site(1);
-    const ord = (await db.query(`SELECT ord FROM master_columns WHERE letter = 'FP'`)).rows[0].ord as number;
+    const ord = (await db.query(`SELECT ord FROM excel_columns WHERE letter = 'FP'`)).rows[0].ord as number;
     const code = `msfp_${TAG.toLowerCase()}`;
     const f = await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, data_type, master_export_column) VALUES ('site', $1, 'FP planned', 'text', 'FP') RETURNING id`, [code]);
     try {

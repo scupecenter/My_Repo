@@ -118,7 +118,7 @@ interface Spec {
     path: string;
     code: string;
   };
-  /** a one-per-site register: the invalid record goes to another site */
+  /** a one-per-excel workbook: the invalid record goes to another site */
   onePerSite?: boolean;
   fieldsInclude: string[];
 }

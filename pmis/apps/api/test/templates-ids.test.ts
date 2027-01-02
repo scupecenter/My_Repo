@@ -30,7 +30,7 @@ describe('template IDs after the rename (0156)', () => {
     expect(map.get('TPL-MEETINGS')).toContain('TPL-MTG');
     expect(map.get('TPL-PROCUREMENT')).toContain('TPL-PO');
     expect(map.get('TPL-NEW-SITES')).toContain('TPL-SITE-NEW');
-    expect(map.get('TPL-SITE-REGISTER')).toContain('TPL-MASTER');
+    expect(map.get('TPL-EXCEL-WORKBOOK')).toContain('TPL-MASTER');
     expect(rows.every((r) => r.previous_ids.every((old) => !map.has(old)))).toBe(true);
     const gone = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM template_definitions WHERE template_id IN ('TPL-MTG', 'TPL-PO', 'TPL-SITE-NEW', 'TPL-SITE-CW', 'TPL-MASTER')`);
     expect(gone[0]!.n).toBe(0);
@@ -49,7 +49,7 @@ describe('template IDs after the rename (0156)', () => {
     expect(JSON.stringify(res.body)).toContain('TPL-MEETINGS');
   });
 
-  it('the stored Site Register create-sites function looks the New sites template up by its new ID', async () => {
+  it('the stored Excel workbook create-sites function looks the New sites template up by its new ID', async () => {
     const src = await q<{ s: string }>(db, `SELECT string_agg(prosrc, ' ') AS s FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'`);
     expect(src[0]!.s).not.toContain("'TPL-SITE-NEW'");
   });
@@ -59,19 +59,19 @@ describe('pre-fill by the filters of the Sites list', () => {
   it('refuses filters that are not a JSON object', async () => {
     const admin = await plainAdmin(app, db);
     expect((await downloadTemplate(admin.api, 'TPL-MASTER', '?filters=not-json')).status).toBe(422);
-    expect((await downloadTemplate(admin.api, 'TPL-SITE-REGISTER', `?filters=${encodeURIComponent('[1,2]')}`)).status).toBe(422);
+    expect((await downloadTemplate(admin.api, 'TPL-EXCEL-WORKBOOK', `?filters=${encodeURIComponent('[1,2]')}`)).status).toBe(422);
   });
 
   it('refuses filters that match no site, and pre-fills only the sites the list shows', async () => {
     const admin = await plainAdmin(app, db);
-    const none = await downloadTemplate(admin.api, 'TPL-SITE-REGISTER', `?filters=${encodeURIComponent(JSON.stringify({ q: 'ZZ-NO-SUCH-SITE-0000' }))}`);
+    const none = await downloadTemplate(admin.api, 'TPL-EXCEL-WORKBOOK', `?filters=${encodeURIComponent(JSON.stringify({ q: 'ZZ-NO-SUCH-SITE-0000' }))}`);
     expect(none.status).toBe(422);
     const site = await makeSite(db, 5);
     await makeTask(db, site, 'B4', 'open'); // the pre-fill lists the sites that have a task of the template
-    const ok = await downloadTemplate(admin.api, 'TPL-SITE-REGISTER', `?filters=${encodeURIComponent(JSON.stringify({ q: site.code }))}`);
+    const ok = await downloadTemplate(admin.api, 'TPL-EXCEL-WORKBOOK', `?filters=${encodeURIComponent(JSON.stringify({ q: site.code }))}`);
     expect(ok.status).toBe(200);
     const wb = await load(ok.buffer);
-    const ws = wb.getWorksheet('Site Register')!;
+    const ws = wb.getWorksheet('Excel workbook')!;
     const cells: string[] = [];
     ws.eachRow((r, n) => { if (n > 1) cells.push(String(r.getCell(2).text)); });
     expect(cells).toContain(site.code);

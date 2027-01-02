@@ -81,7 +81,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
 }
 
 /**
- * The site map (OV-12 on the dashboard, SC-10 in the Site Register; owner request 2026-11-05). Each site with valid coordinates is a small tower with a
+ * The site map (OV-12 on the dashboard, SC-10 in the Excel workbook; owner request 2026-11-05). Each site with valid coordinates is a small tower with a
  * light on top: the colour of its current stream (or milestone), pulsing while in progress; steady green once On-Air is reached; amber on hold; grey not
  * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of the country: no tiles,
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.

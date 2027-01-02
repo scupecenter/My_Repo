@@ -4,7 +4,7 @@ import { login } from './helpers';
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('workspace.site.layout')) localStorage.setItem('workspace.site.layout', '"list"'); }); });
 
-// Site Register streams (owner decision 2026-11-15: the sidebar shows the seven Site Master sub-menus, Dismantle included under Site Master; the stream filter is reached by its old URL, ?stream=).
+// Excel workbook streams (owner decision 2026-11-15: the sidebar shows the seven Site Master sub-menus, Dismantle included under Site Master; the stream filter is reached by its old URL, ?stream=).
 // EN/light and AR/dark (RTL, dark tokens), against the mock layer.
 const CASES = [
   { locale: 'en', theme: 'light', title: 'Site Master', site360: 'Site 360°', cw: 'Civil Works', cwMenu: 'CW', dismantle: 'Dismantle', na: /Show N\/A sites \(\d+\)/,
@@ -14,14 +14,14 @@ const CASES = [
 ] as const;
 
 for (const c of CASES) {
-  test(`stream filter on the Site Register (${c.locale}/${c.theme})`, async ({ page }) => {
+  test(`stream filter on the Excel workbook (${c.locale}/${c.theme})`, async ({ page }) => {
     await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-sites').click();
     await expect(page.getByTestId('page-sites')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(c.title);
-    await expect(page.getByTestId('nav-group-toggle-site_register')).toHaveCount(1); // Site Master is a group (Site 360 then the seven sub-menus), expanded by default
+    await expect(page.getByTestId('nav-group-toggle-excel_workbook')).toHaveCount(1); // Site Master is a group (Site 360 then the seven sub-menus), expanded by default
     await expect(page.getByTestId('nav-sites')).toHaveText(c.site360);
 
     // the page has no tab bars; the sidebar shows the seven Site Master sub-menus and no stream links
@@ -36,7 +36,7 @@ for (const c of CASES) {
     await expect(page.getByTestId('site-row-TR101')).toBeVisible();
     const allTotal = Number((await page.getByTestId('sites-count').textContent())?.match(/\d+/)?.[0]);
 
-    // the old stream URL (typed or pushed inside the app) still opens the stream: the page is titled and the Site Register entry stays active
+    // the old stream URL (typed or pushed inside the app) still opens the stream: the page is titled and the Excel workbook entry stays active
     const req = page.waitForRequest((r) => r.url().includes('/sites?') && r.url().includes('stream=CW'));
     await page.evaluate(() => { window.history.pushState({}, '', '/sites?stream=CW'); window.dispatchEvent(new PopStateEvent('popstate')); });
     await req;
@@ -86,7 +86,7 @@ const VIEW_CASES = [
 ] as const;
 
 for (const c of VIEW_CASES) {
-  test(`work views on the Site Register and the site grid (${c.locale}/${c.theme})`, async ({ page }) => {
+  test(`work views on the Excel workbook and the site grid (${c.locale}/${c.theme})`, async ({ page }) => {
     await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-sites').click();

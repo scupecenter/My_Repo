@@ -95,7 +95,7 @@ Derived from the running system:
 |---|---|
 | Portfolio, Programs & PMO | Portfolio governance, optional Programs, and PMO oversight |
 | Delivery & O&M | Project delivery (PMIS) and operations & maintenance (O&M) |
-| Sites | The site register: one record per site with its full task pipeline, streams, and status |
+| Sites | The excel workbook: one record per site with its full task pipeline, streams, and status |
 | Registers | Acquisition, RF design, procurement, utility coordination, permits & HSE, quality & snags, incidents, issues, risks, meetings, lessons learned, dismantle, as-built, readiness & handover, change control, invoices, financial advances, contractors, warehouse, fleet & assignments |
 | Documents & Library | Typed document slots on tasks, sites, regions, and records; blank forms; generated documents; archive |
 | Templates & Import | Governed Excel templates, batch import with reconciliation, and export |

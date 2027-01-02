@@ -70,7 +70,7 @@ const text = (c: SheetCell | undefined): string | null => (c && c.v !== null && 
 
 /**
  * The header of each column of the Master sheet: the three header rows (group, sub-group, name) become "sub-group / name", or the sub-group (or the
- * group) alone when the column has no name, as master_columns stores them. A merged sub-group cell only fills its first column: it is carried to the right
+ * group) alone when the column has no name, as excel_columns stores them. A merged sub-group cell only fills its first column: it is carried to the right
  * until the next one.
  */
 export function masterHeaders(sheet: SheetData, width = 260): { col: string; header: string }[] {

@@ -121,7 +121,7 @@
       tags: [registers]
       operationId: restoreRegisterRecord
       summary: Restore a voided register record to a draft (System Admin)
-      description: 0.15.150. Only a voided record inside the retention window; it returns as `entry`, level 1, and goes through the workflow again. Refused when a newer open version exists or the site already has another record in a one-per-site register. Needs If-Match (the record version), a reason and a step-up. Audited as `register_record_restore`.
+      description: 0.15.150. Only a voided record inside the retention window; it returns as `entry`, level 1, and goes through the workflow again. Refused when a newer open version exists or the site already has another record in a one-per-excel workbook. Needs If-Match (the record version), a reason and a step-up. Audited as `register_record_restore`.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/IfMatch'

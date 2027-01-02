@@ -22,14 +22,14 @@ const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
 const TONE: Record<string, string> = { validated: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', partially_approved: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', discarded: 'bg-lockBg text-lockInk' };
 
 const dateOf = (iso?: string) => (iso ? iso.slice(0, 10) : '—');
-/** The kind of a template: the whole Site Register, a Site Register stream template (Q73), or the template of a register (a file from before 0.11.5 has no `template_kind`). */
-const kindOf = (x: Template): NonNullable<Template['template_kind']> => x.template_kind ?? (x.stream ? 'stream' : x.register_key ? 'register' : 'site_register');
+/** The kind of a template: the whole Excel workbook, a Excel workbook stream template (Q73), or the template of a register (a file from before 0.11.5 has no `template_kind`). */
+const kindOf = (x: Template): NonNullable<Template['template_kind']> => x.template_kind ?? (x.stream ? 'stream' : x.register_key ? 'register' : 'excel_workbook');
 /** 0.15.61: the list values (TPL-LISTVALUES) and the holidays (TPL-HOLIDAYS) are uploaded on their own screens (Lists, Settings > Calendar), not as an import batch. */
 const ownScreen = (k: ReturnType<typeof kindOf>): k is 'list_values' | 'holidays' | 'daily_plan' | 'company_contacts' | 'company_documents' | 'company_onboarding' => k === 'list_values' || k === 'holidays' || k === 'daily_plan' || k.startsWith('company_');
 
 /**
  * The Templates page (owner-answers-2026-11-04.md "Approved templates only"): the approved templates to download (blank or pre-filled) and upload, and the batches of the uploads.
- * The Site Register templates come first: the whole Site Register and one per stream (contract 0.11.5); then the template of each register.
+ * The Excel workbook templates come first: the whole Excel workbook and one per stream (contract 0.11.5); then the template of each register.
  */
 export function TemplatesPage() {
   const gate = useDownloadGate();
@@ -48,9 +48,9 @@ export function TemplatesPage() {
   const down = (x: Template, prefill: boolean) => downloadTemplate(x.template_id, { prefill }).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'));
   const set = (k: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const all = (templates.data ?? []).filter((x) => x.register_key || x.stream || x.template_kind);
-  // Grouping: the Site Register (and the new-sites, list and holiday files), then the sections (streams), then the registers and logs
-  const groupOf = (x: Template): 'site_register' | 'sections' | 'registers' => (kindOf(x) === 'register' ? 'registers' : kindOf(x) === 'stream' ? 'sections' : 'site_register');
-  const GROUPS = ['site_register', 'sections', 'registers'] as const;
+  // Grouping: the Excel workbook (and the new-sites, list and holiday files), then the sections (streams), then the registers and logs
+  const groupOf = (x: Template): 'excel_workbook' | 'sections' | 'registers' => (kindOf(x) === 'register' ? 'registers' : kindOf(x) === 'stream' ? 'sections' : 'excel_workbook');
+  const GROUPS = ['excel_workbook', 'sections', 'registers'] as const;
   const entries = GROUPS.flatMap((g) => all.filter((x) => groupOf(x) === g));
   const registers = all.filter((x) => kindOf(x) === 'register');
   const items: ImportBatch[] = batches.data?.items ?? [];
@@ -83,7 +83,7 @@ export function TemplatesPage() {
                   <tr className="border-t border-line" data-testid={`tpl-row-${x.template_id}`} data-register={x.register_key ?? ''} data-kind={kind} data-stream={x.stream ?? ''}>
                     <td className="p-2 font-semibold">
                       {nameOf(x)}
-                      {kind !== 'register' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>{kind === 'site_register' ? t('tpl.kind_site_register') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}</span>}
+                      {kind !== 'register' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>{kind === 'excel_workbook' ? t('tpl.kind_excel_workbook') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}</span>}
                     </td>
                     <td className="mono p-2">{x.template_id}</td>
                     <td className="p-2"><span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span></td>

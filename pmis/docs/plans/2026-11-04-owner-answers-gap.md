@@ -37,7 +37,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q11 | B (M) | For GA:GE export the oldest open issue, else the latest closed one, and append "+N more". Add a separate full issues export. The UI shows critical issues first. Ties are broken by record id. | The Master-format export is **not built** (no service in `apps/api/src`). Record the rule in the spec and build it with the export (P3). |
 | Q12 | B (M) | The Meetings register has date, title, type, organiser, attendees, linked sites or project, and the minutes attached. Action items are structured (owner, due date, status, closed date, task link). | 0025 holds attendees, sites, minutes and action items as plain `text`, and there is no organiser. Needs new field types (P5). |
 | Q13 | B (S) | Keep AR→AR only as a Master-compatible metric tagged "inherited value". Add a separate Layout Submitted Date now, without waiting for the Master to retire. | Add the field on B6/B7, an SLA start for B-6 from it, and a comparison tag (P1). |
-| Q14 | B (S) | 45 SLA columns. A reference table maps the SLA sheet columns to tasks. | B10 has one rule `B-10` (owner D5). Add the 45-row `sla_master_columns` table, with B-10a and B-10b both on B10 by flag (P1). |
+| Q14 | B (S) | 45 SLA columns. A reference table maps the SLA sheet columns to tasks. | B10 has one rule `B-10` (owner D5). Add the 45-row `sla_excel_columns` table, with B-10a and B-10b both on B10 by flag (P1). |
 | Q15 | B (M) | For Hot or Cold Swap on the same site, A1 and A3 are N/A by default. They are enabled by a scenario template or an approved scope exception, never faked as done. | No scenario applicability engine exists: no site creation, and no rule sets tasks to N/A by scenario or flag (verified: `state='na'` is set only by workflow migration and overrides). Build the scenario template (P1). |
 | Q16 | D | Equal weights are a trial only, and the factor definitions are "not given". The indices stay experimental. The Final Closure base is HOTO sites and FAC age runs from DLP End. | The six factors are defined in rules.md §9, and the owner removed the draft label in Q121. See D16. |
 | Q17 | A | Scanned signed TE PAC now. L2 approval is not an e-signature. E-signature comes later. | As built. |
@@ -169,7 +169,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - `calc_refresh_site`: `rfi` honours the scenario rule. It keeps a `master_rfi` value only for the comparison.
   - `sla_resolve_start`: D1 uses `MS4`, or `MS1` when MS4 is N/A, and has no clock under a Swap rule.
   - `sla_rules_end_ref_chk` and `sla_task_close` accept `hlc.in_service_date` (Q136). The switch itself is a new rule set published once the Master is retired (C).
-  - Q14: table `sla_master_columns` (45 rows: Master SLA column → task code + optional flag condition; B-10a/B-10b → B10 by AA/AB).
+  - Q14: table `sla_excel_columns` (45 rows: Master SLA column → task code + optional flag condition; B-10a/B-10b → B10 by AA/AB).
   - Q13: field `layout_submitted_date` on B6. A second B-6 rule start `B6.layout_submitted` (version 2 of the SLA set). The comparison tags the old AR→AR metric `inherited`.
   - Q9: table `site_gate_events` (site, gate, opened/closed, date, cause), written by `calc_gate_watch`. ADR `docs/adr/0015-gate-date-conditions.md`, plus rules.md §2.2 updated by the domain analyst.
   - Q180: helper `cc_suspension_windows(site, ref)` using `coalesce(suspension_start, approval_date)` and `coalesce(resumption_date, approval_date)`. `gate_eval` uses it.
@@ -201,7 +201,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - Admin screen and functions `admin_save_template_mapping` (`templates.edit`, reason, version bump, impact preview) (Q207).
   - The Q11 rule recorded in `docs/spec/registers-and-streams.md`, implemented when the Master-format export is built (the export service is a separate large item, not in this plan).
 - **Tests:** `templates-master.test.ts`, `templates-streams.test.ts` extended; new `master-import.test.ts` (with a synthetic Master); `tests/db-security/cases/102_master_import.sql`; `templatesStreams.test.tsx`.
-- **Depends on:** P1 (applicability, `layout_submitted_date`, `sla_master_columns`). The Q112 version policy waits for D112. The Q8 mapping data is in C.
+- **Depends on:** P1 (applicability, `layout_submitted_date`, `sla_excel_columns`). The Q112 version policy waits for D112. The Q8 mapping data is in C.
 
 ### P4a: Change Control and register feeds into calculation (migration 0058)
 - **Q:** Q103 (except Quality), Q108, Q113, Q225.
@@ -210,7 +210,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - Idempotent, with void and withdraw handling. Unfed readers return `not_available`, not 0.
   - Q113: As-Built gets record types `cw_part` and `te_part`, each with its own approval. BU = the CW part submission, EF = the TE part submission date. Data is migrated.
   - Q108: item-type fields become `warehouse_item` lookups (needs the P5 field type).
-  - Q225: `field_definitions.requires_approval`. `PATCH /sites/{id}` refuses those fields and creates a site-change proposal (L1→L2 on the Site Register row, or Change Control for scope).
+  - Q225: `field_definitions.requires_approval`. `PATCH /sites/{id}` refuses those fields and creates a site-change proposal (L1→L2 on the Excel workbook row, or Change Control for scope).
   - Files: the new migration, `registers.service.ts`, `sites.service.ts`, `SiteFields.tsx`, `AsBuiltItems.tsx`.
 - **Tests:** `register-feeds.test.ts` (Change Control suspension moves a gate, void undoes it, Readiness closes G6, As-Built parts), `write-through.test.ts` updated; `tests/db-security/cases/103_register_feeds.sql`.
 - **Depends on:** P1, P5. The Quality feed is in P6.

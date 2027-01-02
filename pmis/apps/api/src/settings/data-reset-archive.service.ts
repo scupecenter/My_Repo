@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader } from '../documents/naming';
 import { newObjectKey, StorageService } from '../documents/storage.service';
-import { SiteRegisterExportService } from '../exports/site-register-export.service';
+import { ExcelWorkbookExportService } from '../exports/excel-workbook-export.service';
 import { applyContext, type RequestContext } from '../common/context';
 import { addZipStream, addZipText, openZipFile } from '../common/zip-file';
 
@@ -33,7 +33,7 @@ export class DataResetArchiveService {
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
     private readonly storage: StorageService,
-    private readonly master: SiteRegisterExportService,
+    private readonly master: ExcelWorkbookExportService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {

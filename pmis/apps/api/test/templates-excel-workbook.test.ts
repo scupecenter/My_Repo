@@ -11,7 +11,7 @@ import { giveSiteApprove, giveSiteGrants, taskRow } from './tpl-stream-helpers';
 import { plainAdmin, makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
- * Migration 0051: TPL-SITE-REGISTER, the whole Site Register layout as one approved template. The As-Built register (no other suite sets its cells) and the tasks B4 and D5 in
+ * Migration 0051: TPL-EXCEL-WORKBOOK, the whole Excel workbook layout as one approved template. The As-Built register (no other suite sets its cells) and the tasks B4 and D5 in
  * region 1. The suites that issue new template versions share the advisory lock 770101. Dates are fixed past dates.
  */
 let app: NestExpressApplication;
@@ -55,10 +55,10 @@ const M = {
   d5Plan: 'TE MOS / Planned Date', d5Act: 'TE MOS / Actual Date', calc: 'Milestone / PRE-CW Completion Date',
 } as const;
 
-interface SiteRegisterTeam { as: Team; siteId: string; siteCode: string; tasks: Record<string, string> }
+interface ExcelWorkbookTeam { as: Team; siteId: string; siteCode: string; tasks: Record<string, string> }
 
 /** The As-Built register team of region 1 who also hold L1 and L2 of the tasks B4 and D5 of one site. */
-async function siteRegisterTeam(): Promise<SiteRegisterTeam> {
+async function excelWorkbookTeam(): Promise<ExcelWorkbookTeam> {
   const as = await tplTeam(app, db, 'as_built', 'as_built', R);
   await giveSiteGrants(db, as.entry.user.id, R);
   await giveSiteApprove(db, as.approve.user.id, R);
@@ -76,38 +76,38 @@ describe('download', () => {
   // the version of a download is read while no other suite issues a new one
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('issues the whole Site Register layout: 187 columns with the Site Register names in Site Register order, a sheet per register the caller may use, grey locked columns for what is not read', async () => {
-    const m = await siteRegisterTeam();
-    const dl = await downloadTemplate(m.as.entry.api, 'TPL-SITE-REGISTER');
+  it('issues the whole Excel workbook layout: 187 columns with the Excel workbook names in Excel workbook order, a sheet per register the caller may use, grey locked columns for what is not read', async () => {
+    const m = await excelWorkbookTeam();
+    const dl = await downloadTemplate(m.as.entry.api, 'TPL-EXCEL-WORKBOOK');
     expect(dl.status).toBe(200);
-    expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="TPL-SITE-REGISTER_v\d+_\d{4}-\d{2}-\d{2}\.xlsx"$/);
+    expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="TPL-EXCEL-WORKBOOK_v\d+_\d{4}-\d{2}-\d{2}\.xlsx"$/);
     const wb = await load(dl.buffer);
     const kv = kvOf(wb);
-    const version = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-SITE-REGISTER'`))[0]!.v;
-    expect(kv.get('template_id')).toBe('TPL-SITE-REGISTER');
+    const version = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-EXCEL-WORKBOOK'`))[0]!.v;
+    expect(kv.get('template_id')).toBe('TPL-EXCEL-WORKBOOK');
     expect(Number(kv.get('version'))).toBe(version);
-    expect(kv.get('kind')).toBe('site_register');
-    expect(kv.get('data_sheet')).toBe('Site Register');
+    expect(kv.get('kind')).toBe('excel_workbook');
+    expect(kv.get('data_sheet')).toBe('Excel workbook');
     expect(wb.getWorksheet('_tpl')!.state).toBe('veryHidden');
     const names = wb.worksheets.map((w) => w.name);
-    expect(names[0]).toBe('Site Register');
+    expect(names[0]).toBe('Excel workbook');
     expect(names).toContain('As-Built');                       // the register the caller may view
     expect(names).not.toContain('GECOL');                      // a register the caller has no right on is not offered
     expect(names).toEqual(expect.arrayContaining(['Instructions', 'Columns', '_lists', '_tpl']));
-    const ws = wb.getWorksheet('Site Register')!;
+    const ws = wb.getWorksheet('Excel workbook')!;
     const h = headersOf(ws);
     expect(h).toHaveLength(187);
     expect(h[0]).toBe('#');
     expect(h[1]).toBe('Site ID');
-    expect(h[20]).toBe('Baseline / Site Release Date');            // Site Register column U
+    expect(h[20]).toBe('Baseline / Site Release Date');            // Excel workbook column U
     expect(h[40]).toBe(M.b4Act);                                   // AO
     expect(h[116]).toBe('On-Air / On-Air Planned Date');           // DM
     expect(h[186]).toBe('Issue & Remark / Remark');                // GE
-    expect(sha(h.join('\u001f'))).toBe(kv.get('part:Site Register'));
-    expect(kv.get('parts')).toBe(2);                                // Site Register and As-Built (staff_competencies is its own module since 999651, the sites grant opens no register sheet)
-    // which Site Register columns are read: the task fields of the streams only
+    expect(sha(h.join('\u001f'))).toBe(kv.get('part:Excel workbook'));
+    expect(kv.get('parts')).toBe(2);                                // Excel workbook and As-Built (staff_competencies is its own module since 999651, the sites grant opens no register sheet)
+    // which Excel workbook columns are read: the task fields of the streams only
     const how = new Map<string, string>();
-    wb.getWorksheet('Columns')!.eachRow((r, n) => { if (n > 1 && r.getCell(1).value === 'Site Register') how.set(String(r.getCell(2).value), String(r.getCell(6).value)); });
+    wb.getWorksheet('Columns')!.eachRow((r, n) => { if (n > 1 && r.getCell(1).value === 'Excel workbook') how.set(String(r.getCell(2).value), String(r.getCell(6).value)); });
     expect(how.get(M.b4Act)).toBe('typed');
     expect(how.get('TE MOS / Actual Date')).toBe('typed');
     expect(how.get(M.calc)).toBe('never read (grey)');
@@ -116,16 +116,16 @@ describe('download', () => {
     expect(how.get('Issue & Remark / Remark')).toBe('never read (grey)');
     expect(how.get('Milestone / Site Release Date')).toBe('never read (grey)');        // a milestone is calculated
     // every download is audited, with the sheets
-    const au = await q<{ after: { kind: string; sheets: { sheet: string }[] } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-SITE-REGISTER' AND actor_id = $1`, [m.as.entry.user.id]);
+    const au = await q<{ after: { kind: string; sheets: { sheet: string }[] } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-EXCEL-WORKBOOK' AND actor_id = $1`, [m.as.entry.user.id]);
     expect(au).toHaveLength(1);
-    expect(au[0]!.after.kind).toBe('site_register');
+    expect(au[0]!.after.kind).toBe('excel_workbook');
     expect(au[0]!.after.sheets.map((s) => s.sheet)).toHaveLength(2);
-    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(expect.arrayContaining(['Site Register', 'As-Built']));
+    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(expect.arrayContaining(['Excel workbook', 'As-Built']));
 
     // an admin sees every register sheet
     const admin = await plainAdmin(app, db);
-    const all = await load((await downloadTemplate(admin.api, 'TPL-SITE-REGISTER')).buffer);
-    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Site Register', 'RF & Design', 'Acquisition', 'PR-PO', 'GECOL', 'HLC', 'Permits & HSE', 'WH', 'Quality Inspections',
+    const all = await load((await downloadTemplate(admin.api, 'TPL-EXCEL-WORKBOOK')).buffer);
+    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Excel workbook', 'RF & Design', 'Acquisition', 'PR-PO', 'GECOL', 'HLC', 'Permits & HSE', 'WH', 'Quality Inspections',
       'Change Control', 'Readiness & Handover', 'Risk Register', 'As-Built', 'Dismantle', 'Issue Log', 'Meetings', 'Contractors']));
     // the header rows of the registers are those of the register templates
     const gecolHeaders = headersOf(all.getWorksheet('GECOL')!);
@@ -133,16 +133,16 @@ describe('download', () => {
     expect(gecolHeaders).toEqual(reg);
   });
 
-  it('pre-fills the site rows for information: the Site Register row number, name, region and scope, the typed task values, and the milestone dates', async () => {
-    const m = await siteRegisterTeam();
+  it('pre-fills the site rows for information: the Excel workbook row number, name, region and scope, the typed task values, and the milestone dates', async () => {
+    const m = await excelWorkbookTeam();
     await db.query(`UPDATE task_instances SET actual_date = '2026-02-02', "values" = '{"aat_se_name": "Eng One"}' WHERE id = $1`, [m.tasks.B4]);
     await makeTask(db, m.as.site, 'MS2', 'approved', { actualDate: '2026-03-03' });
     await db.query(`UPDATE sites SET project_phase = 'Phase 1', scope_gecol_power = 'na' WHERE id = $1`, [m.siteId]);
-    const dl = await downloadTemplate(m.as.entry.api, 'TPL-SITE-REGISTER', `?site_ids=${m.siteId}`);
+    const dl = await downloadTemplate(m.as.entry.api, 'TPL-EXCEL-WORKBOOK', `?site_ids=${m.siteId}`);
     expect(dl.status).toBe(200);
     const wb = await load(dl.buffer);
     expect(kvOf(wb).get('prefilled')).toBe('yes');
-    const ws = wb.getWorksheet('Site Register')!;
+    const ws = wb.getWorksheet('Excel workbook')!;
     const h = headersOf(ws);
     const cell = (header: string): Xlsx.CellValue => ws.getRow(2).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site ID')).toBe(m.siteCode);
@@ -160,19 +160,19 @@ describe('download', () => {
 });
 
 describe('upload: split into one batch per part', () => {
-  // a download and its upload must see the same TPL-SITE-REGISTER version: the suites that issue new versions hold the same lock
+  // a download and its upload must see the same TPL-EXCEL-WORKBOOK version: the suites that issue new versions hold the same lock
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('stages the Site Register sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Workspace does not own', async () => {
-    const m = await siteRegisterTeam();
-    const dl = await downloadTemplate(m.as.entry.api, 'TPL-SITE-REGISTER');
+  it('stages the Excel workbook sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Workspace does not own', async () => {
+    const m = await excelWorkbookTeam();
+    const dl = await downloadTemplate(m.as.entry.api, 'TPL-EXCEL-WORKBOOK');
     const withRegister = await fillTemplate(dl.buffer, [{
       [M.site]: m.siteCode, [M.b4Aat]: 'Eng Master', [M.b4Plan]: day('2026-02-01'), [M.b4Act]: day('2026-02-02'), [M.d5Plan]: day('2026-03-01'), [M.d5Act]: day('2026-03-02'),
       [M.calc]: day('2026-05-05'),                                 // a calculated column: ignored with a warning
-    }], { sheet: 'Site Register' });
+    }], { sheet: 'Excel workbook' });
     const withAsBuilt = await fillTemplate(withRegister, [{ 'Site ID': m.siteCode, 'As-Built Date': day('2026-04-01') }], { sheet: 'As-Built' });
-    const file = await fillTemplate(withAsBuilt, [], { sheet: 'Site Register', edit: (wb) => {
-      const ws = wb.getWorksheet('Site Register')!;
+    const file = await fillTemplate(withAsBuilt, [], { sheet: 'Excel workbook', edit: (wb) => {
+      const ws = wb.getWorksheet('Excel workbook')!;
       ws.getRow(1).getCell(200).value = 'My own notes';            // a column Workspace does not own
       ws.getRow(2).getCell(200).value = 'see me';
       // no added sheet: the signed template identity (item 4) covers the exact issued sheet set
@@ -183,19 +183,19 @@ describe('upload: split into one batch per part', () => {
     expect(body.group_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(body.parts).toHaveLength(3);
     const part = (k: string): Record<string, any> => body.parts.find((p: Record<string, any>) => (p.stream ?? p.register_key) === k);
-    expect(part('CW')).toMatchObject({ template_id: 'TPL-CIVIL', source: 'master_template', part_sheet: 'Site Register', group_id: body.group_id, status: 'validated' });
-    expect(part('TE')).toMatchObject({ template_id: 'TPL-INSTALL', source: 'master_template', part_sheet: 'Site Register' });
+    expect(part('CW')).toMatchObject({ template_id: 'TPL-CIVIL', source: 'master_template', part_sheet: 'Excel workbook', group_id: body.group_id, status: 'validated' });
+    expect(part('TE')).toMatchObject({ template_id: 'TPL-INSTALL', source: 'master_template', part_sheet: 'Excel workbook' });
     expect(part('as_built')).toMatchObject({ template_id: 'TPL-AS-BUILT', source: 'master_template', part_sheet: 'As-Built', register_key: 'as_built' });
     expect(body.id).toBe(body.parts[0].id);
     const codes = body.warnings.map((w: { code: string }) => w.code).sort();
     expect(codes).toEqual(['column_not_owned', 'extra_column']);
-    expect(body.warnings.find((w: { code: string }) => w.code === 'column_not_owned')).toMatchObject({ sheet: 'Site Register', column: M.calc, count: 1 });
+    expect(body.warnings.find((w: { code: string }) => w.code === 'column_not_owned')).toMatchObject({ sheet: 'Excel workbook', column: M.calc, count: 1 });
     expect(body.warnings.find((w: { code: string }) => w.code === 'extra_column')).toMatchObject({ column: 'My own notes' });
 
     // the comparison report: every row keeps its source (sheet and file row) and its differences
     const cwRows = await rowsOf(m.as.entry.api, part('CW').id);
     expect(cwRows).toHaveLength(1);
-    expect(cwRows[0]).toMatchObject({ task_code: 'B4', sheet: 'Site Register', source_ref: 'Site Register!2', action: 'update', key: `${m.siteCode} / B4` });
+    expect(cwRows[0]).toMatchObject({ task_code: 'B4', sheet: 'Excel workbook', source_ref: 'Excel workbook!2', action: 'update', key: `${m.siteCode} / B4` });
     expect(cwRows[0]!.diff).toEqual({ aat_se_name: { old: null, new: 'Eng Master' }, planned_date: { old: null, new: '2026-02-01' }, actual_date: { old: null, new: '2026-02-02' } });
     const teRows = await rowsOf(m.as.entry.api, part('TE').id);
     expect(teRows.map((r) => r.task_code)).toEqual(['D5']);
@@ -232,12 +232,12 @@ describe('upload: split into one batch per part', () => {
     expect((await taskRow(db, m.tasks.D5!)).state).toBe('in_approval');
   });
 
-  it('skips a part the caller may not import with the reason, and refuses a Site Register sheet whose header was changed, a retired file and a file with nothing to enter', async () => {
-    const m = await siteRegisterTeam();
+  it('skips a part the caller may not import with the reason, and refuses a Excel workbook sheet whose header was changed, a retired file and a file with nothing to enter', async () => {
+    const m = await excelWorkbookTeam();
     const admin = await plainAdmin(app, db);
-    const dl = await downloadTemplate(admin.api, 'TPL-SITE-REGISTER');
+    const dl = await downloadTemplate(admin.api, 'TPL-EXCEL-WORKBOOK');
     // the admin's file has the GECOL sheet; the caller has no right on GECOL
-    const f1 = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Site Register' });
+    const f1 = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Excel workbook' });
     const f2 = await fillTemplate(f1, [{ 'Site ID': m.siteCode, 'GECOL PR No.': 'GP-9', 'GECOL Request Date': day('2026-01-05') }], { sheet: 'GECOL' });
     const res = await uploadFile(m.as.entry.api, f2);
     expect(res.status).toBe(202);
@@ -251,22 +251,22 @@ describe('upload: split into one batch per part', () => {
     const refused = await uploadFile(m.as.entry.api, only);
     expect(refused.status).toBe(422);
     expect(refused.body).toMatchObject({ code: 'template_rejected', reason: 'import_not_allowed' });
-    // a Site Register sheet that lost an issued header is refused (the other sheets are not enough)
-    const missing = await fillTemplate(f1, [], { sheet: 'Site Register', edit: (wb) => { wb.getWorksheet('Site Register')!.getRow(1).getCell(41).value = 'Renamed header'; } });
+    // a Excel workbook sheet that lost an issued header is refused (the other sheets are not enough)
+    const missing = await fillTemplate(f1, [], { sheet: 'Excel workbook', edit: (wb) => { wb.getWorksheet('Excel workbook')!.getRow(1).getCell(41).value = 'Renamed header'; } });
     const mm = await uploadFile(m.as.entry.api, missing);
     expect(mm.status).toBe(422);
     expect(mm.body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
     expect(mm.body.detail).toContain(M.b4Act);
     // a claimed checksum that is not the issued one
-    const forged = await fillTemplate(f1, [], { sheet: 'Site Register', edit: (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (String(r.getCell(1).value) === 'header_checksum') r.getCell(2).value = 'f'.repeat(64); }); } });
+    const forged = await fillTemplate(f1, [], { sheet: 'Excel workbook', edit: (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (String(r.getCell(1).value) === 'header_checksum') r.getCell(2).value = 'f'.repeat(64); }); } });
     expect((await uploadFile(m.as.entry.api, forged)).body).toMatchObject({ reason: 'checksum_mismatch' });
     // only calculated columns filled: there is nothing Workspace can enter
-    const calcOnly = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.calc]: day('2026-05-05') }], { sheet: 'Site Register' });
+    const calcOnly = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.calc]: day('2026-05-05') }], { sheet: 'Excel workbook' });
     const none = await uploadFile(m.as.entry.api, calcOnly);
     expect(none.status).toBe(422);
     expect(none.body).toMatchObject({ code: 'validation_failed' });
     // a formula in a typed cell is a cell error of its row
-    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue }], { sheet: 'Site Register' });
+    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue }], { sheet: 'Excel workbook' });
     const fr = await uploadFile(m.as.entry.api, formula);
     expect(fr.status).toBe(202);
     const rows = await rowsOf(m.as.entry.api, fr.body.parts[0].id);
@@ -277,7 +277,7 @@ describe('upload: split into one batch per part', () => {
     // a site the caller does not hold is the same error as an unknown one, on the stream part
     const far = await makeSite(db, 3, { prefix: 'FAR' });
     await makeTask(db, far, 'B4', 'open');
-    const out = await fillTemplate(dl.buffer, [{ [M.site]: far.code, [M.b4Act]: day('2026-02-02') }], { sheet: 'Site Register' });
+    const out = await fillTemplate(dl.buffer, [{ [M.site]: far.code, [M.b4Act]: day('2026-02-02') }], { sheet: 'Excel workbook' });
     const o = await uploadFile(m.as.entry.api, out);
     expect(o.status).toBe(202);
     expect((await rowsOf(m.as.entry.api, o.body.parts[0].id))[0]!.errors[0]).toMatchObject({ code: 'site_not_in_scope' });
@@ -288,45 +288,45 @@ describe('template versions', () => {
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
 
-  it('issues a new version of TPL-SITE-REGISTER when a sheet changes and refuses the file of the old version', async () => {
-    const m = await siteRegisterTeam();
-    // Several suites that change template inputs do not hold the 770101 lock, and every active register is a Site Register sheet,
-    // so a parallel file can bump TPL-SITE-REGISTER at any moment: assert on the durable version history (rows are retired, never
+  it('issues a new version of TPL-EXCEL-WORKBOOK when a sheet changes and refuses the file of the old version', async () => {
+    const m = await excelWorkbookTeam();
+    // Several suites that change template inputs do not hold the 770101 lock, and every active register is a Excel workbook sheet,
+    // so a parallel file can bump TPL-EXCEL-WORKBOOK at any moment: assert on the durable version history (rows are retired, never
     // deleted) instead of exact current-version arithmetic.
     const registerTransition = (marker: string) =>
       q<{ v: number }>(
         db,
         `SELECT tv.version AS v
            FROM template_versions tv JOIN template_definitions td ON td.id = tv.template_def_id
-          WHERE td.template_id = 'TPL-SITE-REGISTER' AND tv.columns::text LIKE $1
+          WHERE td.template_id = 'TPL-EXCEL-WORKBOOK' AND tv.columns::text LIKE $1
             AND NOT EXISTS (SELECT 1 FROM template_versions p WHERE p.template_def_id = tv.template_def_id AND p.version = tv.version - 1 AND p.columns::text LIKE $1)
           ORDER BY tv.version`,
         [`%${marker}%`],
       );
-    const dl = await downloadTemplate(m.as.entry.api, 'TPL-SITE-REGISTER');
+    const dl = await downloadTemplate(m.as.entry.api, 'TPL-EXCEL-WORKBOOK');
     const oldV = Number(kvOf(await load(dl.buffer)).get('version'));
-    const oldFile = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Site Register' });
-    await db.query(`UPDATE template_parts SET sheet_name = 'As Built Register' WHERE template_id = 'TPL-SITE-REGISTER' AND register_key = 'as_built'`);
+    const oldFile = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Excel workbook' });
+    await db.query(`UPDATE template_parts SET sheet_name = 'As Built Register' WHERE template_id = 'TPL-EXCEL-WORKBOOK' AND register_key = 'as_built'`);
     try {
-      // the rename issued exactly one new Site Register version: the one whose columns first name the new sheet
+      // the rename issued exactly one new Excel workbook version: the one whose columns first name the new sheet
       const renamed = await registerTransition('As Built Register');
       expect(renamed).toHaveLength(1);
       const res = await uploadFile(m.as.entry.api, oldFile);
       expect(res.status).toBe(422);
       expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
-      expect(res.body.detail).toContain(`version ${oldV} of TPL-SITE-REGISTER`);
-      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-SITE-REGISTER' AND (after ->> 'version')::int = $1`, [renamed[0]!.v]);
+      expect(res.body.detail).toContain(`version ${oldV} of TPL-EXCEL-WORKBOOK`);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-EXCEL-WORKBOOK' AND (after ->> 'version')::int = $1`, [renamed[0]!.v]);
       expect(au).toHaveLength(1);
-      const fresh = await load((await downloadTemplate(m.as.entry.api, 'TPL-SITE-REGISTER')).buffer);
+      const fresh = await load((await downloadTemplate(m.as.entry.api, 'TPL-EXCEL-WORKBOOK')).buffer);
       expect(fresh.worksheets.map((w) => w.name)).toContain('As Built Register');
       expect(Number(kvOf(fresh).get('version'))).toBeGreaterThanOrEqual(renamed[0]!.v);
     } finally {
-      await db.query(`UPDATE template_parts SET sheet_name = 'As-Built' WHERE template_id = 'TPL-SITE-REGISTER' AND register_key = 'as_built'`);
+      await db.query(`UPDATE template_parts SET sheet_name = 'As-Built' WHERE template_id = 'TPL-EXCEL-WORKBOOK' AND register_key = 'as_built'`);
     }
-    // a change of a register field issues a new Site Register version as well (a register sheet is part of the Site Register)
+    // a change of a register field issues a new Excel workbook version as well (a register sheet is part of the Excel workbook)
     const f = await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, data_type, in_templates, is_active) VALUES ('meeting', 'tpl_probe_m', 'Probe M', 'text', true, true) RETURNING id`);
     try {
-      // the field change issued exactly one new Site Register version: the one whose columns first carry the probe field
+      // the field change issued exactly one new Excel workbook version: the one whose columns first carry the probe field
       const probe = await registerTransition('tpl_probe_m');
       expect(probe).toHaveLength(1);
     } finally {

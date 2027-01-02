@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { SiteRegisterExportService } from '../src/exports/site-register-export.service';
+import { ExcelWorkbookExportService } from '../src/exports/excel-workbook-export.service';
 import { plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.9907 (migrations 0896, 0900): scheduled reports and report/PMO alerts. */
@@ -87,7 +87,7 @@ describe('scheduled reports (0896)', () => {
     const id = (made.body.items as Item[]).find((i) => i.name === 'Portfolio pack')?.id as string;
     await backdate(id, 10); // weekly: over a week old, so a Monday has passed on any run day
     expect((await getItem(a, id)).due).toBe(true);
-    expect((await a.api.call('get', '/exports/site-register')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     const after = await getItem(a, id);
     if (dict.rows[0].t) {
       expect(after.last_job_id).not.toBeNull(); // the backing content has landed: the pack starts
@@ -106,7 +106,7 @@ describe('scheduled reports (0896)', () => {
     expect(gone.status).toBe(200);
     expect((gone.body.items as Item[]).find((i) => i.id === id)?.deleted).toBe(true);
     expect((gone.body.items as Item[]).find((i) => i.id === id)?.due).toBe(false);
-    expect((await a.api.call('get', '/exports/site-register')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     expect((await getItem(a, id)).last_job_id).toBeNull();
     const back = await a.api.call('put', '/exports/schedules', { id, name: 'To delete', cadence: 'daily', spec: { parts: ['sites'] }, deleted: false });
     expect(back.status).toBe(200);
@@ -121,7 +121,7 @@ describe('scheduled reports (0896)', () => {
     const id = (made.body.items as Item[]).find((i) => i.name === 'Shared')?.id as string;
     // the recipient loses the grant (here: the id stops naming an active user)
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('recipients', '["00000000-0000-0000-0000-000000000000"]'::jsonb, 'created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
-    expect((await a.api.call('get', '/exports/site-register')).status).toBe(200);
+    expect((await a.api.call('get', '/exports/excel-workbook')).status).toBe(200);
     const after = await getItem(a, id);
     expect(after.recipients).toEqual([]);
     expect(after.last_job_id).not.toBeNull(); // the owner still gets the run
@@ -138,7 +138,7 @@ describe('scheduled reports (0896)', () => {
     expect(ok.status).toBe(202);
     expect(ok.body.job_id).toBeTruthy();
     expect(((await a.api.call('get', '/exports/schedules')).body.items as Item[]).length).toBe(before);
-    await app.get(SiteRegisterExportService).idle();
+    await app.get(ExcelWorkbookExportService).idle();
     const job = await db.query(`SELECT status, requested_by FROM document_export_jobs WHERE id = $1`, [ok.body.job_id]);
     expect(job.rows[0].status).toBe('done');
     expect(job.rows[0].requested_by).toBe(a.user.id);

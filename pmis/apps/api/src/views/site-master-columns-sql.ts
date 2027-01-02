@@ -16,4 +16,4 @@ export const COLUMNS_SQL = Prisma.sql`
     CASE WHEN EXISTS (SELECT 1 FROM template_task_fields tf WHERE tf.is_active AND tf.master_col = mc.letter)
          THEN (SELECT tf.list_catalogue FROM template_task_fields tf WHERE tf.is_active AND tf.master_col = mc.letter ORDER BY tf.task_code, tf.field_key LIMIT 1)
          ELSE mc.list_catalogue END AS list_catalogue
-  FROM master_columns mc`;
+  FROM excel_columns mc`;

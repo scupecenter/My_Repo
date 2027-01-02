@@ -14,8 +14,8 @@ afterAll(async () => {
 describe('Site Master database names (0158)', () => {
   it('has the renamed view, column and functions and no function, view or column with the old name', async () => {
     const q = async (sql: string): Promise<{ n: string }[]> => (await db.query(sql)).rows as { n: string }[];
-    expect((await q(`SELECT count(*)::text AS n FROM pg_views WHERE schemaname = 'public' AND viewname IN ('site_master_values', 'site_master_task_cells')`))[0]!.n).toBe('2');
-    expect((await q(`SELECT count(*)::text AS n FROM information_schema.columns WHERE table_name = 'master_columns' AND column_name = 'site_master_sections'`))[0]!.n).toBe('1');
+    expect((await q(`SELECT count(*)::text AS n FROM pg_views WHERE schemaname = 'public' AND viewname IN ('excel_values', 'site_master_task_cells')`))[0]!.n).toBe('2');
+    expect((await q(`SELECT count(*)::text AS n FROM information_schema.columns WHERE table_name = 'excel_columns' AND column_name = 'site_master_sections'`))[0]!.n).toBe('1');
     expect((await q(`SELECT count(*)::text AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace WHERE ns.nspname = 'public' AND p.proname IN ('site_master_set_sections', 'site_master_column_create', 'site_master_col_can_admin')`))[0]!.n).toBe('3');
     expect((await q(`SELECT count(*)::text AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace WHERE ns.nspname = 'public' AND (p.proname LIKE 'site360%' OR p.prosrc LIKE '%site360%')`))[0]!.n).toBe('0');
     expect((await q(`SELECT count(*)::text AS n FROM pg_views WHERE schemaname = 'public' AND (viewname LIKE 'site360%' OR definition LIKE '%site360%')`))[0]!.n).toBe('0');

@@ -43,7 +43,7 @@ interface Group { code: string; name_en: string; name_ar: string | null; sort_or
  * GET /dashboard/site-map (contract 0.14.5; OV-12 and SC-10 of docs/spec/dashboard-kpis.md; technical decision "site map" of 2026-11-05).
  * One compact row per active site the caller may see. Plain reads through the app role, as GET /sites: the API limits the regions (B3: the regions of
  * `dashboard.view` that are also regions of `sites.view`) and the row-level filter of the database applies underneath. No SECURITY DEFINER path.
- * The current milestone follows the rule of the Site Register list (sites.service stageAgg): a stage is reached when its milestone task is approved
+ * The current milestone follows the rule of the Excel workbook list (sites.service stageAgg): a stage is reached when its milestone task is approved
  * (or, without a milestone task, every counting task is approved) and N/A when its milestone task is N/A (or it has no counting task).
  */
 @Injectable()
@@ -58,7 +58,7 @@ export class SiteMapService {
   async scope(): Promise<number[] | null> {
     const dash = await this.access.requireRegions('dashboard', 'view');
     const sites = await this.access.regions('sites', 'view');
-    if (sites !== null && sites.length === 0) throw new ProblemException(403, 'module_forbidden', { detail: 'The site map needs the view right on the Site Register (sites).' });
+    if (sites !== null && sites.length === 0) throw new ProblemException(403, 'module_forbidden', { detail: 'The site map needs the view right on the Excel workbook (sites).' });
     if (dash === null) return sites;
     if (sites === null) return dash;
     return dash.filter((r) => sites.includes(r)).sort((a, b) => a - b);
