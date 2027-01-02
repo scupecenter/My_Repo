@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -76728,6 +76727,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /me/screen-layouts:
+    get:
+      tags: [views]
+      operationId: getMyScreenLayouts
+      summary: The own table layouts of the caller (0.15.1171)
+      description: 0.15.1171 (migration 1166). Every screen layout the caller kept, by screen key.
+      responses:
+        '200':
+          description: The caller's layouts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyScreenLayouts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/screen-layouts/{screen}:
+    parameters:
+      - {name: screen, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,80}$'}}
+    put:
+      tags: [views]
+      operationId: saveMyScreenLayout
+      summary: Keep the table layout of one screen for the caller (0.15.1171)
+      description: '0.15.1171 (migration 1166). Last write wins. Personal, no audit row, no change for any other user.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyScreenLayoutInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyScreenLayoutSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [views]
+      operationId: resetMyScreenLayout
+      summary: Back to the default layout of one screen (0.15.1171)
+      description: 0.15.1171 (migration 1166). Removes the caller's own layout of the screen. No error when there was none.
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen_key, reset]
+                properties:
+                  screen_key: {type: string}
+                  reset: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112402,38 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ScreenLayout:
+      type: object
+      description: '0.15.1171: the caller''s table layout of one screen. Unknown keys are kept as sent.'
+      additionalProperties: true
+      properties:
+        order: {type: array, maxItems: 200, items: {type: string}}
+        hidden: {type: array, maxItems: 200, items: {type: string}}
+        width: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 2000}}
+        density: {type: string, enum: [comfortable, normal, compact]}
+        display: {type: object, additionalProperties: true}
+    MyScreenLayoutInput:
+      type: object
+      required: [layout]
+      additionalProperties: false
+      properties:
+        layout: {$ref: '#/components/schemas/ScreenLayout'}
+    MyScreenLayoutSaved:
+      type: object
+      required: [screen_key, layout, updated_at]
+      properties:
+        screen_key: {type: string}
+        layout: {$ref: '#/components/schemas/ScreenLayout'}
+        updated_at: {type: string, format: date-time}
+    MyScreenLayouts:
+      type: object
+      required: [screens]
+      properties:
+        screens:
+          type: object
+          additionalProperties:
+            type: object
+            required: [layout, updated_at]
+            properties:
+              layout: {$ref: '#/components/schemas/ScreenLayout'}
+              updated_at: {type: string, format: date-time}

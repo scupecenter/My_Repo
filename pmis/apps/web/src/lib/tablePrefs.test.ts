@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  prefsFromServer,
   AUTO_HEAD_PAD,
   AUTO_PAD,
   defaultHidden,
@@ -146,5 +147,18 @@ describe("unpinned preference", () => {
     const base = { order: ["a"], hidden: [], width: {} };
     expect(reconcile({ ...base, unpinned: true }, defs).unpinned).toBe(true);
     expect("unpinned" in reconcile({ ...base, unpinned: false }, defs)).toBe(false);
+  });
+});
+
+describe('prefsFromServer (FR-12 slice 3)', () => {
+  const defs = [{ id: 'a', w: 100 }, { id: 'b', w: 100 }, { id: 'c', w: 100, forbidden: true }];
+  it('keeps the known columns in the stored order and drops unknown or forbidden ones', () => {
+    const p = prefsFromServer({ order: ['b', 'zzz', 'c', 'a'], hidden: ['a', 'c'], width: { b: 150, zzz: 90 } }, defs);
+    expect(p.order).toEqual(['b', 'a']);
+    expect(p.hidden).toEqual(['a']);
+    expect(p.width).toEqual({ b: 150 });
+  });
+  it('falls back to the default hidden columns when the server layout has none', () => {
+    expect(prefsFromServer({}, [{ id: 'a', w: 100, off: true }, { id: 'b', w: 100 }]).hidden).toEqual(['a']);
   });
 });
