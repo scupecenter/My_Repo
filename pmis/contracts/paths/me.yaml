@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -397,6 +397,28 @@
         '204': { description: Set. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [meetings]
+      operationId: getMyPresence
+      summary: My availability status and auto-Away setting
+      description: '0.15.9414 (M7). The effective own status (an expired until reads as available) with the auto-Away setting.'
+      x-db-path: presence_mine
+      responses:
+        '200':
+          description: My status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPresence' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [meetings]
+      operationId: touchMyPresence
+      summary: The presence heartbeat
+      description: '0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.'
+      x-db-path: presence_touch
+      responses:
+        '204': { description: Touched. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 # arc20-order: 523
   /me/announcements/pending:
     get:
@@ -1569,16 +1591,16 @@
 # arc20-order: 2373
   /me/presence/touch:
     post:
-      tags: [me]
-      operationId: postMePresenceTouch
-      summary: "Create or run me presence touch (touchPresence)"
-      description: "Create or run me presence touch (touchPresence)."
+      tags: [meetings]
+      operationId: touchMyPresence
+      summary: Activity heartbeat
+      description: '0.15.9414 (M7). Restarts the auto-Away clock; the web sends it at most once a minute and only while auto-Away is on.'
+      x-db-path: presence_touch
       responses:
-        '204':
-          description: Done; no body.
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
+        '204': { description: Noted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+# ------------------------------------------------------------------ announcements (0.4.0)
 # arc20-order: 2650
   /me/day/pmo:
     get:
@@ -1591,3 +1613,26 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/presence/settings:
+    put:
+      tags: [meetings]
+      operationId: setMyPresenceSettings
+      summary: Auto-Away on idle, on or off
+      description: '0.15.9414 (M7). Default off. With it on, a person with no activity heartbeat for `auto_away_minutes` reads as Away (`auto` true) until the next activity.'
+      x-db-path: presence_prefs_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [auto_away]
+              properties:
+                auto_away: { type: boolean }
+                auto_away_minutes: { type: integer, minimum: 1, maximum: 240 }
+      responses:
+        '204': { description: Saved. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

@@ -10968,13 +10968,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * My availability status and auto-Away setting
+         * @description 0.15.9414 (M7). The effective own status (an expired until reads as available) with the auto-Away setting.
+         */
+        get: operations["getMyPresence"];
         /**
          * Set my availability status
          * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
-        post?: never;
+        /**
+         * The presence heartbeat
+         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
+         */
+        post: operations["touchMyPresence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -51677,10 +51685,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create or run me presence touch (touchPresence)
-         * @description Create or run me presence touch (touchPresence).
+         * Activity heartbeat
+         * @description 0.15.9414 (M7). Restarts the auto-Away clock; the web sends it at most once a minute and only while auto-Away is on.
          */
-        post: operations["postMePresenceTouch"];
+        post: operations["touchMyPresence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -58049,6 +58057,26 @@ export interface paths {
          */
         get: operations["getCiGates"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/presence/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Auto-Away on idle, on or off
+         * @description 0.15.9414 (M7). Default off. With it on, a person with no activity heartbeat for `auto_away_minutes` reads as Away (`auto` true) until the next activity.
+         */
+        put: operations["setMyPresenceSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -67895,6 +67923,10 @@ export interface components {
             /** @enum {string} */
             status: "available" | "busy" | "away" | "dnd";
             message: string | null;
+            /** Format: date-time */
+            until?: string | null;
+            /** @description True when Away comes from idle (auto-Away), not from the person. */
+            auto?: boolean;
         };
         /** @description 0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass. */
         MessageSearchHit: {
@@ -90018,6 +90050,16 @@ export interface components {
             pat_expires_at: string | null;
             recipe: string[];
         };
+        /** @description 0.15.9414 (M7). My own status and auto-Away setting. */
+        MyPresence: {
+            /** @enum {string} */
+            status: "available" | "busy" | "away" | "dnd";
+            message: string | null;
+            /** Format: date-time */
+            until: string | null;
+            auto_away: boolean;
+            auto_away_minutes: number;
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -108440,6 +108482,27 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMyPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPresence"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     setMyPresence: {
         parameters: {
             query?: never;
@@ -108468,6 +108531,25 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    touchMyPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Touched. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getChannelsFeaturesSettings: {
@@ -178660,7 +178742,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    postMePresenceTouch: {
+    touchMyPresence: {
         parameters: {
             query?: never;
             header?: never;
@@ -178669,7 +178751,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Done; no body. */
+            /** @description Noted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -178677,8 +178759,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     postPmoFeaturesAiSchedulingAssess: {
@@ -189617,6 +189697,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setMyPresenceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    auto_away: boolean;
+                    auto_away_minutes?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }
