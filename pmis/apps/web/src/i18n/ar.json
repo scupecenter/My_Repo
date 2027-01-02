@@ -514,6 +514,7 @@
   "fhub": {
     "ev_progress": "التقدم",
     "ev_ev": "المكتسب",
+    "budget_actual_split": "الفواتير {{invoiced}} + السلف {{advances}}",
     "ev_cpi": "مؤشر التكلفة",
     "ev_eac": "التكلفة المقدرة",
     "ev_hint": "القيمة المكتسبة = المخطط × التقدم. تقدم الموقع = نسبة المهام المعتمدة من مهامه المحتسبة في المعالم. لا تقدم لبنود المقاولين.",
@@ -579,8 +580,7 @@
     "tpl_adv": "العهد المالية (TPL-ADV)",
     "tpl_inv": "الفواتير (TPL-INVOICES)",
     "open_register": "فتح",
-    "open_templates": "القوالب",
-    "budget_actual_split": "الفواتير {{invoiced}} + السلف {{advances}}"
+    "open_templates": "القوالب"
   },
   "dhub": {
     "title": "مركز البيانات",

@@ -2,6 +2,8 @@ import { CpiCard } from "./dashboardCpi";
 import { IndexReading } from "./dashboardIndexReading";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
+import { CpiCard } from "./dashboardCpi";
+import { IndexReading } from "./dashboardIndexReading";
 import { CardToolsHost } from "@/components/CardTools";
 import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
