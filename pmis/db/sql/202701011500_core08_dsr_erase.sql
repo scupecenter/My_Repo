@@ -42,10 +42,6 @@ CREATE POLICY rls_seed_write ON public.privacy_export_jobs FOR ALL
   USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 REVOKE ALL ON public.privacy_export_jobs FROM PUBLIC;
 
-UPDATE public.settings_registry SET editor = coalesce(editor,'{}'::jsonb) ||
-  jsonb_build_object('label_en','Personal-data requests','label_ar','طلبات البيانات الشخصية','section','privacy')
- WHERE key IN ('privacy.dsar_enabled','privacy.dsar_deadline_days');
-
 CREATE OR REPLACE FUNCTION public.dsr_create(p_subject uuid,p_email text,p_kind text,p_reason text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE r public.data_subject_requests; days int := 30;
