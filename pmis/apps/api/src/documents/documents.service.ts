@@ -319,7 +319,7 @@ export class DocumentsService {
     return this.withMarks(await this.slotDtosBase(owner));
   }
 
-  /** 0555: the signed and stamped markers of the versions and what each slot's type needs. Never blocks anything: it only informs. */
+  /** 0555 as corrected by 12453: signed/stamped markers are an uploader declaration (assurance 0), not a verified signature. They inform (awaiting_signed_copy) and never open a mandatory gate; a replaced file inherits neither the declaration nor any verification. */
   private async withMarks(slots: Omit<DocumentSlotDto, 'needs_signature' | 'needs_stamp' | 'awaiting_signed_copy'>[]): Promise<DocumentSlotDto[]> {
     if (slots.length === 0) return [];
     const ids = slots.flatMap((s) => s.files.map((f) => f.id));

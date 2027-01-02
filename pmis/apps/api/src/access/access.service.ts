@@ -4,7 +4,7 @@ import { ProblemException } from '../common/problem';
 import type { AuthContext } from '../common/auth.types';
 
 /** Actions the database enum "PermissionAction" knows (the contract lists two more that migration 0007 has not added yet). */
-export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' | 'draft' | 'edit_definition' | 'publish' | 'propose_data' | 'approve_data';
+export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' | 'draft' | 'edit_definition' | 'publish' | 'propose_data' | 'approve_data' | 'sign_documents';
 
 /** The project scope of one read (Site Hub slice 2b): the projects whose sites may appear, and whether unassigned sites may. */
 export interface ProjectScope {

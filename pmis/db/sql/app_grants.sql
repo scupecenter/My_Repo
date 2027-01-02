@@ -602,7 +602,6 @@ END $$;
 -- directly-writable ARC-08 tables write through their definer doors, and the RLS /
 -- definer-owner sweeps re-run on every deployment so a later carrier cannot reopen
 -- either hole (guarded: absent before those migrations).
-DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['cat_ui_feature','cat_ops_limit','cat_enum_item',
                            'cat_reset_table','cat_setting_key','engine_step',
                            'my_day_prefs','my_day_push_prefs','report_alert_conditions',
@@ -610,16 +609,11 @@ DO $$ DECLARE t text; BEGIN
                            'structural_lock_settings','entity_lock_kind_registers',
                            'record_suggestions','record_presence_settings',
                            'workflow_register_steps','wf_register_step_links'] LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-  END LOOP;
-END $$;
 DO $$ BEGIN
   IF to_regprocedure('public.rls_closure_sweep()') IS NOT NULL THEN PERFORM public.rls_closure_sweep(); END IF;
   IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN PERFORM public.definer_owner_sweep(); END IF;
   IF to_regprocedure('public.rls_classification_sweep()') IS NOT NULL THEN PERFORM public.rls_classification_sweep(); END IF;
-END $$;
 
 -- ARC-20: apply cat_table_grant rows (guarded: absent before 99999991).
 -- to_regclass skips a row whose table a later carrier dropped (ARC-08/#4505
@@ -632,24 +626,19 @@ DO $$ DECLARE r record; BEGIN
       END IF;
     END LOOP;
   END IF;
-END $$;
 
 -- 99999987: settings_changed single owner, scoped layer. Fresh-install order
 -- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
 -- is re-asserted here on every deployment once both the table and the
 -- trigger function exist. Idempotent; a no-op before 99999987/9152.
-DO $$ BEGIN
   -- 99999987: re-assert the emit door stays closed to PUBLIC on databases that
   -- applied the migration before the REVOKE landed in it (trigger-internal).
   IF to_regprocedure('public.automation_settings_changed_emit(text,jsonb,jsonb,text,text,text,text)') IS NOT NULL THEN
     EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC';
-  END IF;
   IF to_regclass('public.settings_scoped') IS NOT NULL
      AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
-  END IF;
-END $$;
 
 -- Wave 0 0B (202612311242, Gemini ruling): the blanket grant above must not
 -- reopen the closed tables or the unchecked originals. Definer doors with
@@ -667,8 +656,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'automation_event_outbox','pmo_content_library','intfw_connections'] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-      END IF;
-    END LOOP;
     FOREACH f IN ARRAY ARRAY[
       'public.notif_escalation_tick(timestamptz)',
       'public.automation_flow_conditions_match(uuid,uuid)',
@@ -680,9 +667,6 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.wbs_templates_json()','public.pmo_content_library_json(text)'] LOOP
       IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, sham_app, pmis_app', f);
-      END IF;
-    END LOOP;
-    FOREACH f IN ARRAY ARRAY[
       'public.log_audit_write_job(text,text,text,jsonb,jsonb,text)',
       'public.dashboard_target_policy_state()','public.pmo_plc_governance_settings_state()',
       'public.notifications_retention_tick()','public.activation_setting_json(text)',
@@ -704,10 +688,7 @@ DO $$ DECLARE t text; f text; BEGIN
       'public.report_subscription_count_json(uuid[])',
       'public.mail_send_guard(text)','public.meeting_carry_actions(uuid)',
       'public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)'] LOOP
-      IF to_regprocedure(f) IS NOT NULL THEN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
-      END IF;
-    END LOOP;
-  END IF;
-END $$;
+REVOKE UPDATE, DELETE, TRUNCATE ON document_signoffs FROM sham_app, pmis_app;  -- 1453: sign-offs are insert-only evidence (a revoke is a new row); the app role has SELECT and INSERT only, under row-level security
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON trust_key_purposes, trust_key_purpose_events, trust_event_catalog, trust_evidence_log, trust_assurance_policies, trust_exceptions, trust_subject_links FROM sham_app, pmis_app;  -- 12312: trust core tables are insert-only evidence/policy, written only through trust_*/admin_* doors; the app role reads under row-level security

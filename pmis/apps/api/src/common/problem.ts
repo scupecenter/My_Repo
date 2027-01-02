@@ -15,7 +15,7 @@ export type ErrorCode =
   | 'legal_hold' | 'restricted_document'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
   | 'unknown_module'
-  | 'gone' | 'conflict'
+  | 'gone' | 'conflict' | 'feature_off'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
@@ -62,6 +62,7 @@ const TITLES: Record<string, string> = {
   portal_only: 'A contractors/vendors account can only use its portal workspace',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
+  feature_off: 'Switched off',
   method_not_allowed: 'Method not allowed',
   already_assigned: 'Already assigned',
   note_required: 'A note is required',

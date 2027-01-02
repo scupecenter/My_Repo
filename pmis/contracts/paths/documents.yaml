@@ -161,3 +161,197 @@
         '204': { description: Saved. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2681
+  /documents/signoffs:
+    get:
+      tags: [documents]
+      operationId: listDocumentSignoffs
+      summary: Sign-offs of one document
+      description: '0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.'
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The sign-offs of the document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: signDocument
+      summary: Sign a document (level 1, then level 2 by another person)
+      description: '0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSignInput' }
+      responses:
+        '201':
+          description: Signed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or the level order forbids it (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: 'The file is too large to stamp (`file_too_large`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2682
+  /documents/signoffs/lifecycle:
+    post:
+      tags: [documents]
+      operationId: lifecycleSignoff
+      summary: Void, supersede or expire a sign-off (a new row, never erasure)
+      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede names a newer active replacement of the same document and level and re-requests signing; expire only when due. Audited and delivered as a trust event through central notifications.'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [signoff_id, event, reason], additionalProperties: false, properties: { signoff_id: { type: string, format: uuid }, event: { type: string, enum: [void, supersede, expire] }, replacement_id: { type: string, format: uuid, description: 'Required for supersede, refused otherwise.' }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '201': { description: The lifecycle row. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2683
+  /documents/signoffs/revocations:
+    post:
+      tags: [documents]
+      operationId: revokeDocumentSignoff
+      summary: Revoke a sign-off (a new row; the table is insert-only)
+      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. No `sign_documents` right and no live document are needed (a withdrawn or replaced file can still be revoked). Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffRevokeInput' }
+      responses:
+        '201':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or level 2 is still active (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2684
+  /documents/signoffs/{signoff_id}/copy:
+    get:
+      tags: [documents]
+      operationId: downloadSignoffCopy
+      summary: Download the signed copy (a PDF)
+      description: '0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.'
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The signed copy.
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2685
+  /documents/signoffs/{signoff_id}/verify:
+    get:
+      tags: [documents]
+      operationId: verifySignoff
+      summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
+      description: '12312. Read-only: always re-hashes the stored signed copy server-side; a presented SHA-256 is compared with the copy hash, never trusted, and nothing is recorded on a GET. `valid` needs integrity, a live state and a passing gate at the document-derived scope; `digitally_signed` only with provider assurance (2+) at or above the policy floor. No caller-supplied esign or floor value is accepted.'
+      x-db-path: trust_gate
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: presented_sha256, in: query, required: false, schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' } }
+      responses:
+        '200': { description: The verification result. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [documents]
+      operationId: recordSignoffVerification
+      summary: Verify and record a failure as trust evidence (step-up, deduplicated)
+      description: '12312. The explicit recording door: same server verdict as the GET, and a failure is written to the hash-chained evidence once per sign-off and presented hash per day, so repeats cannot flood the chain or the notifications.'
+      x-db-path: trust_record_verification
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { presented_sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' } } }
+      responses:
+        '200': { description: The verification result and whether a failure was recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 2686
+  /documents/trust/evidence:
+    get:
+      tags: [documents]
+      operationId: listTrustEvidence
+      summary: Hash-chained trust evidence of one document, with whole-chain verification
+      description: |
+        Returns the hash-chained trust evidence entries of one document (by kind and
+        reference) together with the whole-chain verification verdict, so a reader can
+        prove the evidence was not altered after it was recorded. Card 19: the verdict
+        is scoped — a non-admin reader gets ok alone; broken_seq, checked and head_hash
+        are System Admin or job only.
+      x-db-path: trust_verify_chain
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The evidence entries and chain verdict. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2687
+  /documents/trust/key-purposes:
+    get:
+      tags: [documents]
+      operationId: listTrustKeyPurposes
+      summary: The separated key-purpose register (purposes and status only, no key material)
+      description: |
+        Lists every separated signing key purpose with its status and rotation facts.
+        Purposes and status only: no key material, private or public, is ever returned.
+      x-db-path: trust_key_purposes_list
+      responses:
+        '200': { description: The key purposes. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2696
+  /documents/trust/key-purposes/status:
+    post:
+      tags: [documents]
+      operationId: setTrustKeyPurposeStatus
+      summary: Set one separated key purpose status (System Admin, step-up, reason)
+      description: '12312. Changes only the purpose status in the separated register; no key material, private or public, is entered or returned.'
+      x-db-path: admin_set_key_purpose_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, rotating, retired, compromised] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
+      responses:
+        '200': { description: The updated key purpose. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

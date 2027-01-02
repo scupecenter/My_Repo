@@ -80,6 +80,8 @@ export interface DailyJobResult {
   engineSuppressed?: string[];
   /** AUTO-14 (12844): procurement drafts opened by the daily material_replenishment step */
   materialDrafts?: number;
+  /** 12312 (card 19): 1 when this run anchored the trust evidence chain head (anchor_period_days due). */
+  trustAnchored?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -287,6 +289,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         const retention = await this.notificationsRetention();
         if (retention.archived > 0) result.notificationsArchived = retention.archived;
         if (retention.purged > 0) result.notificationsPurged = retention.purged;
+        const anchored = await this.trustAnchor();
+        if (anchored > 0) result.trustAnchored = anchored;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -997,6 +1001,34 @@ Open the app or reply to this email to answer.
       return { archived: 0, purged: 0 };
     }
     return counts;
+  }
+
+
+  /**
+   * 12312 (card 19): the periodic trust evidence anchor. The daily pass asks the SQL door
+   * trust_anchor_chain(false) under the signed job context (job_name trust_anchor, registry
+   * switch of the same code); the door itself decides due-ness from anchor_period_days,
+   * never anchors a broken chain, and answers feature_off quietly while trust is not
+   * activated, so an inert installation writes no failure alert. Returns 1 when anchored.
+   */
+  private async trustAnchor(): Promise<number> {
+    if (!(await this.jobEnabled('trust_anchor'))) return 0;
+    let reason: string | undefined;
+    const n = await this.runs.run('trust_anchor', async (tx) => {
+      const r = (await tx.$queryRaw<{ r: { anchored?: boolean; reason?: string } }[]>`SELECT trust_anchor_chain(false) AS r`)[0]?.r;
+      reason = r?.reason;
+      return r?.anchored ? 1 : 0;
+    });
+    if (n === null) {
+      this.log.warn('trust anchor failed');
+      await this.syslog.write('error', 'trust anchor failed', {});
+      return 0;
+    }
+    if (reason === 'chain_broken') {
+      this.log.warn('trust anchor skipped: evidence chain broken');
+      await this.syslog.write('error', 'trust anchor skipped: evidence chain broken', {});
+    }
+    return n;
   }
 
   /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */

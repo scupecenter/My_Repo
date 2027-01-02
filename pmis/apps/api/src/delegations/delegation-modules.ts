@@ -4,7 +4,7 @@
  * action on each of them, stored as grants of a delegation that is not `is_full`.
  */
 export const ALL_ACTIONS = [
-  'view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log',
+  'view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'sign_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log',
 ] as const;
 
 /** The grants of a module-limited delegation: every action on each distinct module. */

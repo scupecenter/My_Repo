@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20287,162 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2688
+  /settings/document-signoff:
+    get:
+      tags: [settings]
+      operationId: getDocumentSignoffSetting
+      summary: Settings > Documents > Electronic sign-off (the switch and the stamp)
+      description: '0.15.1453 (migration 1453). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setDocumentSignoffSetting
+      summary: Set the document sign-off switch and the stamp
+      description: '0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).'
+      x-db-path: admin_save_signoff_settings
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSettingPut' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 2689
+  /settings/trust-policy:
+    get:
+      tags: [documents]
+      operationId: getTrustPolicy
+      summary: The effective scoped assurance policy, with its visible source
+      description: '12312. Scope priority entity (organization), project, document type, role, global by specificity; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.'
+      x-db-path: trust_resolve_policy
+      parameters:
+        - { name: document_type, in: query, required: false, schema: { type: string } }
+        - { name: project, in: query, required: false, schema: { type: string } }
+        - { name: role, in: query, required: false, schema: { type: string } }
+        - { name: organization, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: The resolved policy. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [documents]
+      operationId: putTrustPolicy
+      summary: Append a scoped assurance policy row (System Admin, step-up, reason)
+      description: '12312. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
+      x-db-path: admin_save_trust_policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [assurance, requirement, enabled, allow_exception, allow_override, exception_max_days, second_approver_required, settings, reason], additionalProperties: false, properties: { entity_key: { type: [string, 'null'], maxLength: 200 }, project_key: { type: [string, 'null'], maxLength: 200 }, doc_type_code: { type: [string, 'null'], maxLength: 200 }, role_code: { type: [string, 'null'], maxLength: 200 }, assurance: { type: integer, minimum: 0, maximum: 3 }, requirement: { type: string, enum: [mandatory, optional, conditional] }, enabled: { type: boolean }, allow_exception: { type: boolean }, allow_override: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, second_approver_required: { type: boolean }, settings: { type: object }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: The appended policy row id and source. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 2690
+  /settings/trust-policy/exceptions:
+    post:
+      tags: [documents]
+      operationId: postTrustException
+      summary: Grant a bounded trust exception, or decide one as its second approver
+      description: '12312. The grantor must hold authority (System Admin, or the document sign_documents right; scope-wide is System Admin only) and must name a document or a scope key, never a global waiver. With a second approver required the exception is pending and counts for nothing until that designated, authorised approver approves in person with step-up (action approve/reject). An expired or rejected exception never passes; an exception waives a level, never repairs invalid evidence.'
+      x-db-path: trust_grant_exception
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - { type: object, required: [kind, expires_at, reason], additionalProperties: false, properties: { kind: { type: string, enum: [exception, override] }, doc_kind: { type: string, enum: [file, generated] }, doc_ref: { type: string, format: uuid }, scope: { type: object, additionalProperties: false, properties: { entity_key: { type: [string, 'null'] }, project_key: { type: [string, 'null'] }, doc_type_code: { type: [string, 'null'] }, role_code: { type: [string, 'null'] } } }, second_approver_id: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+                - { type: object, required: [action, exception_id, reason], additionalProperties: false, properties: { action: { type: string, enum: [approve, reject] }, exception_id: { type: string, format: uuid }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '201': { description: The granted (pending or active) or decided exception. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2691
+  /settings/trust-activation:
+    put:
+      tags: [documents]
+      operationId: putTrustActivation
+      summary: Save trust activation settings (System Admin, step-up, reason)
+      description: '12312 trust activation over trust.settings; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, version: { type: integer, minimum: 0 }, enabled: { type: boolean }, evidence_retention_days: { type: integer, minimum: 365, maximum: 36500 }, anchor_period_days: { type: integer, minimum: 1, maximum: 365 }, verify_public: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, channels: { type: object, additionalProperties: false, properties: { in_app: { type: boolean }, email: { type: boolean } } } } }
+      responses:
+        '200': { description: The saved activation state. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2692
+  /settings/trust-activation/test:
+    post:
+      tags: [documents]
+      operationId: testTrustActivation
+      summary: Live trust chain and policy test
+      description: '12312 live server-side test: ok only when the evidence chain verifies AND trust is activated; checks name each part. Mandatory trust doors fail closed while activation is off.'
+      x-db-path: trust_verify_chain
+      responses:
+        '200': { description: 'The chain, policy and activation verdicts with the server test time.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2693
+  /settings/trust-activation/anchor:
+    post:
+      tags: [documents]
+      operationId: anchorTrustChain
+      summary: Anchor the verified trust evidence chain head (card 19)
+      description: '12312. System Admin, step-up, reason. Anchors the verified head hash into the evidence chain once per anchor_period_days from the activation settings (force overrides the period, never the verification: a broken chain is never anchored, reason chain_broken; not yet due answers anchored false, reason not_due, with next_due_at). The anchor payload records evidence_retention_days and retention_until; evidence rows are insert-only. A job may call trust_anchor_chain directly on the same terms.'
+      x-db-path: trust_anchor_chain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, force: { type: boolean } } }
+      responses:
+        '200': { description: 'The anchor verdict (anchored, or not_due / chain_broken with the chain state).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2694
+  /settings/trust-activation/wipe:
+    post:
+      tags: [documents]
+      operationId: wipeTrustActivation
+      summary: Wipe trust activation to inert defaults and deactivate
+      description: '12312 wipe of trust activation to the inert defaults through the audited door; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: 'The inert activation state, wiped and deactivated.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

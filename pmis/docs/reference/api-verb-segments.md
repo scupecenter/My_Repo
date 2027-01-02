@@ -56,6 +56,10 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `test` | 10 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` (FT-32 package-file and remote-catalogue verification, #3345) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
+| `sync` | 7 | `GET /settings/integrations/external/:kind/sync/links` |
+| `test` | 6 | `POST /admin/mail/test` |
+| `evaluate` | 3 | `POST /approval-quorum/evaluate` |
+| `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
 | `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
@@ -86,6 +90,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
 | `verify` | 5 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
+| `verify` | 6 | `POST /me/email-change/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
@@ -109,12 +114,15 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `unpin` | 1 | `POST /saved-views/:id/unpin` |
 | `hide` | 3 | `POST /messages/:id/link-previews/hide` |
 | `copy` | 2 | `POST /assignments/copy` |
+| `hide` | 2 | `POST /messages/:id/link-previews/hide` |
 | `move` | 1 | `POST /files/:file_id/move` |
 | `merge` | 3 | `GET /settings/imports/merge` |
 | `remove` | 3 | `POST /engines/search/index/remove` |
 | `propose` | 1 | `POST /engines/scoring/schema/propose` |
 | `validate` | 2 | `POST /engines/contracts/validate` |
 | `send` | 3 | `POST /integrations/esign/envelopes/:id/send` |
+| `send` | 2 | `POST /integrations/esign/envelopes/:id/send` |
+| `wipe` | 1 | `POST /settings/trust-activation/wipe` |
 
 ## Completion audit additions (same scan, unambiguous single-word verbs)
 
