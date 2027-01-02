@@ -1,4 +1,4 @@
-# arc20-order: 2477 blank-after: 1
+# arc20-order: 2477
   /mail/bounce-webhook:
     post:
       tags: [settings]
@@ -26,3 +26,34 @@
               schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 2685
+  /mail/inbound/{localPart}:
+    post:
+      tags: [settings]
+      operationId: receiveInboundMail
+      summary: Receive a forwarded mail (the mail relay, no session)
+      description: '0.15.4267. Public: the per-address token in the `X-Inbound-Token` header is the credential; a wrong token or an unknown address is refused. The mail becomes a record of the address register. Rate limited per source address and per inbound address (429). A rejected mail is recorded and answered with a status, so the relay does not retry it.'
+      security: []
+      parameters:
+        - { name: localPart, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: X-Inbound-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InboundMailInput'}
+      responses:
+        '200':
+          description: Processed (status says accepted, rejected or failed).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, message_id, record_id, attachments]
+                properties:
+                  status: { type: string }
+                  message_id: { type: string }
+                  record_id: { type: [string, 'null'] }
+                  attachments: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }

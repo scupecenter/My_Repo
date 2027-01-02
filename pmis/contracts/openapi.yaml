@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73104,7 +73083,6 @@ paths:
               schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-
   /document-engine/catalogue:
     get:
       tags: [document-engine]
@@ -73649,7 +73627,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76630,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76692,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76702,140 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/mail-inbound:
+    get:
+      tags: [settings]
+      operationId: listMailInboundAddresses
+      summary: The email-in addresses (System Admin)
+      description: '0.15.4267 (FT-15, migration 4267). System Admin or a delegate of `admin.settings` view. The token is never returned.'
+      responses:
+        '200':
+          description: The addresses, by local part.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundAddressList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createMailInboundAddress
+      summary: Create an email-in address
+      description: '0.15.4267. System Admin or a delegate of `admin.settings` edit, with a reason, audited. The answer carries the one-time `token` (only its SHA-256 is stored; it cannot be shown again).'
+      x-db-path: mail_inbound_address_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInboundAddressInput'}
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundAddress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}:
+    put:
+      tags: [settings]
+      operationId: updateMailInboundAddress
+      summary: Change an email-in address
+      description: '0.15.4267. Same right and body as the create. `rotate: true` issues a new token (returned once).'
+      x-db-path: mail_inbound_address_save
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInboundAddressInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundAddress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteMailInboundAddress
+      summary: Delete an email-in address
+      description: '0.15.4267. System Admin or a delegate of `admin.settings` edit, with a reason, audited. Answers the remaining addresses.'
+      x-db-path: mail_inbound_address_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundAddressList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}/messages:
+    get:
+      tags: [settings]
+      operationId: listMailInboundMessages
+      summary: The latest mails received on an address
+      description: '0.15.4267. System Admin or a delegate of `admin.settings` view. Newest first, at most 50, with their attachments.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The mails.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundMessageList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mail/inbound/{localPart}:
+    post:
+      tags: [settings]
+      operationId: receiveInboundMail
+      summary: Receive a forwarded mail (the mail relay, no session)
+      description: '0.15.4267. Public: the per-address token in the `X-Inbound-Token` header is the credential; a wrong token or an unknown address is refused. The mail becomes a record of the address register. Rate limited per source address and per inbound address (429). A rejected mail is recorded and answered with a status, so the relay does not retry it.'
+      security: []
+      parameters:
+        - { name: localPart, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: X-Inbound-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InboundMailInput'}
+      responses:
+        '200':
+          description: Processed (status says accepted, rejected or failed).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, message_id, record_id, attachments]
+                properties:
+                  status: { type: string }
+                  message_id: { type: string }
+                  record_id: { type: [string, 'null'] }
+                  attachments: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 components:
   securitySchemes:
     cookieAuth:
@@ -81927,8 +82035,6 @@ components:
       type: string
       enum:
         - validation_failed
-        - legal_hold
-        - restricted_document
         - gone
         - conflict
         - unauthenticated
@@ -81936,18 +82042,14 @@ components:
         - step_up_required
         - pending_assignment
         - module_forbidden
-        - license_module_not_licensed
         - action_forbidden
         - field_read_only
         - not_eligible_holder
         - self_beneficiary
         - delegate_forbidden
         - guest_read_only
-        - external_forbidden
-        - portal_only
         - last_admin
         - not_found
-        - method_not_allowed
         - already_claimed
         - already_assigned
         - invalid_transition
@@ -82000,6 +82102,9 @@ components:
         - procurement_pending
         - permit_missing
         - upload_processing
+        - workflow_invalid
+        - master_impact_unconfirmed
+        - stale_preview
         - invitation_invalid
         - system_field
         - conversion_unconfirmed
@@ -82022,13 +82127,11 @@ components:
         - quarantine_unavailable
         - maintenance
         - sign_in_paused
-        - trial_read_only
-        - trial_expired
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
-        - ask_model_unavailable
-        - service_unavailable
+        - unauthorized
+        - mail_inbound_failed
         - mail_off
     PageEnvelope:
       type: object
@@ -112352,3 +112455,92 @@ components:
         recipe:
           type: array
           items: {type: string}
+    MailInboundAddress:
+      type: object
+      description: An email-in address (0.15.4267). `token` is present only on a create or a rotate.
+      required: [id, register_key, local_part, title_column, body_column, allowed_senders, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        register_key: { type: string }
+        local_part: { type: string }
+        title_column: { type: string }
+        body_column: { type: string }
+        site_id: { type: [string, 'null'], format: uuid }
+        allowed_senders: { type: array, items: { type: string } }
+        enabled: { type: boolean }
+        owner_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        token: { type: string, description: Shown once. }
+    MailInboundAddressList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MailInboundAddress' } }
+    MailInboundAddressInput:
+      type: object
+      additionalProperties: false
+      required: [register_key, local_part, title_column, body_column, reason]
+      properties:
+        id: { type: string, format: uuid }
+        register_key: { type: string, minLength: 1, maxLength: 60 }
+        local_part: { type: string, maxLength: 64, pattern: '^[a-z0-9][a-z0-9._-]{0,63}$' }
+        title_column: { type: string, minLength: 1, maxLength: 80 }
+        body_column: { type: string, minLength: 1, maxLength: 80 }
+        site_id: { type: [string, 'null'], format: uuid }
+        allowed_senders: { type: array, maxItems: 50, items: { type: string, maxLength: 254 } }
+        enabled: { type: boolean }
+        rotate: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MailInboundMessage:
+      type: object
+      required: [id, message_id, from_address, status, created_at, attachments]
+      properties:
+        id: { type: string, format: uuid }
+        message_id: { type: string }
+        from_address: { type: string }
+        subject: { type: [string, 'null'] }
+        status: { type: string }
+        record_id: { type: [string, 'null'] }
+        record_key: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              filename: { type: string }
+              content_type: { type: [string, 'null'] }
+              size_bytes: { type: integer }
+              sha256: { type: string }
+    MailInboundMessageList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MailInboundMessage' } }
+    InboundMailInput:
+      type: object
+      additionalProperties: false
+      required: [from]
+      properties:
+        message_id: { type: string, minLength: 1, maxLength: 500 }
+        from: { type: string, maxLength: 254 }
+        subject: { type: string, maxLength: 500 }
+        text: { type: string, maxLength: 20000 }
+        html: { type: string, maxLength: 100000 }
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [filename, content_base64]
+            properties:
+              filename: { type: string, minLength: 1, maxLength: 255 }
+              content_type: { type: string, maxLength: 127 }
+              content_base64: { type: string, minLength: 1 }
+        spf: { type: string, maxLength: 20 }
+        dkim: { type: string, maxLength: 20 }
+        dkim_domain: { type: string, maxLength: 253 }

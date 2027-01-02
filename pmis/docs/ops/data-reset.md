@@ -595,6 +595,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| mail_inbound_addresses | KEEP | The inbound mail addresses of the registers (migration 4267): local part, token hash, target register, site and owner. Configuration, kept by a reset. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 | settings_credential_rotations | KEEP | SET-05 credential rotation closure state (migration 12930): which settings keys were rotated and when, over the append-only audit rows; configuration, kept by a reset. |
 | pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
@@ -747,6 +748,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| mail_inbound_messages | KEEP | The mail received on the inbound addresses (migration 4267): sender, subject, status and the record it made. Evidence, kept by a reset. |
+| mail_inbound_attachments | KEEP | The files of the received inbound mail (migration 4267): name, type, size and hash. Evidence, kept by a reset. |
 
 ### MIXED
 
