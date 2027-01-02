@@ -30,6 +30,8 @@ import { useMe } from "@/api/hooks";
 import {
   downloadDashboard,
   useDashboard,
+  useDashboardStaged,
+  type DashPart,
   useDashboardExtras,
   useDashboardOps,
   useSparklines,
@@ -50,7 +52,7 @@ import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
-import { DashboardSkeleton } from "./DashboardSkeleton";
+import { CardSkeleton, DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -639,8 +641,13 @@ export function Dashboard() {
   const [barSticky, setBarSticky] = useState<boolean>(() => loadPref<boolean>("dash.filtersSticky", false));
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
-  const dash = useDashboard(q);
-  const d = dash.data;
+  const staged = useDashboardStaged(q);
+  const dash = staged.query;
+  const d = staged.data;
+  const has = staged.has;
+  // DB-P6: a card whose data has not come shows a skeleton, never a zero (the card is not built before its part is there)
+  const pending = (code: string): ReactNode => <CardSkeleton testid={`dash-pending-${code}`} />;
+  const ready = (...parts: DashPart[]): boolean => parts.every(has);
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
@@ -660,7 +667,7 @@ export function Dashboard() {
       </>
     ) : null;
   // DB-P10b: the earlier figure of a row of a table is the row with the same key in the earlier response (no chip when the row or the figure is missing)
-  const prevRegion = (id: string | number) => pd?.regions.items.find((x) => String(x.region_id) === String(id));
+  const prevRegion = (id: string | number) => pd?.regions?.items.find((x) => String(x.region_id) === String(id));
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
@@ -843,7 +850,7 @@ export function Dashboard() {
 
   const slaBars = useMemo(
     () => (p: Palette, rtl: boolean) => {
-      const rows = d?.sla.by_stage ?? [];
+      const rows = d?.sla?.by_stage ?? [];
       const s = (
         key: string,
         color: string,
@@ -952,7 +959,7 @@ export function Dashboard() {
 
   const delayBars = useMemo(
     () => (p: Palette, rtl: boolean) => {
-      const rows = d?.delay.items.slice(0, 8) ?? [];
+      const rows = d?.delay?.items.slice(0, 8) ?? [];
       const label = (r: DelayItem) => delayName(t, r);
       return {
         textStyle: { fontFamily: FONT },
@@ -1144,7 +1151,7 @@ export function Dashboard() {
     );
   };
 
-  const regionRow = d?.regions.items.find((r) => String(r.region_id) === q.region_id);
+  const regionRow = d?.regions?.items.find((r) => String(r.region_id) === q.region_id);
   const regionLabel = regionRow ? (ar && regionRow.region_name_ar ? regionRow.region_name_ar : regionRow.region_name) : "";
   const printFilter = filterSummary([
     { label: t("dash.title"), value: t(`dash.tabs.${tab}`) },
@@ -1667,7 +1674,7 @@ export function Dashboard() {
               ),
 
               activity_calendar: <ActivityCalendarCard />,
-              ops_compare: (
+              ops_compare: !(has("regions")) ? pending("ops_compare") : (
                 <>
                   {/* 0.15.207 (owner approval 2026-11-26, item 10): regions and contractors side by side */}
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
@@ -1715,6 +1722,7 @@ export function Dashboard() {
                 <>
                   {/* needs-attention strip: only counts the dashboard already returned, each linking to its list; nothing new is read */}
                   {(() => {
+                    if (!ready("sla", "issues")) return <div className="mb-3 h-8 rounded bg-card2 motion-safe:animate-pulse" data-testid="dash-attention-pending" aria-hidden />;
                     const lateN = d.sla?.totals?.open_late ?? 0;
                     const issuesN = d.issues?.open_total ?? 0;
                     const actNow = (extras.data?.decisions?.items ?? []).filter((x) => x.tag === "act_now").length;
@@ -2103,7 +2111,7 @@ export function Dashboard() {
                 </>
               ),
 
-              health_ps: (
+              health_ps: !(has("health")) ? pending("health_ps") : (
                 <>
                   {/* health + activities */}
                   <div className="grid gap-3 lg:grid-cols-2">
@@ -2399,7 +2407,7 @@ export function Dashboard() {
                 </>
               ),
 
-              sla: (
+              sla: !(has("sla")) ? pending("sla") : (
                 <>
                   {/* SLA */}
                   <div className="grid gap-3 lg:grid-cols-2">
@@ -2503,7 +2511,7 @@ export function Dashboard() {
                 </>
               ),
 
-              gates_issues_delay: (
+              gates_issues_delay: !(has("gates") && has("issues") && has("delay")) ? pending("gates_issues_delay") : (
                 <>
                   {/* gates, issues, delay */}
                   <div className="grid gap-3 lg:grid-cols-3">
@@ -2864,7 +2872,7 @@ export function Dashboard() {
 
               counters: <CountersPanel ex={extras.data} />,
               goals: <GoalsPanel />,
-              regions: (
+              regions: !(has("regions")) ? pending("regions") : (
                 <>
                   {/* regions */}
                   <Card title={t("dash.regions.title")} testid="dash-regions">
@@ -2958,7 +2966,7 @@ export function Dashboard() {
                 </>
               ),
 
-              region_health: <RegionHealthCard d={d} />,
+              region_health: has("regions") ? <RegionHealthCard d={d} /> : pending("region_health"),
             },
             dashPrefs.lazy && !tvOn,
             (code) =>

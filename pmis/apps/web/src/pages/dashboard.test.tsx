@@ -64,6 +64,8 @@ describe('Dashboard', () => {
     await signIn('pm');
     page();
     await screen.findByTestId('dash-streams');
+    await screen.findByTestId('dash-sla-totals');
+    await screen.findByTestId('dash-issues-open');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toBeInTheDocument();
     expect(screen.getByTestId('dash-stream-CW-done')).toBeInTheDocument();
     expect(screen.getByTestId('dash-sla-totals')).toHaveTextContent('Late');
@@ -159,7 +161,7 @@ describe('Dashboard', () => {
     fireEvent.change(screen.getByTestId('dash-ref-date'), { target: { value: '2026-09-01' } });
     await waitFor(() => expect(screen.getByTestId('dash-basis')).toHaveAttribute('data-source', 'as_of_computed'));
     expect(screen.getByTestId('dash-basis-note')).toHaveTextContent('computed as of that date');
-    expect(screen.getByTestId('dash-gates-unavailable')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-gates-unavailable')).toBeInTheDocument();
     await u.click(screen.getByTestId('dash-today'));
     await waitFor(() => expect(screen.getByTestId('dash-basis')).toHaveAttribute('data-source', 'live'));
   });
