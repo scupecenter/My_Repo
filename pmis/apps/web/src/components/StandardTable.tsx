@@ -203,6 +203,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 {tbl.cols.map((c) => {
                   const p = pin(c, sel, tbl.cols);
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${(byId.get(c.id)?.multi || byId.get(c.id)?.edit) ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  const p = pin(c, false, tbl.cols);
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}

@@ -24,7 +24,7 @@ export function LogTable<T>({ tbl, label, rows, rowId, cell, onOpen, activeId, t
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
                 className={`grid items-center border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
-                  const p = pin(c, false);
+                  const p = pin(c, false, tbl.cols);
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 truncate px-2 ${p.className}`} style={p.style}>{cell(r, c.id)}</div>;
                 })}
               </div>

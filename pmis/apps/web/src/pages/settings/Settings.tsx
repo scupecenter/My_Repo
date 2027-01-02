@@ -146,6 +146,7 @@ import { IntegrationOwnership } from './integration/Ownership';
 import { IntegrationMapping } from './integration/Mapping';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
+import { FrozenColumnsSettings } from './FrozenColumnsSettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
 import { KnowledgeBaseSettings } from './KnowledgeBaseSettings';
@@ -650,7 +651,7 @@ export function SettingsRoutes() {
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
-          <Route path="tables" element={<DisplaySettings />} />
+          <Route path="tables" element={<><DisplaySettings /><FrozenColumnsSettings /></>} />
           <Route path="records" element={<OpenRecordSettings />} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
           <Route path="knowledge-base" element={<KnowledgeBaseSettings />} />

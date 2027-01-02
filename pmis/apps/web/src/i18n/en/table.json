@@ -74,6 +74,8 @@
     "active_filters_zero": "{{count}} active filters",
     "active_filters_two": "{{count}} active filters",
     "active_filters_few": "{{count}} active filters",
-    "active_filters_many": "{{count}} active filters"
+    "active_filters_many": "{{count}} active filters",
+    "freeze": "Freeze {{col}} after the first columns",
+    "unfreeze": "Unfreeze {{col}}"
   }
 }

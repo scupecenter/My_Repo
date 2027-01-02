@@ -1,0 +1,13 @@
+{
+  "frozencols": {
+    "title": "Frozen columns in Site Hub",
+    "note": "# and Site ID always stay in view. Add up to {{max}} more columns after them; the choice is the same in every scope and is only yours.",
+    "picked": "Extra frozen columns",
+    "none": "No extra column is frozen.",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "remove": "Unfreeze",
+    "full": "{{max}} columns are frozen. Unfreeze one to pick another.",
+    "reset": "Unfreeze all"
+  }
+}

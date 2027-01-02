@@ -8668,6 +8668,17 @@
     "conflict_backoff_base_seconds": "First retry delay (seconds)",
     "conflict_backoff_cap_seconds": "Retry delay cap (seconds)"
   },
+  "frozencols": {
+    "title": "Frozen columns in Site Hub",
+    "note": "# and Site ID always stay in view. Add up to {{max}} more columns after them; the choice is the same in every scope and is only yours.",
+    "picked": "Extra frozen columns",
+    "none": "No extra column is frozen.",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "remove": "Unfreeze",
+    "full": "{{max}} columns are frozen. Unfreeze one to pick another.",
+    "reset": "Unfreeze all"
+  },
   "ft": {
     "pac_source": "CW PAC quantities",
     "pac_source_as_built": "The CW PAC form takes the As-Built quantity of the site when it has one, otherwise delivery notes minus return notes.",
@@ -22021,7 +22032,9 @@
     "active_filters_zero": "{{count}} active filters",
     "active_filters_two": "{{count}} active filters",
     "active_filters_few": "{{count}} active filters",
-    "active_filters_many": "{{count}} active filters"
+    "active_filters_many": "{{count}} active filters",
+    "freeze": "Freeze {{col}} after the first columns",
+    "unfreeze": "Unfreeze {{col}}"
   },
   "tablePaste": {
     "title": "Paste into the table",
