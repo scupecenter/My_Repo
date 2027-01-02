@@ -87,6 +87,7 @@ import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
 import { IntegrationFrameworkController } from './integration-framework.controller';
 import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
+import { IntegrationAuditorController } from './integration-auditor.controller'; // INT-EXEC-AUDITOR (own line)
 import { ForecastMethodController } from './forecast-method.controller';
 import { CurveSourceController } from './curve-source.controller';
 import { DashboardFlowSettingsController } from './dashboard-flow-settings.controller';
@@ -156,7 +157,7 @@ export const SETTINGS_CONTROLLERS = [
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
   ExternalSettingsController, SlackSettingsController, TeamsSettingsController, JiraSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
+  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, IntegrationAuditorController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,

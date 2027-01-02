@@ -97,6 +97,7 @@ export const MODULES: ModuleDef[] = [
       { key: 'ai_read.warehouse', name_en: 'AI reads: Warehouse items' },
       { key: 'ai_read.reports', name_en: 'AI reads: Reports' },
       { key: 'ai_read.dashboards', name_en: 'AI reads: Dashboards' },
+      { key: 'ai_read.integrations', name_en: 'AI reads: Integrations' },
     ],
     actions: ['view'],
   },

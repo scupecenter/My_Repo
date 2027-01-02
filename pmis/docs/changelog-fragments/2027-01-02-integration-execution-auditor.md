@@ -1,0 +1,5 @@
+## 2027-01-02: Integration execution auditor (INT-EXEC-AUDITOR, migration 202701021300)
+**Added**
+- One continuous audit over the executions of the existing integration engines (ERP runs, deliveries, outbox, conflicts; inbound requests; outbound deliveries; circuit breakers; identities and inbound keys): 11 toggleable rules (stuck/failed runs, dead/stuck deliveries, outbox backlog, aged open conflicts, dead/rejected inbound, open circuits, expiring credentials, live links without success), deduplicated findings with id/count evidence only, auto-resolve on a complete rule scan, acknowledge/resolve/suppress/reopen, and System Admin alerts through the central notifications unit.
+- Settings > Integration > Execution auditor (AR/EN): every rule switch, threshold, interval, batch size, alert severity and retention, restore defaults, run now; reason, version and audit on every change (`admin.integrations` or `admin.settings`). Scans read in bounded batches per rule; no cap on users, sites or records.
+- Registered `integration_auditor` job; findings/runs tables FORCE RLS with SECURITY DEFINER doors only; API under `/settings/integrations/auditor`.

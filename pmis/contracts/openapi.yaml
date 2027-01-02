@@ -42599,6 +42599,89 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/auditor:
+    get:
+      tags: [settings]
+      operationId: getIntegrationAuditor
+      summary: Integration execution auditor settings, counts and findings page (INT-EXEC-AUDITOR)
+      description: "INT-EXEC-AUDITOR. `admin.integrations` or `admin.settings` view. Query: state, rule, limit, cursor. Evidence carries ids and counts only, never a payload or secret."
+      parameters:
+      - {name: state, in: query, required: false, schema: {type: string, enum: [open, acknowledged, resolved, suppressed]}}
+      - {name: rule, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/auditor/settings:
+    put:
+      tags: [settings]
+      operationId: saveIntegrationAuditorSettings
+      summary: Save integration execution auditor settings (reason, version, audited)
+      description: "INT-EXEC-AUDITOR. `admin.integrations` or `admin.settings` edit. Body: settings (rule switches, thresholds, interval, batch size, alert severity, retention), version, reason. Audited `integration_auditor_settings_saved`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/auditor/findings/{id}/actions:
+    post:
+      tags: [settings]
+      operationId: integrationAuditorFindingAction
+      summary: Acknowledge, resolve, suppress or reopen one auditor finding (reason, audited)
+      description: "INT-EXEC-AUDITOR. `admin.integrations` or `admin.settings` edit. Body: action, optional suppress_days, reason."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/auditor/runs:
+    post:
+      tags: [settings]
+      operationId: runIntegrationAuditor
+      summary: Run one integration execution audit scan now (reason, audited)
+      description: "INT-EXEC-AUDITOR. `admin.integrations` or `admin.settings` edit. Same batched scan as the registered integration_auditor job."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/auditor/ai/explain:
+    post:
+      tags: [settings]
+      operationId: explainIntegrationAuditorFindings
+      summary: Advisory AI explanation of auditor findings (can_execute=false, HITL)
+      description: "INT-EXEC-AUDITOR AI layer (Gemini ruling): optional separate layer, explicit ai.view plus ai_read.integrations scope and admin.integrations view, bounded by the ai settings caps. Advisory only - can_execute=false hard, human-in-the-loop mandatory, audited. 403 without the AI right/scope or while the layer is disabled; disabling it never stops the audit engine."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/feedback/{channel}:
     post:
       tags: [settings]
