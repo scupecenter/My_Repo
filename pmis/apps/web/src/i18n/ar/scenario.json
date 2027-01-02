@@ -1,0 +1,9 @@
+{
+  "scenario": {
+    "new_build": "بناء جديد",
+    "expansion": "توسعة",
+    "hot_swap": "استبدال ساخن",
+    "cold_swap": "استبدال بارد",
+    "relocation": "نقل"
+  }
+}

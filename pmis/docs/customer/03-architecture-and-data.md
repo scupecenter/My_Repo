@@ -1,81 +1,66 @@
 # 03 — Architecture and Data
 
-> **Document status:** the application is built (`apps/api/src`, `apps/web` and `infra/` exist); this document describes the **approved design** (ADR 0001–0018, the data model and the API contract) and the decisions behind it. The current record of what is built is `CHANGELOG.md` and `HANDOVER.md`. Some screens referred to come from the **prototype** with **synthetic data**. Anything the sources do not define is marked "to be confirmed".
+> **Document status:** this guide describes the installed Telecom Asset Lifecycle Management (ALM) Platform, its data protection, and activation from Settings.
 
 ## 1. Stack and deployment
 
-| Layer | Choice | Source |
-|---|---|---|
-| Web | React 18, TypeScript, Vite, Tailwind (Radix/shadcn), TanStack Query and Table, react-i18next (EN/AR, RTL), ECharts | owner-answers-2026-11-04.md, ADR 0001 |
-| API | NestJS (TypeScript) on Node.js 22 LTS; REST over JSON under `/api/v1` | ADR 0001 |
-| Database | PostgreSQL 16 through Prisma; what Prisma cannot express (row-level security, triggers, functions) is raw SQL | ADR 0001 |
-| Background jobs | BullMQ on Redis 7 (zip export, file import, notifications, nightly jobs) | ADR 0001 |
-| Files | MinIO (S3-compatible), on premises | ADR 0008 |
-| Sign-in | MSAL / Entra ID OIDC | owner-answers-2026-11-04.md |
-| Tests | Vitest, Supertest, Playwright | owner-answers-2026-11-04.md |
-| Deployment | **Docker Compose on the internal server**, **no cloud services** | owner-answers-2026-11-04.md, ADR 0001 |
+The product is the Telecom Asset Lifecycle Management (ALM) Platform, installed
+from code on the customer's own server. Its hierarchy is Steering Committee,
+Portfolio Management, direct projects or optional Programs, PMO & Governance,
+Project Delivery (PMIS), Asset Handover & Custody, and Operations &
+Maintenance (O&M). Decommission / Refresh proposals return from O&M to
+Portfolio Management and the Steering Committee. Shared Data Platform and
+Shared Intelligence sit beneath every layer.
 
-**Services:** `proxy` (TLS from the internal CA), `web` (static files), `api`, `worker`, `postgres`, `redis`, `minio`. The `api` and `worker` are one image with two entry points. The **standby server** receives WAL streaming and MinIO replication. (ADR 0001)
+| Layer | Choice |
+|---|---|
+| Web and mobile | React, TypeScript, Vite, Tailwind, Radix, TanStack Query and Table, English/Arabic with RTL; the mobile app reuses the web surface through Capacitor except where a native capability is required |
+| API | NestJS on Node.js 24; contract-first REST under `/api/v1` |
+| Database | PostgreSQL 16 through Prisma, with raw SQL for row-level security, triggers, and definer functions |
+| Background work | Database-backed durable jobs and the single automation event outbox in the worker process; no parallel queue |
+| Files | Local storage or S3-compatible storage on the customer's infrastructure, encrypted and scanned through one pipeline |
+| Sign-in | Local sign-in, or SSO/SCIM configured in Settings |
+| Tests | Vitest, Supertest, Playwright, database-security and contract gates |
+| Deployment | On-premise installation on the customer's server; no multi-tenant cloud copy and no metering |
 
-**Contract note:** `contracts/openapi.yaml` is the only source of truth for the HTTP API and no endpoint is built before it exists there ("contract first"). Version 0.1.0 covers what P1 needs: sign-in, users and roles, visibility, sites, tasks and the approval engine, the Matrix, workflow versions, the Audit Log, and reading settings. (openapi.yaml)
+**Services:** proxy, web, API, worker, PostgreSQL, and the configured file
+store. The API and worker are the same application in two process roles. A
+standby server receives database WAL streaming and file replication when the
+customer provisions one.
+
+**Contract:** `contracts/openapi.yaml` is the contract of record. An endpoint,
+field, or error code is added there before the code that uses it; the web API
+types are generated from that contract.
 
 ## 2. Component diagram
 
 ```mermaid
 flowchart LR
-  U[Browser<br/>Company employee] -->|internal HTTPS| P[proxy<br/>TLS - internal CA]
-  P --> W[web<br/>static React files]
-  P --> A[api<br/>NestJS]
-  A --> DB[(PostgreSQL 16<br/>RLS + audit log)]
-  A --> R[(Redis 7<br/>sessions + queues)]
-  A --> M[(MinIO<br/>documents and photos)]
-  WK[worker<br/>BullMQ] --> DB
+  U[Browser or mobile app] -->|HTTPS| P[proxy<br/>TLS]
+  P --> W[web]
+  P --> A[api]
+  A --> DB[(PostgreSQL 16<br/>RLS + audit)]
+  A --> M[(local or S3-compatible files)]
+  WK[worker<br/>durable jobs + event outbox] --> DB
   WK --> M
-  WK --> R
-  WK --> SMTP[Exchange mail relay<br/>SMTP]
-  A -->|OIDC| E[Microsoft Entra ID<br/>Microsoft 365]
-  DB -. WAL streaming .-> SB[(Standby server)]
+  A -->|configured identity provider| E[SSO / SCIM]
+  DB -. WAL streaming .-> SB[(standby server)]
   M -. replication .-> SB
-  DB -. nightly encrypted copy .-> OB[(Copy in another building)]
+  DB -. encrypted backup .-> OB[(backup target)]
 ```
-
-Dotted lines are backup and replication (ADR 0001, ADR 0008, owner-answers-2026-11-04.md).
 
 ## 3. Authentication flow
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant U as Employee
-  participant W as Web
-  participant A as api
-  participant S as Staff registry (DB)
-  participant E as Entra ID (Microsoft 365)
-  participant R as Redis
-  U->>W: types email, employee ID or phone
-  W->>A: GET /auth/login?identifier=...
-  A->>S: lookup (identical response whether found or not)
-  A-->>U: redirect to Entra (login_hint only if the user typed an email)
-  U->>E: password + MFA + Conditional Access
-  E-->>A: /auth/callback (authorization code)
-  A->>A: check iss/aud/signature/expiry + tid + oid (+ amr=mfa if enabled)
-  A->>R: create server-side session
-  A-->>U: cookie pmis_session (HttpOnly, Secure, SameSite=Strict)
-  Note over A,U: New account is "Pending assignment" and sees no data
-  U->>A: sensitive action (for example final approval)
-  A-->>U: 401 step_up_required
-  U->>E: forced re-authentication (prompt=login)
-  E-->>A: /auth/step-up/callback
-  A->>R: record step-up time (valid 300 s by default)
-```
-
-(ADR 0002) **Details:**
-- The browser **holds no Entra tokens**; the session lives on the server in Redis, with an 8-hour idle timeout and a 12-hour maximum, and an `X-CSRF-Token` header on every write request.
-- The user is matched on `oid`, never on email; `tid` must be the Company tenant, otherwise sign-in is refused and written to the System Log.
-- The `require_mfa` toggle is off until IT enables it. A single user can be exempted inside Workspace only (it does not change Entra).
-- Break-glass account: username, password and TOTP, internal network only, session up to 60 minutes, locked for 15 minutes after 5 failures, and an email to all admins on use.
-- Losing Redis signs everyone out but loses no data.
-- **Local password sign-in is deferred** (ADR 0002 §10).
+- The first System Admin is created by the installer and signs in locally.
+- Administrators configure local sign-in, SSO, SCIM, MFA, password policy,
+  account recovery, lockout, and step-up rules in Settings.
+- External identity prerequisites (app registration, consent, tenant policy,
+  and MFA enforcement) belong to the customer. Secrets entered for the
+  connection are sealed and never displayed again.
+- Sessions are server-side and cookie-based for the web surface, with CSRF
+  protection on writes. Sensitive actions require step-up re-authentication.
+- A new account sees no project data until an administrator assigns its
+  position, project, region, module, and permission scope.
 
 ## 4. Authorization and row-level security (RLS) in plain terms
 
@@ -83,12 +68,11 @@ sequenceDiagram
 - **What can they do?** A permission grid (view, create, edit, delete, approve, export, import, download documents, audit log, administer) applied per module and region; then **Matrix eligibility** for workflow actions; then **field** rules (hidden or read-only). (ADR 0003)
 - **RLS = row-level security in PostgreSQL:** the server sets the allowed regions for each transaction and the database itself returns only permitted rows, failing "closed" (no rows) if nothing is set. It is a second layer protecting against a bug in the server logic. (ADR 0003; erd.md)
 - **Identity writes** (users, assignments, groups, delegations, permission profiles) are never written directly; they go through database functions that check: no self-granting, nothing wider than the actor's own rights, no re-delegation, at least one active admin always, and they write the audit row in the same transaction. (ADR 0003 §7)
-- **Known limit:** today the server states the actor's identity through a session setting; this layer protects against server bugs and direct table writes, but not against SQL injection or a fully compromised server. The approved fix (an HMAC-signed session context) is **implemented in P1 before the pilot, and the pilot does not start before it**; data is synthetic until then. (ADR 0003 §6)
-- **Pending implementation:** per-module region sets (B3) are decided in the design but not yet implemented in the database (today it uses one region union per user). (CHANGELOG)
+- Permission scopes never cross: a grant for one project, region, or module does not widen another grant. Contractor and customer isolation is enforced by the same database rules.
 
-## 5. Main data entities (141 Prisma models on 2026-11-28; the main ones are described here)
+## 5. Main data entities
 
-Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the Master import mapping (187 columns).
+Source: `db/erd.md`, Prisma, and the generated relations-map appendix. Field names are snake_case.
 
 | Area | Main entities |
 |---|---|
@@ -99,7 +83,7 @@ Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the M
 | **Documents and QC** | `document_types`, `document_type_placements`, `document_slots`, `document_files` (all versions), `snag_types`, `snags`, `snag_photos` |
 | **Templates and import** | `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows` |
 | **Baseline and change** | `baseline_versions`, `baseline_entries`, `change_requests` (suspension/resumption) |
-| **Registers** | `procurement_records`, `gecol_records`, `hlc_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
+| **Registers** | `procurement_records`, `grid_power_records`, `optical_fiber_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
 | **Versioned settings** | `work_calendars`, `holidays`, `sla_rules`, `weight_sets`, `weight_activities`, `weight_items`, `progress_snapshots`, `field_definitions`, `field_list_values`, `settings` |
 | **Logs and notifications** | `audit_log`, `system_log`, `notifications` |
 
@@ -127,29 +111,41 @@ Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the M
 | Retention | 14 daily, 8 weekly, 12 monthly, plus a copy in another building | owner-answers-2026-11-04.md |
 | Encryption | Encrypted backups; MinIO encryption with a KES key on the same server and an offline key backup | owner-answers-2026-11-04.md, ADR 0008 |
 | Files | MinIO replication to the standby plus a nightly encrypted copy to the other building | ADR 0008 |
-| Project data | Life of the project plus 10 years (assumption, to be confirmed against the contract and security policy) | owner-answers-2026-11-04.md |
+| Project data | Life of the project plus 10 years | owner-answers-2026-11-04.md |
 
-Backup and restore scripts and the operations runbook are **not written yet** (the runbook is planned for P3).
+Backup, restore, restore-drill, and key-rotation procedures are in guide 11 and the operations runbook. A backup is not accepted until a restore drill reads it back.
 
-## 8. Integrations
+## 8. Integrations and activation
 
-| Integration | Description | Status |
-|---|---|---|
-| **Entra ID / Microsoft 365** | App registration by the M365 admin: redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, scopes `openid profile email`, and delivery of tenant ID, client ID and client secret. Development uses a mock sign-in provider meanwhile. Graph `User.Read.All` is needed only if local sign-in is enabled later. | Waiting for IT (B1) |
-| **Email** | Through the company Exchange SMTP relay, no cloud service. Used for notifications and security alerts (break-glass, admin changes, MFA exemption). | Configured by operations; server and port details **to be confirmed** |
-| **MinIO** | Four buckets: `pmis-docs` (acceptance documents), `pmis-photos` (QC photos and thumbnails), `pmis-imports` (templates and Master files, 2 years), `pmis-exports` (zip and CSV, deleted after 7 days). Object keys are opaque and immutable, objects are never overwritten, and **object lock (governance mode)** applies for project life plus 10 years. Uploads and downloads go through the API only (no presigned links), so every download has an audit row. File type is checked by magic bytes; a ClamAV scan is optional (an operations decision). | Approved design |
-| **Mobile app** | Later: MSAL as a public client with access tokens for a separate API scope; the contract declares `bearerAuth` but it is not enabled in 0.1. | Deferred |
+External services are completed in the product and off by default. For each
+one, an administrator enters the connection data and sealed secret in
+Settings, runs Test Connection, activates only after that exact configuration
+passes, and can deactivate or delete it from the same screen. Editing the
+connection invalidates the previous test.
+
+| Area | Activation rule |
+|---|---|
+| Identity | Local sign-in, SSO, SCIM, MFA, and step-up are Settings-controlled; customer app registration and consent are prerequisites. |
+| Mail and messaging | Provider, sender, channel, templates, ceilings, delivery log, retry, and dead-letter are configured on screen. |
+| Meetings, Connect, and mobile | Connect is an independent product service; external meeting and calling providers activate from Settings and link back to the same records. |
+| ERP, projects, documents, and signing | Field mapping, conflict policy, linked entities, schedules, webhooks, and delivery logs are configured on screen; inbound data applies through existing registers and engines. |
+| Maps, weather, monitoring, storage, and backup | Keys and links are sealed in Settings; no server file or environment variable is edited to activate them. |
+| AI and Ask | Providers, scopes, ceilings, and the kill switch are Settings-controlled. AI reads only what the signed-in user may read, cites its sources, and never executes a sovereign act. |
+
+No connector creates a parallel register, queue, ledger, or permission model.
+Provider failures are logged, retried with backoff, and dead-lettered for
+manual retry instead of failing silently.
 
 ## 9. What IT must provide
 
-(HANDOVER.md, ADR 0001/0002/0008)
-(HANDOVER.md, ADR 0001/0002/0008, docs/reference/delivery-phases.md)
-1. **An internal production server and a standby server**, an internal domain (the contract uses `pmis.sham.internal`), and a TLS certificate from the internal CA.
-2. **The Entra app registration** with tenant/client ID and secret; when ready, a Conditional Access authentication context for step-up, confirmation of whether the tenant emits `auth_time`, and MFA enabled when decided.
-3. **A mail relay (SMTP)** from Exchange.
-4. **Backups:** storage and schedule (WAL every 15 minutes plus nightly), a copy in another building, and a quarterly restore drill.
-5. **Security policy:** confirm retention of project data, the antivirus-scan decision, and keep the encryption and signing keys (rotated yearly) off the server.
-6. **A break-glass account** and a defined internal network range (`internal_cidrs`) for its use.
-7. Sizing targets for planning: 1000 sites, 100 concurrent users, pages under 2 seconds. (owner-answers-2026-11-04.md)
-
-*Server specifications (CPU, memory, storage) are not defined in the sources and are **to be confirmed**.*
+1. A production server, domain, TLS certificate, backup target, and, when
+   required, a standby server.
+2. Identity-provider app registration, consent, and MFA policy when SSO/SCIM
+   is used.
+3. External accounts, app registrations, consent, network reachability, and
+   provider quotas for every connector the customer activates.
+4. Backup storage and schedule, a copy in another building or equivalent
+   separate target, and a quarterly restore drill.
+5. Retention, antivirus, encryption-key custody, and signing-key decisions
+   recorded in Settings or the operator runbook.
+6. A second System Admin before MFA is enforced for the first.

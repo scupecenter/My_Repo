@@ -17,7 +17,7 @@ export function AiProvidersMobilePanel() {
   const q = useQuery<MobileAiProvider[]>({
     queryKey: ['ai-providers-mobile-summary'],
     queryFn: async () => mobileAiProviders(
-      await api.get<{ providers?: MobileAiProvider[] }>('/ai/providers/mobile-summary')),
+      await api.get<{ providers?: MobileAiProvider[] }>('/settings/ai?view=providers-mobile')),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });

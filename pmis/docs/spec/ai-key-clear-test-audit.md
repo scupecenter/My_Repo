@@ -11,7 +11,7 @@ or a rebound DNS answer could receive the key at an address that was never check
 
 ## What
 
-- **Clear key** (`POST /settings/ai/key/clear`, admin of `ai`, reason, step-up, audited `ai_key_clear` without a
+- **Clear key** (`PUT /settings/ai/key` `{action:"clear"}`, admin of `ai`, reason, step-up, audited `ai_key_clear` without a
   value): the sealed `ai_provider` row is deleted, so `has_key` reads false with no `ai_state()` redefinition and
   `ai_key_enc()` returns NULL. The next call goes without a key and fails closed at the provider, exactly as for a
   provider that never had one. Clearing a provider with no key is a 409.
@@ -99,7 +99,7 @@ reason, `has_key` off and the saved-key state gone.
   summary/decisions rows only, so dedupe reads what the door stored.
 - Field mapping: `POST /settings/ai/test` answers 200 with `fingerprint` and
   `embeddings_tested` in OpenAPI, the generated schema, the web type and the mock alike.
-- Full provider delete (`POST /settings/ai/provider/delete`, admin + step-up +
+- Full provider delete (`PUT /settings/ai/key` `{action:"delete_provider"}`, admin + step-up +
   reason, audited `ai_provider_delete` with no value): endpoint, models,
   embeddings model and sealed key are deleted in one door; deleting the active
   provider switches AI off and drops fallback and the external unlock, so a
@@ -111,7 +111,7 @@ reason, `has_key` off and the saved-key state gone.
   preset catalog lives once in `apps/web/src/api/ai.ts`
   (`AI_PROVIDER_PRESETS`); a custom endpoint is typed in the endpoint field.
 
-- Surfaces: OpenAPI (`/settings/ai/provider/delete`, paginated
+- Surfaces: OpenAPI (`PUT /settings/ai/key` actions, paginated
   `/settings/ai/calls` and `/connect/advanced/meetings/{id}/artifacts`,
   fingerprinted `/settings/ai/test`) and the generated web schema carry the
   same shapes; the web mock rejects an invalid `limit`/`offset` exactly as

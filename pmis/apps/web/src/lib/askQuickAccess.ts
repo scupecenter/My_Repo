@@ -12,7 +12,7 @@ interface AskReturnContext {
   sessionId: string;
 }
 
-export interface AskNotification {
+interface AskNotification {
   kind: 'result' | 'approval';
   context: AskReturnContext;
   /** Approvals must carry the full Diff and record count, never a blind card. */
@@ -20,7 +20,7 @@ export interface AskNotification {
   affectedRecords?: number;
 }
 
-export type AskNotificationVerdict =
+type AskNotificationVerdict =
   | { deliverable: true; openTarget: AskReturnContext; channels: Array<'notification_centre' | 'connect'> }
   | { deliverable: false; reason: 'approval_without_diff' | 'approval_without_record_count' };
 
@@ -41,7 +41,7 @@ export function askNotificationRoute(n: AskNotification): AskNotificationVerdict
   return { deliverable: true, openTarget: n.context, channels: ['notification_centre', 'connect'] };
 }
 
-export interface FloatingAskInput {
+interface FloatingAskInput {
   surface: 'mobile' | 'connect' | 'field' | 'narrow_web' | 'wide_web';
   /** Another primary floating action already occupies the screen. */
   hasPrimaryFloatingAction: boolean;
@@ -56,7 +56,7 @@ export interface FloatingAskInput {
   scrollingDown: boolean;
 }
 
-export interface FloatingAskVerdict {
+interface FloatingAskVerdict {
   show: boolean;
   state: 'expanded_pill' | 'shrunk' | 'hidden';
   reason?: string;
@@ -88,12 +88,12 @@ export function floatingAskVerdict(input: FloatingAskInput): FloatingAskVerdict 
   return { ...base, show: true, state: 'expanded_pill' };
 }
 
-export interface MotionPreference {
+interface MotionPreference {
   systemPrefersReducedMotion: boolean;
   appReducedMotion: boolean;
 }
 
-export interface AskMotion {
+interface AskMotion {
   transitionMs: number;
   slide: boolean;
   pulse: boolean;
@@ -110,7 +110,7 @@ export function askMotion(pref: MotionPreference): AskMotion {
   return { transitionMs: 190, slide: true, pulse: false, flash: false, appliesImmediately: true };
 }
 
-export interface AskSuggestion {
+interface AskSuggestion {
   id: string;
   label: string;
   requiredPermission: string | null;
@@ -131,7 +131,7 @@ export function localAskSuggestions(
     .slice(0, Math.max(0, Math.min(4, maxSuggestions)));
 }
 
-export interface AskLoadPlan {
+interface AskLoadPlan {
   /** Panel code loads lazily on first intent to open, never on page load. */
   loadPanel: 'on_first_open_intent';
   /** No AI/data request is fired before the user actually asks. */
@@ -150,7 +150,7 @@ export function askLoadPlan(): AskLoadPlan {
   };
 }
 
-export interface AskUsageEvent {
+interface AskUsageEvent {
   type: 'open' | 'close' | 'blocked' | 'answer_shown';
   surface: string;
   openLatencyMs?: number;
@@ -158,7 +158,7 @@ export interface AskUsageEvent {
   questionText?: string;
 }
 
-export interface AskUsageAggregate {
+interface AskUsageAggregate {
   opens: number;
   closes: number;
   blocked: number;

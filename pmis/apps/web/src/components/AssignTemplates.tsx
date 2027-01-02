@@ -7,7 +7,7 @@ import { useToast } from './Toast';
 import { Select } from '@/components/ui/Select';
 
 /** What an assignment template holds (N-046): role(s), level, team, regions, modules, profile and how long the assignment lasts. */
-export interface AssignBundle {
+interface AssignBundle {
   role_ids: string[]; level: string; team: string; regions: 'all' | number[]; modules: 'all' | string[]; profile: string;
   /** Days from the day it is applied; empty = open-ended. Relative, so a saved template never carries a date that has already passed. */
   valid_days: number | null;

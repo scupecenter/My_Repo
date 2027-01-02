@@ -16,9 +16,9 @@ export interface NotificationPrefs {
   custom_channels?: CustomChannelPref[];
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
-export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail' | 'duplicate_grouped'; title: string | null; link: string | null; created_at: string }
+interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail' | 'duplicate_grouped'; title: string | null; link: string | null; created_at: string }
 export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; version: number }
-export interface NotificationPrefsInput {
+interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
   digest_hour?: number | null;
   digest_weekday?: number | null;

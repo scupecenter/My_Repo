@@ -219,7 +219,7 @@ BEGIN
   RETURN public.steering_project_board_json();
 END $$;
 
--- Screen section + PMO Command Center badge + Copilot template (read /
+-- Screen section + PMO Command Center badge + Assistant template (read /
 -- propose only) + Zero-Code starter definition, all read from the one
 -- steering screen payload. While disabled the section says so and the web
 -- surface hides the board entirely.

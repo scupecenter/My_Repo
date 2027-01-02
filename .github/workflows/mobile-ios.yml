@@ -198,7 +198,7 @@ jobs:
             else
               echo "iOS signing: the provisioning profile entered in Settings is a store-distribution profile; enter an enterprise or ad-hoc profile so the built file installs from the App Marketplace"; exit 1
             fi
-            BUNDLE_ID="${CONNECT_BUNDLE_ID:-app.sham.connect}"
+            BUNDLE_ID="${CONNECT_BUNDLE_ID:-app.workspace.connect}"
             cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

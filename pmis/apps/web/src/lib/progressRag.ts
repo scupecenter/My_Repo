@@ -8,7 +8,7 @@
  */
 import { rag, RAG_TONE } from "./rag";
 
-export type RagCode = "spi" | "progress_gap" | "velocity";
+type RagCode = "spi" | "progress_gap" | "velocity";
 export interface RagItem {
   code: string;
   enabled: boolean;

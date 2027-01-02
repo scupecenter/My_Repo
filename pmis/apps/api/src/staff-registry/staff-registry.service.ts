@@ -14,7 +14,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
-import { signTemplateIdentity, verifyTemplateIdentity } from '../imports/excel-identity';
+import { signTemplateIdentityRouted, verifyTemplateIdentityRouted } from '../imports/excel-identity';
 import { openWorkbook } from '../imports/import-runner';
 import { excelAuditContext } from '../imports/excel-security';
 
@@ -320,15 +320,16 @@ export class StaffRegistryService {
     // sheet set and the issued header row.
     const issuedAt = new Date().toISOString();
     const headerChecksum = createHash('sha256').update(STAFF_IMPORT_HEADERS.join('|'), 'utf8').digest('hex');
+    const identityRows = await signTemplateIdentityRouted({
+      template_id: 'TPL-STAFF', version: 1, kind: 'staff-registry', project_scope: 'staff-registry',
+      source: 'staff-registry', header_checksum: headerChecksum, field_set_hash: '',
+      sheets: wb.worksheets.map((w) => w.name), issued_by: '', issued_at: issuedAt, prefilled: false,
+    });
     tpl.addRows([
       ['template_id', 'TPL-STAFF'], ['version', '1'], ['kind', 'staff-registry'],
       ['header_checksum', headerChecksum], ['field_set_hash', ''],
       ['issued_by', ''], ['issued_at', issuedAt], ['prefilled', 'no'],
-      ...signTemplateIdentity({
-        template_id: 'TPL-STAFF', version: 1, kind: 'staff-registry', project_scope: 'staff-registry',
-        source: 'staff-registry', header_checksum: headerChecksum, field_set_hash: '',
-        sheets: wb.worksheets.map((w) => w.name), issued_by: '', issued_at: issuedAt, prefilled: false,
-      }),
+      ...identityRows,
     ]);
     tpl.state = 'veryHidden';
     const buffer = await writeExcelWorkbookBuffer('staff-registry', wb);
@@ -361,14 +362,19 @@ export class StaffRegistryService {
     if (!tplSheet) return reject('tpl_missing', 'This file is not an approved template: the hidden _tpl sheet is missing. Download TPL-STAFF from the staff registry.');
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => { const k = cellText(row.getCell(1)); if (k) kv.set(k, cellText(row.getCell(2)) ?? ''); });
-    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
     if (identity.status === 'invalid' || identity.status === 'missing') return reject('identity_signature_invalid', identity.detail);
     if (kv.get('template_id') !== 'TPL-STAFF') return reject('wrong_template', 'This file is not the TPL-STAFF template.');
     if (kv.get('version') !== '1') return reject('outdated_version', 'This file was made from a retired TPL-STAFF version. Download the template again.');
     const data = wb.worksheets.find((w) => w.name === 'Data') ?? wb.worksheets.find((w) => w.name !== '_tpl' && w.name !== 'Instructions');
     if (!data) return reject('tpl_invalid', 'The file has no Data sheet.');
     const headers = STAFF_IMPORT_HEADERS.map((_, i) => (cellText(data.getRow(1).getCell(i + 1)) ?? '').trim());
-    if (headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
+    // ARCH46-26: the issued structure is exact, an added column included.
+    let extraHeader = false;
+    for (let i = STAFF_IMPORT_HEADERS.length + 1; i <= Math.max(data.getRow(1).cellCount, STAFF_IMPORT_HEADERS.length + 1); i++) {
+      if ((cellText(data.getRow(1).getCell(i)) ?? '').trim() !== '') extraHeader = true;
+    }
+    if (extraHeader || headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
       return reject('tpl_invalid', `The header row must be exactly: ${STAFF_IMPORT_HEADERS.join(', ')}.`);
     }
     const rowCap = Math.max(1001, importMaxRows() + 1);

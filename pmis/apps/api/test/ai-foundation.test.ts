@@ -168,11 +168,11 @@ describe('clear key and audited connection test (999712)', () => {
     const k = await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-clear-me-123', reason: REASON });
     expect(k.status).toBe(200);
     expect(k.body.has_key).toMatchObject({ local: true });
-    expect((await viewer.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).status).toBe(403);
-    expect((await noStep.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
-    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: 'ab' })).status).toBe(422);
-    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'nowhere', reason: REASON })).status).toBe(422);
-    const cleared = await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON });
+    expect((await viewer.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'local', reason: REASON })).status).toBe(403);
+    expect((await noStep.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
+    expect((await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'local', reason: 'ab' })).status).toBe(422);
+    expect((await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'nowhere', reason: REASON })).status).toBe(422);
+    const cleared = await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'local', reason: REASON });
     expect(cleared.status).toBe(200);
     expect(cleared.body.has_key).toMatchObject({ local: false, external: false });
     expect(JSON.stringify(cleared.body)).not.toContain('sk-clear-me');
@@ -181,16 +181,16 @@ describe('clear key and audited connection test (999712)', () => {
     expect(a[0]?.after).toMatchObject({ provider: 'local', has_key: false });
     expect(a[0]?.reason).toBe(REASON);
     expect(JSON.stringify(a)).not.toContain('sk-clear-me');
-    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).status).toBe(409);
-    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON })).status).toBe(409);
+    expect((await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'local', reason: REASON })).status).toBe(409);
+    expect((await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'external', reason: REASON })).status).toBe(409);
   });
 
   it('full provider delete removes endpoint, models and key together and switches AI off; calls page with no hard cap', async () => {
     expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
     expect((await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-delete-me-123', reason: REASON })).status).toBe(200);
-    expect((await viewer.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON })).status).toBe(403);
-    expect((await noStep.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
-    const deleted = await admin.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON });
+    expect((await viewer.api.call('put', '/settings/ai/key', { action: 'delete_provider', provider: 'local', reason: REASON })).status).toBe(403);
+    expect((await noStep.api.call('put', '/settings/ai/key', { action: 'delete_provider', provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
+    const deleted = await admin.api.call('put', '/settings/ai/key', { action: 'delete_provider', provider: 'local', reason: REASON });
     expect(deleted.status).toBe(200);
     expect(deleted.body.access).toBe('off');
     expect(deleted.body.fallback).toBe(false);
@@ -334,7 +334,7 @@ describe('clear key and audited connection test (999712)', () => {
     expect(refused.status).toBe(422);
     expect(JSON.stringify(refused.body)).toContain('live');
     // Revocation never waits for deactivation.
-    const cleared = await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON });
+    const cleared = await admin.api.call('put', '/settings/ai/key', { action: 'clear', provider: 'external', reason: REASON });
     expect(cleared.status).toBe(200);
     expect(cleared.body.has_key).toMatchObject({ external: false });
     expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);

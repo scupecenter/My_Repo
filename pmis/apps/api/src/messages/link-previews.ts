@@ -76,7 +76,7 @@ function robotsTextAllows(text: string, path: string): boolean {
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
-    if (um) { applies = um[1]!.trim() === '*' || /almplatform|linkpreview/i.test(um[1]!); continue; }
+    if (um) { applies = um[1]!.trim() === '*' || /pmis|workspace|linkpreview/i.test(um[1]!); continue; }
     const dm = /^disallow:\s*(\S+)$/i.exec(line);
     if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
   }
@@ -106,7 +106,7 @@ async function pinnedGet(url: string, schemes: string[], timeoutMs: number, maxB
   try {
     const res = await requestPinnedUrlBody(resolved.target, {
       method: 'GET', timeoutMs, maxResponseBytes: maxBytes,
-      headers: { 'user-agent': 'ALMPlatform-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+      headers: { 'user-agent': 'Workspace-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
     });
     return { status: res.status, headers: res.headers, text: res.body.toString('utf8') };
   } catch {
@@ -150,7 +150,7 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
       res = await fetchImpl(current, {
         signal: AbortSignal.timeout(opts.timeoutMs),
         redirect: 'manual',
-        headers: { 'user-agent': 'ALMPlatform-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+        headers: { 'user-agent': 'Workspace-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
       });
     } catch {
       return { state: 'failed' };

@@ -1,6 +1,7 @@
 import { createHash, createSign } from "node:crypto";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
+import { egressPost } from "../integrations/egress";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -13,6 +14,8 @@ import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integ
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+/** Hard read cap for one external provider reply through the egress door (main); a larger body is refused, never buffered whole. */
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_STREAM_TOTAL_BYTES = 8 * 1024 * 1024;
 /** One line of a stream is a small JSON event; a line that grows past this has no newline coming and is refused (a misbehaving server cannot fill memory). */
 const MAX_STREAM_LINE_CHARS = 1_000_000;
@@ -125,6 +128,18 @@ export async function withAiRetry<T>(
  * can reach a forbidden address by skipping the earlier checkAiEndpoint.
  */
 async function postPinned(kind: AiProviderKind, urlText: string, headers: Record<string, string>, body: string, timeoutMs: number): Promise<Readable> {
+  if (kind === "external") {
+    // Main's one egress door owns every outbound connector call: resolve once,
+    // connect only to the validated public addresses, never follow redirects,
+    // cap the reply at MAX_RESPONSE_BYTES. The buffered body is handed back as
+    // a one-chunk stream so retry/status handling below stays single-path.
+    const r = await egressPost(urlText, headers, body, { timeoutMs, maxResponseBytes: MAX_RESPONSE_BYTES });
+    if (r.status < 200 || r.status > 299) {
+      const retryAfter = retryAfterOf(r.headers);
+      throw new AiHttpError(r.status, retryAfter === undefined ? undefined : retryAfter * 1000);
+    }
+    return Readable.from([r.body]);
+  }
   const resolved = await resolvePinnedUrl(urlText, pinnedRule(kind));
   if ("error" in resolved) throw new Error(resolved.error);
   // The body is the AI request the admin configured this provider to receive (prompt/embeddings
@@ -429,9 +444,6 @@ async function readStream(body: AsyncIterable<Uint8Array>, onToken: ((token: str
       } catch {
         throw new Error("bad stream");
       }
-    }
-    if (buf === "" && text) {
-      // [DONE] consumed; keep reading until the stream closes, harmless if it already ended
     }
   }
   return text;
