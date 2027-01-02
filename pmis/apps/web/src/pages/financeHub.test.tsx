@@ -12,8 +12,17 @@ const full = {
   advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
   invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 2 },
 };
-const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
-const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/outstanding`, () => HttpResponse.json(body)));
+let summaryBody: object = full;
+let outstandingBody: object = { currency: 'LYD', rows: [] };
+const summaryHandler = () => http.get(`${API_BASE}/finance-hub/summary`, ({ request }) => {
+  const view = new URL(request.url).searchParams.get('view');
+  if (view === 'outstanding') return HttpResponse.json(outstandingBody);
+  if (view === 'leases') return HttpResponse.json({ leases: [], sharing: [], kpi: {
+    annual_rent_total: 0, rent_due_90d: 0, sharing_income_annual: 0, leases_expired_in_use: 0 } });
+  return HttpResponse.json(summaryBody);
+});
+const useSummary = (body: object) => { summaryBody = body; server.use(summaryHandler()); };
+const useOutstanding = (body: object) => { outstandingBody = body; server.use(summaryHandler()); };
 
 describe('Finance hub landing', () => {
   it('shows both cards, the links, the templates and the settings gear', async () => {

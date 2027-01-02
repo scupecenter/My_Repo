@@ -54,6 +54,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'dismantle', name_en: 'Dismantle', actions: OPERATIONAL },
   { key: 'car_dispatcher', name_en: 'Car Dispatcher', actions: OPERATIONAL },
   { key: 'financial_advances', name_en: 'Financial Advances', actions: OPERATIONAL },
+  { key: 'property', name_en: 'Property (site leases and sharing)', actions: ['view', 'edit', 'approve', 'administer'] }, // FEAT-10/DOM-30: lease doors check property in the site region
   { key: 'incidents', name_en: 'Incidents & Security', actions: OPERATIONAL },
   { key: 'lessons_learned', name_en: 'Lessons Learned', actions: OPERATIONAL },
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },

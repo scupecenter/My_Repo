@@ -122,7 +122,7 @@ describe('Finance hub', () => {
     expect(set.body.sections.finance_hub.widgets.outstanding).toBe(true);
 
     // rows before this test adds its own (the database is shared with other suites)
-    const base = (await admin.api.call('get', '/finance-hub/outstanding')).body;
+    const base = (await admin.api.call('get', '/finance-hub/summary?view=outstanding')).body;
     const mk = await makeSite(db, 6);
     const site = (await db.query(`SELECT id, region_id FROM sites WHERE id = $1`, [mk.id])).rows[0] as { id: string; region_id: number };
     const mkAdv = (data: object) =>
@@ -133,11 +133,11 @@ describe('Finance hub', () => {
     await mkAdv({ advance_state: 'disbursed', disbursed_date: '2026-11-01', disbursed_amount: 700, custodian_user_id: admin.user.id });
     await mkAdv({ advance_state: 'settled', disbursed_date: '2026-11-01', disbursed_amount: 900, custodian_user_id: admin.user.id });
 
-    const mine = await plain.api.call('get', '/finance-hub/outstanding');
+    const mine = await plain.api.call('get', '/finance-hub/summary?view=outstanding');
     expect(mine.status).toBe(200);
     expect(mine.body).toEqual({ rows: null, currency: 'LYD' });
 
-    const full = await admin.api.call('get', '/finance-hub/outstanding');
+    const full = await admin.api.call('get', '/finance-hub/summary?view=outstanding');
     expect(full.status).toBe(200);
     const row = full.body.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);
     const baseRow = base.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);

@@ -1,3 +1,4 @@
+import { SiteLeasesPanel } from '@/components/SiteLeasesPanel';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -206,6 +207,7 @@ export function FinanceHubPage() {
         <p className="text-sm text-mute">{t('pmoTail.milestones')} · FAC</p>
       </section>
       {noAccess && <EmptyState title={t('fhub.no_access')} />}
+      <SiteLeasesPanel />
     </div>
   );
 }

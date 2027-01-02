@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { parse } from '../common/zod';
+import { buildSchedule, invoiceWithinTolerance, periodsPerYear } from './site-leases';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -128,4 +131,102 @@ export class FinanceHubService {
     }
     return { open_count: open, by_state, aging: buckets, overdue_count: overdue };
   }
+
+  // FEAT-10/DOM-30 site leases and tower sharing (one legal lease record).
+  // V14-02: property permission here and in the controller; the database
+  // doors enforce the same permission in the site's region.
+  async leases() {
+    await this.access.requireRegions('property', 'view');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.leases_json() AS j`);
+    return r[0]!.j;
+  }
+  /** FEAT-10 write dispatch on POST /finance-hub/leases (see controller). */
+  async leasePost(raw: unknown) {
+    const b = parse(z.object({
+      action: z.enum(['save', 'approve', 'renew', 'terminate', 'pay-line', 'sharing']).optional(),
+    }).passthrough(), raw) as { action?: string; id?: unknown; line_id?: unknown;
+      reason?: unknown; amount?: unknown };
+    const { action, ...rest } = b;
+    if (!action || action === 'save') return this.leaseSave(rest);
+    if (action === 'sharing') return this.sharingSave(rest);
+    if (action === 'pay-line') {
+      const { line_id } = parse(z.object({ line_id: z.string().uuid() }).passthrough(), raw);
+      return this.leaseLinePay(line_id, { reason: b.reason, amount: b.amount });
+    }
+    const { id } = parse(z.object({ id: z.string().uuid() }).passthrough(), raw);
+    return this.leaseTransition(id, { action, reason: b.reason });
+  }
+  async leaseSave(raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      id: z.string().uuid().optional(), site_id: z.string().uuid(),
+      contract_no: z.string().max(120).optional(), owner_name: z.string().trim().min(1).max(200),
+      owner_party_id: z.string().uuid().optional(), owner_contact: z.string().max(200).optional(),
+      owner_bank_name: z.string().max(200).optional(),
+      owner_bank_account: z.string().max(80).optional(), owner_iban: z.string().max(40).optional(),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      lease_termination_notice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      rent_amount: z.number().positive().max(1_000_000_000_000),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      payment_frequency: z.enum(['monthly', 'quarterly', 'semiannual', 'annual']).default('quarterly'),
+      escalation_type: z.enum(['fixed_pct', 'cpi', 'none']).default('fixed_pct'),
+      escalation_pct: z.number().min(0).max(100).default(0),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const years = Math.max(1, Math.round(
+      (Date.parse(b.end_date) - Date.parse(b.start_date)) / (365.25 * 86400000)));
+    const preview = buildSchedule(b.rent_amount, b.payment_frequency, b.escalation_pct, years);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_lease_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return { ...(r[0]!.j as Record<string, unknown>),
+      periods_per_year: periodsPerYear(b.payment_frequency), schedule_preview: preview };
+  }
+  // Merged transition door: approve (second person, generates the schedule),
+  // renew and terminate on the one lease record, action in the body.
+  async leaseTransition(id: string, raw: unknown) {
+    const action = (raw as { action?: unknown } | null)?.action;
+    await this.access.requireRegions('property', action === 'approve' ? 'approve' : 'edit');
+    const b = parse(z.object({ action: z.enum(['approve', 'renew', 'terminate']),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = b.action === 'approve'
+      ? await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT public.site_lease_approve(${id}::uuid, ${b.reason}::text) AS j`)
+      : await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT public.site_lease_transition(${id}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async leaseLinePay(lineId: string, raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      amount: z.number().positive() }).strict(), raw);
+    const check = await this.db.tx.$queryRaw<{ j: { agreed_amount: number;
+      tolerance: number; within_tolerance: boolean } }[]>(
+      Prisma.sql`SELECT public.lease_owner_invoice_check(${lineId}::uuid, ${b.amount}::numeric) AS j`);
+    const within = invoiceWithinTolerance(Number(check[0]!.j.agreed_amount), b.amount,
+      Number(check[0]!.j.tolerance) * 100 / Number(check[0]!.j.agreed_amount));
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.lease_line_pay(${lineId}::uuid, ${b.amount}::numeric, ${b.reason}::text) AS j`);
+    return { ...(r[0]!.j as Record<string, unknown>),
+      invoice_within_tolerance: within && check[0]!.j.within_tolerance };
+  }
+  async sharingSave(raw: unknown) {
+    await this.access.requireRegions('property', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      site_id: z.string().uuid(), party_id: z.string().uuid().optional(),
+      party_name: z.string().trim().min(1).max(200), direction: z.enum(['in', 'out']),
+      slots: z.number().int().min(0).optional(), load_limit_kg: z.number().positive().optional(),
+      power_included: z.boolean().default(false), fee_amount: z.number().positive(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      payment_frequency: z.enum(['monthly', 'quarterly', 'semiannual', 'annual']).default('annual'),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.sharing_agreement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }

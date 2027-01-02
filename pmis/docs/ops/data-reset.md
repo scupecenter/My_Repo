@@ -709,6 +709,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| site_leases | KEEP | FEAT-10/DOM-30 legal lease record: kept by a reset until data_reset_core reads delete order from cat_reset_table (no catalogue-patch exception). |
+| lease_schedule_lines | KEEP | FEAT-10 lease schedule line: kept with its lease by a reset. |
+| site_sharing_agreements | KEEP | FEAT-10 tower-sharing agreement: kept by a reset until data_reset_core reads delete order from cat_reset_table. |
+| sharing_recharges | KEEP | FEAT-10 sharing recharge record: kept with its agreement by a reset. |
+| lease_renewal_tasks | KEEP | FEAT-10 lease renewal task record: kept with its lease by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |

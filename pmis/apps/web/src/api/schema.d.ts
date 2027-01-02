@@ -16286,7 +16286,7 @@ export interface paths {
         };
         /**
          * The Finance hub landing page, in one call (0.15.361)
-         * @description 0.15.361. Read-only summary cards over the two separate registers `financial_advances` and `invoices` - open advances (count, overdue count, and the open balance total where `fin_amounts_visible` shows the caller amounts - null otherwise), and open invoices (count by state, aging buckets over the received date, count past due). Each card is null when the caller cannot view that register's module, and every row counted is a row the register screen would show the caller (same module and region visibility, latest version only). The thresholds come from the `finance_hub` section of ui.features.
+         * @description FEAT-10/DOM-30: ?view=leases instead returns leases with schedules, sharing, renewal tasks and rent KPI (property view required); ?view=outstanding returns the outstanding-advances money tile (0.15.1004, B4; open advances per custodian and site, amount only where the amounts rule shows it, rows null when the caller cannot view the register). 0.15.361. Read-only summary cards over the two separate registers `financial_advances` and `invoices` - open advances (count, overdue count, and the open balance total where `fin_amounts_visible` shows the caller amounts - null otherwise), and open invoices (count by state, aging buckets over the received date, count past due). Each card is null when the caller cannot view that register module, and every row counted is a row the register screen would show the caller (same module and region visibility, latest version only). The thresholds come from the `finance_hub` section of ui.features.
          */
         get: operations["getFinanceHubSummary"];
         put?: never;
@@ -16309,26 +16309,6 @@ export interface paths {
          * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
          */
         get: operations["getFinanceBudget"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance-hub/outstanding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The outstanding-advances money tile of the Finance hub (0.15.1004, B4)
-         * @description 0.15.1004 (B4). Read only. The open (unsettled) advances of the `financial_advances` register grouped by custodian and site: the count of open advances and the money still in the field (the open balance of each). The counted rows are exactly the rows the register screen would show the caller (same module and region visibility, latest version only); each row's `open_amount` covers only the advances whose amounts `fin_amounts_visible` shows the caller and is null when there is no such advance in the row, so the tile never leaks an amount. `rows` is null when the caller cannot view the register's module. It writes nothing.
-         */
-        get: operations["getFinanceHubOutstanding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -58050,6 +58030,23 @@ export interface paths {
         get: operations["getCiGates"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/leases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FEAT-10/DOM-30 lease write door by body action: save (create or edit the one legal lease record, rent payments included), approve/renew/terminate (with id; approve is second-person and generates the rent schedule), pay-line (with line_id and amount), sharing (tower sharing agreement in or out) */
+        post: operations["saveSiteLease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -117582,7 +117579,9 @@ export interface operations {
     };
     getFinanceHubSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "outstanding" | "leases";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -117617,27 +117616,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceBudgetReport"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getFinanceHubOutstanding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The tile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceHubOutstanding"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -189617,6 +189595,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSiteLease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved draft lease, transitioned lease, paid line or saved sharing agreement, by action. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Frequency/escalation not enabled */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

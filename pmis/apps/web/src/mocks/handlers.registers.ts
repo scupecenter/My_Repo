@@ -604,10 +604,16 @@ export const registerHandlers = [
   // waiting for L2); L2 approves rows, returns them with a note, or approves all; a row whose record has an open version is held.
   // Data hub landing (contract 0.15.311): nothing waits in the demo store until a batch is uploaded; the downloads list stays empty.
   http.get(`${B}/data-hub/summary`, () => HttpResponse.json({ batches: { count: 0, items: [] }, template_changes: [], my_downloads: [] })),
-  http.get(`${B}/finance-hub/summary`, () => HttpResponse.json({
-    advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
-  })),
+  http.get(`${B}/finance-hub/summary`, ({ request }) => {
+    const view = new URL(request.url).searchParams.get('view');
+    if (view === 'outstanding') return HttpResponse.json({ currency: 'LYD', rows: [] });
+    if (view === 'leases') return HttpResponse.json({ leases: [], sharing: [], kpi: {
+      annual_rent_total: 0, rent_due_90d: 0, sharing_income_annual: 0, leases_expired_in_use: 0 } });
+    return HttpResponse.json({
+      advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
+      invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
+    });
+  }),
   http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
     tolerance_pct: 5, grace_days: 30, currency: 'LYD',
     match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
