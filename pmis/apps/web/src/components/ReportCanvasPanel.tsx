@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ReportRunInput } from '@/api/reports';
 import { Tip } from './Tip';
 
-export type CanvasItem = NonNullable<ReportRunInput['canvas']>[number];
+type CanvasItem = NonNullable<ReportRunInput['canvas']>[number];
 type Width = NonNullable<CanvasItem['width']>;
 const WIDTHS: Width[] = ['narrow', 'normal', 'wide'];
 
