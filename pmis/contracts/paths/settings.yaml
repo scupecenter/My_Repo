@@ -1199,31 +1199,36 @@
   /settings/integrations/external/google-meet/meetings/{id}/create:
     post:
       tags: [settings]
-      operationId: googleMeetMeetingCreate
-      summary: Create a real Google Meet conference for a Connect meeting (reason, audited)
+      operationId: slackNotify
+      summary: Post a notification to the channel now (reason, audited)
       description: |
-        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        0.15.99959. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [event_type, title, reason]
               properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published, decision_recorded, decision_approved]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document, decision, meeting]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                channel: {type: string, minLength: 1, maxLength: 200}
+                thread_ts: {type: string}
+                dedup_key: {type: string, minLength: 1, maxLength: 512}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
         '200':
-          description: The Meet link (created or recorded failed).
+          description: Posted (or recorded failed, or the existing duplicate).
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 183
   /settings/integrations/external/google-meet/meetings/{id}/update:
@@ -3965,7 +3970,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7130,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7142,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7154,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7172,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7190,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7208,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7246,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7264,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7284,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7302,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7322,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7342,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7360,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7380,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7400,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7418,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7436,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7454,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8821,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16585,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18750,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20201,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20261,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20281,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20292,240 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/integrations/external/{kind}/calendar/status:
+    get:
+      tags: [settings]
+      operationId: calendarSyncStatus
+      summary: Calendar sync status, linked events and last run
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /settings/integrations/external/{kind}/calendar/connection-test:
+    post:
+      tags: [settings]
+      operationId: calendarSyncConnectionTest
+      summary: Test the linked calendar account in the provider protocol and record it (reason, audited)
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /settings/integrations/external/{kind}/calendar/calendars:
+    get:
+      tags: [settings]
+      operationId: calendarSyncCalendars
+      summary: Calendars of the linked account for selection
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /settings/integrations/external/{kind}/calendar/oauth/authorization:
+    post:
+      tags: [settings]
+      operationId: calendarSyncOAuthAuthorization
+      summary: Start linking the Google/Microsoft account from Settings (reason, audited)
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /settings/integrations/external/{kind}/calendar/oauth/callback:
+    post:
+      tags: [settings]
+      operationId: calendarSyncOAuthCallback
+      summary: Complete account linking with the returned code and state (reason, audited)
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state, reason]
+              properties:
+                code: {type: string, minLength: 1, maxLength: 4000}
+                state: {type: string, minLength: 16, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /settings/integrations/external/{kind}/calendar/synchronization:
+    post:
+      tags: [settings]
+      operationId: calendarSyncSynchronization
+      summary: Run or preview two-way calendar synchronization (reason, audited)
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                dry_run: {type: boolean, default: false}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /settings/integrations/external/{kind}/calendar/links:
+    get:
+      tags: [settings]
+      operationId: calendarSyncLinks
+      summary: Linked meeting/event pairs
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /settings/integrations/external/{kind}/calendar/runs:
+    get:
+      tags: [settings]
+      operationId: calendarSyncRuns
+      summary: Recent synchronization and connection-test runs
+      description: |
+        0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2696
+  /settings/job-monitor:
+    get:
+      tags: [settings]
+      operationId: getJobMonitor
+      summary: Background-job monitor and operator controls (System Admin, point 26)
+      description: 0.15.99968. Outcome counts for 24 hours, running now, per-code health, the four activation loops, retry preview and the controls row.
+      responses:
+        '200': {description: The monitor read model., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveJobMonitorControls
+      summary: Save job monitor controls (System Admin, reason, version, audited)
+      description: 0.15.99968. Automation switch, concurrency ceiling, retry base/attempt ceiling and job_runs retention days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The saved controls., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: actJobMonitor
+      summary: Bulk retry dead mail or replay dead automation events (System Admin, point 26)
+      description: 0.15.99968. Body action retry_dead_mail or replay_dead_events with ids and a reason; bounded by the stored concurrency ceiling and refused while automation is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Per-id results., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

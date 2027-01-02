@@ -230,3 +230,50 @@ export function sysQuery(f: SysFilter) {
   };
 }
 export const useSystemLog = (f: SysFilter) => usePaged<SystemLogEntry>('system-log', '/system-log', sysQuery(f));
+
+/** Package 7 repair: email API provider webhook secret (write-only), Test
+ * Connection while saved off, and complete delete. Settings only, no env. */
+export type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
+export function useSaveMailWebhookSecret() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; webhook_secret: string; reason: string }>({
+    mutationFn: (body) => api.put('/admin/mail/provider/webhook-secret', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}
+export function useTestMailProvider() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; provider: string; detail: string }, ApiError, { provider: MailApiProvider; reason: string }>({
+    mutationFn: (body) => api.post('/admin/mail/provider/test', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}
+export function useDeleteMailProvider() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; reason: string }>({
+    mutationFn: (body) => api.del('/admin/mail/provider', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}
+
+export function useMailDeliveryEvents(provider: MailApiProvider) {
+  return useQuery({
+    queryKey: ['mail-delivery-events', provider],
+    queryFn: () => api.get(`/admin/mail/provider/delivery-events?provider=${provider}&limit=50`),
+  });
+}
+export function useSaveMailFieldMapping() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; mapping: Record<string, string>; reason: string }>({
+    mutationFn: (body) => api.put('/admin/mail/provider/field-mapping', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-delivery-events'] }),
+  });
+}
+export function useMailProviderResources(provider: MailApiProvider, enabled: boolean) {
+  return useQuery({
+    queryKey: ['mail-provider-resources', provider],
+    queryFn: () => api.get<{ provider: string; items: unknown[]; next_cursor: string | null }>(
+      `/admin/mail/provider/resources?provider=${provider}&limit=50`),
+    enabled,
+  });
+}

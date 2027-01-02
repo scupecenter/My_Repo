@@ -123,6 +123,8 @@ import { ArchitectureOpsService } from './architecture-ops.service';
 import { SupportCentreController } from './support-centre.controller';
 import { UpdaterService } from './updater.service';
 import { SupportCentreService } from './support-centre.service';
+import { CalendarSyncSettingsController } from './calendar-sync-settings.controller';
+import { JobMonitorController } from './job-monitor.controller';
 
 import { ContractorsPortalSettingsController } from './contractors-portal.controller';
 import { GovernanceTailoringSettingsController } from './governance-tailoring.controller';
@@ -171,6 +173,7 @@ export const SETTINGS_CONTROLLERS = [
   // module import cycle. Appended last, as they mounted after every
   // other settings controller before.
   GovernanceTailoringSettingsController, MethodologySettingsController, MethodologyLinkageController,
+  CalendarSyncSettingsController, JobMonitorController,
 ];
 
 /**

@@ -3836,10 +3836,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a real Google Meet conference for a Connect meeting (reason, audited)
-         * @description 0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
+         * Post a notification to the channel now (reason, audited)
+         * @description 0.15.99959. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
          */
-        post: operations["googleMeetMeetingCreate"];
+        post: operations["slackNotify"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6839,16 +6839,21 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * the stored VAPID settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * The e-signature envelopes
+         * @description 0.15.4296. FT-39. `Cache-Control: no-store`.
          */
-        get: operations["getWebPushTransportSetting"];
+        get: operations["listEsignEnvelopes"];
         /**
          * Save the stored VAPID settings (admin.settings, reason, audited)
          * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
          */
         put: operations["saveWebPushTransportSetting"];
-        post?: never;
+        /**
+         * Create an e-signature envelope (reason, audited)
+         * @description 0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+         *     email, optional role). `reason` 3 to 1000 characters.
+         */
+        post: operations["createEsignEnvelope"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6885,8 +6890,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a test push to the admin's own browsers (System Admin)
-         * @description 0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.
+         * Send a test push to the admin's own browsers or one chosen subscription (System Admin)
+         * @description 0.15.99980 (item 23), chosen subscription 0.15.99968. Optional body subscription_id targets that one subscription (push_test_targets_json, server-only); without it the admin own browsers. 409 while Web Push is not configured; 422 when there is no subscribed browser to test.
          */
         post: operations["testWebPush"];
         delete?: never;
@@ -6903,10 +6908,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every push subscription (System Admin)
-         * @description 0.15.99980 (item 23). Masked endpoint host, owner and health; keys never returned.
+         * Web Push subscriptions, masked (System Admin, point 23)
+         * @description 0.15.99968. Person, endpoint host, browser, created/last-pushed and failure count per subscription; endpoint and keys never leave the server.
          */
-        get: operations["listWebPushSubscriptions"];
+        get: operations["getAdminWebPushSubscriptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15978,7 +15983,7 @@ export interface paths {
         };
         /**
          * Mail delivery status (0.12.3, Q167)
-         * @description System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+         * @description System Admin or `view` on `admin.system_log`. Mail settings live in Settings only (package 7 repair, no env fallback); secrets are never shown.
          */
         get: operations["getMailStatus"];
         put?: never;
@@ -58056,6 +58061,313 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/{kind}/calendar/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar sync status, linked events and last run
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/connection-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the linked calendar account in the provider protocol and record it (reason, audited)
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncConnectionTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendars of the linked account for selection
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncCalendars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/oauth/authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking the Google/Microsoft account from Settings (reason, audited)
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncOAuthAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete account linking with the returned code and state (reason, audited)
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncOAuthCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/synchronization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run or preview two-way calendar synchronization (reason, audited)
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncSynchronization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Linked meeting/event pairs
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent synchronization and connection-test runs
+         * @description 0.15.999672. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider/webhook-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the sealed delivery-webhook secret for Resend/SendGrid/Mailgun (write-only) */
+        put: operations["saveMailProviderWebhookSecret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection for the exact saved email API provider, while saved off; result recorded for its fingerprint */
+        post: operations["testMailProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Complete delete of one email API provider (transport config, sealed API key, channel off, webhook secret, recorded test, suppressions, field mapping) */
+        delete: operations["deleteMailProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider/field-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the custom provider-event Field Mapping (admin.settings, audited; a hard signal can never be mapped away from suppression) */
+        put: operations["saveMailProviderFieldMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider/delivery-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbound Resend/SendGrid/Mailgun delivery log, cursor-paginated, applied to the local mail row (FK mail_id) */
+        get: operations["listMailDeliveryEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/provider/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Native provider list, paginated (Resend domains, SendGrid bounces, Mailgun domains) through the allowlist+pinned door */
+        get: operations["listMailProviderResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/mail/{provider}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed Resend/SendGrid/Mailgun delivery webhook (no session; bad signature answers 200 ignored) */
+        post: operations["mailDeliveryWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/job-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Background-job monitor and operator controls (System Admin, point 26)
+         * @description 0.15.99968. Outcome counts for 24 hours, running now, per-code health, the four activation loops, retry preview and the controls row.
+         */
+        get: operations["getJobMonitor"];
+        /**
+         * Save job monitor controls (System Admin, reason, version, audited)
+         * @description 0.15.99968. Automation switch, concurrency ceiling, retry base/attempt ceiling and job_runs retention days.
+         */
+        put: operations["saveJobMonitorControls"];
+        /**
+         * Bulk retry dead mail or replay dead automation events (System Admin, point 26)
+         * @description 0.15.99968. Body action retry_dead_mail or replay_dead_events with ids and a reason; bounded by the stored concurrency ceiling and refused while automation is off.
+         */
+        post: operations["actJobMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -82026,8 +82338,13 @@ export interface components {
             version?: number;
         };
         MailStatus: {
-            /** @description SMTP_HOST is set. */
+            /** @description SMTP or an email API provider is configured and switched on in Settings. */
             enabled: boolean;
+            /**
+             * @description The sending provider chosen in Settings (point 24); smtp when none is chosen.
+             * @enum {string}
+             */
+            provider?: "smtp" | "resend" | "sendgrid" | "mailgun";
             /**
              * @description `verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.
              * @enum {string}
@@ -96636,24 +96953,32 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    googleMeetMeetingCreate: {
+    slackNotify: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "decision_recorded" | "decision_approved";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document" | "decision" | "meeting";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    channel?: string;
+                    thread_ts?: string;
+                    dedup_key?: string;
                     reason: string;
                 };
             };
         };
         responses: {
-            /** @description The Meet link (created or recorded failed). */
+            /** @description Posted (or recorded failed, or the existing duplicate). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -96666,7 +96991,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -101792,7 +102116,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getWebPushTransportSetting: {
+    listEsignEnvelopes: {
         parameters: {
             query?: never;
             header?: never;
@@ -101801,17 +102125,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The stored row. */
+            /** @description The envelopes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationTransportSetting"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     saveWebPushTransportSetting: {
@@ -101834,6 +102159,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationTransportSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    document_ref: string;
+                    record_register?: string;
+                    /** Format: uuid */
+                    record_id?: string;
+                    signers: {
+                        name: string;
+                        /** Format: email */
+                        email: string;
+                        role?: string;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -101882,7 +102249,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    subscription_id?: string;
+                };
+            };
+        };
         responses: {
             /** @description Sent and failed counts. */
             200: {
@@ -101900,18 +102274,16 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listWebPushSubscriptions: {
+    getAdminWebPushSubscriptions: {
         parameters: {
-            query?: {
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The subscriptions. */
+            /** @description The masked subscription list. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -189617,6 +189989,561 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    calendarSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncConnectionTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncCalendars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncOAuthAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncOAuthCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    state: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncSynchronization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    dry_run?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMailProviderWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "resend" | "sendgrid" | "mailgun";
+                    webhook_secret: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testMailProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "resend" | "sendgrid" | "mailgun";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        provider: string;
+                        fingerprint: string;
+                        detail: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMailProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "resend" | "sendgrid" | "mailgun";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMailProviderFieldMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "resend" | "sendgrid" | "mailgun";
+                    mapping: {
+                        [key: string]: string;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailDeliveryEvents: {
+        parameters: {
+            query?: {
+                provider?: "resend" | "sendgrid" | "mailgun";
+                kind?: string;
+                recipient?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailProviderResources: {
+        parameters: {
+            query: {
+                provider: "resend" | "sendgrid" | "mailgun";
+                limit?: components["parameters"]["Limit"];
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page with next_cursor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mailDeliveryWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "resend" | "sendgrid" | "mailgun";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded or ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    getJobMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitor read model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveJobMonitorControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved controls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    actJobMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Per-id results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

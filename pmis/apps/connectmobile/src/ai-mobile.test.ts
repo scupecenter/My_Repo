@@ -144,6 +144,17 @@ describe('SURF-09 Connect Mobile admin surface', () => {
     });
     assert.equal(ok.allowed, true);
     assert.equal(ok.exposesRecordContent, false);
+    // Package 7 mail card only through the gate: no permission, no card.
+    const raw = { provider: 'resend', state: 'verified', counts: { sent_24h: 9, dead_24h: 0, suppressed_24h: 2 } };
+    const denied = mobileAdminGate({ action: 'set_notification_policy', userPermissions: [], confirmed: true, mailStatusRaw: raw });
+    assert.equal(denied.allowed, false);
+    assert.equal(denied.mailCard, undefined);
+    const withCard = mobileAdminGate({
+      action: 'set_notification_policy', userPermissions: ['connectmobile.admin.notifications.write'], confirmed: true, mailStatusRaw: raw,
+    });
+    assert.equal(withCard.allowed, true);
+    assert.equal(withCard.mailCard?.provider_label_en, 'Resend');
+    assert.equal(withCard.mailCard?.sent_24h, 9);
     assert.equal(ok.auditRequired, true);
   });
   it('validates admin offline/data limits', () => {

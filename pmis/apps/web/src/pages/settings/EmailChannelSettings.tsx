@@ -1,7 +1,11 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useMailStatus, useSendTestMail } from '@/api/logs';
+import {
+  useDeleteMailProvider, useMailDeliveryEvents, useMailProviderResources, useMailStatus,
+  useSaveMailFieldMapping, useSaveMailWebhookSecret, useSendTestMail, useTestMailProvider,
+  type MailApiProvider,
+} from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -13,6 +17,7 @@ import {
   type BounceCfg, type BuildGuardCfg,
 } from '@/api/securityCompletion';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { MailProviderMobilePanel } from '@/components/mobile/MailProviderMobilePanel';
 
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
@@ -46,6 +51,15 @@ export function EmailChannelSettings() {
   const [fromName, setFromName] = useState('');
   const [domain, setDomain] = useState('');
   const [apiBase, setApiBase] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [mappingText, setMappingText] = useState('');
+  const saveWebhook = useSaveMailWebhookSecret();
+  const testProvider = useTestMailProvider();
+  const deleteProvider = useDeleteMailProvider();
+  const saveMapping = useSaveMailFieldMapping();
+  const isApi = provider === 'resend' || provider === 'sendgrid' || provider === 'mailgun';
+  const deliveryEvents = useMailDeliveryEvents(provider as MailApiProvider);
+  const providerResources = useMailProviderResources(provider as MailApiProvider, isApi && enabled);
   // Seed the form once from the stored values (or the live settings): adjusting state during
   // render is the React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
@@ -80,6 +94,7 @@ export function EmailChannelSettings() {
     <section className="card space-y-3 p-4" data-testid="email-channel-settings">
       <h2 className="font-bold">{t('emailchan.title')}</h2>
       <p className="text-sm text-mute">{t('emailchan.note')}</p>
+      <MailProviderMobilePanel />
       <p className="text-sm" data-testid="email-channel-state">
         {t(`emailchan.state_${d.state}`)}
       </p>
@@ -196,6 +211,82 @@ export function EmailChannelSettings() {
           </div>
         )}
       </fieldset>
+
+
+      {isApi && (
+        <div className="space-y-2 rounded-md border border-line p-3" data-testid="emailchan-provider-panel">
+          <h3 className="text-sm font-semibold">{t('emailchan.provider_panel')}</h3>
+          <p className="text-xs text-mute">{t('emailchan.provider_panel_note')}</p>
+          <label className="block text-sm">{t('emailchan.webhook_secret')}
+            <input className="input mt-1 w-full" dir="ltr" type="password" data-testid="emailchan-webhook-secret" value={webhookSecret} maxLength={4000} autoComplete="new-password" onChange={(e) => setWebhookSecret(e.target.value)} />
+            <span className="text-xs text-mute">{t('emailchan.webhook_secret_hint')}</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" data-testid="emailchan-webhook-save" disabled={webhookSecret.trim().length < 8 || reason.trim().length < 3 || saveWebhook.isPending}
+              onClick={() => saveWebhook.mutate({ provider: provider as MailApiProvider, webhook_secret: webhookSecret.trim(), reason: reason.trim() },
+                { onSuccess: () => { setWebhookSecret(''); toast(t('emailchan.webhook_saved')); }, onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.webhook_save')}
+            </button>
+            <button className="btn" data-testid="emailchan-provider-test" disabled={reason.trim().length < 3 || testProvider.isPending}
+              onClick={() => testProvider.mutate({ provider: provider as MailApiProvider, reason: reason.trim() },
+                { onSuccess: (r) => toast(t(r.ok ? 'emailchan.provider_test_ok' : 'emailchan.provider_test_failed')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.provider_test')}
+            </button>
+            <button className="btn" data-testid="emailchan-provider-delete" disabled={reason.trim().length < 3 || deleteProvider.isPending}
+              onClick={() => deleteProvider.mutate({ provider: provider as MailApiProvider, reason: reason.trim() },
+                { onSuccess: () => toast(t('emailchan.provider_deleted')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.provider_delete')}
+            </button>
+          </div>
+          {testProvider.data && <p className="text-xs" data-testid="emailchan-provider-test-result">{testProvider.data.detail}</p>}
+          <div className="text-xs text-mute" data-testid="emailchan-field-mapping">
+            <p className="font-semibold">{t('emailchan.field_mapping')}</p>
+            <ul className="list-disc ps-5">
+              <li>{t('emailchan.map_delivered')}</li>
+              <li>{t('emailchan.map_bounce')}</li>
+              <li>{t('emailchan.map_complaint')}</li>
+              <li>{t('emailchan.map_unsubscribe')}</li>
+            </ul>
+            <p>{t('emailchan.suppressed_counts', { suppressed: counts.suppressed_24h ?? 0 })}</p>
+          </div>
+          <label className="block text-sm">{t('emailchan.mapping_custom')}
+            <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-mapping-custom" value={mappingText} maxLength={500}
+              aria-label={t('emailchan.mapping_custom_hint')} onChange={(e) => setMappingText(e.target.value)} />
+            <span className="text-xs text-mute">{t('emailchan.mapping_custom_hint')}</span>
+          </label>
+          <button className="btn" data-testid="emailchan-mapping-save" disabled={reason.trim().length < 3 || saveMapping.isPending}
+            onClick={() => {
+              const mapping: Record<string, string> = {};
+              for (const part of mappingText.split(',')) {
+                const [k, v] = part.split('=').map((x) => x.trim());
+                if (k && v) mapping[k] = v;
+              }
+              saveMapping.mutate({ provider: provider as MailApiProvider, mapping, reason: reason.trim() },
+                { onSuccess: () => toast(t('emailchan.mapping_saved')), onError: (err) => toast(errText(err, t)) });
+            }}>
+            {t('emailchan.mapping_save')}
+          </button>
+          <div className="text-xs" data-testid="emailchan-delivery-log">
+            <p className="font-semibold">{t('emailchan.delivery_log')}</p>
+            <ul className="space-y-1">
+              {(((deliveryEvents.data as { items?: Record<string, unknown>[] } | undefined)?.items) ?? []).slice(0, 20).map((e, i) => (
+                <li key={String(e.id ?? i)} className="flex flex-wrap gap-2">
+                  <span className="mono" dir="ltr">{String(e.kind ?? '')}</span>
+                  <span>{String(e.local_outcome ?? '')}</span>
+                  <span className="text-mute">{String(e.recipient ?? '')}</span>
+                  {e.conflict === true && <span className="text-danger">{t('emailchan.conflict')}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+          {providerResources.data && (
+            <div className="text-xs" data-testid="emailchan-provider-resources">
+              <p className="font-semibold">{t('emailchan.provider_resources')}</p>
+              <p className="text-mute">{t('emailchan.provider_resources_count', { n: providerResources.data.items.length })}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2 rounded-md border border-line p-3">
         <h3 className="text-sm font-semibold">{t('emailchan.test_title')}</h3>

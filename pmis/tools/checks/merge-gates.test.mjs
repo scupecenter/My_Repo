@@ -140,12 +140,12 @@ test('six-digit guard numbers are read everywhere (999945, 999672)', () => {
   const files = [
     'pmis/apps/api/prisma/migrations/999945_outbound_suppression_self_healing_guard/migration.sql',
     'pmis/db/sql/999945_outbound_suppression_self_healing_guard.sql',
-    'pmis/apps/api/prisma/migrations/999672_calendar_sync_google_outlook/migration.sql',
-    'pmis/db/sql/999672_calendar_sync_google_outlook.sql',
+    'pmis/apps/api/prisma/migrations/202701021528_calendar_sync_google_outlook/migration.sql',
+    'pmis/db/sql/202701021528_calendar_sync_google_outlook.sql',
   ];
   assert.deepEqual(migrationNumbersIn(files), [999672, 999945]);
   assert.deepEqual(migrationClaimsIn(files).map((c) => `${c.number}_${c.name}`),
-    ['999672_calendar_sync_google_outlook', '999945_outbound_suppression_self_healing_guard']);
+    ['202701021528_calendar_sync_google_outlook', '999945_outbound_suppression_self_healing_guard']);
   const registry = parseRegistry('| 999945 | outbound_suppression_self_healing_guard | #4378 |');
   assert.equal(registry.get(999945), 'outbound_suppression_self_healing_guard');
   // Same six-digit claim as main passes; a different name on it blocks.

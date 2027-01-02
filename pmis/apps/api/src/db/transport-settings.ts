@@ -7,6 +7,8 @@ import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { generateVapidKeys, vapidKeysUsable } from '../common/vapid-keys';
+import type { MailApiConfig } from '../mail/mail-api';
 
 /**
  * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
@@ -15,9 +17,8 @@ import { parse } from '../common/zod';
  * channel is the authenticated data, the same pattern as outbound_channels.secret_enc)
  * and never returned over HTTP. At send time the runtime reads the enabled stored row
  * through the definer door notification_transport_runtime and unseals the secret inside
- * the server only; the server environment stays the fallback when the stored row is
- * off or incomplete, so entering values and activating is the whole job — no env file
- * edit and no restart.
+ * the server only; there is no environment fallback (package 7 repair): entering values in
+ * Settings, testing and activating is the whole job — no env file edit and no restart.
  */
 export type TransportChannel = 'smtp' | 'vapid';
 
@@ -36,12 +37,17 @@ const smtpConfig = z
     timeout_ms: z.number().int().min(1000).max(120000).optional(),
     helo_name: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     allow_plain_auth: z.boolean().optional(),
+    // Legacy aliases from the pre-union carrier; canonical names are domain/api_base.
+    api_domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+    api_host: z.enum(['api.mailgun.net', 'api.eu.mailgun.net']).optional(),
   })
   .strict();
 const vapidConfig = z
   .object({
     public_key: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/).optional(),
     subject: z.string().regex(/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/).max(320).optional(),
+    // Point 23: generate the VAPID pair on the server at first activation.
+    generate_vapid: z.boolean().optional(),
   })
   .strict();
 const saveSchema = (channel: TransportChannel) =>
@@ -92,6 +98,17 @@ export async function saveTransport(
       detail: `You do not hold the permission for the ${channel} secret.`,
     });
   }
+  // Point 23: one click generates the VAPID pair; the private half is sealed
+  // below exactly like a typed secret and never returned over HTTP.
+  if (channel === 'vapid' && (b.config as { generate_vapid?: boolean }).generate_vapid === true) {
+    const keys = generateVapidKeys();
+    if (!vapidKeysUsable(keys)) {
+      throw new ProblemException(500, 'internal_error', { detail: 'The generated VAPID key pair is not usable.' });
+    }
+    (b.config as Record<string, unknown>).public_key = keys.publicKey;
+    delete (b.config as Record<string, unknown>).generate_vapid;
+    b.secret = keys.privateKey;
+  }
   if (channel === 'vapid' && b.secret && !/^[A-Za-z0-9_-]{40,50}$/.test(b.secret)) {
     throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The VAPID private key.' }]);
   }
@@ -118,7 +135,7 @@ export interface TransportRuntime {
 /**
  * The enabled stored row for the sender, secret unsealed in-server only. Returns
  * null when the row is off, incomplete, unreadable or the seal does not open —
- * the caller then falls back to the environment and says why in its status,
+ * the channel stays off and its status says so,
  * never silently pretending the stored settings are live.
  */
 export async function runtimeTransport(
@@ -151,6 +168,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | null {
   if (!rt) return null;
   const c = rt.config;
+  if (typeof c.provider === 'string' && c.provider !== 'smtp') return null;
   const host = str(c.host);
   const from = str(c.from);
   const port = typeof c.port === 'number' ? c.port : Number(c.port);
@@ -180,25 +198,22 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const publicKey = str(rt.config.public_key);
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
+  if (!vapidKeysUsable({ publicKey, privateKey: rt.secret })) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }
 
-export interface MailApiTransportConfig {
-  provider: 'resend' | 'sendgrid' | 'mailgun';
-  apiKey: string; fromAddress: string; fromName: string;
-  domain: string; apiBase: string; timeoutMs: number;
-}
-
 /** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
-export function mailApiFromTransport(rt: TransportRuntime | null): MailApiTransportConfig | null {
+export function mailApiFromTransport(rt: TransportRuntime | null): MailApiConfig | null {
   if (!rt) return null;
   const c = rt.config;
   const provider = str(c.provider);
   if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
   const from = str(c.from);
   if (!from || !rt.secret) return null;
-  if (provider === 'mailgun' && !str(c.domain)) return null;
+  const domain = str(c.domain) || str(c.api_domain);
+  if (provider === 'mailgun' && !domain) return null;
+  const apiBase = str(c.api_base) || (c.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '');
   return { provider, apiKey: rt.secret, fromAddress: from, fromName: str(c.from_name),
-    domain: str(c.domain), apiBase: str(c.api_base),
+    domain, apiBase,
     timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000 };
 }

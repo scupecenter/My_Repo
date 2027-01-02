@@ -152,6 +152,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   ext_sync: 'fail-closed loop, activation screen owns it', jira_sync: 'fail-closed loop, activation screen owns it',
   erp_sync: 'ERP item-mirror sync tick, activation screen owns it',
   approval_escalation: 'fail-closed loop, activation screen owns it', zoom_sync: 'queue drain is continuous',
+  calendar_sync: 'scheduled two-way sync pass reruns on its cadence',
   m365_files: 'SharePoint/OneDrive connector sync tick, queue drain is continuous, activation screen owns it',
   ai_semantic_ingest_documents: 'ingest queue drain', ai_semantic_ingest_messages: 'ingest queue drain',
   ai_semantic_ingest_mail: 'ingest queue drain', ai_semantic_ingest_calendar: 'ingest queue drain',

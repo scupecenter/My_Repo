@@ -49,8 +49,8 @@ export class PushController {
 
   @Post('admin/web-push/test')
   @HttpCode(200)
-  test(@Auth() auth: AuthContext) {
-    return this.push.testPush(auth);
+  test(@Auth() auth: AuthContext, @Body() body?: unknown) {
+    return this.push.testPush(auth, body);
   }
 
   @Get('admin/web-push/subscriptions')

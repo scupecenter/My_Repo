@@ -647,3 +647,13 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2695
+  /integrations/mail/{provider}/webhook:
+    post:
+      tags: [notifications]
+      operationId: mailDeliveryWebhook
+      summary: Signed Resend/SendGrid/Mailgun delivery webhook (no session; bad signature answers 200 ignored)
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+      responses:
+        '200': { description: Recorded or ignored., content: { application/json: { schema: { type: object, additionalProperties: true } } } }

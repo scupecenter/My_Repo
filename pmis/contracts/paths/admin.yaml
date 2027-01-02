@@ -538,18 +538,18 @@
 # arc20-order: 324
   /admin/web-push/transport:
     get:
-      tags: [notifications]
-      operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
       responses:
         '200':
-          description: The stored row.
+          description: The envelopes.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [notifications]
       operationId: saveWebPushTransportSetting
@@ -566,6 +566,49 @@
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [integrations]
+      operationId: createEsignEnvelope
+      summary: Create an e-signature envelope (reason, audited)
+      description: |
+        0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+        email, optional role). `reason` 3 to 1000 characters.
+      x-db-path: esign_envelope_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, document_ref, signers, reason]
+              properties:
+                subject: {type: string, minLength: 1, maxLength: 300}
+                document_ref: {type: string, minLength: 1, maxLength: 1000}
+                record_register: {type: string, pattern: '^[a-z][a-z_]{1,30}$'}
+                record_id: {type: string, format: uuid}
+                signers:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      email: {type: string, format: email, maxLength: 320}
+                      role: {type: string, maxLength: 60}
+                    additionalProperties: false
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -601,8 +644,17 @@
     post:
       tags: [notifications]
       operationId: testWebPush
-      summary: Send a test push to the admin's own browsers (System Admin)
-      description: '0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
+      summary: Send a test push to the admin's own browsers or one chosen subscription (System Admin)
+      description: '0.15.99980 (item 23), chosen subscription 0.15.99968. Optional body subscription_id targets that one subscription (push_test_targets_json, server-only); without it the admin own browsers. 409 while Web Push is not configured; 422 when there is no subscribed browser to test.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                subscription_id: { type: string, format: uuid }
       responses:
         '200':
           description: Sent and failed counts.
@@ -614,15 +666,11 @@
   /admin/web-push/subscriptions:
     get:
       tags: [notifications]
-      operationId: listWebPushSubscriptions
-      summary: Every push subscription (System Admin)
-      description: '0.15.99980 (item 23). Masked endpoint host, owner and health; keys never returned.'
-      parameters:
-        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+      operationId: getAdminWebPushSubscriptions
+      summary: Web Push subscriptions, masked (System Admin, point 23)
+      description: 0.15.99968. Person, endpoint host, browser, created/last-pushed and failure count per subscription; endpoint and keys never leave the server.
       responses:
-        '200':
-          description: The subscriptions.
-          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '200': {description: The masked subscription list., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 328
@@ -832,7 +880,7 @@
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. Mail settings live in Settings only (package 7 repair, no env fallback); secrets are never shown.
       responses:
         '200':
           description: Status.
@@ -1176,3 +1224,132 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2689
+  /admin/mail/provider/webhook-secret:
+    put:
+      tags: [notifications]
+      operationId: saveMailProviderWebhookSecret
+      summary: Save the sealed delivery-webhook secret for Resend/SendGrid/Mailgun (write-only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, webhook_secret, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                webhook_secret: { type: string, minLength: 8, maxLength: 4000 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2690
+  /admin/mail/provider/test:
+    post:
+      tags: [notifications]
+      operationId: testMailProvider
+      summary: Test Connection for the exact saved email API provider, while saved off; result recorded for its fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, provider, fingerprint, detail]
+                properties:
+                  ok: { type: boolean }
+                  provider: { type: string }
+                  fingerprint: { type: string }
+                  detail: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2691
+  /admin/mail/provider:
+    delete:
+      tags: [notifications]
+      operationId: deleteMailProvider
+      summary: Complete delete of one email API provider (transport config, sealed API key, channel off, webhook secret, recorded test, suppressions, field mapping)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Deleted., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2692
+  /admin/mail/provider/field-mapping:
+    put:
+      tags: [notifications]
+      operationId: saveMailProviderFieldMapping
+      summary: Save the custom provider-event Field Mapping (admin.settings, audited; a hard signal can never be mapped away from suppression)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, mapping, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                mapping: { type: object, additionalProperties: { type: string } }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2693
+  /admin/mail/provider/delivery-events:
+    get:
+      tags: [notifications]
+      operationId: listMailDeliveryEvents
+      summary: Inbound Resend/SendGrid/Mailgun delivery log, cursor-paginated, applied to the local mail row (FK mail_id)
+      parameters:
+        - { name: provider, in: query, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: recipient, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Events., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2694
+  /admin/mail/provider/resources:
+    get:
+      tags: [notifications]
+      operationId: listMailProviderResources
+      summary: Native provider list, paginated (Resend domains, SendGrid bounces, Mailgun domains) through the allowlist+pinned door
+      parameters:
+        - { name: provider, in: query, required: true, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+        - $ref: '#/components/parameters/Limit'
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: One page with next_cursor., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

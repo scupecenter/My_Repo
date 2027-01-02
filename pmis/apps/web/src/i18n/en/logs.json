@@ -193,6 +193,23 @@
     "loop_check_project_key_present": "Project key is set",
     "loop_check_approval_engine_enabled": "Approval engine is on",
     "loop_check_escalate_workdays_valid": "Escalation workdays are 1-365",
-    "loop_check_approval_areas_present": "Approval areas are present"
+    "loop_check_approval_areas_present": "Approval areas are present",
+    "job_monitor_title": "Job monitor",
+    "job_monitor_sub": "Background jobs at a glance: outcomes in the last 24 hours, what is running now, per-job health and the four activation loops. Controls bound bulk retry/replay and set how long job runs are kept.",
+    "job_monitor_counts": "Last 24 hours: {{ok}} ok, {{failed}} failed, {{running}} running, {{skipped}} skipped.",
+    "job_monitor_running_none": "Nothing is running now.",
+    "job_monitor_loops": "Activation loops",
+    "job_monitor_controls": "Operator controls",
+    "job_monitor_automation": "Automation (bulk retry/replay) on",
+    "job_monitor_concurrency": "Concurrency ceiling (1-16)",
+    "job_monitor_retry_base": "Retry base (minutes)",
+    "job_monitor_retry_max": "Retry attempt ceiling",
+    "job_monitor_retention": "Keep job runs (days)",
+    "job_monitor_save": "Save controls",
+    "job_monitor_saved": "Job monitor controls saved.",
+    "job_monitor_loading": "Loading the job monitor…",
+    "job_monitor_summary": "Recent runs: {{total}}, health {{health}}, dead letters {{dead}}.",
+    "job_monitor_circuit": "Circuit {{code}}: {{state}}",
+    "job_monitor_reason": "Reason (required)"
   }
 }

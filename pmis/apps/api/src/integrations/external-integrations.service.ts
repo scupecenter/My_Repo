@@ -28,8 +28,10 @@ import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
+import { calendarMissingConfig, calendarSyncConfig, parseCalendarSecret } from '../calendar/calendar-sync';
+
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'google_calendar', 'outlook_calendar'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -201,7 +203,7 @@ const configSchema = z.object({
   sync_enabled: z.boolean().optional(),
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
-  sync_max_items: z.number().int().min(1).max(1000).optional(),
+  sync_max_items: z.number().int().min(1).max(2500).optional(),
   project_folder_template: z.string().trim().min(1).max(300).optional(),
   record_folder_template: z.string().trim().min(1).max(300).optional(),
   register_folder_template: z.string().trim().min(1).max(300).optional(),
@@ -214,6 +216,12 @@ const configSchema = z.object({
   webhook_notification_url: httpsUrl.optional(),
   sync_attendance: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
+  // Google/Outlook calendar sync (99990): account linking and calendar choice are data,
+  // client_secret/refresh_token live in the sealed envelope.
+  account_email: z.string().trim().email().max(320).optional(),
+  calendar_ids: z.array(z.string().trim().min(1).max(512)).max(50).optional(),
+  sync_window_past_days: z.number().int().min(0).max(365).optional(),
+  sync_window_future_days: z.number().int().min(1).max(730).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -859,7 +867,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Scheduled-job access (migration 99966): the signed m365_files job reads the setting
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
+    const r = await this.doorJob(job === 'calendar_sync'
+      ? Prisma.sql`SELECT cal_sync_job_setting(${kind}::text) AS r`
+      : Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
     const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
   }
@@ -1061,7 +1071,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const envelopeFields = kind === 'teams'
       ? (['webhook_url', 'security_token', 'client_secret'] as const)
       : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
-      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+      : kind === 'google_meet' || kind === 'google_calendar' || kind === 'outlook_calendar'
+        ? (['client_secret', 'refresh_token'] as const) : null;
     const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
     if (envelopeFields && (b.secret || activating)) {
       const existing = await this.setting(kind);
@@ -1072,7 +1083,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         try {
           incoming = this.secretEnvelope(b.secret);
         } catch {
-          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : kind === 'slack' ? 'Slack' : 'Google Meet'} secret must be a JSON envelope.` }]);
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind} secret must be a JSON envelope.` }]);
         }
         // Only the known envelope fields may be carried or written: an unknown or
         // prototype-polluting key in a submitted (or previously stored) envelope is
@@ -1118,6 +1129,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           throw problems.validation(missing.map((m) => ({
             path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
             code: 'invalid', message: `${m} is required to enable Google Meet.`,
+          })));
+        }
+      }
+      if ((kind === 'google_calendar' || kind === 'outlook_calendar') && b.enabled) {
+        const missing = calendarMissingConfig(
+          kind, calendarSyncConfig(b.config as Json),
+          parseCalendarSecret(JSON.stringify(env)));
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m.startsWith('secret.') ? `/secret/${m.slice('secret.'.length)}` : `/config/${m}`,
+            code: 'invalid',
+            message: `${m} is required to enable ${kind === 'google_calendar' ? 'Google Calendar' : 'Outlook calendar'} sync. Link the account and pick calendars in Settings first.`,
           })));
         }
       }
