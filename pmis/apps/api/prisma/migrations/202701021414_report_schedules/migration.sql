@@ -132,7 +132,7 @@ END $$;
 ALTER TABLE public.report_schedules OWNER TO sham_definer;
 REVOKE ALL ON public.report_schedules FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_schedules TO sham_definer;
-GRANT SELECT, UPDATE ON public.report_schedules TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_schedules TO sham_reset_owner;
 
 DO $$
 DECLARE f text;

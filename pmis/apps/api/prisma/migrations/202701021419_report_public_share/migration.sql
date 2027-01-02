@@ -164,7 +164,7 @@ END $$;
 ALTER TABLE public.report_shares OWNER TO sham_definer;
 REVOKE ALL ON public.report_shares FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_shares TO sham_definer;
-GRANT SELECT, UPDATE ON public.report_shares TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_shares TO sham_reset_owner;
 GRANT SELECT ON public.users TO sham_definer;
 DO $$
 DECLARE f text;

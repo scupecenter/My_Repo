@@ -111,16 +111,14 @@ BEGIN
 END $$;
 
 -- the mail kind (patched in place so a later redefinition of the list is not undone)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  IF position('''report_ready''' IN def) = 0 THEN
-    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''report_ready''\\1]) WITH ORDINALITY');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: mail kind as a catalogue row (mail_kind_catalogue reads cat_enum_item).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'mail_kind_catalogue', 'report_ready',
+       jsonb_build_object('kind', 'report_ready', 'recommended', false),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'mail_kind_catalogue' AND key <> '__shape'), 0) + 1,
+       '202701021413_report_deliveries'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
 
 -- data reset: KEEP, patched in place (0361 pattern)
 DO $$
@@ -138,7 +136,7 @@ ALTER TABLE public.report_delivery_recipients OWNER TO sham_definer;
 REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO sham_definer;
 GRANT SELECT ON public.users TO sham_definer;
-GRANT SELECT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO sham_reset_owner;
 
 DO $$
 DECLARE f text;

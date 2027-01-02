@@ -95,7 +95,7 @@ END $$;
 ALTER TABLE public.report_designs OWNER TO sham_definer;
 REVOKE ALL ON public.report_designs FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_designs TO sham_definer;
-GRANT SELECT, UPDATE ON public.report_designs TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_designs TO sham_reset_owner;
 
 DO $$
 DECLARE f text;
