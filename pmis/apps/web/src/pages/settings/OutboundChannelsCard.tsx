@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
 const DEFAULT_TEMPLATE = "{title}\n{link}";
@@ -215,10 +216,10 @@ export function OutboundChannelsCard() {
                 </div>
               ))}
               <div className="flex items-center gap-2">
-                <select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="outbound-channel-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
+                <Select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="outbound-channel-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
                   <option value="">{t("outbound.channel_template_add")}</option>
                   {EVENTS.filter((e) => !(e in tplKinds)).map((e) => <option key={e} value={e}>{t(`outbound.event_${e}`)}</option>)}
-                </select>
+                </Select>
                 <button type="button" className="btn" data-testid="outbound-channel-template-add" disabled={!addKind} onClick={() => { setTplKinds({ ...tplKinds, [addKind]: "" }); setAddKind(""); }}>
                   {t("outbound.add")}
                 </button>
@@ -245,10 +246,10 @@ export function OutboundChannelsCard() {
               </label>))}
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-sm">{t("outbound.custom_method")}
-                <select className="input mt-1 w-full" data-testid="outbound-custom-method" value={nc.method} onChange={(e) => setNc({ ...nc, method: e.target.value as "POST" | "PUT" })}><option>POST</option><option>PUT</option></select></label>
+                <Select className="input mt-1 w-full" data-testid="outbound-custom-method" value={nc.method} onChange={(e) => setNc({ ...nc, method: e.target.value as "POST" | "PUT" })}><option>POST</option><option>PUT</option></Select></label>
               <label className="block text-sm">{t("outbound.custom_auth")}
-                <select className="input mt-1 w-full" data-testid="outbound-custom-auth" value={nc.auth} onChange={(e) => setNc({ ...nc, auth: e.target.value as CustomChannelDefinition["auth"] })}>
-                  {["none", "bearer", "basic", "api_key_header", "hmac_sha256"].map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+                <Select className="input mt-1 w-full" data-testid="outbound-custom-auth" value={nc.auth} onChange={(e) => setNc({ ...nc, auth: e.target.value as CustomChannelDefinition["auth"] })}>
+                  {["none", "bearer", "basic", "api_key_header", "hmac_sha256"].map((a) => <option key={a} value={a}>{a}</option>)}</Select></label>
             </div>
             <label className="block text-sm">{t("outbound.custom_auth_header")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-custom-auth-header" value={nc.auth_header} onChange={(e) => setNc({ ...nc, auth_header: e.target.value })} /></label>

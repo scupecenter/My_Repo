@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** Connect/mobile presentation: adapted Primer language over the existing identity tokens.
+/** Connect/mobile presentation: adapted Carbon language over the existing identity tokens.
  *  Presentation only - these guards pin the consumption contract, not any feature. */
 const css = readFileSync(join(__dirname, 'connect.css'), 'utf8');
 const connect = readFileSync(join(__dirname, '..', 'pages', 'Connect.tsx'), 'utf8');
@@ -49,10 +49,10 @@ describe('Connect presentation alignment', () => {
     const mobile = css.slice(css.indexOf('@media (max-width:767px),(pointer:coarse)'));
     expect(mobile).toContain('[data-connect-surface] .chip{min-height:44px}');
   });
-  it('preserves identity: Cairo face, dark theme block and every switchable design stay in tokens', () => {
-    expect(tokens).toContain('--font:"Cairo"');
+  it('preserves identity: IBM Plex Sans Arabic face, dark theme block and every switchable design stay in tokens', () => {
+    expect(tokens).toContain('--font:"IBM Plex Sans","IBM Plex Sans Arabic"');
     expect(tokens).toContain('[data-theme=dark]');
-    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']) {
+    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']) {
       expect(brands).toContain(`'${b}'`);
       if (b !== 'current') expect(tokens).toContain(`[data-brand=${b}]`);
     }

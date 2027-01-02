@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 26 files changed, 2477 insertions(+), 3 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1620_calendar_sync.sql
+- Migration: 202701021523_calendar_sync.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -57,7 +57,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1620_calendar_sync/migration.sql`
+- `apps/api/prisma/migrations/202701021523_calendar_sync/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/integrations/calendar-sync.controller.ts`
 - `apps/api/src/integrations/calendar-sync.providers.ts`
@@ -75,7 +75,7 @@ Code:
 - `apps/web/src/pages/settings/Calendar.tsx`
 - `apps/web/src/pages/settings/CalendarSyncSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1620_calendar_sync.sql`
+- `db/sql/202701021523_calendar_sync.sql`
 Tests:
 - `apps/api/test/calendar-sync.test.ts`
 - `apps/web/src/pages/calendarSync.test.tsx`

@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { Messages } from './Messages';
 import { ConnectAdvancedPanel } from '@/components/ConnectAdvancedPanel';
 import { Meetings } from './Meetings';
+import { Select } from '@/components/ui/Select';
 
 const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
 
@@ -52,13 +53,13 @@ function PresencePicker() {
           <label className="block text-sm font-semibold">{t('presence.message')}
             <input className="input mt-1 font-normal" data-testid="presence-message" maxLength={140} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('presence.duration')}
-            <select className="input mt-1 font-normal" data-testid="presence-duration" value={duration} onChange={(e) => setDuration(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="presence-duration" value={duration} onChange={(e) => setDuration(e.target.value)}>
               <option value="">{t('presence.duration_none')}</option>
               <option value="30">{t('presence.duration_30')}</option>
               <option value="60">{t('presence.duration_60')}</option>
               <option value="240">{t('presence.duration_240')}</option>
               <option value="480">{t('presence.duration_480')}</option>
-            </select></label>
+            </Select></label>
           </div>
         </FormDialog>
       )}

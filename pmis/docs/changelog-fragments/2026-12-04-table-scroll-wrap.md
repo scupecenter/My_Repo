@@ -1,2 +1,2 @@
-إصلاح عرض الجوال: جداول عوامل الشركة المخصصة ومقارنة المواقع تُمرَّر أفقيا داخل صندوقها على الشاشات الضيقة (390 بكسل) بدل أن تدفع الصفحة جانبيا. لا تغيير في السلوك أو البيانات.
-تغيير في الواجهة فقط: لا جداول ولا صلاحيات ولا مفاتيح جديدة.
+Mobile display fix: the custom company factors and site comparison tables scroll horizontally inside their box on narrow screens (390 pixels) instead of pushing the page sideways. No change to behaviour or data.
+Interface change only: no new tables, permissions or keys.

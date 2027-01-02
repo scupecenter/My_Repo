@@ -1,6 +1,6 @@
 # Client Setup — client branding, the trial period, and the system footer (migrations 10860 and 12230, contracts 0.15.10860 and 0.15.12230)
 
-Settings > **Client Setup** («إعداد العميل») is the one section for everything client-related at installation, first in
+Settings > **Client Setup** is the one section for everything client-related at installation, first in
 Settings and never hidden behind Advanced. Its sections: **Client branding**, **Trial period**, and **System footer** here; migration/import
 and the commercial checklist join this same tab as their own sections. Branding and trial are admin settings, off by default;
 nothing activates by itself.

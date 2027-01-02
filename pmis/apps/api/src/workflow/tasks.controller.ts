@@ -14,7 +14,6 @@ import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
 import { downloadHeaders } from '../documents/naming';
 
-
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
 function reactionEmoji(body: unknown): string {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -145,21 +144,6 @@ export class TasksController {
   @Get('tasks/:id/history')
   history(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.workflow.history(auth, id, q);
-  }
-
-  // N-062 (0.15.833): the switch of replies and field comments (Settings > Notifications > Comment threads).
-  @Get('settings/comment-threads')
-  async threadSettings(@Res({ passthrough: true }) res: Response) {
-    const r = await this.workflow.threadSettings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/comment-threads')
-  async setThreadSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.workflow.setThreadSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
   }
 
   @Get('tasks/:id/comments')

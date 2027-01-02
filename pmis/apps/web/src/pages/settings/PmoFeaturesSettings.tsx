@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { BOOLS_TAB } from "@/api/pmoFeatureBoards";
 import { formValues, inputCls, labelCls } from "./pmoSettingsForm";
 import { useTranslation } from "react-i18next";
 import { QueryFallback } from "@/components/States";
@@ -192,6 +194,10 @@ export function PmoFeaturesSettings() {
                 data-testid={`pmo-features-toggle-${b.section}-${b.field}`}
               />
               {t(`pmoFeatures.${b.key}`)}
+              <Link className="text-accent hover:underline"
+                to={`/pmo/control/${BOOLS_TAB[`${b.section}.${b.field}`]}`}
+                data-testid={`pmo-features-open-${b.section}-${b.field}`}>
+                {t("pmoCore.open")}</Link>
             </label>
           ))}
         </div>
