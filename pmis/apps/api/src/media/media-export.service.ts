@@ -1,7 +1,7 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { fileLimit } from '../file-limits/file-limits';
 import { Prisma } from '../generated/prisma/client';
-import { promises as fs } from 'node:fs';
+import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -15,15 +15,24 @@ import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext } from '../common/context';
-import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
+import { addZipStream, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { MediaService, type MediaRow } from './media.service';
 
-/** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
-const MEDIA_EXPORT_MAX_ITEMS = 5000;
+/**
+ * No hard ceiling on a selection, on users or on sites (BUILD-B3): the count and size protections are admin settings only
+ * (Settings > Data > Files and exports limits, and Settings > Documents > Media), each 0 = unlimited and 0 by default.
+ * The selection is resolved and written in internal batches, streamed file by file into the zip, so memory never holds
+ * the whole export; the batch size is an implementation detail, never a user-visible limit.
+ */
+const BATCH = 500;
 
 const body = z.object({
-  items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1).max(MEDIA_EXPORT_MAX_ITEMS),
+  items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1),
 }).strict();
+
+type Item = { kind: 'document_file' | 'snag_photo'; id: string };
+const dedupe = (items: Item[]): Item[] => [...new Map(items.map((i) => [`${i.kind}:${i.id}`, i])).values()];
+const batches = <T,>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / BATCH) }, (_, i) => xs.slice(i * BATCH, (i + 1) * BATCH));
 
 interface JobRow {
   id: string; requested_by: string; scope: { kind: 'media_export'; items: { kind: 'document_file' | 'snag_photo'; id: string }[] };
@@ -45,9 +54,9 @@ const extOf = (r: MediaRow): string => {
 };
 
 /**
- * Export of a selection from the Media gallery (agreed design: zip with an index CSV, audited, step-up protected, size cap from a setting).
+ * Export of a selection from the Media gallery (agreed design: zip with an index CSV, audited, step-up protected; count/size protections are admin settings only, 0 = unlimited by default, no hard ceiling).
  * A background job on the existing job table (document_export_jobs, scope.kind = media_export; no new table): the request checks that every
- * chosen item is visible to the caller in the gallery, the step-up and the size cap (Settings > Documents > Media, `export_max_mb`) and returns a job;
+ * chosen item is visible to the caller in the gallery, the step-up and any admin-set size protection (Settings > Documents > Media, `export_max_mb`, 0 = unlimited) and returns a job;
  * the worker runs with the requester's own context and writes `SITE/NAME` entries plus `index.csv` to object storage; the download is audited and
  * lasts 7 days. Files that wait for the virus scan are left out and listed in the index, like the document zip. The audit rows reuse the document
  * zip actions (document_zip_start, document_zip_download) with entity media_export.
@@ -80,24 +89,29 @@ export class MediaExportService {
 
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (fn: () => void) => void): Promise<MediaExportDto> {
     const input = parse(body, raw);
+    const items = dedupe(input.items);
     const maxItems = fileLimit('media_export_max_items');
-    if (input.items.length > maxItems) throw problems.validation([{ path: '/items', code: 'too_big', message: `At most ${maxItems} items in one export.` }]);
+    if (maxItems > 0 && items.length > maxItems) throw problems.validation([{ path: '/items', code: 'too_big', message: `At most ${maxItems} items in one export (Settings > Data > Files and exports limits; 0 there means unlimited).` }]);
     const cfg = await this.media.config();
     if (!cfg.enabled) throw problems.notFound();
     await this.stepUp.require(auth);
-    const scope = { kind: 'media_export' as const, items: input.items };
+    const scope = { kind: 'media_export' as const, items };
     return this.idem.run(auth.user.id, 'startMediaExport', idemKey, scope, async () => {
-      const rows = await this.media.resolve(input.items);
-      const seen = new Set(rows.map((r) => `${r.kind}:${r.id}`));
-      const missing = input.items.filter((i) => !seen.has(`${i.kind}:${i.id}`));
-      if (missing.length > 0) throw problems.validation([{ path: '/items', code: 'not_visible', message: `${missing.length} chosen item(s) are not in your gallery. Reload and choose again.` }]);
-      const total = rows.reduce((a, r) => a + Number(r.size_bytes), 0);
-      if (total > cfg.export_max_mb * 1024 * 1024) {
-        throw problems.validation([{ path: '/items', code: 'export_too_large', message: `The selection is larger than the export limit of ${cfg.export_max_mb} MB (Settings > Documents > Media). Choose fewer items.` }]);
+      let missing = 0;
+      let total = 0n;
+      for (const batch of batches(items)) {
+        const rows = await this.media.resolve(batch);
+        const seen = new Set(rows.map((r) => `${r.kind}:${r.id}`));
+        missing += batch.filter((i) => !seen.has(`${i.kind}:${i.id}`)).length;
+        for (const r of rows) total += BigInt(r.size_bytes);
+      }
+      if (missing > 0) throw problems.validation([{ path: '/items', code: 'not_visible', message: `${missing} chosen item(s) are not in your gallery. Reload and choose again.` }]);
+      if (cfg.export_max_mb > 0 && total > BigInt(cfg.export_max_mb) * 1024n * 1024n) {
+        throw problems.validation([{ path: '/items', code: 'export_too_large', message: `The selection is larger than the export limit of ${cfg.export_max_mb} MB (Settings > Documents > Media; 0 there means unlimited). Choose fewer items.` }]);
       }
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(scope)}::jsonb)::text AS id`);
       const id = (r[0] as { id: string }).id;
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_zip_start', 'media_export', ${id}::text, NULL, NULL, ${JSON.stringify({ kind: 'media_export', item_count: rows.length, size_bytes: total, limit_mb: cfg.export_max_mb })}::jsonb)`);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_zip_start', 'media_export', ${id}::text, NULL, NULL, ${JSON.stringify({ kind: 'media_export', item_count: items.length, size_bytes: total.toString(), limit_mb: cfg.export_max_mb, max_items: maxItems })}::jsonb)`);
       onStarted(() => this.schedule(id, auth.user.id));
       return { id, kind: 'media_export', status: 'queued', progress: 0, created_at: new Date(), finished_at: null } as MediaExportDto;
     });
@@ -132,40 +146,58 @@ export class MediaExportService {
       });
       if (!job || job.scope?.kind !== 'media_export') throw new Error('job not found');
       tmp = join(tmpdir(), `pmis-media-${jobId}.zip`);
-      await this.inContext(userId, async () => {
-        const rows = (await this.media.resolve(job.scope.items)).sort((a, b) => (a.site_code ?? '').localeCompare(b.site_code ?? '') || a.uploaded_at.getTime() - b.uploaded_at.getTime() || a.id.localeCompare(b.id));
-        if (rows.length === 0) throw new Error('no files');
-        const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key ?? '')) : new Map<string, string>();
-        const part = scanPartition(rows, states, (r) => r.storage_key ?? '');
-        const skipped = part.skipped;
-        const included = part.included.filter((r) => r.storage_key);
-        const { zip, finish } = openZipFile(tmp as string);
-        const used = new Set<string>();
-        const head = ['path', 'kind', 'site_code', 'type_code', 'state', 'uploaded_at', 'size_bytes', 'original_name', 'note'];
-        const index = [head.map(csvCell).join(',')];
-        let i = 0;
-        for (const r of included) {
-          const day = r.uploaded_at.toISOString().slice(0, 10).replace(/-/g, '');
-          const folder = safePart(r.site_code ?? 'NO_SITE');
-          const name = `${safePart(r.type_code)}_${day}_${r.id.slice(0, 8)}.${extOf(r)}`;
-          const path = uniqueZipPath(used, folder, name);
-          await addZipStream(zip, path, await this.storage.store.get(r.storage_key as string));
-          index.push([path, r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, ''].map(csvCell).join(','));
-          i++;
-          if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
-        }
-        for (const r of skipped) index.push(['', r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, 'left out: waits for the virus scan'].map(csvCell).join(','));
-        addZipText(zip, 'index.csv', index);
-        await finish();
-        const size = (await fs.stat(tmp as string)).size;
-        key = newObjectKey('exports');
-        await this.storage.store.putFile(key, tmp as string, size);
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'done', 1, ${included.length}::int, ${size}::bigint, ${key}::text, NULL)`);
-        if (skipped.length > 0) {
-          await this.db.tx.$executeRaw(Prisma.sql`SELECT log_audit_write('document_zip_skipped_unscanned', 'media_export', ${jobId}::text, NULL,
-            ${JSON.stringify({ skipped_ids: skipped.map((r) => r.id) })}::jsonb, 'files that wait for the virus scan are left out of a media export')`);
-        }
-      });
+      const indexTmp = join(tmpdir(), `pmis-media-${jobId}-index.csv`);
+      try {
+        await this.inContext(userId, async () => {
+          const items = dedupe(job.scope.items);
+          const { zip, finish } = openZipFile(tmp as string);
+          const indexOut = createWriteStream(indexTmp, { mode: 0o600 });
+          const indexDone = new Promise<void>((res, rej) => { indexOut.on('finish', res); indexOut.on('error', rej); });
+          const head = ['path', 'kind', 'site_code', 'type_code', 'state', 'uploaded_at', 'size_bytes', 'original_name', 'note'];
+          indexOut.write('\uFEFF' + head.map(csvCell).join(',') + '\r\n');
+          const used = new Set<string>();
+          const skippedIds: string[] = [];
+          let includedCount = 0;
+          let done = 0;
+          for (const batch of batches(items)) {
+            const resolved = await this.media.resolve(batch);
+            const byKey = new Map(resolved.map((r) => [`${r.kind}:${r.id}`, r]));
+            const rows = batch.map((i) => byKey.get(`${i.kind}:${i.id}`)).filter((r): r is MediaRow => r !== undefined);
+            const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key ?? '')) : new Map<string, string>();
+            const part = scanPartition(rows, states, (r) => r.storage_key ?? '');
+            for (const r of part.included.filter((x) => x.storage_key)) {
+              const day = r.uploaded_at.toISOString().slice(0, 10).replace(/-/g, '');
+              const folder = safePart(r.site_code ?? 'NO_SITE');
+              const name = `${safePart(r.type_code)}_${day}_${r.id.slice(0, 8)}.${extOf(r)}`;
+              const path = uniqueZipPath(used, folder, name);
+              await addZipStream(zip, path, await this.storage.store.get(r.storage_key as string));
+              indexOut.write([path, r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, ''].map(csvCell).join(',') + '\r\n');
+              includedCount++;
+            }
+            for (const r of part.skipped) {
+              indexOut.write(['', r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, 'left out: waits for the virus scan'].map(csvCell).join(',') + '\r\n');
+              skippedIds.push(r.id);
+            }
+            done += batch.length;
+            await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${done / items.length}::numeric, NULL, NULL, NULL, NULL)`);
+          }
+          if (includedCount === 0) { indexOut.end(); await indexDone; throw new Error('no files'); }
+          indexOut.end();
+          await indexDone;
+          await addZipStream(zip, 'index.csv', createReadStream(indexTmp));
+          await finish();
+          const size = (await fs.stat(tmp as string)).size;
+          key = newObjectKey('exports');
+          await this.storage.store.putFile(key, tmp as string, size);
+          await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'done', 1, ${includedCount}::int, ${size}::bigint, ${key}::text, NULL)`);
+          if (skippedIds.length > 0) {
+            await this.db.tx.$executeRaw(Prisma.sql`SELECT log_audit_write('document_zip_skipped_unscanned', 'media_export', ${jobId}::text, NULL,
+              ${JSON.stringify({ skipped_ids: skippedIds })}::jsonb, 'files that wait for the virus scan are left out of a media export')`);
+          }
+        });
+      } finally {
+        await fs.rm(indexTmp, { force: true }).catch(() => undefined);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);

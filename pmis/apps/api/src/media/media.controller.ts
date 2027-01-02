@@ -44,7 +44,7 @@ export class MediaController {
     return r.file;
   }
 
-  /** Export of a selection (zip with index.csv): audited, step-up protected, capped by Settings > Documents > Media. */
+  /** Export of a selection (zip with index.csv): audited, step-up protected, size protection only when an admin sets one in Settings > Documents > Media (0 = unlimited). */
   @ExportAction()
   @Post('exports')
   @HttpCode(202)

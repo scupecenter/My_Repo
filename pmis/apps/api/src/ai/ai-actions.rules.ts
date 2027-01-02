@@ -140,6 +140,23 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
       value: z.string().trim().min(1).max(500),
     }).strict()).max(50).optional(),
   }).strict(),
+  // Proposal-only (hard, BUILD-B3): an advisory media-export selection. The
+  // AI never exports: can_execute=false, suggest_only ceiling, citations
+  // mandatory, explicit ai.view at the service door, and a human starts any
+  // export themselves through POST /media/exports (HITL). Items have no
+  // maximum: no user/site ceiling; count/size protections are the existing
+  // admin settings only (0 = unlimited by default).
+  "media.export_proposal": z.object({
+    title: shortText,
+    summary: longText,
+    items: z.array(z.object({
+      kind: z.enum(["document_file", "snag_photo"]), id: uuid,
+    }).strict()).min(1),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).max(50).optional(),
+  }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
@@ -187,6 +204,7 @@ export const AI_ACTION_REGISTRY: readonly AiActionRegistryEntry[] = [
   { capability: "change_control.risk_review", label: "Risk Review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "change_control.governance_memo", label: "Governance Memo", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
   { capability: "meeting.extract_action_items", label: "meeting.extract_action_items", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "meetings_review", undo: "compensating" },
+  { capability: "media.export_proposal", label: "Media Export Proposal", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "library", registry_capability: "media_export_proposal", undo: "none" },
   { capability: "notification.send_internal_draft", label: "notification.send_internal_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
 ] as const;
 

@@ -12,7 +12,7 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * Export of a selection from the Media gallery: POST /media/exports (zip with index.csv, audited, step-up protected, size cap from the
- * setting media.gallery.export_max_mb), GET /media/exports/{id} and /download. The job is a row of document_export_jobs (scope.kind = media_export).
+ * setting media.gallery.export_max_mb, 0 = unlimited by default, no hard ceiling), GET /media/exports/{id} and /download. The job is a row of document_export_jobs (scope.kind = media_export).
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -61,7 +61,7 @@ beforeAll(async () => {
     [sg.rows[0].id, await putImage(), png.length, 'b'.repeat(64), admin.user.id])).rows[0].id;
 });
 afterAll(async () => {
-  await setCap(500).catch(() => undefined);
+  await setCap(0).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -71,7 +71,7 @@ const both = () => sel(['document_file', ids.file!], ['snag_photo', ids.photo!])
 
 describe('Media export', () => {
   it('zips the chosen images with an index.csv, audits start and download, and keeps the cap setting readable', async () => {
-    expect((await settings()).export_max_mb).toBe(500);
+    expect((await settings()).export_max_mb).toBe(0); // unlimited by default
     const s = await docsQuality.api.call('post', '/media/exports', both());
     expect(s.status, JSON.stringify(s.body)).toBe(202);
     await app.get(MediaExportService).idle();
@@ -112,6 +112,10 @@ describe('Media export', () => {
     expect(big.status).toBe(422);
     expect(JSON.stringify(big.body)).toContain('export_too_large');
     await db.query('UPDATE document_files SET is_current = false, withdrawn_at = now() WHERE id = $1', [bigFile]);
+    await setCap(6000); // above the former hard ceiling of 5000: accepted, an admin protection only
+    expect((await settings()).export_max_mb).toBe(6000);
+    await setCap(0); // restore the unlimited default
+    expect((await settings()).export_max_mb).toBe(0);
     await app.get(MediaExportService).idle();
   });
 

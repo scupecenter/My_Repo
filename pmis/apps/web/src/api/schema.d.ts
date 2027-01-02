@@ -23890,7 +23890,7 @@ export interface paths {
         put?: never;
         /**
          * Export a selection of gallery items as a zip with an index (0.15.532)
-         * @description Each chosen item must be in the caller's gallery (422 `not_visible`), the total size must be within `export_max_mb` (422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester's own rights; files that wait for the virus scan are left out and listed in `index.csv`.
+         * @description Each chosen item must be in the caller's gallery (422 `not_visible`), the total size must be within `export_max_mb` when an admin set one (0 = unlimited; 422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester's own rights; files that wait for the virus scan are left out and listed in `index.csv`.
          */
         post: operations["startMediaExport"];
         delete?: never;
@@ -26151,7 +26151,7 @@ export interface paths {
         };
         /**
          * The files and exports limits (0.15.2771)
-         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (0 = unlimited, the default; a positive value is an admin protection only, no hard ceiling), `presence_minutes` (1 to 60, default 5) and
          *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
          *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */

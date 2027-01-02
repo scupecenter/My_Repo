@@ -37,14 +37,15 @@ type AiActionRisk = 'low' | 'medium';
 export type AiActionMode = 'off' | 'propose' | 'confirm' | 'auto';
 export const AI_ACTION_MODES = ['off', 'propose', 'confirm', 'auto'] as const;
 
-/** Hard proposal-only capabilities (items 170-172): Impact Evaluation, Risk
- * Review and Governance Memo on change_control. can_execute=false; the mode
+/** Hard proposal-only capabilities (items 170-172 + BUILD-B3 media export
+ * proposal): Impact Evaluation, Risk Review and Governance Memo on change_control. can_execute=false; the mode
  * ceiling is propose, confirm/auto are refused by the server and never
  * offered here, and the card carries no Approve & Execute. */
 const AI_ACTION_PROPOSAL_ONLY = [
   'change_control.impact_evaluation',
   'change_control.risk_review',
   'change_control.governance_memo',
+  'media.export_proposal',
 ] as const;
 const isAiActionProposalOnly = (capability: string): boolean =>
   (AI_ACTION_PROPOSAL_ONLY as readonly string[]).includes(capability);

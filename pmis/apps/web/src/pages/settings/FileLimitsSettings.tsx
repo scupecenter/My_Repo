@@ -18,7 +18,7 @@ const ENV_LABEL: Record<string, string> = {
 
 /**
  * Settings, Data, Files and exports limits (contract 0.15.2771): four numbers that used to sit in the code. Each default is the number used before, so nothing changes until a value
- * is saved. Ceilings are fixed in the code. The import limits that come from the server environment are listed below, read-only. Security limits stay in Settings > Security > Limits.
+ * is saved. Media export is unlimited by default (0); a positive value is an admin protection only, with no hard ceiling. The import limits that come from the server environment are listed below, read-only. Security limits stay in Settings > Security > Limits.
  * Own save, reason, If-Match and audit row.
  */
 export function FileLimitsSettings() {
@@ -45,6 +45,7 @@ export function FileLimitsSettings() {
               <input type="number" dir="ltr" className="input mt-1 w-32" min={s.ranges[k].min} max={s.ranges[k].max} step={1} data-testid={`file-limits-${k}`}
                 value={Number.isFinite(v[k]) ? v[k] : ""} onChange={(e) => setDraft({ ...v, [k]: e.target.value === "" ? Number.NaN : Number(e.target.value) })}  {...fieldAria(errs, `/${k}`)}/>
               <span className="block text-xs text-mute">{t(`fileLimits.${k}_hint`, { min: s.ranges[k].min, max: s.ranges[k].max, def: s.ranges[k].default })}</span>
+              {k === "media_export_max_items" && <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid="file-limits-media_export_max_items-reset" disabled={v[k] === s.ranges[k].default} onClick={() => setDraft({ ...v, [k]: s.ranges[k].default })}>{t("fileLimits.reset_default")}</button>}
               <FieldErr errs={errs} path={`/${k}`} />
             </label>
           ))}
