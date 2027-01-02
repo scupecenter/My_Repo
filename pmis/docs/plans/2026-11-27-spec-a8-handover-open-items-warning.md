@@ -1,6 +1,6 @@
 # Spec: A8 readiness_handover / O&M acceptance warning
 
-Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## Requirements
 - On submit of the readiness handover (O&M acceptance), show the open snag, issue and quality counts of the site and ask for confirmation.

@@ -1,0 +1,12 @@
+{
+  "siteAdminEdit": {
+    "title": "Edit (admin)",
+    "open": "Edit (admin)",
+    "note": "System Admin only. Changes apply at once, need a reason and your password again, are audited with before and after, and can be reverted. The Site ID never changes.",
+    "scenario": "Scenario",
+    "apply": "Apply",
+    "applied": "Site updated",
+    "reverted": "Site edit reverted",
+    "badge_title": "This site has an active direct admin edit."
+  }
+}

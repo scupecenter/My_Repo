@@ -8,7 +8,7 @@ import { STAFF } from './staff';
 const addDays = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const person = (emp: string) => staffRef(STAFF.find((s) => s.employee_id === emp)!);
 
-export function seedStatuses(): StatusUpdate[] {
+function seedStatuses(): StatusUpdate[] {
   const week = weekStartOf(tripoliToday());
   const last = addDays(week, -7);
   const at = new Date().toISOString();

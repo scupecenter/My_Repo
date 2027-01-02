@@ -21,16 +21,31 @@ const shape = (method: string, path: string) => `${method.toLowerCase()} ${path.
 
 function apiRoutes(): string[] {
   const out = new Set<string>();
+  const routeDecorators = (block: string) =>
+    [...block.matchAll(/@(Get|Post|Patch|Put|Delete)\(\s*(?:(['"])([^'"]*)\2)?\s*\)/g)]
+      .map((m) => [m[1]!, m[3] ?? ''] as const);
   for (const file of controllers(API_SRC)) {
     const src = readFileSync(file, 'utf8');
-    for (const block of src.split(/(?=@Controller\()/)) {
+    // A concrete controller may inherit its routes from an abstract base
+    // declared in the same file (email/phone change requests): the base
+    // routes belong to each subclass prefix, never to the controller
+    // declared before the base.
+    const segments = src.split(/(?=(?:@Controller\([^)]*\)\s*)?(?:export\s+)?(?:abstract\s+)?class\s+\w+)/);
+    const baseRoutes = new Map<string, readonly (readonly [string, string])[]>();
+    for (const segment of segments) {
+      const abstract = /(?:^|\n)\s*abstract\s+class\s+(\w+)/.exec(segment);
+      if (abstract) baseRoutes.set(abstract[1]!, routeDecorators(segment));
+    }
+    for (const segment of segments) {
       // single or double quotes, and the empty @Controller() (P0 of the 2026-11-17 audit: the first version missed both)
-      const head = /@Controller\(\s*(?:(['"])([^'"]*)\1)?\s*\)/.exec(block);
+      const head = /@Controller\(\s*(?:(['"])([^'"]*)\1)?\s*\)/.exec(segment);
       if (!head) continue;
       const base = head[2] ?? '';
-      for (const m of block.matchAll(/@(Get|Post|Patch|Put|Delete)\(\s*(?:(['"])([^'"]*)\2)?\s*\)/g)) {
-        const path = '/' + [base, m[3] ?? ''].map((x) => x.replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/');
-        out.add(shape(m[1]!, path));
+      const inherited = /class\s+\w+\s+extends\s+(\w+)/.exec(segment)?.[1];
+      const routes = [...routeDecorators(segment), ...(inherited ? baseRoutes.get(inherited) ?? [] : [])];
+      for (const [method, route] of routes) {
+        const path = '/' + [base, route].map((x) => x.replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/');
+        out.add(shape(method, path));
       }
     }
   }

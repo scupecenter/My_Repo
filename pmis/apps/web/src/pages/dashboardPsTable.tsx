@@ -43,6 +43,7 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
       <p className="-mt-2 mb-2 text-xs text-mute">{t("dash.pst.hint", { a: rows.length, n: itemTotal })}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="dash-pst-table">
+          <caption className="sr-only">{t('dash.pst.title')}</caption>
           <thead>
             <tr className="text-start text-xs text-mute">
               <th className="py-1 pe-2 text-start font-medium">{t("dash.pst.col_name")}</th>

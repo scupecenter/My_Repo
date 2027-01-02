@@ -150,12 +150,19 @@ CREATE TABLE public.user_presence (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- The single participant check (the RLS policies use it too where a plain EXISTS is not clearer).
+CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
+      OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
+$$;
+
 ALTER TABLE public.connect_meetings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.connect_meetings FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meetings FOR SELECT USING (
   public.app_is_seeding()
   OR created_by = public.app_actor()
-  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = id AND mp.user_id = public.app_actor()));
+  OR public.meeting_is_participant(id));
 CREATE POLICY rls_seed_write ON public.connect_meetings FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.connect_meeting_participants ENABLE ROW LEVEL SECURITY;
@@ -163,14 +170,14 @@ ALTER TABLE public.connect_meeting_participants FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meeting_participants FOR SELECT USING (
   public.app_is_seeding()
   OR user_id = public.app_actor()
-  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mine WHERE mine.meeting_id = connect_meeting_participants.meeting_id AND mine.user_id = public.app_actor()));
+  OR public.meeting_is_participant(meeting_id));
 CREATE POLICY rls_seed_write ON public.connect_meeting_participants FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.connect_meeting_decisions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.connect_meeting_decisions FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meeting_decisions FOR SELECT USING (
   public.app_is_seeding()
-  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = connect_meeting_decisions.meeting_id AND mp.user_id = public.app_actor()));
+  OR public.meeting_is_participant(meeting_id));
 CREATE POLICY rls_seed_write ON public.connect_meeting_decisions FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.user_presence ENABLE ROW LEVEL SECURITY;
@@ -182,13 +189,6 @@ CREATE POLICY rls_seed_write ON public.user_presence FOR ALL USING (public.app_i
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. Doors
 -- ---------------------------------------------------------------------------------------------------------------------
-
--- The single participant check (the RLS policies use it too where a plain EXISTS is not clearer).
-CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
-      OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
-$$;
 
 CREATE OR REPLACE FUNCTION public.meeting_create(
   p_title text, p_body text, p_site uuid, p_starts timestamptz, p_ends timestamptz,
@@ -265,7 +265,7 @@ BEGIN
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer changes the meeting.')); END IF;
-  IF m.status = 'cancelled' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
+  IF m.status = 'cancelled' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
   IF p_version IS NOT NULL AND p_version <> m.version THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
@@ -310,7 +310,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_rsvp NOT IN ('yes', 'no', 'maybe') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Answer yes, no or maybe.')); END IF;
   IF p_rsvp = 'maybe' AND NOT coalesce((f ->> 'allow_maybe')::boolean, true) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The maybe answer is off.'));
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The maybe answer is off.'));
   END IF;
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;

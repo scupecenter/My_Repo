@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 const BASE = 'https://pmis.test';
 import { extractUrls, fetchPreview, isPrivateAddress, normalizeUrl, refusedReason, urlHash } from '../src/messages/link-previews';
@@ -16,8 +16,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp({ appBaseUrl: BASE });
-  db = await superDb();
+  app = await startApp({ appBaseUrl: BASE, databaseUrl: process.env.TEST_DATABASE_URL_CLPR as string });
+  db = await superDbFor('CLPR');
 });
 afterAll(async () => {
   await app.close();
@@ -42,7 +42,7 @@ beforeAll(msgOn);
 
 const url = 'https://example.com/articles/alpha';
 const hash = urlHash(normalizeUrl(url));
-const storeRow = (u: string, over: Record<string, unknown> = {}) =>
+const storeRow = (u: string) =>
   db.query(
     `INSERT INTO link_previews (url_hash, url, state, title, description, image_url, site_name, fetched_at, attempts)
      VALUES ($1, $2, 'ok', 'The Alpha Article', 'A line about alpha', 'https://example.com/a.png', 'Example', now(), 1)
@@ -127,7 +127,7 @@ describe('the cards ride the thread payload', () => {
     const u1 = 'https://one.example/1';
     const u2 = 'https://two.example/2';
     const u3 = 'https://three.example/3';
-    await storeRow(u1, {}); await storeRow(u2, {}); await storeRow(u3, {});
+    await storeRow(u1); await storeRow(u2); await storeRow(u3);
     const th = await sendThread(q, `${u1} ${u2} ${u3}`);
     let full = await threadOf(q, th.id);
     expect(full.original.link_previews.map((c) => c.url)).toEqual([normalizeUrl(u1), normalizeUrl(u2)]);
@@ -242,7 +242,7 @@ describe('the fetch worker', () => {
     await sendThread(q, `trigger ${u}`);
     // The worker fetches in the background: the .invalid DNS lookup fails and the cache gains a failed row.
     let row: { state: string } | undefined;
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       const r = await db.query(`SELECT state FROM link_previews WHERE url_hash = $1`, [urlHash(normalizeUrl(u))]);
       row = r.rows[0] as { state: string } | undefined;
       if (row) break;

@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { ViewLogSettings } from '@/api/types';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings > Security > access transparency (N-092, read-only part, 0899 / 0.15.899): explanation, review and the who-viewed log. */
@@ -16,9 +16,9 @@ describe('Access transparency', () => {
     const u = userEvent.setup();
     page('/admin/settings/security/explain');
     await screen.findByTestId('page-access-explanation');
-    await u.selectOptions(await screen.findByTestId('accex-user'), (await screen.findByTestId('accex-user')).querySelector('option:not([value=""])')!.getAttribute('value')!);
-    await u.selectOptions(screen.getByTestId('accex-module'), 'sites');
-    await u.selectOptions(screen.getByTestId('accex-action'), 'view');
+    await pickSelect(u, await screen.findByTestId('accex-user'), { firstNonEmpty: true });
+    await pickSelect(u, screen.getByTestId('accex-module'), 'sites');
+    await pickSelect(u, screen.getByTestId('accex-action'), 'view');
     await u.click(screen.getByTestId('accex-run'));
     const allowed = await screen.findByTestId('accex-allowed');
     expect(allowed.textContent).toContain('can');
@@ -30,7 +30,7 @@ describe('Access transparency', () => {
     const u = userEvent.setup();
     page('/admin/settings/security/review');
     await screen.findByTestId('page-access-review');
-    await u.selectOptions(await screen.findByTestId('accrev-module'), 'sites');
+    await pickSelect(u, await screen.findByTestId('accrev-module'), 'sites');
     const table = await screen.findByTestId('accrev-table');
     expect(table.textContent).toContain('Mona Fathi');
     expect(table.textContent).toContain('Samir Ali');

@@ -22,7 +22,7 @@ const bulkBody = z.object({
   message: 'send exactly one of site_ids, master_run_id or import_batch_id', path: ['site_ids'],
 });
 
-export interface SiteStatusRow {
+interface SiteStatusRow {
   site_id: string;
   site_code: string;
   name: string;

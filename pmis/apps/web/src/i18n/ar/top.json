@@ -1,0 +1,25 @@
+{
+  "top": {
+    "whats_new": "الجديد",
+    "whats_new_unseen": "ملاحظات جديدة",
+    "guide": "دليل مختصر",
+    "search": "ابحث أو انتقل إلى…",
+    "language": "تغيير اللغة",
+    "theme": "تغيير المظهر",
+    "notifications": "الإشعارات",
+    "mark_all_read": "تعليم الكل كمقروء",
+    "no_notifications": "لا إشعارات",
+    "sign_out": "تسجيل الخروج",
+    "account": "قائمة الحساب",
+    "change_password": "تغيير كلمة المرور",
+    "no_password": "تسجّل الدخول عبر حساب الشركة. كلمة المرور تُدار هناك.",
+    "open_inbox": "افتح صندوق الوارد",
+    "my_profile": "ملفي الشخصي",
+    "quick_create": "إنشاء سريع",
+    "qc_site": "موقع جديد",
+    "qc_status": "تحديث حالة",
+    "qc_message": "رسالة جديدة",
+    "qc_absence": "غياب أو تغطية",
+    "appearance": "المظهر"
+  }
+}

@@ -24,7 +24,17 @@ Before you run it: take a database backup (`pmis/infra/RUNBOOK.md` section 8) an
 
 ## 2. How migrations are applied
 
-The installer reads `pmis/apps/api/prisma/migrations/0*/migration.sql` in name order. For each one that is not in `sham_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `sham_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `sham_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
+The installer reads every numeric folder in `pmis/apps/api/prisma/migrations/`
+in **lexicographic (byte, `LC_ALL=C`) name order** — the official migration
+order, decided and recorded on 2026-12-14 (see
+`pmis/docs/reference/migration-reservations.md`). The CI fresh-database gate
+and the API test setup apply the same order to an empty database. The number
+is a reservation, not a dependency order: five-digit migrations run before
+four-digit ones, so a migration guards every reference to an object a
+later-sorting migration creates (`to_regclass`, `record` row types, dynamic
+SQL, foreign keys late-bound in a later-sorting migration). Never flip one
+sort to numeric on its own, and never renumber or rename a migration that has
+been applied on any server. For each one that is not in `sham_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `sham_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `sham_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
 
 ## 3. A migration failed
 

@@ -1,0 +1,16 @@
+{
+  "as": {
+    "title": "Archive",
+    "note": "Which document cards Library > Archive shows and in what order, the default columns of its list and the most files a bulk zip may hold.",
+    "cards": "Cards",
+    "show": "Shown",
+    "up": "Move up",
+    "down": "Move down",
+    "columns": "Default columns",
+    "zip_limit": "Bulk zip limit (files)",
+    "save": "Save",
+    "saved": "Saved.",
+    "reason": "Reason",
+    "no_cards": "No document type has a file yet; cards appear here once they do."
+  }
+}
