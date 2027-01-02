@@ -4,6 +4,7 @@ import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
+import { ViewDigestRunner } from './ViewDigestRunner';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from './WhatsNewDot';
 import { BookOpen, Download, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
@@ -440,6 +441,8 @@ function ShellFrame() {
         <AutoHints />
         <PageTitle />
         <main id="main-content" tabIndex={-1} data-testid="main-content" data-surface={surfaceForPath(loc.pathname)} className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}>{mobile.native && isHeavyNativeRoute(loc.pathname) ? <MobileHeavyRouteBlocked startRoute={mobile.resolved?.startRoute ?? '/my-work'} /> : <><AskContextBar /><Outlet context={{ items: sideItems }} /></>}</main>
+        <ViewDigestRunner />
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}

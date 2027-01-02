@@ -405,3 +405,43 @@
                   view_id: {type: string, format: uuid}
                   pinned_home: {type: boolean, enum: [false]}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2683
+  /saved-views/{id}/subscription:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [saved-views]
+      operationId: subscribeToView
+      summary: Subscribe to a view, or change the frequency (0.15.1163)
+      description: 0.15.1163. Personal. At most 20 subscriptions per person. 404 for a view the caller may not read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [frequency]
+              additionalProperties: false
+              properties:
+                frequency: {type: string, enum: [daily, weekly]}
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [saved-views]
+      operationId: unsubscribeFromView
+      summary: Unsubscribe from a view (0.15.1163)
+      description: 0.15.1163. Personal. Unsubscribing from a view that was not subscribed to is not an error.
+      responses:
+        '200':
+          description: The subscription is gone.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}

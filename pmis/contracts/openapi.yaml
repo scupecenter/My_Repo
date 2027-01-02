@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -76728,6 +76727,103 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /me/view-subscriptions:
+    get:
+      tags: [saved-views]
+      operationId: getViewSubscriptions
+      summary: The caller's subscribed views (0.15.1163)
+      description: >-
+        0.15.1163 (migration 1163, FR-11). The views the caller subscribed to for a daily or weekly digest. `due` says the digest of that view
+        may be posted now. A view that was deactivated or became unreadable drops out.
+      responses:
+        '200':
+          description: The caller's subscriptions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewSubscription'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/view-subscriptions/digest:
+    post:
+      tags: [saved-views]
+      operationId: postViewDigest
+      summary: Post the counts of the due subscriptions (0.15.1163)
+      description: >-
+        0.15.1163. The web app counts each due view with the screen's own list endpoint (so the count stays inside the caller's permissions) and
+        posts the counts here. For every subscription that is due the database writes one in-app notification (kind daily_digest or weekly_digest) with the count and the change since the last digest. A subscription that is not due writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              additionalProperties: false
+              properties:
+                items:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [view_id, count]
+                    additionalProperties: false
+                    properties:
+                      view_id: {type: string, format: uuid}
+                      count: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: How many digests were written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written]
+                properties:
+                  written: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /saved-views/{id}/subscription:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [saved-views]
+      operationId: subscribeToView
+      summary: Subscribe to a view, or change the frequency (0.15.1163)
+      description: 0.15.1163. Personal. At most 20 subscriptions per person. 404 for a view the caller may not read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [frequency]
+              additionalProperties: false
+              properties:
+                frequency: {type: string, enum: [daily, weekly]}
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [saved-views]
+      operationId: unsubscribeFromView
+      summary: Unsubscribe from a view (0.15.1163)
+      description: 0.15.1163. Personal. Unsubscribing from a view that was not subscribed to is not an error.
+      responses:
+        '200':
+          description: The subscription is gone.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112448,24 @@ components:
         recipe:
           type: array
           items: {type: string}
+    ViewSubscription:
+      type: object
+      description: '0.15.1163: one subscribed view (migration 1163, FR-11).'
+      required: [view_id, name, screen_key, filters, frequency, last_digest_at, last_count, due]
+      additionalProperties: false
+      properties:
+        view_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 120}
+        screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+        filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view.'}
+        frequency: {type: string, enum: [daily, weekly]}
+        last_digest_at: {type: string, format: date-time, nullable: true}
+        last_count: {type: integer, minimum: 0, nullable: true}
+        due: {type: boolean}
+    ViewSubscriptionState:
+      type: object
+      required: [view_id, frequency]
+      additionalProperties: false
+      properties:
+        view_id: {type: string, format: uuid}
+        frequency: {type: string, enum: [daily, weekly], nullable: true}

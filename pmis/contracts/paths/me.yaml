@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1590,4 +1590,64 @@
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/view-subscriptions:
+    get:
+      tags: [saved-views]
+      operationId: getViewSubscriptions
+      summary: The caller's subscribed views (0.15.1163)
+      description: >-
+        0.15.1163 (migration 1163, FR-11). The views the caller subscribed to for a daily or weekly digest. `due` says the digest of that view
+        may be posted now. A view that was deactivated or became unreadable drops out.
+      responses:
+        '200':
+          description: The caller's subscriptions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewSubscription'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2682
+  /me/view-subscriptions/digest:
+    post:
+      tags: [saved-views]
+      operationId: postViewDigest
+      summary: Post the counts of the due subscriptions (0.15.1163)
+      description: >-
+        0.15.1163. The web app counts each due view with the screen's own list endpoint (so the count stays inside the caller's permissions) and
+        posts the counts here. For every subscription that is due the database writes one in-app notification (kind daily_digest or weekly_digest) with the count and the change since the last digest. A subscription that is not due writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              additionalProperties: false
+              properties:
+                items:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [view_id, count]
+                    additionalProperties: false
+                    properties:
+                      view_id: {type: string, format: uuid}
+                      count: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: How many digests were written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written]
+                properties:
+                  written: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
