@@ -27,6 +27,8 @@ import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DuplicateDialog } from "@/components/DuplicateDialog";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -613,10 +615,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       return true;
     });
   };
+  // R3-9: Duplicate opens the options dialog; "Edit before saving" there is the older flow (the new-record form, filled from the record, nothing saved yet).
+  const [dupId, setDupId] = useState<string | null>(null);
   const startCopy = (id: string) => {
+    if (!real.find((x) => x.id === id)) return;
+    setDupId(id);
+  };
+  const editCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
     if (!src) return;
     setDuplicateSource(key, src);
+    setDupId(null);
     setRecord("new");
   };
   useEffect(() => {
@@ -1769,6 +1778,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {t("registers.more")}
         </button>
       )}
+      {dupId && <DuplicateDialog registerKey={key} recordId={dupId} siteScoped={!!def.site_scoped} onClose={() => setDupId(null)} onEditFirst={() => editCopy(dupId)} />}
       <RegisterDrawer
         def={def}
         recordId={recordId}

@@ -12,6 +12,7 @@ import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, Si
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
+import type { DuplicateRowsSettings, RecordDuplicateSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -1528,6 +1529,14 @@ export const useSetWarehouseLots = () => {
   });
 };
 
+/** R3-9 (migration 0972): the most copies one Duplicate action of a register record may make (registers.duplicate). Read by everyone; changed with a reason by a System Admin or an all-regions delegate of settings. */
+export const useRecordDuplicateSettings = () => useQuery({ queryKey: ['record-duplicate-settings'], queryFn: () => api.get<RecordDuplicateSettings>('/settings/record-duplicate') });
+export const useSetRecordDuplicateSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<RecordDuplicateSettings, ApiError, { version: number; max_copies: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/record-duplicate', { version, body }), onSettled: () => refresh(qc, 'record-duplicate-settings'),
+  });
+};
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
