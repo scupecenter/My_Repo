@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -14639,6 +14639,41 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deleteWeatherConfig
+      summary: Delete the weather configuration back to OFF defaults (package 12)
+      description: |
+        Complete delete through the audited admin_delete_weather_config door
+        (reason, If-Match, migration 999989): resets weather.config to OFF
+        defaults, deletes every site_weather cache row and the recorded
+        test, stops the refresh job, and the forecast door serves nothing
+        while OFF.
+      x-db-path: admin_delete_weather_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The reset setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 # arc20-order: 1433
   /settings/dashboard/curve-source:
     get:
@@ -16580,7 +16615,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18780,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20231,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20291,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20311,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20322,54 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/weather/test:
+    post:
+      tags: [settings]
+      operationId: testWeatherConnection
+      summary: Test the weather source connection (package 12)
+      description: |
+        Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
+        official host for the exact configuration sent, records the result
+        in the database (weather_record_test, migration 999989) and returns
+        ok, provider, the configuration fingerprint and tested_at. Enabling
+        that exact configuration is refused by admin_save_weather_config
+        without a fresh successful recorded test. No secret exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                provider: {type: string, enum: [open_meteo, met_no]}
+                days: {type: integer, minimum: 1, maximum: 7}
+                refresh_minutes: {type: integer, minimum: 60, maximum: 1440}
+                rain_mm: {type: integer, minimum: 1, maximum: 500}
+                wind_kmh: {type: integer, minimum: 10, maximum: 300}
+                heat_c: {type: integer, minimum: 20, maximum: 60}
+                field_mapping:
+                  type: object
+                  propertyNames: {type: string, enum: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]}
+                  additionalProperties: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}
+                conflict_policy: {type: string, enum: [provider_wins, keep_last_good, manual]}
+      responses:
+        '200':
+          description: Test result with configuration fingerprint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, provider, fingerprint]
+                properties:
+                  ok: {type: boolean}
+                  provider: {type: string, enum: [open_meteo, met_no]}
+                  fingerprint: {type: string}
+                  tested_at: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

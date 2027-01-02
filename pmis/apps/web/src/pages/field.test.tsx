@@ -20,6 +20,7 @@ async function enableWeather() {
   const cur = await api.get<{ version: number }>('/settings/ui-features');
   await api.put('/settings/ui-features', { version: cur.version, body: { sections: { map: { ...MAP_SEED, weather_mode: 'forecast' } }, reason: 'Weather window on for the test' } });
   const w = await api.get<{ version: number }>('/settings/weather');
+  await api.post('/settings/weather/test', { body: { provider: 'open_meteo', days: 2, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, reason: 'Weather test for the test' } });
   await api.put('/settings/weather', { version: w.version, body: { enabled: true, provider: 'open_meteo', days: 2, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, reason: 'Weather overlay on for the test' } });
 }
 

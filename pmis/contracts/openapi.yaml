@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -41870,6 +41850,41 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deleteWeatherConfig
+      summary: Delete the weather configuration back to OFF defaults (package 12)
+      description: |
+        Complete delete through the audited admin_delete_weather_config door
+        (reason, If-Match, migration 999989): resets weather.config to OFF
+        defaults, deletes every site_weather cache row and the recorded
+        test, stops the refresh job, and the forecast door serves nothing
+        while OFF.
+      x-db-path: admin_delete_weather_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The reset setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /weather/forecast:
     get:
       tags: [dashboard]
@@ -41878,10 +41893,13 @@ paths:
       description: |
         0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
         A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+        Pagination (package 12): `limit` 1 to 2000 (default 2000) and `offset` over the caller's visible sites in id order; the answer carries `total`, `limit` and `offset` beside the page. Mobile and the Report Center read this same door/cache.
         The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
       x-db-path: weather_forecast_json
       parameters:
       - {name: site_ids, in: query, required: false, schema: {type: string}, description: 'Comma list of site ids.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 2000, default: 2000}, description: 'Page size over visible sites (package 12).'}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}, description: 'Page offset over visible sites (package 12).'}
       responses:
         '200':
           description: The forecast.
@@ -45742,7 +45760,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73666,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76669,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76731,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76741,56 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/weather/test:
+    post:
+      tags: [settings]
+      operationId: testWeatherConnection
+      summary: Test the weather source connection (package 12)
+      description: |
+        Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
+        official host for the exact configuration sent, records the result
+        in the database (weather_record_test, migration 999989) and returns
+        ok, provider, the configuration fingerprint and tested_at. Enabling
+        that exact configuration is refused by admin_save_weather_config
+        without a fresh successful recorded test. No secret exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                provider: {type: string, enum: [open_meteo, met_no]}
+                days: {type: integer, minimum: 1, maximum: 7}
+                refresh_minutes: {type: integer, minimum: 60, maximum: 1440}
+                rain_mm: {type: integer, minimum: 1, maximum: 500}
+                wind_kmh: {type: integer, minimum: 10, maximum: 300}
+                heat_c: {type: integer, minimum: 20, maximum: 60}
+                field_mapping:
+                  type: object
+                  propertyNames: {type: string, enum: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]}
+                  additionalProperties: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}
+                conflict_policy: {type: string, enum: [provider_wins, keep_last_good, manual]}
+      responses:
+        '200':
+          description: Test result with configuration fingerprint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, provider, fingerprint]
+                properties:
+                  ok: {type: boolean}
+                  provider: {type: string, enum: [open_meteo, met_no]}
+                  fingerprint: {type: string}
+                  tested_at: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -78451,7 +78514,7 @@ components:
               group_by: {type: string, enum: [state, region, record_type, site_code]}
               default_view: {type: string, enum: [table, grouped, chart, cards]}
               definition_kind: {type: string, enum: [ready]}
-              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack, weather]}
               definition_version: {type: integer, minimum: 1}
     ReportAskPresence:
       type: object
@@ -98192,6 +98255,12 @@ components:
         rain_mm: { type: integer, minimum: 1, maximum: 500 }
         wind_kmh: { type: integer, minimum: 10, maximum: 300 }
         heat_c: { type: integer, minimum: 20, maximum: 60 }
+        field_mapping:
+          type: object
+          description: 'Admin custom field mapping (package 12): a local forecast field published also under the admin target name; part of the Test fingerprint.'
+          propertyNames: { type: string, enum: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh] }
+          additionalProperties: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+        conflict_policy: { type: string, enum: [provider_wins, keep_last_good, manual], description: 'Provider conflict policy (package 12); part of the Test fingerprint.' }
     WeatherConfig:
       description: '0.15.2770. The setting weather.config (off by default).'
       allOf:
@@ -98218,6 +98287,9 @@ components:
       type: object
       required: [enabled, provider, days, thresholds, sites]
       properties:
+        total: { type: integer, minimum: 0, description: 'Visible sites before pagination (package 12).' }
+        limit: { type: integer, minimum: 1, maximum: 2000 }
+        offset: { type: integer, minimum: 0 }
         enabled: { type: boolean }
         provider: { type: string, enum: [open_meteo, met_no] }
         days: { type: integer }

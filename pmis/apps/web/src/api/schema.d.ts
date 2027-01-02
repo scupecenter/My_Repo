@@ -31154,7 +31154,15 @@ export interface paths {
          */
         put: operations["setWeatherConfig"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the weather configuration back to OFF defaults (package 12)
+         * @description Complete delete through the audited admin_delete_weather_config door
+         *     (reason, If-Match, migration 999989): resets weather.config to OFF
+         *     defaults, deletes every site_weather cache row and the recorded
+         *     test, stops the refresh job, and the forecast door serves nothing
+         *     while OFF.
+         */
+        delete: operations["deleteWeatherConfig"];
         options?: never;
         head?: never;
         patch?: never;
@@ -31171,6 +31179,7 @@ export interface paths {
          * The cached forecast per site (0.15.2770)
          * @description 0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
          *     A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+         *     Pagination (package 12): `limit` 1 to 2000 (default 2000) and `offset` over the caller's visible sites in id order; the answer carries `total`, `limit` and `offset` beside the page. Mobile and the Report Center read this same door/cache.
          *     The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
          */
         get: operations["getWeatherForecast"];
@@ -58056,6 +58065,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/weather/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the weather source connection (package 12)
+         * @description Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
+         *     official host for the exact configuration sent, records the result
+         *     in the database (weather_record_test, migration 999989) and returns
+         *     ok, provider, the configuration fingerprint and tested_at. Enabling
+         *     that exact configuration is refused by admin_save_weather_config
+         *     without a fresh successful recorded test. No secret exists.
+         */
+        post: operations["testWeatherConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -59509,7 +59543,7 @@ export interface components {
                 /** @enum {string} */
                 definition_kind?: "ready";
                 /** @enum {string} */
-                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack" | "weather";
                 definition_version?: number;
             }[];
         };
@@ -79427,6 +79461,15 @@ export interface components {
             rain_mm: number;
             wind_kmh: number;
             heat_c: number;
+            /** @description Admin custom field mapping (package 12): a local forecast field published also under the admin target name; part of the Test fingerprint. */
+            field_mapping?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Provider conflict policy (package 12); part of the Test fingerprint.
+             * @enum {string}
+             */
+            conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
         };
         /** @description 0.15.2770. The setting weather.config (off by default). */
         WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
@@ -79449,6 +79492,10 @@ export interface components {
             gust_kmh: number | null;
         };
         WeatherForecast: {
+            /** @description Visible sites before pagination (package 12). */
+            total?: number;
+            limit?: number;
+            offset?: number;
             enabled: boolean;
             /** @enum {string} */
             provider: "open_meteo" | "met_no";
@@ -143677,11 +143724,49 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    deleteWeatherConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The reset setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getWeatherForecast: {
         parameters: {
             query?: {
                 /** @description Comma list of site ids. */
                 site_ids?: string;
+                /** @description Page size over visible sites (package 12). */
+                limit?: number;
+                /** @description Page offset over visible sites (package 12). */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -189617,6 +189702,54 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    testWeatherConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    provider: "open_meteo" | "met_no";
+                    days: number;
+                    refresh_minutes: number;
+                    rain_mm: number;
+                    wind_kmh: number;
+                    heat_c: number;
+                    field_mapping?: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with configuration fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "open_meteo" | "met_no";
+                        fingerprint: string;
+                        tested_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

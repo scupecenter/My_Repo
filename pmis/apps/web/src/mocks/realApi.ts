@@ -2171,6 +2171,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/warranty-default-months'],
   ['get', '/settings/weather'],
   ['put', '/settings/weather'],
+  ['delete', '/settings/weather'],
+  ['post', '/settings/weather/test'],
   ['get', '/weather/forecast'],
   ['get', '/maps/google/status'],
   ['get', '/maps/google/geocode'],

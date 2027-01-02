@@ -99,6 +99,8 @@ describe('weather settings', () => {
     expect(sw).not.toBeChecked();
     expect(screen.getByTestId('weather-save')).toBeDisabled();
     expect(screen.getByTestId('weather-provider-note')).toHaveTextContent(/non-commercial/i);
+    expect(screen.getByTestId('weather-conflict-policy')).toBeInTheDocument();
+    expect(screen.getByTestId('weather-map-tmax')).toBeInTheDocument();
     await u.click(sw);
     await pickSelect(u, screen.getByTestId('weather-provider'), 'met_no');
     expect(screen.getByTestId('weather-provider-note')).not.toHaveTextContent(/non-commercial/i);
@@ -108,6 +110,8 @@ describe('weather settings', () => {
     expect(screen.getByTestId('weather-save')).toBeDisabled();
     await u.clear(screen.getByTestId('weather-days'));
     await u.type(screen.getByTestId('weather-days'), '5');
+    await u.click(screen.getByTestId('weather-test'));
+    await screen.findByTestId('weather-test-result');
     await u.click(screen.getByTestId('weather-save'));
     await u.type(await screen.findByTestId('weather-dialog-reason'), 'Planning wants the forecast');
     await u.click(screen.getByTestId('weather-dialog-submit'));

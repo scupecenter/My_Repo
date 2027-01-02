@@ -101,6 +101,7 @@
     "confirmation_mismatch": "The confirmation text does not match.",
     "mandatory_slots_missing": "Some required photos are missing.",
     "not_100": "Every weight group must total 100.",
-    "unknown_user": "Unknown employee ID."
+    "unknown_user": "Unknown employee ID.",
+    "test_connection_required": "Run Test Connection on this exact configuration and let it pass before enabling."
   }
 }

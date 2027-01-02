@@ -14,6 +14,12 @@
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
+  catalog_id?: string;
+  package_no?: number;
+  tab?: number;
+  tab_key?: string;
+  display_name_ar?: string;
+  default_enabled?: false;
   key: string;
   /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
   catalog_tab?: string;
@@ -267,6 +273,14 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    catalog_id: 'weather', package_no: 12, tab: 7, tab_key: 'location_data', display_name_ar: 'الطقس', default_enabled: false,
+    key: 'weather', provider: 'weather', display_name: 'Weather (Open-Meteo / MET Norway)', auth_type: 'none',
+    deployment_modes: ['cloud'],
+    config_defaults: { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42 },
+    required_config: ['provider'],
+    secret_fields: [],
+    scopes: [{ name: 'forecast:read', purpose: 'Read the site forecast from the fixed official host of the chosen free source.' }],
+    webhook_events: [], expiry_fields: [],
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

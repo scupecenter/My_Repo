@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -13,6 +13,18 @@ export class WeatherSettingsController {
   @Get("settings/weather")
   async getConfig(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getConfig();
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Post("settings/weather/test")
+  testConnection(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testConnection(body);
+  }
+
+  @Delete("settings/weather")
+  async deleteConfig(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.deleteConfig(auth, ifMatch, body);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }

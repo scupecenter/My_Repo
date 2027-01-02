@@ -394,6 +394,16 @@ import {
   setCmState,
   setAskState,
 } from './handlers.settings.state';
+let wxTestFp: string | null = null;
+const wxFpOf = (b: Partial<WxCfg>) => [b.provider, b.days, b.refresh_minutes, b.rain_mm, b.wind_kmh, b.heat_c,
+  JSON.stringify(Object.fromEntries(Object.entries(b.field_mapping ?? {}).sort())),
+  b.conflict_policy ?? 'keep_last_good'].join('|');
+const wxMapBad = (b: Partial<WxCfg>) => {
+  const m = b.field_mapping ?? {};
+  return typeof m !== 'object' || Array.isArray(m) || Object.entries(m).some(([k, v]) =>
+    !['date', 'cond', 'tmax', 'tmin', 'rain_mm', 'rain_prob', 'wind_kmh', 'gust_kmh'].includes(k)
+    || typeof v !== 'string' || !/^[a-z][a-z0-9_]{0,60}$/.test(v) || /secret|token|password|api_key/.test(v));
+};
 export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
 
 /** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
@@ -1322,17 +1332,50 @@ export const settingsHandlers = [
     if (b.provider !== 'open_meteo' && b.provider !== 'met_no') errs.push({ path: '/provider', code: 'invalid' });
     const range: Record<string, [number, number]> = { days: [1, 7], refresh_minutes: [60, 1440], rain_mm: [1, 500], wind_kmh: [10, 300], heat_c: [20, 60] };
     for (const [k, [lo, hi]] of Object.entries(range)) { const v = (b as Record<string, unknown>)[k]; if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (wxMapBad(b)) errs.push({ path: '/field_mapping', code: 'invalid' });
+    if (b.conflict_policy !== undefined && !['provider_wins', 'keep_last_good', 'manual'].includes(b.conflict_policy)) errs.push({ path: '/conflict_policy', code: 'invalid' });
+    const wxFp = wxFpOf(b);
+    const wxCurFp = wxFpOf(settingsState.wxState);
+    if (b.enabled && (!settingsState.wxState.enabled || wxFp !== wxCurFp) && wxTestFp !== wxFp) errs.push({ path: '/enabled', code: 'test_connection_required' });
     if (errs.length) return fields(...errs);
-    setWxState({ ...settingsState.wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
+    setWxState({ ...settingsState.wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, field_mapping: b.field_mapping ?? {}, conflict_policy: b.conflict_policy ?? 'keep_last_good', version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version));
   }),
-  http.get(`${B}/weather/forecast`, () => {
+  http.post(`${B}/settings/weather/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Partial<WxCfg> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.provider !== 'open_meteo' && b.provider !== 'met_no') errs.push({ path: '/provider', code: 'invalid' });
+    const range: Record<string, [number, number]> = { days: [1, 7], refresh_minutes: [60, 1440], rain_mm: [1, 500], wind_kmh: [10, 300], heat_c: [20, 60] };
+    for (const [k, [lo, hi]] of Object.entries(range)) { const v = (b as Record<string, unknown>)[k]; if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (wxMapBad(b)) errs.push({ path: '/field_mapping', code: 'invalid' });
+    if (b.conflict_policy !== undefined && !['provider_wins', 'keep_last_good', 'manual'].includes(b.conflict_policy)) errs.push({ path: '/conflict_policy', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const cfg = { provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c! };
+    wxTestFp = wxFpOf(b);
+    return HttpResponse.json({ ok: true, provider: cfg.provider, fingerprint: wxTestFp, tested_at: new Date().toISOString() });
+  }),
+  http.delete(`${B}/settings/weather`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, settingsState.wxState.version); if (p) return p;
+    wxTestFp = null;
+    setWxState({ ...settingsState.wxState, enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, field_mapping: {}, conflict_policy: 'keep_last_good', version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version));
+  }),
+  http.get(`${B}/weather/forecast`, ({ request }) => {
     const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const limit = Math.min(2000, Math.max(1, Number(q.get('limit') ?? 2000) || 2000));
+    const offset = Math.max(0, Number(q.get('offset') ?? 0) || 0);
     const head = { enabled: settingsState.wxState.enabled, provider: settingsState.wxState.provider, days: settingsState.wxState.days, thresholds: { rain_mm: settingsState.wxState.rain_mm, wind_kmh: settingsState.wxState.wind_kmh, heat_c: settingsState.wxState.heat_c } };
-    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
-    const sites = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
       .map((x) => ({ site_id: x.m.id, provider: settingsState.wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
-    return HttpResponse.json({ ...head, sites });
+    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [], total: all.length, limit, offset });
+    return HttpResponse.json({ ...head, sites: all.slice(offset, offset + limit), total: all.length, limit, offset });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;
