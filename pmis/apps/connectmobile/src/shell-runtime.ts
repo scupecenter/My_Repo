@@ -1,11 +1,25 @@
 /**
  * Connect Mobile shell composition root.
  *
- * The native shell supplies the live session, settings and user inputs; this
- * module is the one production caller that turns those inputs into the
+ * `createConnectMobileShellRuntime` is the single entry point a native shell
+ * host calls with the live session, the resolved settings contract and the
+ * user inputs it collected on the device. It turns those inputs into the
  * screen, queue, notification, attendance, portal, role and admin decisions
- * implemented by the package rule modules. It adds no endpoint and no second
- * store: queued actions keep the existing sync shapes and server doors.
+ * implemented by the package rule modules, so the host renders and executes
+ * decisions instead of re-implementing the rules per platform.
+ *
+ * Honest scope: this module is pure and synchronous. It performs no I/O, no
+ * network call, no device registration, no push delivery and no sync; it
+ * returns decisions and ready-to-queue actions for the host to execute
+ * through the existing server doors. It adds no endpoint and no second
+ * store: queued actions keep the existing sync shapes. Optional input
+ * sections that the host omits come back as `null` (or an empty list where
+ * the rule module defines one), never as fabricated live data.
+ *
+ * The export is re-exported from the package index (`index.ts`) for the
+ * native host. No in-repository host calls it yet, and none is faked here:
+ * wiring the real Capacitor shell to this entry point is the host's
+ * activation step, separate from these rules.
  */
 import {
   applyDraftDiff, cachedReadBadge, captureVerdict, deepLinkGate,
@@ -54,6 +68,14 @@ import {
 } from './surf-admin.js';
 import type { ConnectMobileAction } from './sync.js';
 
+/**
+ * Everything the host must supply for one composition pass. The first block
+ * is always required (resolved settings, session state, role session, clock,
+ * locale, registered devices, network and socket state); every later section
+ * is optional and only evaluated when the host passes it, so a cold start
+ * with no draft, capture, attendance punch or portal identity still returns
+ * the complete shell, sync, push and bearer decisions.
+ */
 export interface ConnectMobileShellInput {
   settings: ConnectMobileSettings;
   sessionState: SessionState;
@@ -139,7 +161,17 @@ export interface ConnectMobileShellInput {
   };
 }
 
-/** Compose every shell decision from the live inputs supplied by the device. */
+/**
+ * Compose every shell decision from the live inputs supplied by the device.
+ *
+ * The result groups decisions by concern (`shell`, `ai`, `fieldLink`,
+ * `attendance`, `bearer`, `deviceAcceptance`, `sync`, `portal`, `push`,
+ * `role`, `admin`) plus the top-level `accessAllowed` gate. A queued action
+ * is only present when its rule evaluation allowed it; a refused or absent
+ * evaluation yields `null`, so the host can never enqueue work the rules
+ * rejected. Settings gates are read, never widened: a disabled app or an
+ * active kill switch is reported in the decisions themselves.
+ */
 export function createConnectMobileShellRuntime(input: ConnectMobileShellInput) {
   const { settings, locale } = input;
   const roleSettings = roleCompanionSettingsFromContract(
