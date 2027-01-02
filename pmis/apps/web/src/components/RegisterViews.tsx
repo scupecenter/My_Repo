@@ -8,7 +8,7 @@ import { BoardGrid, type BoardColumn } from '@/components/Board';
 import { CalendarGrid } from '@/components/CalendarGrid';
 import { INLINE_TYPES } from '@/components/GridCellEditor';
 import { Holders } from '@/components/HolderChip';
-import { fieldLabel, showValue } from '@/components/RegisterFields';
+import { fieldLabel, issueText, showValue } from '@/components/RegisterFields';
 import { STATE_TONE } from '@/components/RegisterDrawer';
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
@@ -19,12 +19,14 @@ import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
-import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
+import { isHidden, sectionIdOf, typeHides, validateRecord } from '@/lib/registerForms';
+import { tripoliToday } from '@/lib/today';
 import { measureBreakdown } from '@/lib/viewAnalytics';
 import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivot';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { Select } from '@/components/ui/Select';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -32,11 +34,10 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
 export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
-export const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
+const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
 /** At most this many records are loaded for the board and the map (the list pages on); above it the screen says so. */
 export const ALL_CAP = 2000;
 /** Cards drawn per board cell before "N more". */
@@ -76,7 +77,7 @@ export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
 
 /** A key that is safe in a test id and an id attribute, unique among the keys already given. */
 function keyOf(v: string, used: Set<string>): string {
-  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'v' : '_none';
+  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'v' : '_none';
   let k = base, n = 2;
   while (used.has(k)) k = `${base}_${n++}`;
   used.add(k);
@@ -150,7 +151,9 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
       : !input ? t('regviews.why_in_record') : undefined;
     if (reason || !input) return { text, reason, target: true };
     const initial = v === undefined || v === null ? '' : String(v);
-    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })) } };
+    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })),
+      // E4: a pasted or filled value meets the same register rules as the form (required, date range, not in the future, list, order of dates); the server repeats them
+      check: (nv) => { const iss = validateRecord(def, { ...r.data, [f.code]: nv }, r.site_id ?? null, tripoliToday())[f.code]; return iss ? issueText(t, fieldLabel(f, lang), iss) : null; } } };
   };
   const rows: WRow[] = records.map((r, i) => ({ id: r.id, key: r.id, code: r.site_code ?? '-', rowNo: i + 1, rec: r }));
   return (
@@ -209,7 +212,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   const values: { v: string; name: string }[] = field
     ? [
       ...(field.options ?? []).map((o) => ({ v: o.value, name: (lang === 'ar' && o.label_ar) || o.label_en })),
-      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort().map((v) => ({ v, name: v })),
+      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((v) => ({ v, name: v })),
       ...(records.some((r) => !raw(r)) ? [{ v: '', name: t('regviews.not_set') }] : []),
     ]
     : RECORD_STATES.map((s) => ({ v: s, name: t(`regState.${s}`) }));
@@ -296,7 +299,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
  */
 export function RegisterMap({ records, regionId, partial }: { records: RegisterRecord[]; regionId: string; partial: { shown: number; total: number } | null }) {
   const { t } = useTranslation();
-  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort();
+  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const noSite = records.filter((r) => !r.site_code).length;
   return (
     <div className="space-y-2" data-testid="register-map-wrap" data-sites={codes.length}>
@@ -506,10 +509,10 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
       {people.length > 0 && (
         <label className="mb-3 flex items-center gap-2 text-xs">
           {t('timeline.group_by')}
-          <select className="input w-auto py-1" value={personCode} onChange={(e) => setPerson(e.target.value)} data-testid="register-timeline-person">
+          <Select className="input w-auto py-1" value={personCode} onChange={(e) => setPerson(e.target.value)} data-testid="register-timeline-person">
             <option value="">{t('timeline.group_none')}</option>
             {people.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (

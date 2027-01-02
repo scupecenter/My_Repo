@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { XLSX_MIME } from '../templates/templates.service';
-import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
+import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
 import { StaffRegistryService } from './staff-registry.service';
 

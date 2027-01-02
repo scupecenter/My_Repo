@@ -1,0 +1,242 @@
+# arc20-order: 2243
+  /gis/overview:
+    get:
+      tags: [gis]
+      operationId: getGisOverview
+      summary: The GIS hierarchy, layers and live summary
+      description: 'ISDP-08. Project, then network, then site with live task counts; sites or dashboard view, caller regions.'
+      parameters: [{ name: project_code, in: query, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2244
+  /gis/networks:
+    post:
+      tags: [gis]
+      operationId: createGisNetwork
+      summary: Create a GIS network
+      description: 'sites edit in the caller regions; audited; central notification.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2245
+  /gis/networks/{id}:
+    put:
+      tags: [gis]
+      operationId: saveGisNetwork
+      summary: Edit a GIS network
+      description: 'sites edit; audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2246
+  /gis/networks/{id}/sites:
+    post:
+      tags: [gis]
+      operationId: assignGisSites
+      summary: Assign sites to a network
+      description: 'A site joins only a network of its own project and inside the caller regions.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2247
+  /gis/networks/{id}/sites/{siteId}:
+    delete:
+      tags: [gis]
+      operationId: unassignGisSite
+      summary: Remove a site from a network
+      description: 'sites edit; audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2248
+  /gis/layers:
+    put:
+      tags: [gis]
+      operationId: saveGisLayers
+      summary: Save GIS layer definitions
+      description: 'admin.settings edit with a reason; audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2249
+  /gis/route:
+    get:
+      tags: [gis]
+      operationId: getGisRoute
+      summary: Navigation order for one network
+      description: 'Nearest-first from lat/lon, late sites first when close; external link only from the admin route-link template.'
+      parameters: [{ name: network_id, in: query, schema: { type: string, format: uuid } }, { name: lat, in: query, schema: { type: number } }, { name: lon, in: query, schema: { type: number } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2250
+  /gis/field-collections:
+    post:
+      tags: [gis]
+      operationId: createGisFieldCollection
+      summary: Capture one field point
+      description: 'Idempotent by client_id for the offline outbox; the server judges the geofence.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [gis]
+      operationId: listGisFieldCollections
+      summary: List field collections
+      description: 'sites view, caller regions.'
+      parameters: [{ name: state, in: query, schema: { type: string, enum: [pending, reviewed, accepted, rejected] } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2251
+  /gis/field-collections/{id}/review:
+    post:
+      tags: [gis]
+      operationId: reviewGisFieldCollection
+      summary: Review a field collection
+      description: 'sites approve; the collector is notified centrally.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2252
+  /gis/report:
+    get:
+      tags: [gis]
+      operationId: getGisReport
+      summary: GIS report rows (JSON or CSV)
+      description: 'sites export in the door; format=csv downloads the same rows.'
+      parameters: [{ name: project_code, in: query, schema: { type: string } }, { name: format, in: query, schema: { type: string, enum: [json, csv] } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2253
+  /gis/ai-drafts:
+    post:
+      tags: [gis]
+      operationId: createGisAiDraft
+      summary: Create an AI draft review
+      description: 'Draft only, off by default in the map settings; approval applies nothing.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2254
+  /gis/ai-drafts/{id}/decide:
+    post:
+      tags: [gis]
+      operationId: decideGisAiDraft
+      summary: Approve or reject an AI draft
+      description: 'Human verdict only; nothing is applied by this door.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

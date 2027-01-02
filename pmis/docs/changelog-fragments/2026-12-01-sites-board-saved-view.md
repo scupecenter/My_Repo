@@ -1,5 +1,5 @@
-## العروض المحفوظة تحفظ شكل العرض: اللوحة والخريطة والجدول الزمني والتقويم (REN-1d)
+## Saved views save the view shape: board, map, timeline and calendar (REN-1d)
 
-### ما تغيّر
-- العرض المحفوظ لقائمة المواقع يحفظ الآن شكل العرض (لوحة، خريطة، جدول زمني، تقويم) ومسار اللوحة وعمود التاريخ في التقويم.
-- العروض المحفوظة سابقاً لا تغيّر شكل العرض الحالي عند تطبيقها.
+### What changed
+- A saved view of the sites list now saves the view shape (board, map, timeline, calendar), the board lane and the calendar date column.
+- Previously saved views do not change the current view shape when applied.

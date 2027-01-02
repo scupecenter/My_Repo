@@ -1,9 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
-// Pins (migration 8069, contract 0.15.8069; design docs/spec/connect-pins.md): message pins (the thread's Pinned panel) and
+// Pins (migration 8069, contract 0.15.9864; design docs/spec/connect-pins.md): message pins (the thread's Pinned panel) and
 // private thread pins behind the connect.features.pins switch - the channel-pinners rule, the caps that refuse (never
 // silently drop), content-free system lines, tombstone and archived refusals, and the guarded settings door. OFF by default.
 // Stacked on the M1/M2 + FT-10 + reactions + search chain (2100/2110/4256/8056/8067/8068).
@@ -12,8 +12,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CPIN as string });
+  db = await superDbFor('CPIN');
 });
 afterAll(async () => {
   await app.close();
@@ -54,7 +54,7 @@ describe('the connect.features.pins switch', () => {
     const q = await quad();
     expect((await q.aApi.call('get', '/messages/pins/features')).body.enabled).toBe(false);
     const th = await startThread(q.aApi, q.b);
-    expect((await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true })).status).toBe(403);
+    expect((await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true })).status).toBe(403);
     expect((await q.bApi.call('post', `/messages/threads/${th.id}/pin`, { on: true })).status).toBe(403);
     const read = await readThread(q.aApi, th.id);
     expect(read.original.pinned).toBe(false);
@@ -66,7 +66,7 @@ describe('the connect.features.pins switch', () => {
     await pinsOn();
     const q = await quad();
     const th = await startThread(q.aApi, q.b);
-    const r = await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true });
+    const r = await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true });
     expect(r.status).toBe(200);
     const read = await readThread(q.aApi, th.id);
     expect(read.original.pinned).toBe(true);
@@ -75,7 +75,7 @@ describe('the connect.features.pins switch', () => {
     expect(line).toBeTruthy();
     expect(line!.body).toBe('');
     expect(line!.system_message_id).toBe(th.original.id);
-    const un = await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: false });
+    const un = await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: false });
     expect(un.status).toBe(200);
     const read2 = await readThread(q.aApi, th.id);
     expect(read2.original.pinned).toBe(false);
@@ -90,15 +90,15 @@ describe('the connect.features.pins switch', () => {
     const r1 = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'second message' });
     expect(r1.status).toBe(201);
     const second = (r1.body as Thread).replies[0]!;
-    await q.bApi.call('post', `/messages/${second.id}/pin`, { on: true });
-    await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true });
+    await q.bApi.call('post', `/messages/actions/${second.id}/pin`, { on: true });
+    await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true });
     let read = await readThread(q.aApi, th.id);
     expect(read.pinned_ids).toEqual([th.original.id, second.id]);
     expect(read.replies.filter((m) => m.system_kind)).toHaveLength(0);
     // repin the second: still one pin row, now the newest
     const rows = async () => (await db.query(`SELECT count(*)::int AS n FROM message_pins WHERE message_id = $1`, [second.id])).rows[0]!.n;
     expect(await rows()).toBe(1);
-    await q.bApi.call('post', `/messages/${second.id}/pin`, { on: true });
+    await q.bApi.call('post', `/messages/actions/${second.id}/pin`, { on: true });
     expect(await rows()).toBe(1);
     read = await readThread(q.aApi, th.id);
     expect(read.pinned_ids).toEqual([second.id, th.original.id]);
@@ -109,10 +109,10 @@ describe('the connect.features.pins switch', () => {
     await pinsOn();
     const q = await quad();
     const th = await startThread(q.aApi, q.b);
-    expect((await q.dApi.call('post', `/messages/${th.original.id}/pin`, { on: true })).status).toBe(404);
-    await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true });
+    expect((await q.dApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true })).status).toBe(404);
+    await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true });
     expect((await q.aApi.call('delete', `/messages/${th.original.id}`)).status).toBe(204);
-    expect((await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true })).status).toBe(422);
+    expect((await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true })).status).toBe(422);
     const read = await readThread(q.aApi, th.id);
     expect(read.original.pinned).toBe(false);
     expect(read.pinned_ids).toEqual([]);
@@ -124,8 +124,8 @@ describe('the connect.features.pins switch', () => {
     const th = await startThread(q.aApi, q.b);
     const r1 = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'second message' });
     const second = (r1.body as Thread).replies[0]!;
-    expect((await q.bApi.call('post', `/messages/${th.original.id}/pin`, { on: true })).status).toBe(200);
-    expect((await q.bApi.call('post', `/messages/${second.id}/pin`, { on: true })).status).toBe(422);
+    expect((await q.bApi.call('post', `/messages/actions/${th.original.id}/pin`, { on: true })).status).toBe(200);
+    expect((await q.bApi.call('post', `/messages/actions/${second.id}/pin`, { on: true })).status).toBe(422);
     const read = await readThread(q.aApi, th.id);
     expect(read.pinned_ids).toEqual([th.original.id]);
     await pinsOn();
@@ -139,19 +139,19 @@ describe('the connect.features.pins switch', () => {
     expect(ch.status).toBe(201);
     const chBody = ch.body as Thread;
     // member b is not a channel admin: refused while channel_pinners = admins
-    expect((await q.bApi.call('post', `/messages/${chBody.original.id}/pin`, { on: true })).status).toBe(403);
+    expect((await q.bApi.call('post', `/messages/actions/${chBody.original.id}/pin`, { on: true })).status).toBe(403);
     // the creator admin pins
-    expect((await q.aApi.call('post', `/messages/${chBody.original.id}/pin`, { on: true })).status).toBe(200);
+    expect((await q.aApi.call('post', `/messages/actions/${chBody.original.id}/pin`, { on: true })).status).toBe(200);
     // everyone mode: the member can pin too
     await pinsOn({ channel_pinners: 'everyone' });
     const r1 = await q.aApi.call('post', `/messages/threads/${chBody.id}/replies`, { body: 'second' });
     const second = (r1.body as Thread).replies[0]!;
-    expect((await q.cApi.call('post', `/messages/${second.id}/pin`, { on: true })).status).toBe(200);
+    expect((await q.cApi.call('post', `/messages/actions/${second.id}/pin`, { on: true })).status).toBe(200);
     // archived: refused
     expect((await q.aApi.call('post', `/messages/threads/${chBody.id}/archive`, { archived: true })).status).toBe(200);
-    expect((await q.aApi.call('post', `/messages/${chBody.original.id}/pin`, { on: false })).status).toBe(200); // unpin still works
-    expect((await q.cApi.call('post', `/messages/${second.id}/pin`, { on: false })).status).toBe(200);
-    expect((await q.cApi.call('post', `/messages/${second.id}/pin`, { on: true })).status).toBe(422);
+    expect((await q.aApi.call('post', `/messages/actions/${chBody.original.id}/pin`, { on: false })).status).toBe(200); // unpin still works
+    expect((await q.cApi.call('post', `/messages/actions/${second.id}/pin`, { on: false })).status).toBe(200);
+    expect((await q.cApi.call('post', `/messages/actions/${second.id}/pin`, { on: true })).status).toBe(422);
     await pinsOn();
   });
 

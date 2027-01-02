@@ -1,0 +1,7 @@
+{
+  "health_chip": {
+    "title": "Health",
+    "hint": "Health score {{score}} ({{band}})",
+    "label": "Site health score {{score}}, {{band}}"
+  }
+}

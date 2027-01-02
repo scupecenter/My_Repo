@@ -1,5 +1,5 @@
 /** N-099: distance between two points on the earth (haversine) and its text in the unit chosen in Settings > Screens > Field mode. Pure and offline. */
-export type DistanceUnit = 'km' | 'mi';
+type DistanceUnit = 'km' | 'mi';
 export type LatLon = { lat: number; lon: number };
 
 const R_KM = 6371.0088;

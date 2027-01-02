@@ -1,0 +1,9 @@
+{
+  "regState": {
+    "entry": "Entry",
+    "in_review": "In review",
+    "in_approval": "In approval",
+    "approved": "Approved",
+    "voided": "Voided"
+  }
+}
