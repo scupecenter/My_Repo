@@ -232,6 +232,7 @@ END $$;
 
 DO $$ DECLARE r text; f text; BEGIN
   FOREACH f IN ARRAY ARRAY['dsr_create(uuid,text,text,text)','dsr_transition(uuid,text,uuid,text,text)',
+    'dsr_subject_id(public.data_subject_requests)',
     'dsr_execute(uuid)','dsr_export_begin(uuid)',
     'dsr_export_complete(uuid,text,text)','dsr_export_fail(uuid,text)'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
