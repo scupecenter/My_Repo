@@ -99,6 +99,7 @@ CREATE OR REPLACE FUNCTION user_state_reset(p_prefix text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); n integer; pre text := coalesce(p_prefix, '');
 BEGIN
+  PERFORM public.arc19_caller_check('user_state_reset');
   IF a IS NULL THEN PERFORM public.sv_fail('unauthorized', 'Sign in first.'); END IF;
   IF pre <> '' AND pre !~ '^[a-z0-9][a-z0-9._:-]{0,79}$' THEN
     PERFORM public.sv_fail('validation_failed', 'The prefix is not valid.', '{"errors":[{"path":"/prefix","code":"invalid"}]}');
@@ -126,15 +127,7 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): personal display state is kept (KEEP, with saved_views). Idempotent patch of the stored data_reset_plan() text (0361 pattern).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''user_state''' IN def) = 0 THEN
-    IF position('''saved_views''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''saved_views''', '''saved_views'', ''user_state''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021407_user_state).
+SELECT public.cat_reset_table_upsert('user_state', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021407_user_state)');
 
 GRANT SELECT, UPDATE ON public.user_state TO sham_reset_owner;
