@@ -796,6 +796,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| doc_pages | Collaborative doc pages (4258): Library content, they go with the documents part. |
+| doc_comments | Comments on a doc page (4258): they follow their page. |
+| doc_editors | Editor presence on a doc page (4258): they follow their page. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
 | attendance_field_links | The explicit task/site/Permit-to-Work/team link of a clock-in (ISDP-07, migration 9957); deleted with the sites part, before the entries it cascades from. |

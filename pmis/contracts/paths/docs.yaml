@@ -1,0 +1,240 @@
+# arc20-order: 2681
+  /docs:
+    get:
+      tags: [docs]
+      operationId: listDocs
+      summary: The collaborative docs, most recently changed first (0.15.4258)
+      responses:
+        '200':
+          description: Docs with open-comment and editor counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DocListItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [docs]
+      operationId: createDoc
+      summary: Create a doc (0.15.4258)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocPageInput'}
+      responses:
+        '201':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /docs/{id}:
+    get:
+      tags: [docs]
+      operationId: getDoc
+      summary: One doc with its comments and editors now (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: share, in: query, required: false, schema: {type: string}, description: 'The share token: reads without the Library view.'}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [page, comments, editors]
+                properties:
+                  page: {$ref: '#/components/schemas/DocPage'}
+                  comments: {type: array, items: {$ref: '#/components/schemas/DocComment'}}
+                  editors: {type: array, items: {$ref: '#/components/schemas/DocEditor'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [docs]
+      operationId: saveDoc
+      summary: Save a doc (0.15.4258)
+      description: If-Match carries the version read; a stale version is 412.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocPageInput'}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2683
+  /docs/{id}/comments:
+    post:
+      tags: [docs]
+      operationId: addDocComment
+      summary: Comment inline on a quoted span of the doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anchor_text, body]
+              additionalProperties: false
+              properties:
+                anchor_text: {type: string, minLength: 1, maxLength: 500}
+                anchor_start: {type: integer, minimum: 0}
+                anchor_end: {type: integer, minimum: 0}
+                body: {type: string, minLength: 1, maxLength: 2000}
+                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /docs/{id}/comments/{commentId}/resolved:
+    put:
+      tags: [docs]
+      operationId: resolveDocComment
+      summary: Resolve or reopen a doc comment (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: commentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolved]
+              additionalProperties: false
+              properties:
+                resolved: {type: boolean}
+      responses:
+        '200':
+          description: The comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /docs/{id}/text-to-task:
+    post:
+      tags: [docs]
+      operationId: docTextToTask
+      summary: Convert selected text into a checklist item on the linked task (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                task_id: {type: [string, 'null'], format: uuid}
+                text: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '201':
+          description: The checklist item created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checklist_item_id, task_id, label]
+                properties:
+                  checklist_item_id: {type: string, format: uuid}
+                  task_id: {type: string, format: uuid}
+                  label: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /docs/{id}/share:
+    post:
+      tags: [docs]
+      operationId: shareDoc
+      summary: Mint or revoke the shareable link of a doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /docs/{id}/presence:
+    post:
+      tags: [docs]
+      operationId: pingDocPresence
+      summary: Heartbeat that the caller is editing this doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Recorded.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2688
+  /docs/{id}/pdf:
+    get:
+      tags: [docs]
+      operationId: exportDocPdf
+      summary: Export a doc as PDF (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: share, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
