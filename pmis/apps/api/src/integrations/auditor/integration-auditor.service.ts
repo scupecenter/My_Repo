@@ -121,7 +121,7 @@ export class IntegrationAuditorService implements OnApplicationBootstrap, OnModu
   }
 
   /**
-   * Advisory AI explanation of the open findings (Gemini ruling):
+   * Advisory AI explanation of the open findings (owner ruling):
    * optional separate layer, explicit ai.view + ai_read.integrations
    * scope enforced by the context door (403 without them), bounded by
    * the ai settings caps, can_execute=false hard, HITL mandatory - the

@@ -135,7 +135,7 @@ BEGIN
       'inbound_window_hours', least(greatest(coalesce((t ->> 'inbound_window_hours')::int, 24), 1), 8760),
       'credential_expiry_days', least(greatest(coalesce((t ->> 'credential_expiry_days')::int, 14), 1), 365),
       'link_no_success_hours', least(greatest(coalesce((t ->> 'link_no_success_hours')::int, 48), 1), 8760)),
-    -- Optional advisory AI layer (Gemini ruling): separate switch, off by
+    -- Optional advisory AI layer (owner ruling): separate switch, off by
     -- default; disabling it never stops the audit engine. can_execute is
     -- hard false and HITL is mandatory - neither is a setting.
     'ai', jsonb_build_object(

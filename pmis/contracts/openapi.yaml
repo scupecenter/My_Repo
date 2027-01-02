@@ -42671,7 +42671,7 @@ paths:
       tags: [settings]
       operationId: explainIntegrationAuditorFindings
       summary: Advisory AI explanation of auditor findings (can_execute=false, HITL)
-      description: "INT-EXEC-AUDITOR AI layer (Gemini ruling): optional separate layer, explicit ai.view plus ai_read.integrations scope and admin.integrations view, bounded by the ai settings caps. Advisory only - can_execute=false hard, human-in-the-loop mandatory, audited. 403 without the AI right/scope or while the layer is disabled; disabling it never stops the audit engine."
+      description: "INT-EXEC-AUDITOR AI layer (owner ruling): optional separate layer, explicit ai.view plus ai_read.integrations scope and admin.integrations view, bounded by the ai settings caps. Advisory only - can_execute=false hard, human-in-the-loop mandatory, audited. 403 without the AI right/scope or while the layer is disabled; disabling it never stops the audit engine."
       requestBody:
         required: true
         content:

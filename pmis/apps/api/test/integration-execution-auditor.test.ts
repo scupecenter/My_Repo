@@ -95,7 +95,7 @@ describe('auditor migration contract', () => {
   });
 });
 
-describe('advisory AI layer (Gemini ruling)', () => {
+describe('advisory AI layer (owner ruling)', () => {
   it('is optional, off by default, and never a setting for execution', () => {
     const d = auditorDefaultSettings();
     expect(d.ai.enabled).toBe(false);

@@ -65,7 +65,7 @@ export const auditorSettingsSchema = z.object({
     credential_expiry_days: intIn(1, 365),
     link_no_success_hours: intIn(1, 8760),
   }).strict(),
-  // Optional advisory AI layer (Gemini ruling): separate switch, off by
+  // Optional advisory AI layer (owner ruling): separate switch, off by
   // default; can_execute=false hard and HITL mandatory are constants of
   // the layer, never settings, so they are not fields here.
   ai: z.object({
