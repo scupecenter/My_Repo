@@ -23,6 +23,7 @@ export const UI_PREF_OPTIONS = {
   settings_show_changed_dots: ['on', 'off'], // 10182: the Changed dots in the Settings sidebar, section nav and index
   settings_show_defaults: ['on', 'off'], // 10182: each setting's shipped default shown beside it
   settings_search_shortcut: ['on', 'off'], // 10182: the '/' shortcut focuses the Settings search
+  record_open: ['drawer', 'page'], // 202701011605 (K-1): where a register record opens — the side drawer (default) or its own full page
 } as const;
 
 export interface SettingsSidebarPrefs {

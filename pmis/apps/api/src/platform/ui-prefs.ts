@@ -26,6 +26,7 @@ export const uiPrefsSchema = z.object({
   settings_show_changed_dots: z.enum(UI_PREF_OPTIONS.settings_show_changed_dots).optional(),
   settings_show_defaults: z.enum(UI_PREF_OPTIONS.settings_show_defaults).optional(),
   settings_search_shortcut: z.enum(UI_PREF_OPTIONS.settings_search_shortcut).optional(),
+  record_open: z.enum(UI_PREF_OPTIONS.record_open).optional(),
 }).strict();
 
 /**

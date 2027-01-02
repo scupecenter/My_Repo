@@ -1837,13 +1837,21 @@ export function RegisterRecordPage() {
 function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }) {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
+  const [, setOpenMode] = useOpenRecordMode();
   const q = useRegisterRecord(def.register_key, id);
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-open-drawer"
+          title={t("openrec.open_drawer")}
+          onClick={() => { setOpenMode("drawer"); nav(`/registers/${def.register_key}?record=${encodeURIComponent(id)}`); }}>
+          {t("openrec.open_drawer")}
+        </button>
+      </div>
       {q.data ? (
         <>
           <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>

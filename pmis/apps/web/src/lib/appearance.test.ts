@@ -31,11 +31,21 @@ describe('appearance profiles (0241)', () => {
     expect(document.documentElement.hasAttribute('data-ui-font-scale')).toBe(false);
   });
 
-  it('every preset fills all seven dimensions', () => {
+  it('every preset fills all look dimensions and record_open', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
       // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
       for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'show_confirmations' && x !== 'confirm_countdown' && !x.startsWith('settings_'))) expect(p.prefs).toHaveProperty(k);
+      // record_open rides the profile at its standard in every preset, never unset
+      expect(p.prefs.record_open).toBe('drawer');
+      expect(p.prefs.record_open).toBe(APPEARANCE_DEFAULTS.record_open);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
+  });
+
+  it('record_open is kept by sanitize and paints no attribute', () => {
+    expect(sanitizeAppearance({ record_open: 'page' })).toEqual({ record_open: 'page' });
+    expect(sanitizeAppearance({ record_open: 'bogus' })).toEqual({});
+    paint({ record_open: 'page' });
+    expect(document.documentElement.hasAttribute('data-ui-record-open')).toBe(false);
   });
 });

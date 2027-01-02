@@ -25,7 +25,8 @@
       "more_menu": "قائمة المزيد",
       "settings_mode": "وضع الإعدادات",
       "show_confirmations": "حوارات التأكيد",
-      "confirm_countdown": "العد التنازلي للتأكيد"
+      "confirm_countdown": "العد التنازلي للتأكيد",
+      "record_open": "فتح السجل"
     },
     "opt": {
       "density": {
@@ -104,6 +105,11 @@
         "15": "15 ثانية",
         "30": "30 ثانية",
         "standard": "5 ثوانٍ"
+      },
+      "record_open": {
+        "drawer": "درج جانبي",
+        "page": "صفحة كاملة",
+        "standard": "درج جانبي"
       }
     }
   }
