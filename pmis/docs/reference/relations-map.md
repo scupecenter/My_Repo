@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1242 migration folders under `pmis/apps/api/prisma/migrations` on main
-(872 persistent tables counted at CREATE TABLE, temp tables and views excluded, 1383 foreign keys, 71 of them dynamic inside DO/EXECUTE/VALUES) by
+Generated from the 1247 migration folders under `pmis/apps/api/prisma/migrations` on main
+(870 persistent tables counted at CREATE TABLE, temp tables and views excluded, 1383 foreign keys, 72 of them dynamic inside DO/EXECUTE/VALUES) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -227,6 +227,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **attachments**: `attachment_downloads` (attachment_id), `attendance_field_links` (ehs_attachment_id)
 - **attendance_entries**: `attendance_adjustments` (entry_id), `attendance_field_links` (entry_id)
 - **audit_log**: `ai_cited_records` (audit_log_id), `ai_hitl_approvals` (audit_log_id), `ai_review_flags` (audit_log_id), `audit_field_changes` (audit_id), `audit_log_chain` (audit_id)
+- **automation_event_outbox**: `steering_connect_alert_deliveries` (delivery_id)
 - **automation_flows**: `automation_dry_runs` (rule_id), `automation_flow_fires` (rule_id)
 - **automation_sagas**: `automation_saga_steps` (saga_id)
 - **automation_service_identities**: `automation_job_ownership` (service_identity_id)
@@ -238,7 +239,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_document_types**: `company_documents` (type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
-- **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
+- **connect_meeting_decisions**: `automation_event_outbox` (decision_id)
 - **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `methodology_ceremony_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
@@ -285,7 +286,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **link_types**: `record_links` (link_type), `register_field_targets` (link_type), `register_links` (link_type)
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
-- **m365_file_links**: `m365_decision_queue` (link_id)
+- **m365_file_links**: `automation_event_outbox` (link_id)
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_outbox**: `mail_outbox_attachments` (mail_id)
@@ -301,8 +302,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **methodology_ceremony_links**: `methodology_ceremony_outputs` (ceremony_link_id)
 - **om_connector_sources**: `om_agent_state` (source_id), `om_bridge_subscriptions` (source_id)
 - **om_pm_plans**: `om_pm_plans` (template_id)
-- **outbound_deliveries**: `steering_connect_alert_deliveries` (delivery_id)
-- **outbound_destinations**: `outbound_deliveries` (destination_id), `steering_connect_alert_deliveries` (destination_id)
+- **outbound_destinations**: `automation_event_outbox` (destination_id), `steering_connect_alert_deliveries` (destination_id)
 - **perf57_records**: `perf57_events` (record_id), `perf57_outbox` (record_id)
 - **permission_profiles**: `access_requests` (profile_id), `field_permissions` (profile_id), `permission_grants` (profile_id), `roles` (default_profile_id), `user_role_assignment_profiles` (profile_id)
 - **plan_freezes**: `plan_freeze_rows` (freeze_id)
@@ -418,11 +418,11 @@ referencing column(s). Do not hand-edit between the markers.
 - **workflow_views**: `workflow_view_members` (workflow_id,view_code)
 - **zoom_meetings**: `zoom_artifacts` (zoom_meeting_id), `zoom_attendance` (zoom_meeting_id), `zoom_decision_links` (zoom_meeting_id), `zoom_invites` (zoom_meeting_id)
 
-Tables with no foreign key in or out: 185 of 872, classified:
+Tables with no foreign key in or out: 184 of 870, classified:
 - domain standalone (133): `ai_eval_schedule`, `ai_governance_reviews`, `ai_provider`, `ai_semantic_chunks`, `ai_semantic_state`, `ai_write_keys`, `ai_write_requests`, `api_perf_alerts`, `api_perf_samples`, `approval_decisions`, `approval_stage_defs`, `as_built_type_sources`, `assignment_readiness`, `auto_compliance_packs`, `auto_reconciliation_runs`, `automation_chain_pack_state`, `automation_core_runs`, `automation_event_journal`, `automation_flow_skips`, `automation_flow_task_runs`, `automation_link_rules`, `automation_silent_alerts`, `bi_tombstones`, `cat_enum_item`, `cat_ops_limit`, `cat_reset_table`, `cat_rls_classification`, `cat_setting_key`, `cat_table_grant`, `cat_ui_feature`, `check_closure_report`, `client_error_alerts`, `client_error_reports`, `connect_mobile_build_tokens`, `connector_acceptance_runs`, `contractor_alerts_sent`, `dash_snapshot_runs`, `data_quality_alerts`, `data_quality_anomalies`, `data_reset_marker`, `data_subject_requests`, `deployments`, `durable_job_circuits`, `email_in_drafts`, `engine_family_merges`, `engine_records`, `engine_step`, `entity_table_classification`, `erp_items`, `external_party_type_map`, `field_set_versions`, `fk_closure_report`, `function_dedup_report`, `gis_layers`, `google_meet_connection_tests`, `governance_automation_runs`, `hgd_marks`, `hlc_legacy_migrations`, `idempotency_keys`, `import_column_mappings`, `installation`, `installation_licenses`, `installation_setup_steps`, `installer_runs`, `intake_staged`, `integration_circuit_breakers`, `integration_edi_templates`, `intfw_webhook_subscriptions`, `itsm_sync_state`, `itsm_webhook_nonces`, `jira_issues`, `jira_sync_runs`, `job_schedule_state`, `label_drafts`, `levels_conversions`, `link_previews`, `m365_connection_tests`, `m365_oauth_states`, `m365_sync_state`, `mail_suppressions`, `map_google_key`, `matrix_state`, `mobile_build_attempts`, `outbound_channels`, `outbound_suppressions`, `perf_budget_runs`, `personal_data_map`, `plc_alternates`, `plc_delegations`, `plc_revocations`, `plc_tolerance_requests`, `pmis_context_keys`, `pmo_connectors`, `pmo_content_library`, `pmo_dashboards`, `pmo_gate_presets`, `pmo_pack_versions`, `pmo_report_runs`, `pmo_user_prefs`, `pmo_wiring_checks`, `record_lineage_edges`, `rel_cascade_conversions`, `report_alert_hits`, `report_alert_pending`, `report_external_sources`, `report_layout_designs`, `report_source_stats`, `retention_runs`, `scenario_rule_state`, `scope_flag_state`, `secret_permissions`, `secret_store`, `security_alert_state`, `security_alerts`, `siem_cursor`, `site_hub_structure_review`, `site_weather`, `sla_e2e_state`, `slack_messages`, `snag_severities`, `sso_used_assertions`, `status_transitions`, `stored_object_meta`, `support_break_glass`, `support_secrets`, `teams_connection_tests`, `teams_messages`, `template_task_rules`, `trust_keys`, `vehicle_reservations`, `worker_instances`, `zoom_oauth_states`, `zoom_oauth_tokens`
 - log/history (29): `audit_anchor_state`, `audit_log_archive`, `connect_dlp_events`, `connector_health_events`, `data_quality_snapshots`, `document_record_snapshots`, `escalation_events`, `gate_passed_events`, `google_meet_imported_events`, `installation_audit_exports`, `installation_audit_seals`, `label_catalogue`, `log_chain_heads`, `m365_file_events`, `mail_bounce_events`, `nav_item_catalogue`, `outbound_feedback_events`, `plc_governance_events`, `protection_events`, `rate_limit_events`, `report_catalogue_entries`, `report_lineage_snapshots`, `security_log`, `security_log_chain`, `settings_history`, `settings_transfer_log`, `system_log`, `workflow_version_archive`, `zoom_events`
 - polymorphic/link (7): `calendar_links`, `entity_aliases`, `entity_column_locks`, `entity_locks`, `pmo_milestone_ledger_links`, `register_header_aliases`, `steering_origin_links`
-- queue/outbox (4): `automation_event_outbox`, `document_export_jobs`, `durable_jobs`, `integration_outbox`
+- queue/outbox (3): `document_export_jobs`, `durable_jobs`, `integration_outbox`
 - settings/catalogue (12): `automation_event_coverage_registry`, `entity_link_registry`, `guarded_keys_registry`, `job_registry`, `notification_transport_settings`, `permit_types`, `polymorphic_ref_registry`, `retention_policies`, `settings`, `settings_credential_rotations`, `settings_registry`, `support_sla_policies`
 <!-- generated:fk-appendix:end -->
 

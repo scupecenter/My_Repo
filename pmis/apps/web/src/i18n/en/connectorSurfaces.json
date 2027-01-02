@@ -1,0 +1,16 @@
+{
+  "connectorSurfaces": {
+    "report_title": "SharePoint/OneDrive and WhatsApp/Telegram/SMS",
+    "mobile_title": "Connectors",
+    "events": "Events",
+    "ok": "OK",
+    "failed": "Failed",
+    "links": "Links",
+    "deliveries": "Deliveries",
+    "sent": "Sent",
+    "dead": "Dead",
+    "queued": "Queued",
+    "on": "On",
+    "off": "Off"
+  }
+}

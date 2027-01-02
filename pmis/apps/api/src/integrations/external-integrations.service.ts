@@ -10,6 +10,7 @@ import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
+import { m365Config, m365ConfigFingerprint } from './m365-files-graph';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { integrationEncKeys } from '../config/enc-keys';
@@ -32,6 +33,8 @@ type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
+  sharepoint: ['client_secret', 'refresh_token'],
+  onedrive: ['client_secret', 'refresh_token'],
   jira: ['api_token', 'webhook_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
@@ -201,7 +204,10 @@ const configSchema = z.object({
   sync_enabled: z.boolean().optional(),
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
+  // Legacy only: accepted so a saved config still saves, ignored (no sync ceiling, package 15).
   sync_max_items: z.number().int().min(1).max(1000).optional(),
+  sync_field_map: z.record(z.enum(['entity_type', 'relation', 'local_id_template', 'name_template']),
+    z.string().trim().min(1).max(300)).optional(),
   project_folder_template: z.string().trim().min(1).max(300).optional(),
   record_folder_template: z.string().trim().min(1).max(300).optional(),
   register_folder_template: z.string().trim().min(1).max(300).optional(),
@@ -935,7 +941,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (cur.secret) {
       try { merged = { ...this.secretEnvelope(cur.secret) }; } catch {
         // A legacy plain Jira token becomes the envelope api_token, never dropped.
-        merged = kind === 'jira' ? { api_token: cur.secret } : {};
+        merged = kind === 'jira' ? { api_token: cur.secret }
+          : (kind === 'sharepoint' || kind === 'onedrive') ? { client_secret: cur.secret } : {};
       }
     }
     for (const k of keys) {
@@ -969,7 +976,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         effectiveEnv = JSON.parse(secretText) as Json;
       } else {
         const cur = await this.setting(kind);
-        effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+        try {
+          effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+        } catch {
+          // Legacy plain M365 client secret (pre-envelope): still the sealed
+          // secret of record, read as client_secret, never dropped.
+          effectiveEnv = cur.secret && (kind === 'sharepoint' || kind === 'onedrive')
+            ? { client_secret: cur.secret } : {};
+          if (!Object.keys(effectiveEnv).length && cur.secret) throw problems.validation(
+            [{ path: '/secret', code: 'invalid', message: 'The stored integration secret cannot be read; enter it again.' }]);
+        }
       }
     }
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
@@ -1022,7 +1038,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         && b.config.auth_mode !== 'delegated_refresh') {
         missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
       }
-      if (missing.length > 0) throw problems.validation(missing);    }
+      if (missing.length > 0) throw problems.validation(missing);
+      // Test gate (package 15): enabling requires a fresh (<24h) successful connection
+      // test bound to this exact configuration fingerprint. Test runs while OFF.
+      const status = await this.integrationDoor(
+        Prisma.sql`SELECT m365_connection_status_json(${kind}::text) AS r`).catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
+      const last = status && typeof status.last_test === 'object' && status.last_test !== null
+        ? status.last_test as Json : null;
+      const detail = last && typeof last.detail === 'object' && last.detail !== null
+        ? last.detail as Json : null;
+      const ageMs = last !== null && typeof last.tested_at === 'string' ? Date.now() - Date.parse(last.tested_at) : Number.NaN;
+      const fresh = last !== null && last.ok === true && ageMs >= 0 && ageMs < 24 * 60 * 60 * 1000
+        && !b.clear_secret;
+      const fingerprint = m365ConfigFingerprint(kind, m365Config(b.config as Record<string, unknown>),
+        { client_secret: typeof effectiveEnv.client_secret === 'string' ? effectiveEnv.client_secret : undefined,
+          refresh_token: typeof effectiveEnv.refresh_token === 'string' ? effectiveEnv.refresh_token : undefined });
+      if (!fresh || detail?.fingerprint !== fingerprint) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Run Test connection successfully for this exact configuration before enabling.' }]);
+      }
+    }
     if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
     }
@@ -1163,6 +1198,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    if ((kind === 'sharepoint' || kind === 'onedrive') && !b.enabled && b.clear_secret
+        && Object.keys(b.config).length === 0) {
+      // Full delete from the screen (package 15): links, sync state, OAuth
+      // states, connection tests and the pending decision queue go with the
+      // config and sealed secret; file-event history and audit stay.
+      await this.door(Prisma.sql`SELECT m365_connection_delete(${kind}::text, ${b.reason}::text) AS r`);
+    }
     if (kind === 'zoom') {
       // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
       // never keeps working from memory; a full delete also wipes the stored OAuth token and
@@ -2458,6 +2500,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
     }
     return { s, webhookUrl, botToken };
+  }
+
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    const resolved = await resolveWebhookUrl(webhookUrl);
+    if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+      });
+      return res.status >= 200 && res.status < 300 ? null : `provider answered ${res.status}`;
+    } catch {
+      return 'provider request failed';
+    }
   }
 
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {

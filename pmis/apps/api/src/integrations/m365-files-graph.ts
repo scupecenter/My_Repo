@@ -11,6 +11,8 @@ const stripTrailingDots = (s: string): string => { let e = s.length; while (e > 
  * needed to go live: no code change, no environment variable, no restart.
  */
 
+import { createHash } from 'node:crypto';
+
 export type M365Kind = 'sharepoint' | 'onedrive';
 export const M365_KINDS: readonly M365Kind[] = ['sharepoint', 'onedrive'];
 
@@ -55,6 +57,75 @@ const CLOUDS: Record<M365Cloud, M365Endpoints> = {
 
 export function m365Endpoints(cloud: unknown): M365Endpoints {
   return CLOUDS[(typeof cloud === 'string' && cloud in CLOUDS ? cloud : 'global') as M365Cloud];
+}
+
+/**
+ * SSRF / token-leak allowlist for every absolute URL Microsoft Graph hands back
+ * (copy-monitor Location, upload-session uploadUrl, item downloadUrl). Graph is
+ * trusted to name its own hosts, never to name an arbitrary one: a compromised
+ * or spoofed response must not steer the bearer token, an upload chunk or a
+ * download fetch to an attacker or internal address. Rules for both checks:
+ * https only, no credentials in the URL, no explicit non-443 port, no IP
+ * literal, and the host must match exactly or on a dot boundary (so
+ * `evilsharepoint.com` and `sharepoint.com.evil.example` never pass).
+ */
+function m365UrlHost(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  if (u.port && u.port !== '443') return null;
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '');
+  if (!host || host.includes(':') || /^[0-9.]+$/.test(host)) return null;
+  return host;
+}
+
+const hostIs = (host: string, suffix: string): boolean =>
+  host === suffix || host.endsWith(`.${suffix}`);
+
+/**
+ * A URL that will carry the Graph bearer token: only the exact Graph host of
+ * the configured cloud (global/gcc graph.microsoft.com, gcc_high
+ * graph.microsoft.us, dod dod-graph.microsoft.us, china
+ * microsoftgraph.chinacloudapi.cn). No suffixes, no other cloud.
+ */
+export function m365GraphUrlAllowed(raw: unknown, cloud: unknown): boolean {
+  const host = m365UrlHost(raw);
+  if (!host) return false;
+  return host === new URL(m365Endpoints(cloud).graphBase).hostname;
+}
+
+/**
+ * A pre-authenticated transfer URL (upload session, download): no token is
+ * sent, but the fetch still leaves the server, so only real Microsoft
+ * SharePoint / OneDrive hosts pass, across the sovereign clouds.
+ */
+const M365_TRANSFER_SUFFIXES = [
+  'sharepoint.com', // SharePoint Online + OneDrive for Business (*-my.sharepoint.com)
+  'sharepoint.us', // GCC High
+  'sharepoint-mil.us', // DoD
+  'sharepoint.cn', // China (21Vianet)
+  'onedrive.com', // api.onedrive.com upload sessions
+  '1drv.com', // personal OneDrive content (public.dm.files.1drv.com)
+] as const;
+const M365_TRANSFER_HOSTS = [
+  'onedrive.live.com',
+  'storage.live.com',
+  'graph.microsoft.com',
+  'graph.microsoft.us',
+  'dod-graph.microsoft.us',
+  'microsoftgraph.chinacloudapi.cn',
+] as const;
+
+export function m365TransferUrlAllowed(raw: unknown): boolean {
+  const host = m365UrlHost(raw);
+  if (!host) return false;
+  return (M365_TRANSFER_HOSTS as readonly string[]).includes(host)
+    || M365_TRANSFER_SUFFIXES.some((suffix) => hostIs(host, suffix));
 }
 
 type M365AuthMode = 'client_credentials' | 'delegated_refresh';
@@ -123,7 +194,12 @@ export interface M365Config {
   sync_interval_minutes?: number;
   sync_delete_propagation?: boolean;
   sync_folder?: string;
-  sync_max_items?: number;
+  // No sync item ceiling (package 15): a legacy sync_max_items in saved config
+  // is accepted by the settings schema and ignored here; scans are complete.
+  /** Custom inbound field mapping (package 15): local link fields from the remote item.
+   * Keys: entity_type, relation, local_id_template, name_template; placeholders
+   * {name} {path} {item_id} {drive_id}. Absent = document / path / synchronized. */
+  sync_field_map?: Record<string, string>;
   /** Default folder templates per entity; placeholders {name} {local_id} {register} {entity_type} {year}. */
   project_folder_template?: string;
   record_folder_template?: string;
@@ -162,9 +238,12 @@ export function m365Config(raw: Record<string, unknown>): M365Config {
       ? Math.trunc(raw.sync_interval_minutes) : 60,
     sync_delete_propagation: raw.sync_delete_propagation === true,
     sync_folder: str(raw.sync_folder),
-    sync_max_items: typeof raw.sync_max_items === 'number'
-      && raw.sync_max_items >= 1 && raw.sync_max_items <= 1000
-      ? Math.trunc(raw.sync_max_items) : 200,
+    sync_field_map: (raw.sync_field_map && typeof raw.sync_field_map === 'object' && !Array.isArray(raw.sync_field_map)
+      ? Object.fromEntries(Object.entries(raw.sync_field_map as Record<string, unknown>)
+          .filter(([k, v]) => ['entity_type', 'relation', 'local_id_template', 'name_template'].includes(k)
+            && typeof v === 'string' && v.trim() && v.length <= 300)
+          .map(([k, v]) => [k, (v as string).trim()]))
+      : undefined),
     project_folder_template: str(raw.project_folder_template),
     record_folder_template: str(raw.record_folder_template),
     register_folder_template: str(raw.register_folder_template),
@@ -283,7 +362,9 @@ export function mapM365Item(raw: Record<string, unknown>): M365Item {
     created_at: typeof raw.createdDateTime === 'string' ? raw.createdDateTime : null,
     modified_at: typeof raw.lastModifiedDateTime === 'string' ? raw.lastModifiedDateTime : null,
     drive_id: parent && typeof parent.driveId === 'string' ? parent.driveId : null,
-    download_url: typeof raw['@microsoft.graph.downloadUrl'] === 'string'
+    // A download URL on a non-Microsoft host is dropped, never handed to a
+    // client or fetched by the round-trip probe (SSRF allowlist above).
+    download_url: m365TransferUrlAllowed(raw['@microsoft.graph.downloadUrl'])
       ? (raw['@microsoft.graph.downloadUrl'] as string)
       : null,
     child_count: folder && typeof folder.childCount === 'number' ? folder.childCount : null,
@@ -606,4 +687,76 @@ export function m365SyncPlan(input: {
     }
   }
   return actions;
+}
+
+/** Follow @odata.nextLink until exhausted (package 15): no item or page ceiling.
+ * A repeated nextLink is a provider loop: stop and report incomplete, never
+ * silently truncate a legitimate large library at an arbitrary cap. */
+export async function m365CollectPages(
+  fetchPage: (path: string) => Promise<Record<string, unknown>>,
+  firstPath: string,
+): Promise<{ value: unknown[]; complete: boolean; pages: number }> {
+  const value: unknown[] = [];
+  const seen = new Set<string>();
+  let path: string | null = firstPath;
+  let pages = 0;
+  while (path !== null) {
+    if (seen.has(path)) return { value, complete: false, pages };
+    seen.add(path);
+    const data = await fetchPage(path);
+    pages += 1;
+    if (Array.isArray(data.value)) value.push(...data.value);
+    const next = data['@odata.nextLink'];
+    path = typeof next === 'string' && next ? next : null;
+  }
+  return { value, complete: true, pages };
+}
+
+/** Transient Graph statuses worth a bounded retry; auth/not-found/conflict never retry. */
+export function m365RetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/** Backoff for one retry attempt: Retry-After honoured up to 30s, else 1s/2s/4s exponential. */
+export function m365RetryDelayMs(attempt: number, retryAfterSeconds: number | undefined): number {
+  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds)) {
+    return Math.min(Math.max(0, retryAfterSeconds * 1000), 30_000);
+  }
+  return Math.min(1000 * 2 ** Math.max(0, attempt), 30_000);
+}
+
+/** Fingerprint of the connection-defining config (package 15): a successful test is
+ * bound to it, and enabling requires a fresh successful test with the same fingerprint. */
+export function m365ConfigFingerprint(kind: M365Kind, cfg: M365Config, secret?: M365SecretEnvelope): string {
+  // The sealed secret participates only as its SHA-256 inside this fingerprint:
+  // rotating client_secret/refresh_token after a passed test invalidates it,
+  // and no secret value is ever stored in the test detail.
+  const secretHash = createHash('sha256')
+    .update(JSON.stringify([secret?.client_secret ?? '', secret?.refresh_token ?? ''])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([
+    kind, cfg.tenant_id ?? '', cfg.client_id ?? '', cfg.auth_mode, cfg.cloud,
+    cfg.site_hostname ?? '', cfg.site_path ?? '', cfg.drive_id ?? '',
+    cfg.user_principal_name ?? '', secretHash,
+  ])).digest('hex');
+}
+
+/** Inbound SharePoint/OneDrive item -> local link target through the admin's
+ * custom field mapping (package 15). Invalid entity types fall back to
+ * 'document'; templates are length-capped so a mapping cannot forge a huge id. */
+export function m365SyncLinkTarget(cfg: M365Config, remote: { id: string; name: string; path: string; drive_id: string | null }):
+  { entity_type: string; local_id: string; relation: string; name: string } {
+  const map = cfg.sync_field_map ?? {};
+  const fill = (tpl: string | undefined, fallback: string): string => {
+    if (!tpl) return fallback;
+    const out = tpl.replace(/\{(name|path|item_id|drive_id)\}/g, (_m, k: string) =>
+      k === 'name' ? remote.name : k === 'path' ? remote.path : k === 'item_id' ? remote.id : (remote.drive_id ?? ''));
+    return out.trim() ? out.slice(0, 200) : fallback;
+  };
+  const entities = ['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice', 'project', 'register'];
+  return {
+    entity_type: entities.includes(map.entity_type ?? '') ? (map.entity_type as string) : 'document',
+    local_id: fill(map.local_id_template, remote.path),
+    relation: (map.relation ?? 'synchronized').slice(0, 60),
+    name: fill(map.name_template, remote.name).slice(0, 512),
+  };
 }

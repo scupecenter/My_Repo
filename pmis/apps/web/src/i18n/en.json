@@ -4079,6 +4079,20 @@
     "enabled": "Advanced points on",
     "confirm": "Save the Connect advanced settings? The change applies at once and is audited with your reason."
   },
+  "connectorSurfaces": {
+    "report_title": "SharePoint/OneDrive and WhatsApp/Telegram/SMS",
+    "mobile_title": "Connectors",
+    "events": "Events",
+    "ok": "OK",
+    "failed": "Failed",
+    "links": "Links",
+    "deliveries": "Deliveries",
+    "sent": "Sent",
+    "dead": "Dead",
+    "queued": "Queued",
+    "on": "On",
+    "off": "Off"
+  },
   "contractorMerge": {
     "title": "Merge duplicate contractors",
     "note": "Name the contractor that stays and the duplicate. Every register row that points at the duplicate moves to the contractor that stays, its aliases follow, and the duplicate is hidden, never deleted. A reason is required and the counts are audited. The same people may merge as for sites.",
@@ -7908,7 +7922,9 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "refresh_token": "Refresh token (delegated)",
+    "sync_field_map": "Inbound field mapping (entity_type, relation, local_id_template, name_template)"
   },
   "fbudget": {
     "no_category": "No category",
@@ -13806,7 +13822,22 @@
     "kind_teams": "Microsoft Teams",
     "format_slack": "Slack",
     "format_teams": "Microsoft Teams",
-    "format_signed": "Signed webhook"
+    "format_signed": "Signed webhook",
+    "channel_test_connection": "Test Connection",
+    "channel_test_note": "Sends one test message through the saved configuration, while the channel is off. Save any configuration change first: the test proves the saved configuration, and enabling is refused until a fresh test passes.",
+    "channel_test_to": "Your own recipient (phone number or chat id)",
+    "channel_test_to_hint": "The test message goes only to this recipient; it is not stored.",
+    "channel_test_passed": "Test Connection passed. The channel can now be enabled.",
+    "channel_test_failed_detail": "Test failed: {{detail}}",
+    "channel_test_required": "Enabling needs a successful Test Connection of the saved configuration within 24 hours. Save the channel off first, run Test Connection, then enable it. Any configuration change needs a fresh test.",
+    "channel_last_test": "Last test: {{status}}{{at}}{{fresh}}",
+    "channel_test_ok": "passed",
+    "channel_test_failed": "failed",
+    "channel_test_stale": " (not valid for enabling: run Test Connection again)",
+    "channel_delete": "Delete channel",
+    "channel_delete_title": "Delete this channel completely?",
+    "channel_delete_note": "Configuration and sealed key are removed, queued deliveries are cancelled and destinations archived. History stays.",
+    "sms_provider": "SMS provider"
   },
   "override": {
     "badge": "Admin override",

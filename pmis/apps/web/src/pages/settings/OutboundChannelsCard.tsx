@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
+import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, useTestOutboundChannel, useDeleteOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { Select } from '@/components/ui/Select';
@@ -30,13 +30,23 @@ export function OutboundChannelsCard() {
   const toast = useToast();
   const q = useOutboundChannels();
   const save = useSaveOutboundChannel();
+  const testConn = useTestOutboundChannel(); const delCh = useDeleteOutboundChannel(); const [delChState, setDelChState] = useState<OutboundChannel | null>(null);
+  // Test Connection strings (migration 999990): i18n keys with bilingual
+  // defaults until the locale files carry them; a locale entry wins.
+  const bi = (key: string, en: string, ar: string, opts?: Record<string, unknown>) =>
+    t(key, { defaultValue: i18n.language === "ar" ? ar : en, ...opts });
   const addCustom = useAddCustomChannel();
   const [adding, setAdding] = useState(false);
+  const [testCh, setTestCh] = useState<OutboundChannel | null>(null);
+  const [testTo, setTestTo] = useState("");
+  const openTest = (c: OutboundChannel) => { testConn.reset(); setTestTo(""); setTestCh(c); };
+  const closeTest = () => { testConn.reset(); setTestCh(null); };
   const [nc, setNc] = useState({ slug: "", label_en: "", label_ar: "", endpoint: "", method: "POST" as "POST" | "PUT", auth: "bearer" as CustomChannelDefinition["auth"], auth_header: "", sender: "", payload_template: '{"to":"{to}","text":"{text}"}', secret: "", events: "task_assigned", max_text: "1000" });
   const ncBad = !/^[a-z][a-z0-9_]{1,39}$/.test(nc.slug) || !nc.label_en.trim() || !nc.label_ar.trim() || !nc.endpoint.startsWith("https://") || (nc.auth !== "none" && !nc.secret) || !nc.payload_template.includes("{text}");
   const labelOf = (c: OutboundChannel) => isCustom(c) ? ((i18n.language === "ar" ? defOf(c).label_ar : defOf(c).label_en) || c.channel) : t(`outbound.channel_${c.channel}`);
   const [ch, setCh] = useState<OutboundChannel | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const [provider, setProvider] = useState<OutboundChannel["provider"]>("default");
   const [sender, setSender] = useState("");
   const [secret, setSecret] = useState("");
   const [clearKey, setClearKey] = useState(false);
@@ -51,6 +61,7 @@ export function OutboundChannelsCard() {
   const open = (c: OutboundChannel) => {
     setCh(c);
     setEnabled(c.enabled);
+    setProvider(c.provider ?? "default");
     setSender(c.sender);
     setSecret("");
     setClearKey(false);
@@ -99,12 +110,46 @@ export function OutboundChannelsCard() {
               {t("outbound.channel_stats", { queued: c.queued, held: c.held, sent: c.sent_24h, dead: c.dead_24h })}
             </div>
             {c.last_error && <div className="text-xs text-danger" data-testid={`outbound-channel-${c.channel}-error`}>{t("outbound.channel_last_error", { text: c.last_error })}</div>}
+            {c.channel !== "mock" && c.last_test_status && (
+              <div className={`text-xs ${c.test_fresh ? "text-mute" : "text-danger"}`} data-testid={`outbound-channel-${c.channel}-last-test`}>
+                {bi("outbound.channel_last_test", "Last test: {{status}}{{at}}{{fresh}}", "آخر اختبار: {{status}}{{at}}{{fresh}}", {
+                  status: c.last_test_status === "ok"
+                    ? bi("outbound.channel_test_ok", "passed", "ناجح")
+                    : bi("outbound.channel_test_failed", "failed", "فاشل"),
+                  at: c.last_test_at ? ` · ${new Date(c.last_test_at).toLocaleString(i18n.language)}` : "",
+                  fresh: c.test_fresh ? "" : bi("outbound.channel_test_stale", " (not valid for enabling: run Test Connection again)", " (غير صالح للتفعيل: أعد اختبار الاتصال)"),
+                })}
+              </div>
+            )}
             <button className="btn mt-1" data-testid={`outbound-channel-edit-${c.channel}`} aria-label={`${t("outbound.channel_edit")}: ${labelOf(c)}`} onClick={() => open(c)}>
               {t("outbound.channel_edit")}
             </button>
+            {c.channel !== "mock" && (
+              <button className="btn mt-1 ms-2" data-testid={`outbound-channel-test-${c.channel}`}
+                aria-label={`${bi("outbound.channel_test_connection", "Test Connection", "اختبار الاتصال")}: ${labelOf(c)}`}
+                onClick={() => openTest(c)}>
+                {bi("outbound.channel_test_connection", "Test Connection", "اختبار الاتصال")}
+              </button>
+            )}
+            {c.channel !== "mock" && (
+              <button className="btn mt-1 ms-2" data-testid={`outbound-channel-delete-${c.channel}`}
+                aria-label={`${bi("outbound.channel_delete", "Delete channel", "حذف القناة")}: ${labelOf(c)}`}
+                onClick={() => setDelChState(c)}>
+                {bi("outbound.channel_delete", "Delete channel", "حذف القناة")}
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {delChState && (
+        <FormDialog open onClose={() => setDelChState(null)} testid="outbound-channel-delete-dialog"
+          title={bi("outbound.channel_delete_title", "Delete this channel completely?", "حذف هذه القناة بالكامل؟")}
+          busy={delCh.isPending} error={delCh.isError ? errText(delCh.error, t) : null}
+          submitLabel={bi("outbound.channel_delete", "Delete channel", "حذف القناة")}
+          onSubmit={(reason) => delCh.mutate({ key: delChState.channel, reason }, { onSuccess: () => { toast(t("settings.audited")); setDelChState(null); } })}>
+          <p className="text-sm text-mute">{bi("outbound.channel_delete_note", "Configuration and sealed key are removed, queued deliveries are cancelled and destinations archived. History stays.", "تُحذف الإعدادات والمفتاح المختوم، وتُلغى التسليمات المنتظرة وتُؤرشف الوجهات. يبقى السجل.")}</p>
+        </FormDialog>
+      )}
       {ch && (
         <FormDialog
           open
@@ -122,7 +167,7 @@ export function OutboundChannelsCard() {
                 body: {
                   reason,
                   enabled,
-                  provider: isCustom(ch) ? "custom" : "default",
+                  provider: isCustom(ch) ? "custom" : ch.channel === "sms" ? provider : "default",
                   sender: sender.trim(),
                   ...(secret ? { secret } : {}),
                   ...(clearKey && !secret ? { clear_key: true } : {}),
@@ -142,8 +187,25 @@ export function OutboundChannelsCard() {
               <input type="checkbox" data-testid="outbound-channel-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
               {t("outbound.channel_enabled")}
             </label>
+            {ch.channel === "sms" && (
+              <label className="block text-sm">
+                {bi("outbound.sms_provider", "SMS provider", "مزوّد الرسائل النصية")}
+                <Select className="input mt-1 w-full" data-testid="outbound-sms-provider" value={provider} onChange={(e) => setProvider(e.target.value as OutboundChannel["provider"])}>
+                  <option value="default">Twilio (default)</option>
+                  <option value="twilio">Twilio</option>
+                  <option value="vonage">Vonage</option>
+                </Select>
+              </label>
+            )}
             {needKey && <p className="text-xs text-danger" data-testid="outbound-channel-needs-key">{t("outbound.channel_needs_key")}</p>}
             {needSender && <p className="text-xs text-danger" data-testid="outbound-channel-needs-sender">{t("outbound.channel_needs_sender")}</p>}
+            {enabled && ch.channel !== "mock" && (!ch.test_fresh || secret || clearKey) && (
+              <p className="text-xs text-danger" data-testid="outbound-channel-test-required">
+                {bi("outbound.channel_test_required",
+                  "Enabling needs a successful Test Connection of the saved configuration within 24 hours. Save the channel off first, run Test Connection, then enable it. Any configuration change needs a fresh test.",
+                  "التفعيل يحتاج نجاح اختبار الاتصال للإعداد المحفوظ خلال 24 ساعة. احفظ القناة مطفأة أولًا، ثم شغّل اختبار الاتصال، ثم فعّلها. أي تغيير في الإعداد يحتاج اختبارًا جديدًا.")}
+              </p>
+            )}
             <label className="block text-sm">
               {t("outbound.channel_sender")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-channel-sender" value={sender} maxLength={120} onChange={(e) => setSender(e.target.value)} />
@@ -225,6 +287,44 @@ export function OutboundChannelsCard() {
                 </button>
               </div>
             </fieldset>
+          </div>
+        </FormDialog>
+      )}
+      {testCh && (
+        <FormDialog
+          open
+          onClose={closeTest}
+          testid="outbound-channel-test-dialog"
+          title={`${bi("outbound.channel_test_connection", "Test Connection", "اختبار الاتصال")}: ${labelOf(testCh)}`}
+          busy={testConn.isPending}
+          disabled={testTo.trim().length < 3}
+          error={testConn.isError ? errText(testConn.error, t) : null}
+          onSubmit={(reason) =>
+            testConn.mutate(
+              { key: testCh.channel, to: testTo.trim(), reason },
+              { onSuccess: (r) => { if (r.ok) { toast(bi("outbound.channel_test_passed", "Test Connection passed. The channel can now be enabled.", "نجح اختبار الاتصال. يمكن تفعيل القناة الآن.")); closeTest(); } } },
+            )
+          }
+        >
+          <div className="space-y-2">
+            <p className="text-xs text-mute">
+              {bi("outbound.channel_test_note",
+                "Sends one test message through the saved configuration, while the channel is off. Save any configuration change first: the test proves the saved configuration, and enabling is refused until a fresh test passes.",
+                "يرسل رسالة اختبار واحدة بالإعداد المحفوظ والقناة مطفأة. احفظ أي تغيير في الإعداد أولًا: الاختبار يثبت الإعداد المحفوظ، والتفعيل مرفوض حتى ينجح اختبار حديث.")}
+            </p>
+            <label className="block text-sm">
+              {bi("outbound.channel_test_to", "Your own recipient (phone number or chat id)", "مستقبِلك الخاص (رقم هاتف أو معرّف محادثة)")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-channel-test-to" value={testTo} maxLength={100}
+                onChange={(e) => setTestTo(e.target.value)} />
+              <span className="text-xs text-mute">
+                {bi("outbound.channel_test_to_hint", "The test message goes only to this recipient; it is not stored.", "رسالة الاختبار تذهب لهذا المستقبِل فقط ولا تُحفظ.")}
+              </span>
+            </label>
+            {testConn.data && !testConn.data.ok && (
+              <p className="text-xs text-danger" data-testid="outbound-channel-test-result">
+                {bi("outbound.channel_test_failed_detail", "Test failed: {{detail}}", "فشل الاختبار: {{detail}}", { detail: testConn.data.detail })}
+              </p>
+            )}
           </div>
         </FormDialog>
       )}

@@ -9,16 +9,28 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
+import { m365MobileSummary, m365ReportCenter } from './connector-surfaces';
 import {
   M365_KINDS, M365Config, M365Kind, M365SyncLinkRow, M365SyncRemoteItem, M365SyncStateRow,
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DefaultFolderPath,
   m365DefaultSubfolders, m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody,
-  m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365LibrariesPath,
-  m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
+  m365GraphUrlAllowed, m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath,
+  m365CollectPages, m365ConfigFingerprint, m365LibrariesPath, m365RetryDelayMs, m365RetryableStatus, m365TransferUrlAllowed,
+  m365MissingConfig, m365SyncLinkTarget, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
   mapM365Library, parseM365Secret,
 } from './m365-files-graph';
 
 type Json = Record<string, unknown>;
+/** A non-JSON provider body (proxy HTML on a 502) is an empty object, never a
+ * SyntaxError whose message could carry a body snippet into a log or response. */
+function safeJson(text: string): Json {
+  if (!text) return {};
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {};
+  } catch { return {}; }
+}
 const reason = z.string().trim().min(3).max(1000);
 const itemId = z.string().trim().min(1).max(512);
 const folderPath = z.string().trim().max(500).optional();
@@ -174,12 +186,12 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     return raw as M365Kind;
   }
 
-  private async context(rawKind: string, viaJob = false): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
+  private async context(rawKind: string, viaJob = false, allowOff = false): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
     const kind = this.kind(rawKind);
     const s = viaJob
       ? await this.ext.integrationSettingForJob(kind, 'm365_files')
       : await this.ext.integrationSetting(kind);
-    if (!s.enabled) {
+    if (!s.enabled && !allowOff) {
       throw new ProblemException(403, 'action_forbidden', {
         detail: `${kind === 'sharepoint' ? 'SharePoint' : 'OneDrive'} is off. A System Admin enables it in Settings first.`,
       });
@@ -196,23 +208,40 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     return { kind, cfg, secret };
   }
 
+  /** Every Microsoft call through pinned-https (package 15): the host is resolved once,
+   * every address validated public, redirects never followed, body capped. */
+  private async pinnedFetch(url: string, init: {
+    method: string; headers: Record<string, string>; body?: string | Buffer;
+  }): Promise<{ status: number; ok: boolean; text: string; body: Buffer; headers: Record<string, string> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'The Microsoft endpoint was refused.' });
+    }
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method, headers: init.headers, body: init.body,
+      timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
+    });
+    return { status: res.status, ok: res.status >= 200 && res.status < 300,
+      text: res.body.toString('utf8'), body: res.body, headers: res.headers };
+  }
+
   private async accessToken(kind: M365Kind, cfg: M365Config, secret: ReturnType<typeof parseM365Secret>): Promise<string> {
-    const fingerprint = [cfg.tenant_id, cfg.client_id, cfg.auth_mode, cfg.cloud,
-      secret.client_secret ? 's' : '', secret.refresh_token ? 'r' : ''].join('|');
+    const fingerprint = m365ConfigFingerprint(kind, cfg, secret);
     const cached = this.tokens.get(kind);
     if (cached && cached.fingerprint === fingerprint && cached.expiresAt > Date.now() + 60_000) return cached.token;
     const { url, body } = m365TokenRequest(cfg, secret);
-    let res: Response;
+    let res: Awaited<ReturnType<M365FilesService['pinnedFetch']>>;
     try {
-      res = await fetch(url, {
+      res = await this.pinnedFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        body,
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = safeJson(res.text);
     if (!res.ok || typeof data.access_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -231,34 +260,55 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     path: string,
     init: { json?: unknown; raw?: Buffer; contentType?: string } = {},
   ): Promise<{ status: number; data: Json; location: string | null }> {
-    const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
+    // An absolute URL here came from Graph itself (the copy-monitor Location).
+    // The bearer token goes only to the exact Graph host of the configured
+    // cloud; any other host is refused before a token is even fetched, so a
+    // spoofed Location can never collect the token or steer the server (SSRF).
     const url = path.startsWith('https://') ? path : `${m365Endpoints(ctx.cfg.cloud).graphBase}${path}`;
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}),
-          ...(init.contentType ? { 'Content-Type': init.contentType } : {}),
-        },
-        body: init.json !== undefined ? JSON.stringify(init.json) : init.raw,
-        redirect: 'error',
-        signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+    if (!m365GraphUrlAllowed(url, ctx.cfg.cloud)) {
+      throw new ProblemException(502, 'service_unavailable', {
+        detail: 'Microsoft Graph returned a URL on an unexpected host; it was refused.',
       });
-    } catch {
-      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
     }
-    const text = await res.text().catch(() => '');
-    const data = (text ? (JSON.parse(text) as Json) : {}) as Json;
-    if (!res.ok) {
+    const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
+    // Bounded retry with backoff for transient Graph failures (package 15);
+    // a non-idempotent POST retries only on 429 (not yet processed).
+    let lastError: ProblemException | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let res: Awaited<ReturnType<M365FilesService['pinnedFetch']>>;
+      try {
+        res = await this.pinnedFetch(url, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...(init.contentType ? { 'Content-Type': init.contentType } : {}),
+          },
+          body: init.json !== undefined ? JSON.stringify(init.json) : init.raw,
+        });
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        lastError = new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
+        if (attempt < 2 && method !== 'POST') {
+          await new Promise((r) => setTimeout(r, m365RetryDelayMs(attempt, undefined)));
+          continue;
+        }
+        throw lastError;
+      }
+      const data = safeJson(res.text);
+      if (res.ok) return { status: res.status, data, location: res.headers.location ?? null };
       const err = (data.error as Json | undefined) ?? {};
       const code = typeof err.code === 'string' ? err.code : `http_${res.status}`;
-      throw new ProblemException(502, 'service_unavailable', {
+      lastError = new ProblemException(502, 'service_unavailable', {
         detail: `Microsoft Graph refused the request (${code}).`,
       });
+      const retryable = m365RetryableStatus(res.status) && (method !== 'POST' || res.status === 429);
+      if (!retryable || attempt === 2) throw lastError;
+      const retryAfter = res.headers['retry-after'];
+      await new Promise((r) => setTimeout(r, m365RetryDelayMs(attempt,
+        retryAfter && /^[0-9]{1,7}$/.test(retryAfter) ? Number(retryAfter) : undefined)));
     }
-    return { status: res.status, data, location: res.headers.get('location') };
+    throw lastError ?? new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
   }
 
   private door(viaJob: boolean, sql: Prisma.Sql): Promise<Json> {
@@ -287,13 +337,14 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const b = parse(testBody, raw);
     const kind = this.kind(rawKind);
     try {
-      const ctx = await this.context(rawKind);
+      const ctx = await this.context(rawKind, false, true);
       const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}?$select=id,driveType,owner,quota`);
       const detail = {
         drive_id: typeof data.id === 'string' ? data.id : null,
         drive_type: typeof data.driveType === 'string' ? data.driveType : null,
         auth_mode: ctx.cfg.auth_mode,
         cloud: ctx.cfg.cloud,
+        fingerprint: m365ConfigFingerprint(ctx.kind, ctx.cfg, ctx.secret),
       };
       return this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, true, ${JSON.stringify(detail)}::jsonb, ${b.reason}::text) AS r`);
@@ -317,10 +368,11 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const base = parentItemId
       ? `${this.drive(ctx)}/items/${encodeURIComponent(parentItemId)}`
       : `${this.drive(ctx)}${m365ItemPathRef(path ?? this.rootPath(ctx.cfg))}`;
-    const { data } = await this.graph(ctx, 'GET',
+    const collected = await m365CollectPages(
+      async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
       `${base}/children?$top=200&$select=id,name,size,webUrl,file,folder,createdDateTime,lastModifiedDateTime,parentReference`);
-    const items = (Array.isArray(data.value) ? (data.value as Json[]) : []).map(mapM365Item);
-    return { kind: ctx.kind, path: path ?? this.rootPath(ctx.cfg), items };
+    const items = (collected.value as Json[]).map(mapM365Item);
+    return { kind: ctx.kind, path: path ?? this.rootPath(ctx.cfg), items, complete: collected.complete };
   }
 
   async getItem(rawKind: string, rawItemId: string): Promise<Json> {
@@ -366,27 +418,29 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       json: { item: { '@microsoft.graph.conflictBehavior': conflict, name } },
     });
     const uploadUrl = typeof session.data.uploadUrl === 'string' ? session.data.uploadUrl : '';
-    if (!uploadUrl.startsWith('https://')) {
-      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned no upload session.' });
+    // Pre-authenticated, but still a server-side fetch of file bytes: only a
+    // real SharePoint/OneDrive host may receive the chunks (SSRF allowlist).
+    if (!m365TransferUrlAllowed(uploadUrl)) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned no upload session on a Microsoft host.' });
     }
     let last: Json = {};
     for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
       const chunk = bytes.subarray(offset, Math.min(offset + CHUNK_BYTES, bytes.length));
-      let res: Response;
+      let res: Awaited<ReturnType<M365FilesService['pinnedFetch']>>;
       try {
-        res = await fetch(uploadUrl, {
+        res = await this.pinnedFetch(uploadUrl, {
           method: 'PUT',
           headers: {
             'Content-Length': String(chunk.length),
             'Content-Range': `bytes ${offset}-${offset + chunk.length - 1}/${bytes.length}`,
           },
-          body: chunk, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+          body: chunk,
         });
-      } catch {
+      } catch (e) {
+        if (e instanceof ProblemException && e.opts.detail?.includes('refused')) throw e;
         throw new ProblemException(502, 'service_unavailable', { detail: 'The upload to Microsoft Graph failed.' });
       }
-      const text = await res.text().catch(() => '');
-      last = text ? (JSON.parse(text) as Json) : {};
+      last = safeJson(res.text);
       if (!res.ok && res.status !== 202) {
         throw new ProblemException(502, 'service_unavailable', { detail: `Microsoft Graph refused an upload chunk (http_${res.status}).` });
       }
@@ -446,10 +500,13 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     // Graph copy is asynchronous: poll the monitor URL until it completes or times out.
     let copied: ReturnType<typeof mapM365Item> | null = null;
     let status = 'in_progress';
-    if (location) {
+    // The monitor Location is Graph-supplied: poll it (with the token) only on
+    // the configured Graph host, and never hand an unchecked URL to the client.
+    const monitorUrl = location && m365GraphUrlAllowed(location, ctx.cfg.cloud) ? location : null;
+    if (monitorUrl) {
       for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
         await new Promise((r) => setTimeout(r, 1000));
-        const mon = await this.graph(ctx, 'GET', location).catch(() => null);
+        const mon = await this.graph(ctx, 'GET', monitorUrl).catch((err) => { console.warn('m365-files.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
         if (!mon) break;
         status = typeof mon.data.status === 'string' ? mon.data.status : status;
         if (status === 'completed' && typeof mon.data.resourceId === 'string') {
@@ -463,7 +520,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     }
     await this.record(ctx.kind, 'copy', 'ok', copied?.id ?? id, copied?.drive_id ?? null,
       { source_item_id: id, status }, null);
-    return { kind: ctx.kind, status, item: copied, monitor_url: location };
+    return { kind: ctx.kind, status, item: copied, monitor_url: monitorUrl };
   }
 
   async patchItem(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
@@ -495,8 +552,10 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   async listPermissions(rawKind: string, rawItemId: string): Promise<Json> {
     const ctx = await this.context(rawKind);
     const id = parse(itemId, rawItemId);
-    const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions`);
-    return { kind: ctx.kind, items: Array.isArray(data.value) ? data.value : [] };
+    const collected = await m365CollectPages(
+      async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
+      `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions?$top=200`);
+    return { kind: ctx.kind, items: collected.value, complete: collected.complete };
   }
 
   async invite(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
@@ -661,18 +720,18 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const cfg = m365Config(s.config);
     const secret = parseM365Secret(s.secret);
     const ep = m365Endpoints(cfg.cloud);
-    let res: Response;
+    let res: Awaited<ReturnType<M365FilesService['pinnedFetch']>>;
     try {
-      res = await fetch(`https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/token`, {
+      res = await this.pinnedFetch(`https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: m365CodeExchangeBody(cfg, secret, b.code),
-        redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = safeJson(res.text);
     if (!res.ok || typeof data.refresh_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -704,8 +763,10 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       throw problems.validation([{ path: '/config/site_hostname', code: 'invalid',
         message: 'Enter site_hostname and site_path in Settings before listing libraries.' }]);
     }
-    const { data } = await this.graph(ctx, 'GET', m365LibrariesPath(ctx.kind, ctx.cfg));
-    const items = (Array.isArray(data.value) ? (data.value as Json[]) : [])
+    const collected = await m365CollectPages(
+      async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
+      m365LibrariesPath(ctx.kind, ctx.cfg));
+    const items = (collected.value as Json[])
       .map((raw) => mapM365Library(raw, ctx.cfg.drive_id));
     return { kind: ctx.kind, selected_drive_id: ctx.cfg.drive_id ?? null, items };
   }
@@ -772,21 +833,26 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     };
   }
 
-  /** Bounded breadth-first scan of the sync folder; truncated scans never prove a deletion. */
+  /** Complete breadth-first scan of the sync folder, no item ceiling (package 15);
+   * only a provider nextLink loop marks the scan incomplete, and an incomplete
+   * scan never proves a deletion. */
   private async scanRemote(
     ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
   ): Promise<{ items: M365SyncRemoteItem[]; complete: boolean; root: string }> {
     const root = m365JoinPath(ctx.cfg.sync_folder ?? ctx.cfg.root_folder, '').replace(/\/$/, '');
-    const max = ctx.cfg.sync_max_items ?? 200;
     const items: M365SyncRemoteItem[] = [];
     const queue: string[] = [root];
+    const visited = new Set<string>();
     let complete = true;
     while (queue.length > 0) {
       const folder = queue.shift() as string;
-      const { data } = await this.graph(ctx, 'GET',
+      if (visited.has(folder)) { complete = false; continue; }
+      visited.add(folder);
+      const collected = await m365CollectPages(
+        async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
         `${this.drive(ctx)}${m365ItemPathRef(folder)}/children?$top=200&$select=id,name,size,webUrl,file,folder,eTag,lastModifiedDateTime,parentReference`);
-      const children = Array.isArray(data.value) ? (data.value as Json[]) : [];
-      if (typeof data['@odata.nextLink'] === 'string') complete = false;
+      const children = collected.value as Json[];
+      if (!collected.complete) complete = false;
       for (const raw of children) {
         const item = mapM365Item(raw);
         const childPath = folder ? `${folder}/${item.name}` : item.name;
@@ -800,11 +866,6 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
           etag: typeof raw.eTag === 'string' ? raw.eTag : null,
           web_url: item.web_url, drive_id: item.drive_id,
         });
-        if (items.length >= max) {
-          complete = false;
-          queue.length = 0;
-          break;
-        }
       }
     }
     return { items, complete, root };
@@ -865,12 +926,13 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         if ((action.kind === 'link_remote' || action.kind === 'update_link') && remote) {
           const existing = linksByItem.get(action.item_id) ?? [];
           if (existing.length === 0) {
-            await this.saveLinkRow(kind, 'document', remote.path, {
-              id: remote.id, name: remote.name, is_folder: false, size: remote.size,
+            const target = m365SyncLinkTarget(ctx.cfg, remote);
+            await this.saveLinkRow(kind, target.entity_type, target.local_id, {
+              id: remote.id, name: target.name, is_folder: false, size: remote.size,
               web_url: remote.web_url, mime_type: null, created_at: null,
               modified_at: remote.modified_at, drive_id: remote.drive_id,
               download_url: null, child_count: null,
-            }, 'synchronized', reasonText, viaJob);
+            }, target.relation, reasonText, viaJob);
           } else {
             for (const link of existing) {
               await this.saveLinkRow(kind, link.entity_type, link.local_id, {
@@ -949,24 +1011,42 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       const { data } = await this.graph(ctx, 'GET',
         `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}?$select=id,name,size,file,parentReference`);
       const fresh = mapM365Item(data);
-      if (!fresh.download_url || !fresh.download_url.startsWith('https://')) {
+      // mapM365Item already drops a download URL off the Microsoft allowlist.
+      if (!fresh.download_url) {
         throw new ProblemException(502, 'service_unavailable',
-          { detail: 'Microsoft Graph returned no download URL for the probe file.' });
+          { detail: 'Microsoft Graph returned no download URL on a Microsoft host for the probe file.' });
       }
-      let res: Response;
-      try {
-        res = await fetch(fresh.download_url, {
-          method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
-        });
-      } catch {
+      // Redirects are followed by hand, at most 5, and every hop must stay on
+      // the SharePoint/OneDrive allowlist: an open redirect off a Microsoft
+      // host must not turn the probe into an SSRF fetch.
+      let res: Awaited<ReturnType<M365FilesService['pinnedFetch']>> | null = null;
+      let downloadUrl = fresh.download_url;
+      for (let hop = 0; hop <= 5; hop += 1) {
+        let hopRes: Awaited<ReturnType<M365FilesService['pinnedFetch']>>;
+        try {
+          hopRes = await this.pinnedFetch(downloadUrl, { method: 'GET', headers: {} });
+        } catch {
+          throw new ProblemException(502, 'service_unavailable',
+            { detail: 'The probe file could not be downloaded from Microsoft Graph.' });
+        }
+        if (hopRes.status < 300 || hopRes.status >= 400) { res = hopRes; break; }
+        const next = hopRes.headers.location ?? null;
+        const resolved = next ? new URL(next, downloadUrl).toString() : '';
+        if (!m365TransferUrlAllowed(resolved)) {
+          throw new ProblemException(502, 'service_unavailable',
+            { detail: 'Microsoft Graph redirected the probe download to an unexpected host; it was refused.' });
+        }
+        downloadUrl = resolved;
+      }
+      if (!res) {
         throw new ProblemException(502, 'service_unavailable',
-          { detail: 'The probe file could not be downloaded from Microsoft Graph.' });
+          { detail: 'Microsoft Graph redirected the probe download too many times.' });
       }
       if (!res.ok) {
         throw new ProblemException(502, 'service_unavailable',
           { detail: `Microsoft Graph refused the probe download (http_${res.status}).` });
       }
-      const got = Buffer.from(await res.arrayBuffer());
+      const got = res.body;
       downloadedBytes = got.length;
       downloadedSha = createHash('sha256').update(got).digest('hex');
     } finally {
@@ -993,5 +1073,21 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   async listEvents(rawKind: string): Promise<Json> {
     const kind = this.kind(rawKind);
     return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_events_json(${kind}::text) AS r`);
+  }
+
+  /** Point 9 Mobile surface: read-only summary over the recorded state, no secrets. */
+  async mobileSummary(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const [status, events, links] = await Promise.all([
+      this.connectionStatus(kind), this.listEvents(kind), this.listLinks(kind)]);
+    return m365MobileSummary(kind, status, events, links) as unknown as Json;
+  }
+
+  /** Point 9 Report Center surface: real totals and sanitized log, no secrets. */
+  async reportCenter(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const [status, events, links] = await Promise.all([
+      this.connectionStatus(kind), this.listEvents(kind), this.listLinks(kind)]);
+    return m365ReportCenter(kind, status, events, links) as unknown as Json;
   }
 }

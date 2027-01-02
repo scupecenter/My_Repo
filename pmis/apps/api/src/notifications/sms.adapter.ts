@@ -37,6 +37,27 @@ import {
   type SendInput,
   type SendResult,
 } from "./channel-registry";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+
+/**
+ * Default SMS transport (package 16): pinned-https only, exactly like the
+ * other channels. The fixed provider host is resolved once, every address
+ * validated public, the socket connects only to those addresses and
+ * redirects are never followed; there is no bare-fetch path.
+ */
+export const pinnedSmsFetch: SmsFetchLike = async (url, init) => {
+  const resolved = await resolveWebhookUrl(url);
+  if ("error" in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: init.method, headers: init.headers, body: init.body,
+    timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+  });
+  return {
+    status: res.status,
+    json: async () => JSON.parse(res.body.toString("utf8")) as unknown,
+    headers: { get: (name: string) => res.headers[name.toLowerCase()] ?? null },
+  };
+};
 /** The SMS text limit (N-063). */
 export const SMS_MAX_TEXT = 480;
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
@@ -171,7 +192,8 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
     fetchFn,
     "https://rest.nexmo.com/sms/json",
     { "content-type": "application/json", authorization: basic(secret) },
-    JSON.stringify({ from: cfg.sender, to: m.to, text: m.text }),
+    // client-ref carries the delivery id: Vonage dedupe/status matching (package 16).
+    JSON.stringify({ from: cfg.sender, to: m.to, text: m.text, "client-ref": m.key.slice(0, 100) }),
   );
   if ("error" in r) return { ok: false, retry: true, error: r.error };
   const c = classifySms(r.http);
@@ -190,7 +212,7 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
 
 /** One SMS adapter for the channel: the provider comes from the channel config, so one registration covers both providers. */
 export function createSmsAdapter(
-  fetchFn: SmsFetchLike = (url, init) => fetch(url, init) as ReturnType<SmsFetchLike>,
+  fetchFn: SmsFetchLike = pinnedSmsFetch,
 ): SmsProviderAdapter {
   return {
     channel: "sms",

@@ -371,7 +371,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       'connector_self_healing',
       Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
-      Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
+      Prisma.sql`SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND status = 'dead'`)
       .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);
     for (const c of rows) {
       const state = healthState({

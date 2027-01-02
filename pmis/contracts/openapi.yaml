@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -42427,7 +42407,7 @@ paths:
       tags: [settings]
       operationId: saveOutboundChannel
       summary: Save one channel (reason, audited, key write-only)
-      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock), for whatsapp and sms a sender, and (0.15.999990) a fresh successful Test Connection of the saved configuration, refused 422 `test_required` otherwise; the mock is exempt. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
       requestBody:
@@ -42446,6 +42426,22 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteOutboundChannel
+      summary: Delete one channel completely (package 16)
+      description: admin.settings edit, reason in body, audited outbound_channel_delete. Configuration and sealed secret removed, queued deliveries dead-lettered, destinations archived; history stays. Built-in channels reset to the OFF empty row; custom channels are removed.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/outbound/destinations/{id}/test:
     post:
       tags: [settings]
@@ -45742,7 +45738,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73644,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76709,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76719,96 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/external/{kind}/files/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getM365FilesMobileSummary
+      summary: Read-only Mobile summary of this SharePoint/OneDrive integration
+      description: |
+        Packages 15 point 9. System Admin. Real totals over the recorded connection
+        status, file events and links; whitelist projection, no secrets, senders,
+        file URLs or error text. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/{kind}/files/report-center:
+    get:
+      tags: [settings]
+      operationId: getM365FilesReportCenter
+      summary: Report Center aggregate of this SharePoint/OneDrive integration
+      description: |
+        Packages 15 point 9. System Admin. Totals by operation, status, entity type
+        and relation plus the sanitized recent log; no secrets. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/outbound/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getOutboundMobileSummary
+      summary: Read-only Mobile summary of the WhatsApp/Telegram/SMS channels
+      description: Package 16 point 9. `admin.settings` view. Per-channel state and totals; no secrets or senders.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/report-center:
+    get:
+      tags: [settings]
+      operationId: getOutboundReportCenter
+      summary: Report Center aggregate of the WhatsApp/Telegram/SMS channels
+      description: Package 16 point 9. `admin.settings` view. Delivery totals by channel, status and event plus the sanitized recent log; no secrets, senders or destinations.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/{key}/test-connection:
+    post:
+      tags: [settings]
+      operationId: testOutboundChannelConnection
+      summary: Test Connection of the saved channel configuration (before enabling)
+      description: 0.15.999990. `admin.settings` edit, reason, audited as `outbound_channel_test` (never the secret, never the recipient). One test message through the real adapter of the saved configuration to the admin's own recipient (`to`), sent directly with nothing queued, so it works while the channel and the master switch are off. The result is recorded against the configuration fingerprint; enabling is refused until a fresh (24 hours) success matches the saved configuration. `ok` false with `stale` true means the configuration changed during the test and nothing was recorded as the last test.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundChannelTestInput'}
+      responses:
+        '200':
+          description: The test result with the channel list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannelTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -97847,7 +97928,7 @@ components:
         held_since: {type: [string, 'null'], format: date-time, description: '0.15.4038. Set while the quiet time of the person holds the message.'}
     OutboundChannel:
       type: object
-      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
+      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error, last_test_status, last_test_at, last_test_detail, test_fresh]
       properties:
         channel: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}
         enabled: {type: boolean}
@@ -97866,6 +97947,10 @@ components:
         sent_24h: {type: integer}
         dead_24h: {type: integer}
         last_error: {type: [string, 'null']}
+        last_test_status: {type: [string, 'null'], enum: [ok, failed, null], description: '0.15.999990. The last Test Connection of the saved configuration; null when never tested.'}
+        last_test_at: {type: [string, 'null'], format: date-time}
+        last_test_detail: {type: [string, 'null']}
+        test_fresh: {type: boolean, description: '0.15.999990. True only while a successful test of the exact saved configuration is fresher than 24 hours; enabling a real channel needs it.'}
     OutboundChannels:
       type: object
       required: [master_enabled, locked, channels]
@@ -112352,3 +112437,20 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OutboundChannelTestInput:
+      type: object
+      required: [reason, to]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        to: {type: string, minLength: 3, maxLength: 100, description: 'The admin own recipient (phone number or chat id). Never stored, never audited.'}
+    OutboundChannelTestResult:
+      type: object
+      required: [master_enabled, locked, channels, ok, stale, detail]
+      properties:
+        master_enabled: {type: boolean}
+        locked: {type: boolean}
+        channels: {type: array, items: {$ref: '#/components/schemas/OutboundChannel'}}
+        ok: {type: boolean, description: 'The provider accepted the test message and the result was recorded.'}
+        stale: {type: boolean, description: 'The configuration changed during the test; run Test Connection again.'}
+        detail: {type: string}

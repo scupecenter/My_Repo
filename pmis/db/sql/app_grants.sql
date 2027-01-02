@@ -253,6 +253,7 @@ GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_att
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items, jira_sync_runs FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors
 REVOKE ALL ON ext_integration_kinds FROM sham_app, pmis_app;  -- 99999980: kinds table only through definer doors
+REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors; the decision queue lives in automation_event_outbox since 9999981
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
@@ -270,6 +271,7 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets only through admin_save_outbound_destination and admin_archive_outbound_destination; deliveries live in automation_event_outbox since 9999981, only through outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON automation_flows, automation_flow_fires, automation_event_outbox FROM sham_app, pmis_app;  -- 4297: only through the automation rule doors (security definer)
 REVOKE ALL ON automation_silent_alerts FROM sham_app, pmis_app;  -- 99962/99963: silent-failure alert state only through silent_failure_scan / automation_silent_alerts_json (owner pmis_definer)

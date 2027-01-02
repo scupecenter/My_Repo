@@ -41,11 +41,27 @@ afterAll(async () => {
 });
 
 const channel = async (key: string) => ((await admin.call("get", `${B}/channels`)).body.channels as Record<string, any>[]).find((c) => c.channel === key)!;
-const putChannel = async (key: string, over: Record<string, unknown> = {}) => {
+const putChannelRaw = async (key: string, over: Record<string, unknown> = {}) => {
   const c = await channel(key);
   return admin.call("put", `${B}/channels/${key}`, {
     reason: "test channel", enabled: c.enabled, sender: c.sender, templates: c.templates, max_attempts: c.max_attempts, backoff_minutes: c.backoff_minutes, ...over,
   });
+};
+/**
+ * Test Connection gate (migration 999990): a real channel (not the mock) can
+ * only be turned on after a successful test of the exact saved configuration.
+ * Turning one on here therefore saves it OFF, runs the test while it is off,
+ * then saves it ON with the identical configuration.
+ */
+const TEST_RECIPIENT: Record<string, string> = { whatsapp: "+218910000000", sms: "+218910000000", telegram: "123456789" };
+const putChannel = async (key: string, over: Record<string, unknown> = {}) => {
+  if (over.enabled !== true || key === "mock") return putChannelRaw(key, over);
+  const off = await putChannelRaw(key, { ...over, enabled: false });
+  if (off.status !== 200) return off;
+  await admin.call("post", `${B}/channels/${key}/test-connection`, {
+    reason: "test connection before enabling", to: TEST_RECIPIENT[key] ?? "+218910000000",
+  });
+  return putChannelRaw(key, over);
 };
 async function setMaster(on: boolean): Promise<void> {
   const g = await admin.call("get", B);
@@ -63,7 +79,7 @@ async function notify(userId: string, title: string, kind = "task_assigned"): Pr
   return r.rows[0].id as string;
 }
 const delivery = async (dest: string, nid?: string) =>
-  (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 ${nid ? "AND notification_id = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
+  (await db.query(`SELECT *, delivery_event AS event FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND destination_id = $1 ${nid ? "AND notification_id = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
 const archive = (id: string) => admin.call("post", `${B}/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
 /**
  * The suites run in parallel on one database and the queue is global: while this file has the master
@@ -203,7 +219,7 @@ describe("the queue", () => {
           expect(r.status).toBe("queued");
           expect(r.last_error).toBe("HTTP 503");
           expect(new Date(r.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
-          await db.query(`UPDATE outbound_deliveries SET next_attempt_at = now() WHERE id = $1`, [r.id]);
+          await db.query(`UPDATE automation_event_outbox SET available_at = now() WHERE id = $1`, [r.id]);
         }
       }
       const r3 = (await delivery(retry, n))!;
@@ -231,7 +247,7 @@ describe("the queue", () => {
       await setMaster(true);
       const r = await admin.call("post", `${B}/destinations/${dest}/test`, { reason: "test message" });
       expect(r.status).toBe(200);
-      const testRow = async () => (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 AND event = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
+      const testRow = async () => (await db.query(`SELECT *, delivery_event AS event FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND destination_id = $1 AND event = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
       await drainUntil(async () => (await testRow())?.status === "sent");
       expect(await testRow()).toMatchObject({ event: "test", status: "sent" });
       expect(mock.sent.filter((s) => s.to === "mock-recipient-4" && s.text === "Test message").at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
@@ -254,7 +270,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
     await putChannel("whatsapp", { enabled: false, to_recipient: false });
     await setMaster(false);
   }
-  const rows = async (nid: string) => (await db.query(`SELECT * FROM outbound_deliveries WHERE notification_id = $1 AND destination_id IS NULL`, [nid])).rows as Record<string, any>[];
+  const rows = async (nid: string) => (await db.query(`SELECT *, delivery_event AS event FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND notification_id = $1 AND destination_id IS NULL`, [nid])).rows as Record<string, any>[];
 
   it("is off by default; only whatsapp and sms have the switch; the switch is audited", async () => {
     expect((await channel("whatsapp")).to_recipient).toBe(false);
@@ -359,7 +375,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
     finally { await db.query("SELECT set_config('app.job_name', '', false)"); }
   };
   const mineRows = async (uid: string) => (await db.query(`SELECT n.kind, n.title, n.body, n.link FROM notifications n WHERE n.user_id = $1 AND n.kind = 'quiet_summary'`, [uid])).rows as Record<string, any>[];
-  const dRows = async (uid: string) => (await db.query(`SELECT status, event, last_error FROM outbound_deliveries WHERE recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
+  const dRows = async (uid: string) => (await db.query(`SELECT status, delivery_event AS event, last_error FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
 
   it("is off by default, System Admin only, audited; then merges 2 or more held messages into one summary once quiet time has ended, never a mandatory kind", async () => {
     const user = await loggedIn(app, await makeUser(db, { status: "active" }));
@@ -573,5 +589,82 @@ describe("alert dedupe/grouping (contract 0.15.9688, central notifications path)
         { enabled: false, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true, reason: "restore defaults" },
         { "If-Match": `"${cur.version}"` });
     }
+  });
+});
+
+describe("Test Connection gate before enabling (migration 999990)", () => {
+  const TG = { secret: "123456789:AAEhBP0av28TESTtokenTESTtokenTESTtoken0", sender: "" };
+
+  it("enabling without a successful test is refused and the channel stays off", async () => {
+    await putChannelRaw("telegram", { enabled: false, ...TG });
+    const r = await putChannelRaw("telegram", { enabled: true });
+    expect(r.status).toBe(422);
+    expect((await channel("telegram")).enabled).toBe(false);
+  });
+
+  it("the test runs while the channel is off, is audited without the secret, then enabling works", async () => {
+    await putChannelRaw("telegram", { enabled: false, ...TG });
+    const t = await admin.call("post", `${B}/channels/telegram/test-connection`, {
+      reason: "activation test", to: "123456789",
+    });
+    expect(t.status).toBe(200);
+    expect(t.body.ok).toBe(true);
+    expect(JSON.stringify(t.body)).not.toContain(TG.secret);
+    const c = await channel("telegram");
+    expect(c.enabled).toBe(false);
+    expect(c.last_test_status).toBe("ok");
+    expect(c.last_test_at).toBeTruthy();
+    expect(c.test_fresh).toBe(true);
+    const au = (await db.query(
+      `SELECT before, after FROM audit_log WHERE action = 'outbound_channel_test' AND entity_id = 'telegram' ORDER BY at DESC LIMIT 1`)).rows[0];
+    expect(au).toBeTruthy();
+    expect(JSON.stringify(au)).not.toContain(TG.secret);
+    expect(JSON.stringify(au)).not.toContain("123456789");
+    expect((await putChannelRaw("telegram", { enabled: true })).status).toBe(200);
+    expect((await channel("telegram")).enabled).toBe(true);
+    await putChannelRaw("telegram", { enabled: false });
+  });
+
+  it("any configuration change after the test invalidates it until a fresh test passes", async () => {
+    await putChannelRaw("telegram", { enabled: false, ...TG });
+    const t = await admin.call("post", `${B}/channels/telegram/test-connection`, {
+      reason: "activation test", to: "123456789",
+    });
+    expect(t.body.ok).toBe(true);
+    // Change the sealed secret: the recorded success no longer matches.
+    await putChannelRaw("telegram", { enabled: false, secret: "123456789:AAEhBP0av28OTHERtokenOTHERtokenOTHERtok1" });
+    expect((await channel("telegram")).test_fresh).toBe(false);
+    expect((await putChannelRaw("telegram", { enabled: true })).status).toBe(422);
+    expect((await channel("telegram")).enabled).toBe(false);
+    const t2 = await admin.call("post", `${B}/channels/telegram/test-connection`, {
+      reason: "activation test again", to: "123456789",
+    });
+    expect(t2.body.ok).toBe(true);
+    expect((await putChannelRaw("telegram", { enabled: true })).status).toBe(200);
+    await putChannelRaw("telegram", { enabled: false, clear_key: true });
+  });
+
+  it("a stale success (older than 24 hours) does not enable", async () => {
+    await putChannelRaw("telegram", { enabled: false, ...TG });
+    const t = await admin.call("post", `${B}/channels/telegram/test-connection`, {
+      reason: "activation test", to: "123456789",
+    });
+    expect(t.body.ok).toBe(true);
+    await db.query(`UPDATE outbound_channels SET last_test_at = now() - interval '25 hours' WHERE channel = 'telegram'`);
+    expect((await putChannelRaw("telegram", { enabled: true })).status).toBe(422);
+    expect((await channel("telegram")).enabled).toBe(false);
+    await putChannelRaw("telegram", { enabled: false, clear_key: true });
+  });
+
+  it("a failed test is recorded and does not enable", async () => {
+    await putChannelRaw("whatsapp", { enabled: false, sender: "1234567890", clear_key: true });
+    const t = await admin.call("post", `${B}/channels/whatsapp/test-connection`, {
+      reason: "activation test", to: "+218910000000",
+    });
+    expect(t.status).toBe(200);
+    expect(t.body.ok).toBe(false);
+    expect((await channel("whatsapp")).last_test_status).toBe("failed");
+    expect((await putChannelRaw("whatsapp", { enabled: true })).status).toBe(422);
+    expect((await channel("whatsapp")).enabled).toBe(false);
   });
 });

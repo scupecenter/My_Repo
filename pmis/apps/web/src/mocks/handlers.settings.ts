@@ -1077,12 +1077,12 @@ export const settingsHandlers = [
     const def = b.definition ?? {};
     if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || settingsState.chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
     if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
-    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }]);
+    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null, last_test_status: null, last_test_at: null, last_test_detail: null, test_fresh: false }]);
     return HttpResponse.json(chView());
   }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; provider?: 'default' | 'custom' | 'twilio' | 'vonage'; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
     const cur = settingsState.chState.find((c) => c.channel === params.key);
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
@@ -1090,9 +1090,49 @@ export const settingsHandlers = [
     if (b.enabled && cur.channel !== 'mock' && (cur.definition as { auth?: string } | undefined)?.auth !== 'none' && !hasKey) errs.push({ path: '/secret', code: 'required' });
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    // Test Connection gate (999990): a real channel turns on only with a fresh
+    // successful test of the exact saved configuration; any configuration
+    // change in this save invalidates the proof. The mock is exempt, and a
+    // no-change save of an already-enabled channel stays allowed.
+    const configChanged = !!b.secret || !!b.clear_key || (b.provider ?? cur.provider) !== cur.provider || (b.sender ?? '').trim() !== cur.sender
+      || JSON.stringify(b.templates ?? {}) !== JSON.stringify(cur.templates)
+      || (b.max_attempts ?? cur.max_attempts) !== cur.max_attempts
+      || JSON.stringify(b.backoff_minutes ?? cur.backoff_minutes) !== JSON.stringify(cur.backoff_minutes);
+    if (b.enabled && cur.channel !== 'mock' && (configChanged || !cur.test_fresh) && !(cur.enabled && !configChanged)) errs.push({ path: '/enabled', code: 'test_required' });
     if (errs.length) return fields(...errs);
-    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c)));
+    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, provider: b.provider ?? c.provider, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, test_fresh: configChanged ? false : c.test_fresh, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
+  }),
+  http.delete(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = settingsState.chState.find((c) => c.channel === params.key);
+    if (!cur) return problem(404, 'not_found', 'No such channel');
+    if (cur.channel === 'mock') return fields({ path: '/key', code: 'invalid' });
+    if (String(cur.channel).startsWith('custom_')) setChState(settingsState.chState.filter((c) => c.channel !== params.key));
+    else setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: false, sender: '', has_key: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], last_test_status: null, last_test_at: null, last_test_detail: null, test_fresh: false, version: c.version + 1 } : c)));
+    return HttpResponse.json({ deleted: true, channel: params.key, ...chView() });
+  }),
+  http.post(`${B}/settings/integrations/outbound/channels/:key/test-connection`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { to?: string; reason?: string };
+    const cur = settingsState.chState.find((c) => c.channel === params.key);
+    if (!cur) return problem(404, 'not_found', 'No such channel');
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if ((b.to ?? '').trim().length < 3) errs.push({ path: '/to', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    // One test through the saved configuration while the channel is off; the
+    // mock provider accepts only a configured channel (key, and a sender for
+    // whatsapp/sms), exactly the proof the enable gate then reads.
+    const ok = cur.channel === 'mock' || ((cur.has_key || (cur.definition as { auth?: string } | undefined)?.auth === 'none')
+      && !((cur.channel === 'whatsapp' || cur.channel === 'sms') && !cur.sender.trim()));
+    const detail = ok ? 'The provider accepted the test message.' : 'Test failed: the saved configuration is incomplete (key or sender missing).';
+    setChState(settingsState.chState.map((c) => (c.channel === params.key
+      ? { ...c, last_test_status: ok ? 'ok' as const : 'failed' as const, last_test_at: new Date().toISOString(), last_test_detail: detail, test_fresh: ok }
+      : c)));
+    return HttpResponse.json({ ...chView(), ok, stale: false, detail });
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -1111,6 +1151,10 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: params.id, status: 'queued' });
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/settings/integrations/outbound/mobile-summary`, () => { const g = needAdmin(); if (g) return g; const ch = chView(); const views = ch.channels.map((c) => ({ channel: c.channel, enabled: c.enabled, provider: c.provider, has_key: c.has_key, queued: c.queued, held: c.held, sent_24h: c.sent_24h, dead_24h: c.dead_24h, last_test_status: c.last_test_status ?? null, last_test_at: c.last_test_at ?? null })); return HttpResponse.json({ surface: 'mobile', connector: 'outbound_channels', read_only: true, master_enabled: ch.master_enabled, locked: ch.locked, channels_total: views.length, channels_enabled: views.filter((c) => c.enabled).length, queued: views.reduce((s, c) => s + c.queued, 0), held: views.reduce((s, c) => s + c.held, 0), sent_24h: views.reduce((s, c) => s + c.sent_24h, 0), dead_24h: views.reduce((s, c) => s + c.dead_24h, 0), deliveries_total: 0, channels: views }); }),
+  http.get(`${B}/settings/integrations/outbound/report-center`, () => { const g = needAdmin(); if (g) return g; const ch = chView(); const views = ch.channels.map((c) => ({ channel: c.channel, enabled: c.enabled, provider: c.provider, has_key: c.has_key, queued: c.queued, held: c.held, sent_24h: c.sent_24h, dead_24h: c.dead_24h, last_test_status: c.last_test_status ?? null, last_test_at: c.last_test_at ?? null })); return HttpResponse.json({ surface: 'report_center', connector: 'outbound_channels', read_only: true, master_enabled: ch.master_enabled, totals: { deliveries: 0, sent: 0, dead: 0, queued: 0, blocked: 0, channels: views.length, channels_enabled: views.filter((c) => c.enabled).length, queued_now: views.reduce((s, c) => s + c.queued, 0), held: views.reduce((s, c) => s + c.held, 0), sent_24h: views.reduce((s, c) => s + c.sent_24h, 0), dead_24h: views.reduce((s, c) => s + c.dead_24h, 0) }, by_channel: [], by_status: [], by_event: [], channels: views, recent: [] }); }),
+  http.get(`${B}/settings/integrations/external/:kind/files/mobile-summary`, ({ params }) => { const g = needAdmin(); if (g) return g; if (params.kind !== 'sharepoint' && params.kind !== 'onedrive') return problem(404, 'not_found', 'No such integration'); return HttpResponse.json({ surface: 'mobile', connector: params.kind, read_only: true, enabled: false, last_test_ok: null, last_test_at: null, events_total: 0, events_ok: 0, events_failed: 0, links_total: 0, last_event_at: null }); }),
+  http.get(`${B}/settings/integrations/external/:kind/files/report-center`, ({ params }) => { const g = needAdmin(); if (g) return g; if (params.kind !== 'sharepoint' && params.kind !== 'onedrive') return problem(404, 'not_found', 'No such integration'); return HttpResponse.json({ surface: 'report_center', connector: params.kind, read_only: true, enabled: false, last_test_ok: null, last_test_at: null, totals: { events: 0, ok: 0, failed: 0, links: 0 }, by_operation: [], by_status: [], by_entity_type: [], by_relation: [], recent: [], recent_links: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
   http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(settingsState.csState.version)); }),
   http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {

@@ -389,6 +389,8 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "refresh_token": "Refresh token (delegated)",
+    "sync_field_map": "Inbound field mapping (entity_type, relation, local_id_template, name_template)"
   }
 }

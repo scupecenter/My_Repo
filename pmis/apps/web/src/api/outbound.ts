@@ -53,7 +53,7 @@ export interface OutboundDelivery {
 export interface OutboundChannel {
   channel: ChannelKey;
   enabled: boolean;
-  provider: "default" | "custom";
+  provider: "default" | "custom" | "twilio" | "vonage";
   definition?: CustomChannelDefinition | Record<string, never>;
   sender: string;
   has_key: boolean;
@@ -68,6 +68,11 @@ export interface OutboundChannel {
   sent_24h: number;
   dead_24h: number;
   last_error: string | null;
+  /** Migration 999990: the last Test Connection of the saved configuration; enabling needs a fresh (24h) success. */
+  last_test_status?: "ok" | "failed" | null;
+  last_test_at?: string | null;
+  last_test_detail?: string | null;
+  test_fresh?: boolean;
 }
 interface OutboundChannels {
   master_enabled: boolean;
@@ -77,7 +82,7 @@ interface OutboundChannels {
 interface OutboundChannelInput {
   reason: string;
   enabled: boolean;
-  provider?: "default" | "custom";
+  provider?: "default" | "custom" | "twilio" | "vonage";
   sender: string;
   secret?: string;
   clear_key?: boolean;
@@ -143,6 +148,21 @@ export function useSaveOutboundChannel() {
   });
 }
 
+interface OutboundChannelTestResult extends OutboundChannels {
+  ok: boolean;
+  stale: boolean;
+  detail: string;
+}
+
+/** POST channels/:key/test-connection (migration 999990): one test message through the saved configuration while the channel is off; enabling is refused until a fresh success. */
+export function useTestOutboundChannel() {
+  const qc = useQueryClient();
+  return useMutation<OutboundChannelTestResult, ApiError, { key: ChannelKey; to: string; reason: string }>({
+    mutationFn: ({ key, to, reason }) => api.post(`${BASE}/channels/${key}/test-connection`, { body: { to, reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
+  });
+}
+
 export function useAddCustomChannel() {
   const qc = useQueryClient();
   return useMutation<OutboundChannels, ApiError, { reason: string; definition: CustomChannelDefinition; secret?: string }>({
@@ -153,3 +173,38 @@ export function useAddCustomChannel() {
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
+
+/** DELETE channels/:key (package 16): complete channel delete from the screen. */
+export function useDeleteOutboundChannel() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; channel: string }, ApiError, { key: ChannelKey; reason: string }>({
+    mutationFn: ({ key, reason }) => api.del(`${BASE}/channels/${key}`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
+  });
+}
+
+/** Package 16 point 9: WhatsApp/Telegram/SMS read-only Mobile + Report Center surfaces (no secrets or senders). */
+interface OutboundChannelSurface {
+  channel: string | null; enabled: boolean; provider: string | null; has_key: boolean;
+  queued: number; held: number; sent_24h: number; dead_24h: number;
+  last_test_status: string | null; last_test_at: string | null;
+}
+interface OutboundMobileSummary {
+  surface: "mobile"; connector: "outbound_channels"; read_only: true;
+  master_enabled: boolean; locked: boolean; channels_total: number; channels_enabled: number;
+  queued: number; held: number; sent_24h: number; dead_24h: number; deliveries_total: number;
+  channels: OutboundChannelSurface[];
+}
+interface OutboundReportCenter {
+  surface: "report_center"; connector: "outbound_channels"; read_only: true; master_enabled: boolean;
+  totals: { deliveries: number; sent: number; dead: number; queued: number; blocked: number; channels: number; channels_enabled: number; queued_now: number; held: number; sent_24h: number; dead_24h: number };
+  by_channel: { key: string; count: number }[];
+  by_status: { key: string; count: number }[];
+  by_event: { key: string; count: number }[];
+  channels: OutboundChannelSurface[];
+  recent: { id: string | null; channel: string | null; kind: string | null; event: string | null; status: string | null; attempts: number; created_at: string | null; sent_at: string | null }[];
+}
+export const useOutboundMobileSummary = () =>
+  useQuery({ queryKey: ["outboundMobileSummary"], queryFn: () => api.get<OutboundMobileSummary>(`${BASE}/mobile-summary`) });
+export const useOutboundReportCenter = () =>
+  useQuery({ queryKey: ["outboundReportCenter"], queryFn: () => api.get<OutboundReportCenter>(`${BASE}/report-center`) });

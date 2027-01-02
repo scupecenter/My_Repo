@@ -14,6 +14,12 @@
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
+  catalog_id?: string;
+  package_no?: number;
+  tab?: number;
+  tab_key?: string;
+  display_name_ar?: string;
+  default_enabled?: false;
   key: string;
   /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
   catalog_tab?: string;
@@ -208,13 +214,54 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    catalog_id: 'sharepoint-onedrive', package_no: 15, tab: 6, tab_key: 'storage_files', display_name_ar: 'شيربوينت وون درايف', default_enabled: false,
     key: 'sharepoint', provider: 'sharepoint-onedrive', display_name: 'SharePoint / OneDrive', auth_type: 'oauth2',
     deployment_modes: ['cloud'],
     config_defaults: { cloud: 'global' },
-    required_config: ['tenant_id', 'client_id'], secret_fields: ['client_secret'],
+    required_config: ['tenant_id', 'client_id'], secret_fields: ['client_secret', 'refresh_token'],
     scopes: [{ name: 'Files.ReadWrite.All', purpose: 'Sync project and register files.' }, { name: 'Sites.ReadWrite.All', purpose: 'Manage site libraries and folders.' }],
     webhook_events: ['updated'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token'],
+  }),
+  T({
+    catalog_id: 'onedrive', package_no: 15, tab: 6, tab_key: 'storage_files', display_name_ar: 'ون درايف', default_enabled: false,
+    key: 'onedrive', provider: 'sharepoint-onedrive', display_name: 'OneDrive', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { cloud: 'global' },
+    required_config: ['tenant_id', 'client_id'], secret_fields: ['client_secret', 'refresh_token'],
+    scopes: [{ name: 'Files.ReadWrite.All', purpose: 'Sync project and register files.' }],
+    webhook_events: ['updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token'],
+  }),
+  T({
+    catalog_id: 'whatsapp', package_no: 16, tab: 2, tab_key: 'messaging_notifications', display_name_ar: 'واتساب', default_enabled: false,
+    key: 'whatsapp', provider: 'whatsapp-cloud', display_name: 'WhatsApp', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { provider: 'default' },
+    required_config: ['sender'], secret_fields: ['secret'],
+    scopes: [{ name: 'whatsapp_business_messaging', purpose: 'Send outbound WhatsApp notifications.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    catalog_id: 'telegram', package_no: 16, tab: 2, tab_key: 'messaging_notifications', display_name_ar: 'تيليجرام', default_enabled: false,
+    key: 'telegram', provider: 'telegram-bot', display_name: 'Telegram', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { provider: 'default' },
+    required_config: [], secret_fields: ['secret'],
+    scopes: [{ name: 'bot:sendMessage', purpose: 'Send outbound Telegram notifications.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    catalog_id: 'sms', package_no: 16, tab: 2, tab_key: 'messaging_notifications', display_name_ar: 'الرسائل النصية', default_enabled: false,
+    key: 'sms', provider: 'sms', display_name: 'SMS', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { provider: 'default' },
+    required_config: ['sender'], secret_fields: ['secret'],
+    scopes: [{ name: 'sms:send', purpose: 'Send outbound SMS notifications (Twilio or Vonage).' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'push', provider: 'push-notifications', display_name: 'Push / Web Push', auth_type: 'none',

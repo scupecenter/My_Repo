@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   m365AuthorizeUrl, m365CodeExchangeBody, m365Config, m365DelegatedScope, m365Endpoints,
-  m365JoinPath, m365ValidFileName, parseM365Secret,
+  m365GraphUrlAllowed, m365JoinPath, m365TransferUrlAllowed, m365ValidFileName, mapM365Item,
+  parseM365Secret,
 } from '../src/integrations/m365-files-graph';
 
 /**
@@ -54,5 +57,87 @@ describe('m365 graph negatives', () => {
     expect(m365JoinPath(undefined, 'a.txt')).toBe('a.txt');
     expect(m365JoinPath('/PMIS//Decisions/', 'a.txt')).toBe('PMIS/Decisions/a.txt');
     expect(m365JoinPath('', 'a.txt')).toBe('a.txt');
+  });
+});
+
+describe('m365 SSRF host allowlist (Graph token, upload and download URLs)', () => {
+  it('graph URLs: only the configured cloud Graph host may receive the token', () => {
+    expect(m365GraphUrlAllowed('https://graph.microsoft.com/v1.0/me/drive', 'global')).toBe(true);
+    expect(m365GraphUrlAllowed('https://graph.microsoft.com/v1.0/drives/x/items/y/copy/monitor', 'gcc')).toBe(true);
+    expect(m365GraphUrlAllowed('https://graph.microsoft.us/v1.0/me', 'gcc_high')).toBe(true);
+    expect(m365GraphUrlAllowed('https://dod-graph.microsoft.us/v1.0/me', 'dod')).toBe(true);
+    expect(m365GraphUrlAllowed('https://microsoftgraph.chinacloudapi.cn/v1.0/me', 'china')).toBe(true);
+    // A sovereign host is not the configured cloud, and look-alikes never pass.
+    expect(m365GraphUrlAllowed('https://graph.microsoft.us/v1.0/me', 'global')).toBe(false);
+    for (const bad of [
+      'https://evil.example/v1.0/me',
+      'https://graph.microsoft.com.evil.example/v1.0/me',
+      'https://evilgraph.microsoft.com/v1.0/me',
+      'https://graph.microsoft.com@evil.example/v1.0/me',
+      'http://graph.microsoft.com/v1.0/me',
+      'https://graph.microsoft.com:8443/v1.0/me',
+      'https://127.0.0.1/v1.0/me',
+      'https://[::1]/v1.0/me',
+      'not a url',
+      '',
+    ]) {
+      expect(m365GraphUrlAllowed(bad, 'global')).toBe(false);
+    }
+  });
+
+  it('transfer URLs: real SharePoint/OneDrive hosts only, dot-boundary suffixes', () => {
+    for (const good of [
+      'https://contoso.sharepoint.com/_api/v2.0/drives/x/items/y/uploadSession',
+      'https://contoso-my.sharepoint.com/personal/a/_layouts/15/download.aspx?x=1',
+      'https://contoso.sharepoint.us/sites/pmo/file.pdf',
+      'https://contoso.sharepoint-mil.us/sites/pmo/file.pdf',
+      'https://contoso.sharepoint.cn/sites/pmo/file.pdf',
+      'https://api.onedrive.com/rup/session',
+      'https://onedrive.live.com/download?resid=1',
+      'https://public.dm.files.1drv.com/y4mabc/file.pdf',
+      'https://storage.live.com/items/1',
+      'https://graph.microsoft.com/v1.0/me/drive/items/1/content',
+    ]) {
+      expect(m365TransferUrlAllowed(good)).toBe(true);
+    }
+    for (const bad of [
+      'https://evil.example/file.pdf',
+      'https://sharepoint.com.evil.example/file.pdf',
+      'https://evilsharepoint.com/file.pdf',
+      'https://contoso.sharepoint.com@evil.example/file.pdf',
+      'https://1drv.com.evil.example/file.pdf',
+      'https://evil1drv.com/file.pdf',
+      'http://contoso.sharepoint.com/file.pdf',
+      'https://contoso.sharepoint.com:8443/file.pdf',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://10.0.0.5/file.pdf',
+      '',
+    ]) {
+      expect(m365TransferUrlAllowed(bad)).toBe(false);
+    }
+  });
+
+  it('item mapping drops a download URL on a non-Microsoft host, keeps a SharePoint one', () => {
+    const bad = mapM365Item({ id: 'i1', name: 'a.pdf', '@microsoft.graph.downloadUrl': 'https://evil.example/dl' });
+    expect(bad.download_url).toBeNull();
+    const good = mapM365Item({
+      id: 'i1', name: 'a.pdf',
+      '@microsoft.graph.downloadUrl': 'https://contoso-my.sharepoint.com/personal/a/download.aspx?x=1',
+    });
+    expect(good.download_url).toContain('contoso-my.sharepoint.com');
+  });
+});
+
+describe('m365 service wiring of the SSRF allowlist', () => {
+  const service = readFileSync(
+    join(__dirname, '..', 'src', 'integrations', 'm365-files.service.ts'), 'utf8');
+
+  it('the Graph host check runs before the token is fetched, transfers and redirects are checked', () => {
+    const graphFn = service.slice(service.indexOf('private async graph('));
+    expect(graphFn.indexOf('m365GraphUrlAllowed(url, ctx.cfg.cloud)'))
+      .toBeLessThan(graphFn.indexOf('this.accessToken('));
+    expect(service).toContain('m365TransferUrlAllowed(uploadUrl)');
+    expect(service).toContain('m365TransferUrlAllowed(resolved)');
+    expect(service).not.toContain("redirect: 'follow'");
   });
 });

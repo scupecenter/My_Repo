@@ -1,0 +1,16 @@
+{
+  "connectorSurfaces": {
+    "report_title": "SharePoint/OneDrive وWhatsApp/Telegram/SMS",
+    "mobile_title": "الموصلات",
+    "events": "الأحداث",
+    "ok": "ناجح",
+    "failed": "فاشل",
+    "links": "الروابط",
+    "deliveries": "التسليمات",
+    "sent": "أُرسل",
+    "dead": "ميت",
+    "queued": "بالانتظار",
+    "on": "مفعّل",
+    "off": "موقوف"
+  }
+}
