@@ -5,8 +5,8 @@ import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardL
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
  * export and reports, with no external spreadsheet library. fflate is used for zip compression only; every XML
- * part is built and parsed here. It grows out of the partial internal OOXML reader that the legacy Master import
- * already used (master-import/ooxml-reader now delegates to this engine and keeps its old shape for that import).
+ * part is built and parsed here. It grows out of the partial internal OOXML reader that the internal reader
+ * already used (excel/ooxml-reader delegates to this engine).
  *
  * Writer: a very-hidden identity sheet plus custom document properties, workbook structure protection and sheet
  * protection on every sheet, drop-down lists (values may come from settings; they are written to a very-hidden

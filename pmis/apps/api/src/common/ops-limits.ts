@@ -25,7 +25,6 @@ export const OPS_LIMIT_DEFAULTS = {
   'stepup.seconds': 300,
   'assignments.max_rows': 2000,
   'import.max_rows': 2000,
-  'master_import.max_rows': 5000,
   'register_import.max_rows': 5000,
   'prefill.max_rows': 5000,
   'prefill.max_sites': 5000,

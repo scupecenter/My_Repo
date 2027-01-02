@@ -52,7 +52,7 @@ export const workflowLocksHandlers = [
     if (!ids.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/site_ids', code: 'required', message: 'No site to change.' }] });
     return apply(ids, b.locked !== false, b.reason);
   }),
-  ...(['master-import/runs', 'import-batches'] as const).map((p) => http.get(`${B}/${p}/:id/sites`, ({ request }) => {
+  ...(['import-batches'] as const).map((p) => http.get(`${B}/${p}/:id/sites`, ({ request }) => {
     const g = guard(); if (g) return g;
     const items = importSites([0, 1, 2, 3, 4, 5], new URL(request.url).searchParams.get('gaps') === 'only');
     return HttpResponse.json({ items, page: { limit: 50, next_cursor: null, total: items.length } });

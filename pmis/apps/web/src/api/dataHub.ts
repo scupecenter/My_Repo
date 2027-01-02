@@ -13,13 +13,13 @@ export type HubWidget = keyof UiDataHub['widgets'];
 
 export const HUB_VIEWS: readonly HubView[] = ['cards', 'rows', 'table', 'compact'];
 export const HUB_WIDGETS: readonly HubWidget[] = ['quick_bar', 'batches', 'template_changes', 'recent', 'health', 'admin'];
-export const HUB_SCREENS: readonly HubScreen[] = ['templates', 'uploads', 'exports', 'master_import'];
+export const HUB_SCREENS: readonly HubScreen[] = ['templates', 'uploads', 'exports'];
 
 /** The look before anything is saved (the seed of migration 0400; change_days of 0849). */
 export const DATA_HUB_SEED: UiDataHub = {
   widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true },
   badge: true,
-  default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' },
+  default_view: { templates: 'cards', uploads: 'table', exports: 'table' },
   change_days: 45,
 };
 

@@ -265,7 +265,6 @@ export const IMPORT_PROFILES: readonly ImportProfileDescriptor[] = [
   { key: 'structure_proposals', source_kind: 'template', label_en: 'Structure proposals upload', label_ar: 'رفع مقترحات الهيكل', module: 'registers', staged: true, undo: false, status: 'migrated' },
   { key: 'client_setup_migration', source_kind: 'staging', label_en: 'Client setup migration import', label_ar: 'استيراد ترحيل إعداد العميل', module: 'settings', staged: true, undo: true, status: 'carrier' },
   { key: 'register_batches', source_kind: 'staging', label_en: 'Register import batches', label_ar: 'دفعات استيراد السجلات', module: 'templates', staged: true, undo: true, status: 'migrated' },
-  { key: 'master_import', source_kind: 'staging', label_en: 'Master import', label_ar: 'الاستيراد الرئيسي', module: 'master_import', staged: true, undo: false, status: 'migrated' },
   { key: 'intake_staging', source_kind: 'inbox', label_en: 'Intake staging', label_ar: 'تجهيز الاستقبال', module: 'intake', staged: true, undo: false, status: 'migrated' },
   { key: 'email_in', source_kind: 'inbox', label_en: 'Email-in', label_ar: 'البريد الوارد', module: 'security', staged: true, undo: false, status: 'migrated' },
   { key: 'paste_bulk', source_kind: 'paste', label_en: 'Paste and fill', label_ar: 'اللصق والتعبئة', module: 'registers', staged: true, undo: false, status: 'migrated' },
@@ -415,7 +414,7 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
 }
 
 /**
- * The shared guarded extraction for importers with their own reader shape (the Master import):
+ * The shared guarded extraction for importers with their own reader shape:
  * the virus-scan gate, then the one and only parse inside the isolated reader process (item 6),
  * in legacy Master comparison mode unless the caller says otherwise. Returns the extraction; the
  * caller reads its sheets from there and never re-parses the bytes in the API process.

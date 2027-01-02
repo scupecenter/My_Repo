@@ -151,96 +151,9 @@
         '403':
           description: Forbidden by permission or an engine switch.
 # arc20-order: 2485
-  /document-engine/master-imports:
-    post:
-      tags: [document-engine]
-      operationId: uploadDocumentEngineMasterImport
-      summary: Upload a Master file for comparison through the unified engine (12703).
-      description: Upload a Master file for comparison through the unified engine (12703).
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-      responses:
-        '201':
-          description: Done.
-        '401':
-          description: A signed-in user is required.
-        '403':
-          description: Forbidden by permission or an engine switch.
 # arc20-order: 2486
-  /document-engine/master-imports/{id}:
-    get:
-      tags: [document-engine]
-      operationId: getDocumentEngineMasterRun
-      summary: One Master import run through the unified engine (12703).
-      description: One Master import run through the unified engine (12703).
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Done.
-        '401':
-          description: A signed-in user is required.
-        '403':
-          description: Forbidden by permission or an engine switch.
 # arc20-order: 2487
-  /document-engine/master-imports/{id}/diffs:
-    get:
-      tags: [document-engine]
-      operationId: listDocumentEngineMasterDiffs
-      summary: Master comparison diffs with the diff summary (12703).
-      description: Master comparison diffs with the diff summary (12703).
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Done.
-        '401':
-          description: A signed-in user is required.
-        '403':
-          description: Forbidden by permission or an engine switch.
 # arc20-order: 2488
-  /document-engine/master-imports/{id}/apply:
-    post:
-      tags: [document-engine]
-      operationId: applyDocumentEngineMasterImport
-      summary: Apply a Master import run transactionally (12703).
-      description: Apply a Master import run transactionally (12703).
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: true
-      responses:
-        '200':
-          description: Done.
-        '401':
-          description: A signed-in user is required.
-        '403':
-          description: Forbidden by permission or an engine switch.
 # arc20-order: 2489
   /document-engine/mapping-preview:
     post:

@@ -10,7 +10,6 @@ import { DashboardService } from '../dashboard/dashboard.service';
 import { DailyPlanService } from '../daily-plan/daily-plan.service';
 import { ZipService } from '../documents/zip.service';
 import { LogsService } from '../logs/logs.service';
-import { MasterImportService } from '../master-import/master-import.service';
 import { MediaExportService } from '../media/media-export.service';
 import { doorKindOf, ExportKindRegistry, type ExportKind, type ExportJobKind } from './kinds';
 import { ProblemException } from '../common/problem';
@@ -68,7 +67,6 @@ export class ExportDoorService {
     private readonly logs: LogsService,
     private readonly dash: DashboardService,
     private readonly plan: DailyPlanService,
-    private readonly mi: MasterImportService,
     private readonly announcements: AnnouncementsService,
     private readonly registry: ExportKindRegistry,
   ) {}
@@ -150,16 +148,6 @@ export class ExportDoorService {
       case 'daily_plan': {
         const f = await this.plan.export(params);
         return { mode: 'sync', file: { file: f.buffer, name: f.fileName, contentType: XLSX_MIME } };
-      }
-      case 'error_report': {
-        const runId = params.run_id;
-        if (typeof runId !== 'string' || !uuidSchema.safeParse(runId).success) {
-          throw problems.validation([{ path: '/params/run_id', code: 'required', message: 'The error report needs the import run id.' }]);
-        }
-        const q = { ...params };
-        delete q.run_id;
-        const f = await this.mi.exportReport(auth, runId, q);
-        return { mode: 'sync', file: { file: f.buffer, name: f.name, contentType: XLSX_MIME } };
       }
       case 'announcement_answers': {
         const annId = params.announcement_id;

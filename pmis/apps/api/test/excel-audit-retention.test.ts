@@ -20,12 +20,11 @@ import {
 const SRC = join(__dirname, '..', 'src');
 const read = (rel: string): string => readFileSync(join(SRC, rel), 'utf8');
 
-/** The 5 audit-named reject paths plus the 2 already-wired paths, all on the one door. */
+/** The audit-named reject paths plus the already-wired paths, all on the one door. */
 const REJECT_PATHS = [
   join('templates', 'import.service.ts'),
   join('registers', 'structure-proposals.service.ts'),
   join('staff-registry', 'staff-registry.service.ts'),
-  join('master-import', 'master-import.service.ts'),
   join('settings', 'client-setup-onboarding.service.ts'),
   join('imports', 'import-runner.ts'),
   join('imports', 'upload.interceptor.ts'),

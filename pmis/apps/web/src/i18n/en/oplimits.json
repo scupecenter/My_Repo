@@ -20,8 +20,6 @@
     "assignments_max_rows_hint": "Users times roles in one bulk assignment request. A larger request is refused with a message.",
     "import_max_rows": "Rows per import file",
     "import_max_rows_hint": "Data rows accepted in one template file, list file or holiday file.",
-    "master_import_max_rows": "Rows in a Master file",
-    "master_import_max_rows_hint": "Rows read from the Master sheet of one legacy import file.",
     "register_import_max_rows": "Rows per register sheet",
     "register_import_max_rows_hint": "Rows read from each register sheet of one Master import file.",
     "prefill_max_rows": "Rows in a prefilled template",

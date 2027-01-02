@@ -11316,7 +11316,7 @@
         System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
         are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `download_locks_update`.
         While a category is on, its route answers 403 `action_forbidden` with `errors[0].code` `download_locked`: `templates` (`GET /templates/{templateId}/download`),
-        `uploaded_files` (`GET /files/{id}/download`, which also feeds the on-screen preview and finished export files, and `GET /master-import/runs/{id}/file`), `generated_documents` (`GET /library/generated/{id}/download`, except
+        `uploaded_files` (`GET /files/{id}/download`, which also feeds the on-screen preview and finished export files,), `generated_documents` (`GET /library/generated/{id}/download`, except
         `purpose=view`). Reading and changing the locks is never locked.
       x-step-up: true
       x-db-path: admin_set_download_locks
@@ -12912,7 +12912,7 @@
         Only a System Admin, never a delegate (403 `action_forbidden`), with a step-up (401 `step_up_required`) and a reason. Opening needs `cutoff_date`, which cannot be in the future (422 `validation_failed`), and
         starts a window of 30 days; opening an open waiver, or closing a closed one, is 409 `invalid_transition`. The waiver closes itself after 30 days (audited as `historical_waiver.expired`) or by hand (`open` false).
         Every change is audited with before and after values and the admin-override flag. The setting `load.historical_waiver` is written by no other path (not by a settings grant either).
-        While it is open, a System Admin may mark a batch "accept without documents" (`POST /import-batches`, `POST /master-import/runs/{run_id}/apply`): for the rows of that batch the mandatory-document check is
+        While it is open, a System Admin may mark a batch "accept without documents" (`POST /import-batches`): for the rows of that batch the mandatory-document check is
         skipped when the task's actual date is on or before the cutoff date, and the task is flagged (`historical_no_documents`). Every other check still runs.
       x-step-up: true
       x-db-path: hw_waiver_set

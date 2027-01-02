@@ -63,7 +63,7 @@ describe('virus scan before the Excel parser (item 3)', () => {
       door(audited),
       {
         guardFallback: 'The file is not accepted.',
-        gate: { userId: 'item3-u2', source: 'master-import', skipRateLimit: true },
+        gate: { userId: 'item3-u2', source: 'template-import', skipRateLimit: true },
       },
     )).rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
     expect(audited).toEqual(['malware']);

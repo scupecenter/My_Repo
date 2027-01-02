@@ -17,7 +17,6 @@ import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { storeExcelSurfaceWorkbookStream } from '../excel/excel-gateway';
 import { MailService } from '../mail/mail.service';
-import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
@@ -83,7 +82,7 @@ interface Scope {
   pack_format?: PackFormat;
 }
 
-interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
+interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean }
 interface SheetCount { sheet: string; part: string; rows: number }
 
 /** Parts a site pack leaves out: project-wide, or part of the Master sheet (a site pack has the site's Master row, its tasks and its registers). */
@@ -151,7 +150,7 @@ export class MasterExportService extends ExportJobService {
       }
       const d = defs.get(key);
       if (!d) continue;
-      out.push({ key, label_en: d.name_en, label_ar: d.name_ar ?? d.name_en, module: d.module_key, register: key, site_scoped: d.site_scoped, map: this.registerMaps().get(key) });
+      out.push({ key, label_en: d.name_en, label_ar: d.name_ar ?? d.name_en, module: d.module_key, register: key, site_scoped: d.site_scoped });
     }
     return out;
   }
@@ -200,7 +199,7 @@ export class MasterExportService extends ExportJobService {
 
   /** 0167: the layout of a register sheet without the columns whose switch "In the export" is off (a switch that is off only removes a column; it never adds one). */
   private async exportLayout(p: PartInfo): Promise<ReturnType<typeof registerLayout>> {
-    const layout = registerLayout(p.key, await this.tplColumns(p.register as string), p.map, p.site_scoped);
+    const layout = registerLayout(p.key, await this.tplColumns(p.register as string), p.site_scoped);
     const off = new Set((await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`SELECT code FROM register_fields WHERE register_key = ${p.register as string} AND NOT in_export`)).map((r) => r.code));
     return off.size === 0 ? layout : { ...layout, columns: layout.columns.filter((c) => !(c.source === 'field' && c.code && off.has(c.code))) };
   }
@@ -246,7 +245,7 @@ export class MasterExportService extends ExportJobService {
     for (const p of await this.catalogue()) {
       const r = await this.exportRegions(p);
       if (r !== null && r.length === 0) continue;
-      const dto: ExportPartDto = { key: p.key, label_en: p.label_en, label_ar: p.label_ar, master_sheet: p.key === 'dismantle' ? MASTER_SHEET : partSheet(p.key, p.map) };
+      const dto: ExportPartDto = { key: p.key, label_en: p.label_en, label_ar: p.label_ar, master_sheet: p.key === 'dismantle' ? MASTER_SHEET : partSheet(p.key) };
       if (withCols) dto.columns = await this.columnsOf(auth, p, cols, ms);
       items.push(dto);
     }

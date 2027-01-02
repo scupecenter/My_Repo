@@ -16,10 +16,9 @@ const bulkBody = z.object({
   locked: z.boolean(),
   reason,
   site_ids: z.array(uuidSchema).min(1).max(5000).optional(),
-  master_run_id: uuidSchema.optional(),
   import_batch_id: uuidSchema.optional(),
-}).strict().refine((b) => [b.site_ids, b.master_run_id, b.import_batch_id].filter((x) => x !== undefined).length === 1, {
-  message: 'send exactly one of site_ids, master_run_id or import_batch_id', path: ['site_ids'],
+}).strict().refine((b) => [b.site_ids, b.import_batch_id].filter((x) => x !== undefined).length === 1, {
+  message: 'send exactly one of site_ids or import_batch_id', path: ['site_ids'],
 });
 
 interface SiteStatusRow {
@@ -76,27 +75,11 @@ export class SiteLocksService {
     return this.set(auth, [id], b.locked, b.reason);
   }
 
-  /**
-   * D49 part 3 (migration 0492): the upload policy accept_incomplete opens the sites of a Master import run before it is applied, through the same door as the
-   * switch of the screens (the unlock right of each region, a reason, a step-up, an audit row per site). Sites already open are unchanged; no site: nothing to do.
-   */
-  async openRunSites(auth: AuthContext, runId: string, why: string): Promise<Record<string, unknown> | null> {
-    const ids = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT DISTINCT r.site_id::text AS id FROM master_reconciliation_rows r WHERE r.run_id = ${runId}::uuid AND r.site_id IS NOT NULL`)).map((r) => r.id);
-    if (ids.length === 0) return null;
-    return this.set(auth, ids, false, why);
-  }
-
-  /** POST /sites/workflow-locks: a selection, or every site of a Master import run or of an import batch, with one reason. */
+  /** POST /sites/workflow-locks: a selection, or every site of an import batch, with one reason. */
   async setMany(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(bulkBody, raw);
     let ids = b.site_ids ?? [];
-    if (b.master_run_id) {
-      const ok = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(mi_can_use(), false) AS ok`;
-      if (!ok[0]?.ok) throw problems.forbidden('action_forbidden', 'The sites of a Master import run are chosen by a System Admin or a delegate of templates administer.');
-      ids = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT DISTINCT r.site_id::text AS id FROM master_reconciliation_rows r WHERE r.run_id = ${b.master_run_id}::uuid AND r.site_id IS NOT NULL`)).map((r) => r.id);
-    } else if (b.import_batch_id) {
+    if (b.import_batch_id) {
       const vis = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT coalesce(imp_batch_visible(${b.import_batch_id}::uuid), false) AS ok`);
       if (!vis[0]?.ok) throw problems.notFound('The batch does not exist or is not visible to you.');
       ids = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -106,8 +89,8 @@ export class SiteLocksService {
     return this.set(auth, ids, b.locked, b.reason);
   }
 
-  /** The status of the sites of a source (a Master import run or an import batch), with the warnings of its batches and the data gaps of each site. */
-  async statusPage(src: { kind: 'run'; id: string; groupId: string | null } | { kind: 'batch'; id: string; groupId: string | null }, q: Record<string, unknown>) {
+  /** The status of the sites of an import batch, with the warnings of its batches and the data gaps of each site. */
+  async statusPage(src: { kind: 'batch'; id: string; groupId: string | null }, q: Record<string, unknown>) {
     const regions = await this.access.requireRegions('sites', 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
@@ -115,12 +98,10 @@ export class SiteLocksService {
     if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
     const gaps = oneParam(q, 'gaps');
     if (gaps !== undefined && gaps !== 'only') throw problems.validation([{ path: '/gaps', code: 'invalid', message: 'gaps is only.' }]);
-    const sites = src.kind === 'run'
-      ? Prisma.sql`SELECT DISTINCT r.site_id FROM master_reconciliation_rows r WHERE r.run_id = ${src.id}::uuid AND r.site_id IS NOT NULL`
-      : Prisma.sql`SELECT DISTINCT r.site_id FROM import_batch_rows r WHERE r.batch_id = ${src.id}::uuid AND r.site_id IS NOT NULL`;
+    const sites = Prisma.sql`SELECT DISTINCT r.site_id FROM import_batch_rows r WHERE r.batch_id = ${src.id}::uuid AND r.site_id IS NOT NULL`;
     const batches = src.groupId
       ? Prisma.sql`SELECT b.id FROM import_batches b WHERE b.group_id = ${src.groupId}::uuid`
-      : src.kind === 'batch' ? Prisma.sql`SELECT ${src.id}::uuid` : Prisma.sql`SELECT NULL::uuid WHERE false`;
+      : Prisma.sql`SELECT ${src.id}::uuid`;
     const rows = await this.db.tx.$queryRaw<(Omit<SiteStatusRow, 'done_tasks' | 'total_tasks' | 'warnings' | 'errors' | 'data_gaps' | 'data_gap_items'> & { done_tasks: bigint; total_tasks: bigint; warnings: bigint; errors: bigint; data_gaps: number; data_gap_items: unknown[]; total: bigint })[]>(Prisma.sql`
       WITH src AS (${sites}),
       w AS (

@@ -9,7 +9,7 @@ import {
   writeExcelWorkbook,
   type ExcelWorkbookInput,
 } from '../src/excel/excel-engine';
-import { OoxmlWorkbook, masterHeaders } from '../src/master-import/ooxml-reader';
+import { OoxmlWorkbook, masterHeaders } from '../src/excel/ooxml-reader';
 
 /**
  * The one spreadsheet engine: writer and values-only reader with no external spreadsheet library (fflate is

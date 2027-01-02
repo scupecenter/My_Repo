@@ -58,7 +58,7 @@ export function DataGapsChip({ count, items, testid = 'site-data-gaps' }: { coun
 }
 
 /** The status of every site of a Master import run or of a batch, with its missing data (warnings and data gaps), a filter, and "lock them again". */
-export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'batch'; id: string; canManage?: boolean }) {
+export function ImportSitesPanel({ source, id, canManage }: { source: 'batch'; id: string; canManage?: boolean }) {
   const { t } = useTranslation();
   const [only, setOnly] = useState(false);
   const [lock, setLock] = useState(false);
@@ -96,7 +96,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
           ))}</tbody>
         </table>
       )}
-      {lock && <LocksDialog target={source === 'run' ? { master_run_id: id } : { import_batch_id: id }} locked onClose={() => setLock(false)} testid="import-sites-lock-dialog" count={items.length} />}
+      {lock && <LocksDialog target={{ import_batch_id: id }} locked onClose={() => setLock(false)} testid="import-sites-lock-dialog" count={items.length} />}
     </section>
   );
 }

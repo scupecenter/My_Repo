@@ -4354,7 +4354,7 @@ export const settingsHandlers = [
         const v = o.default_view as Record<string, unknown> | undefined;
         if (!v || typeof v !== 'object') errs.push({ path: `${path}/default_view`, code: 'invalid' });
         else for (const k of Object.keys(v)) {
-          if (!['templates', 'uploads', 'exports', 'master_import'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
+          if (!['templates', 'uploads', 'exports'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
       } else if (name === 'dash_number_format') {
@@ -6315,7 +6315,7 @@ const stale = (request: Request, version: number) => {
 
 // ---------------------------------------------------------------- migration / import
 const importSettings = {
-  enabled: false, allowed_entities: ['sites', 'users', 'companies', 'document_types'], max_rows: 5000, max_file_mb: 10,
+  enabled: false, allowed_entities: ['sites', 'users', 'companies', 'document_types'], max_rows: 0, max_file_mb: 10,
   duplicate_policy: 'skip', allow_update_existing: false, require_reason: true, allow_undo: true,
   default_region_code: null as string | null, notify_on_complete: false, version: 1,
   updated_at: null as string | null, updated_by: null as { id: string; display_name: string } | null,

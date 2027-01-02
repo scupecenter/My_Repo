@@ -27,7 +27,7 @@ describe('document engine lifecycle', () => {
 
   it('fronts every legacy door without removing one', () => {
     expect(LEGACY_DOORS.map((d) => d.key)).toEqual([
-      'templates', 'import_batches', 'master_import', 'template_mapping',
+      'templates', 'import_batches', 'template_mapping',
       'engines', 'exports', 'pmo_exports', 'export_schedules',
     ]);
   });

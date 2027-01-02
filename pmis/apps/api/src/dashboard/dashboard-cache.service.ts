@@ -124,7 +124,7 @@ export class DashboardCacheService {
 
 /** The requests whose success changes what the dashboard and the portfolio rollup compute — configuration writes and execution writes
  * (task transitions and site writes, PMO item 8): they clear the cache once they have committed. */
-export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios|tasks|sites)(\/|\?|$)/;
+export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios|tasks|sites)(\/|\?|$)/;
 
 /** Registered before TxInterceptor, so it runs after the request's transaction has committed. */
 @Injectable()

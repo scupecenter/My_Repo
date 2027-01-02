@@ -138,8 +138,6 @@
     "pmis/apps/api/src/mail/mail.service.ts",
     "pmis/apps/api/src/mail/outbox-mail.ts",
     "pmis/apps/api/src/mailbox/mailbox.service.ts",
-    "pmis/apps/api/src/master-import/mapping.service.ts",
-    "pmis/apps/api/src/master-import/master-import.service.ts",
     "pmis/apps/api/src/matrix/matrix.service.ts",
     "pmis/apps/api/src/me/me.service.ts",
     "pmis/apps/api/src/me/my-sessions.service.ts",

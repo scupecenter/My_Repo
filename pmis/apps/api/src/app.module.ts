@@ -502,9 +502,8 @@ import { SecurityCompletionController } from './settings/security-completion.con
 import { SecurityCompletionService } from './security-completion/security-completion.service';
 import { BuildGuardInterceptor } from './security-completion/build-guard.interceptor';
 import { MailService } from './mail/mail.service';
-import { MappingService } from './master-import/mapping.service';
-import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
-import { MasterImportService } from './master-import/master-import.service';
+import { MappingService } from './templates/mapping.service';
+import { TemplateMappingController } from './templates/template-mapping.controller';
 import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
@@ -691,7 +690,7 @@ GuestAccessController,
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
       MailController, HealthController, SecurityCompletionController,
       ListCataloguesController,
-      MasterImportController, TemplateMappingController,
+      TemplateMappingController,
       ...CONTRACTORS_CONTROLLERS,
       CompanyScoreController,
       ...REPORTS_CONTROLLERS, // Report Center area (reports.providers)
@@ -834,7 +833,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },
       { provide: UserMailPort, useExisting: MailService },
-      MasterImportService, MappingService,
+      MappingService,
       ...CONTRACTORS_PROVIDERS,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,

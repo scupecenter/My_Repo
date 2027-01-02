@@ -20,7 +20,7 @@ import { DocumentEngineService } from './document-engine.service';
  * security check, preview/diff, approval, transactional apply, rollback,
  * export and scheduled export, with a unified job record and audit trail.
  * Each step delegates to the existing door that already owns it (templates,
- * import-batches, master-import, exports); those routes are unchanged.
+ * import-batches, exports); those routes are unchanged.
  */
 @Controller('document-engine')
 export class DocumentEngineController {
@@ -84,39 +84,6 @@ export class DocumentEngineController {
   ) {
     return this.idem.run(auth.user.id, `documentEngineRollback:${id}`, key, body,
       () => this.engine.rollbackImport(auth, id, ifMatch, body));
-  }
-
-  @Post('master-imports')
-  @HttpCode(201)
-  @UseInterceptors(UploadInterceptor)
-  async uploadMaster(
-    @Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined,
-    @Req() req: Request & { id?: string }, @Res({ passthrough: true }) res: Response,
-  ) {
-    const dto = await this.engine.uploadMaster(auth, file, req.id);
-    if (dto.accepted) res.status(202);
-    return dto;
-  }
-
-  @Get('master-imports/:id')
-  masterRun(@Auth() auth: AuthContext, @Param('id') id: string) {
-    return this.engine.masterRun(auth, id);
-  }
-
-  @Get('master-imports/:id/diffs')
-  masterDiffs(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
-    return this.engine.masterDiffs(auth, id, q);
-  }
-
-  @Post('master-imports/:id/apply')
-  @HttpCode(200)
-  async applyMaster(
-    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined,
-    @Body() body: unknown, @Res({ passthrough: true }) res: Response,
-  ) {
-    const dto = await this.engine.applyMaster(auth, id, ifMatch, body);
-    if (dto.accepted) res.status(202);
-    return dto;
   }
 
   @Post('mapping-preview')

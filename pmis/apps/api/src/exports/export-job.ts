@@ -12,7 +12,6 @@ import { DbService } from '../db/db.service';
 import { IdempotencyService } from '../db/idempotency.service';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService } from '../documents/storage.service';
-import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { exportCursorClause, exportPage, exportPageQuery } from './export-page';
 
 // Re-exported so subclasses declare their Nest constructor (design:paramtypes
@@ -37,7 +36,7 @@ export interface ExportJobRow {
 
 /**
  * The one export-job owner (Master and PMO exports): the shared injected
- * services, the running-job set, the register maps, the per-minute rate
+ * services, the running-job set, the per-minute rate
  * limit, the job-context transaction, progress, the owner-only list and
  * download doors and the DTO tail, exactly as each service did inline.
  * Each kind keeps its own scope, parts, file name, audit detail and work.
@@ -45,7 +44,6 @@ export interface ExportJobRow {
 export abstract class ExportJobService {
   protected readonly log: Logger;
   private readonly running = new Set<Promise<void>>();
-  private maps: Map<string, RegisterMap> | null = null;
 
   protected constructor(
     protected readonly db: DbService,
@@ -63,17 +61,6 @@ export abstract class ExportJobService {
   /** Waits for the jobs started by this process (tests, shutdown). */
   async idle(): Promise<void> {
     while (this.running.size > 0) await Promise.all([...this.running]);
-  }
-
-  protected registerMaps(): Map<string, RegisterMap> {
-    if (!this.maps) {
-      try {
-        this.maps = new Map(loadRegisterMaps().map((m) => [m.register, m]));
-      } catch {
-        this.maps = new Map();
-      }
-    }
-    return this.maps;
   }
 
   protected async rateLimit(auth: AuthContext): Promise<void> {

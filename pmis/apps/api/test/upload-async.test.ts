@@ -14,7 +14,6 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  * Migration 0083 (technical decision of 2026-11-09, contract 0.15.2): an upload with more data rows than imports.async_rows is staged in the background. The
  * request checks the right, the guard, the _tpl sheet, the version and the headers, and what the staging checks before its rows; it answers 202 with the
  * upload in status `parsing` and its progress; each part (or the next rows of a stream part) is a transaction of its own under the uploader's signed context.
- * The same holds for the comparison of a big legacy Master (POST /master-import/runs, status `staging`).
  * The suite runs on its own database (TEST_DATABASE_URL_BGUP): it seeds synthetic sites with every task and changes imports.async_rows to stage the very same
  * file in the request and in the background, then compares the batches, rows, errors and warnings. Region 6 (GM). The runs are driven by hand (autoStart off).
  */
@@ -259,53 +258,6 @@ async function legacyFile(sites: string[]): Promise<Buffer> {
   st.getCell(3, 9).value = 'Test Person'; st.getCell(3, 10).value = 'Unknown Role'; st.getCell(3, 11).value = 'Nowhere';
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
-const uploadLegacy = (api: Api, buf: Buffer) => {
-  const t = api.raw('post', '/master-import/runs');
-  if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
-};
-const runSnapshot = async (runId: string): Promise<unknown> => ({
-  run: (await q(db, 'SELECT structure, summary, status FROM master_reconciliation_runs WHERE id = $1', [runId]))[0],
-  rows: await q(db, 'SELECT row_no, site_code, site_id, region_id, cells FROM master_reconciliation_rows WHERE run_id = $1 ORDER BY row_no', [runId]),
-  diffs: await q(db, `SELECT ord, sheet, row_no, source_ref, site_code, site_id, region_id, master_col, header, field, master_value, sham_value, kind, reason, applicable
-    FROM master_reconciliation_diffs WHERE run_id = $1 ORDER BY ord`, [runId]),
-});
-
-describe('a big legacy Master is compared in the background', () => {
-  it('answers 202 staging with the progress, refuses the apply until it ends, and ends with the same comparison as in the request', async () => {
-    const file = await legacyFile(codes);
-    await setAsyncRows(500);
-    const sync = await uploadLegacy(admin.api, file);
-    expect(sync.status).toBe(201);
-    expect(sync.body).toMatchObject({ status: 'previewed', staging: null });
-    const want = await runSnapshot(sync.body.id);
-
-    await setAsyncRows(10);
-    const up = await uploadLegacy(admin.api, file);
-    expect(up.status).toBe(202);
-    expect(up.body.status).toBe('staging');
-    expect(up.body.staging).toMatchObject({ state: 'running', rows_total: SITES + 2, rows_done: 0, percent: 0 });
-    expect((await uploadLegacy(admin.api, file)).body.code).toBe('upload_processing');
-    const runId = up.body.id as string;
-    const apply = await admin.api.call('post', `/master-import/runs/${runId}/apply`, { mode: 'submit', reason: 'too early' }, { 'If-Match': `"${up.body.version}"` });
-    expect(apply.status).toBe(409);
-    expect(apply.body.code).toBe('upload_processing');
-
-    const run = await runOf(up.body.staging.upload_id);
-    const p1 = await jobs.step(run, 20);
-    expect(p1.state).toBe('running');
-    const mid = await admin.api.call('get', `/master-import/runs/${runId}`);
-    expect(mid.body).toMatchObject({ status: 'staging', staging: { rows_done: 20 } });
-    expect(await jobs.resumeAll(0)).toBe(1);
-    const done = await admin.api.call('get', `/master-import/runs/${runId}`);
-    expect(done.body).toMatchObject({ status: 'previewed', staging: { state: 'done', percent: 100 } });
-    // the same structure, summary, rows and differences (ord, reasons, values) as the comparison in the request
-    const got = (await runSnapshot(runId)) as { run: Record<string, unknown> };
-    expect(got).toEqual(want);
-    await setAsyncRows(50);
-  }, 300_000);
-});
-
 describe('a big one-template upload (a single batch) is staged in the background (owner report 2026-11-10)', () => {
   it('New sites with more rows than the threshold: 202 parsing, then the batch of every row (no "column reference kind is ambiguous")', async () => {
     await setAsyncRows(10);

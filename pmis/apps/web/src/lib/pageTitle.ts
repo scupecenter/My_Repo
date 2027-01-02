@@ -21,7 +21,6 @@ const ROUTES: [string, string][] = [
   ['/data-hub', 'nav.data_hub'],
   ['/finance-hub', 'nav.finance_hub'],
   ['/custom-registers', 'nav.registers.custom'],
-  ['/templates/master-import', 'nav.master_import'],
   ['/templates', 'nav.templates'],
   ['/library/forms', 'nav.library.forms'],
   ['/library/archive', 'nav.library.archive'],

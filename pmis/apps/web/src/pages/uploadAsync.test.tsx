@@ -4,32 +4,28 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { API_BASE, api } from '@/api/client';
-import { RUN_POLL } from '@/api/masterImport';
 import { BATCH_POLL } from '@/api/registers';
 import type { ImportBatch } from '@/api/types';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { ReconciliationPage } from './Reconciliation';
 import { RegisterBatch } from './RegisterBatch';
 import { TemplatesPage } from './Templates';
 
 /**
  * Contract 0.15.3: a big upload is staged in the background. The upload dialog closes at once into the batch page, which shows "Checking the file" with the real
  * progress (rows of the file, the part being staged) and then the batches the file produced; the legacy Master comparison shows its progress on the
- * Reconciliation page and cannot be applied before it ends.
  */
 const Routed = () => (
   <Routes>
     <Route path="/templates" element={<TemplatesPage />} />
     <Route path="/templates/batches/:batchId" element={<RegisterBatch />} />
     <Route path="/registers/:key/batches/:batchId" element={<RegisterBatch />} />
-    <Route path="/templates/master-import" element={<ReconciliationPage />} />
   </Routes>
 );
 
-const SAVED = { ...BATCH_POLL }, SAVED_RUN = RUN_POLL.ms;
-beforeEach(() => { Object.assign(BATCH_POLL, { parsing: 40, job: 40, pending: 40, processing: 40 }); RUN_POLL.ms = 40; });
-afterEach(() => { Object.assign(BATCH_POLL, SAVED); RUN_POLL.ms = SAVED_RUN; });
+const SAVED = { ...BATCH_POLL };
+beforeEach(() => { Object.assign(BATCH_POLL, { parsing: 40, job: 40, pending: 40, processing: 40 }); });
+afterEach(() => { Object.assign(BATCH_POLL, SAVED); });
 
 describe('a big TPL-MASTER upload (0.15.3)', () => {
   it('closes the dialog into the batch page, follows the progress of the check, then lists the batch of each part and the warnings', async () => {
@@ -77,53 +73,3 @@ describe('a big TPL-MASTER upload (0.15.3)', () => {
   }, 30_000);
 });
 
-describe('a big legacy Master (0.15.3)', () => {
-  it('opens the run at once with the comparison progress, hides the apply until it ends, then shows the comparison', async () => {
-    await signIn('pm');
-    renderApp(<Routed />, { route: '/templates/master-import' });
-    const u = userEvent.setup();
-    expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
-    await u.click(screen.getByTestId('mi-upload'));
-    const staging = await screen.findByTestId('mi-staging');
-    expect(within(staging).getByTestId('mi-staging-label')).toHaveTextContent(/Comparing the Master: \d+% \(\d+ of 469 rows\)/);
-    expect(within(staging).getByTestId('mi-staging-bar')).toHaveAttribute('aria-valuemax', '100');
-    expect(screen.queryByTestId('mi-apply')).not.toBeInTheDocument();
-    // the comparison ends: the bar goes, the apply comes
-    await waitFor(() => expect(screen.queryByTestId('mi-staging')).not.toBeInTheDocument(), { timeout: 10_000 });
-    expect(await screen.findByTestId('mi-apply')).toBeInTheDocument();
-  }, 30_000);
-
-  it('0.15.5: applies a big Master in the background: the run shows "applying", then the applied result, and cannot be applied twice meanwhile', async () => {
-    await signIn('pm');
-    await api.post('/__mock/step-up');
-    renderApp(<Routed />, { route: '/templates/master-import' });
-    const u = userEvent.setup();
-    expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
-    await u.click(screen.getByTestId('mi-upload'));
-    await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
-    await u.click(screen.getByTestId('mi-mode-draft'));
-    await u.type(screen.getByTestId('mi-apply-reason'), 'Initial load');
-    await u.click(screen.getByTestId('mi-apply-confirm'));
-    const applying = await screen.findByTestId('mi-applying');
-    expect(within(applying).getByTestId('mi-applying-label')).toHaveTextContent('Applying 469 sites in the background');
-    expect(screen.queryByTestId('mi-apply')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('mi-applied')).toHaveTextContent('Save Draft / Planning'), { timeout: 10_000 });
-    expect(screen.queryByTestId('mi-applying')).not.toBeInTheDocument();
-  }, 30_000);
-
-  it('0.15.5: in Arabic, the background apply says so', async () => {
-    await signIn('pm');
-    await api.post('/__mock/step-up');
-    renderApp(<Routed />, { route: '/templates/master-import', locale: 'ar' });
-    const u = userEvent.setup();
-    await u.upload(await screen.findByTestId('mi-file'), new File(['Master sheet bigmaster120'], 'PMIS_Site_Master.xlsx'));
-    await u.click(screen.getByTestId('mi-upload'));
-    await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
-    await u.click(screen.getByTestId('mi-mode-draft'));
-    await u.type(screen.getByTestId('mi-apply-reason'), 'Initial load');
-    await u.click(screen.getByTestId('mi-apply-confirm'));
-    expect(within(await screen.findByTestId('mi-applying')).getByTestId('mi-applying-label')).toHaveTextContent('يُطبَّق 120 موقعًا في الخلفية');
-  }, 30_000);
-});

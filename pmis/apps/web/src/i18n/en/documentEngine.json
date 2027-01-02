@@ -53,8 +53,6 @@
     "set_template_generation_hint": "Applies to the unified engine door; the existing doors keep their own rules.",
     "set_import_enabled": "Import enabled",
     "set_import_enabled_hint": "Applies to the unified engine door; the existing doors keep their own rules.",
-    "set_master_import_enabled": "Master import enabled",
-    "set_master_import_enabled_hint": "Applies to the unified engine door; the existing doors keep their own rules.",
     "set_export_enabled": "Export enabled",
     "set_export_enabled_hint": "Applies to the unified engine door; the existing doors keep their own rules.",
     "set_scheduled_exports_enabled": "Scheduled exports enabled",

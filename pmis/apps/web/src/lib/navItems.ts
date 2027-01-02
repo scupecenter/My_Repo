@@ -80,7 +80,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'finance_hub', to: '/finance-hub', icon: 'financeHub', group: 'registers' },
   { key: 'financial_advances', to: '/registers/financial_advances', icon: 'procurement', group: 'registers' },
   { key: 'registers.custom', to: '/custom-registers', icon: 'dismantle', group: 'registers' },
-  // decision 4 (2026-11-29): Templates, Master import and comparison and Column mapping are tabs of the Data hub page (their keys stay in the catalogue, hidden)
+  // decision 4 (2026-11-29): Templates and Column mapping are tabs of the Data hub page (their keys stay in the catalogue, hidden)
   { key: 'data_hub', to: '/data-hub', icon: 'dataHub', group: 'data' },
   // Integration (spec erp-linkage): the standalone menu of the ERP ops screens; the door accepts admin.integrations or, during the transition, admin.settings
   { key: 'integration', to: '/integration', icon: 'integration', group: 'data' },
@@ -137,7 +137,7 @@ export const ANY_OF: Record<string, string[]> = { integration: ['admin.integrati
  */
 export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'pmo_command_center': 'dashboard', 'pmo_control': 'dashboard', 'pmo_strategies': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
-export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
+export const ADMIN_ONLY = new Set(['data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
 
 /** The pages that belong to the Data hub but sit outside /data-hub (a template batch opened from its tab): the menu keeps Data hub highlighted. */

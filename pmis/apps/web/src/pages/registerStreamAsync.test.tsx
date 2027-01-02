@@ -4,32 +4,27 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
-import { RUN_POLL } from '@/api/masterImport';
 import { BATCH_POLL } from '@/api/registers';
 import type { ImportBatch } from '@/api/types';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { ReconciliationPage } from './Reconciliation';
 import { RegisterBatch } from './RegisterBatch';
 import { SettingsRoutes } from './settings/Settings';
 
 /**
  * Contract 0.14.6: register and stream batches are sent and decided in the background like New sites batches (202, `processing`, progress), the Master import apply
- * sends its big batches in the background (the run's progress on the Reconciliation screen), and Settings, Imports sets the threshold imports.async_rows.
  */
 const Routed = () => (
   <Routes>
     <Route path="/registers/:key/batches/:batchId" element={<RegisterBatch />} />
     <Route path="/templates/batches/:batchId" element={<RegisterBatch />} />
-    <Route path="/templates/master-import" element={<ReconciliationPage />} />
     <Route path="/admin/settings/*" element={<SettingsRoutes />} />
   </Routes>
 );
 
 const SAVED = { ...BATCH_POLL };
-const SAVED_RUN = { ...RUN_POLL };
-beforeEach(() => { Object.assign(BATCH_POLL, { parsing: 40, job: 40, pending: 40, processing: 40 }); RUN_POLL.ms = 40; });
-afterEach(() => { Object.assign(BATCH_POLL, SAVED); Object.assign(RUN_POLL, SAVED_RUN); });
+beforeEach(() => { Object.assign(BATCH_POLL, { parsing: 40, job: 40, pending: 40, processing: 40 }); });
+afterEach(() => { Object.assign(BATCH_POLL, SAVED); });
 
 const ID = '0b3c9f3e-0000-4000-8000-0000000000cc';
 const T0 = '2026-11-05T08:00:00.000Z';
@@ -86,35 +81,6 @@ describe('a big register or stream batch in the background', () => {
     body = stream({ kind: 'decide', action: 'reject', submitted: 0, decided: 30, rows_done: 30, percent: 50 });
     renderApp(<Routed />, { route: `/templates/batches/${ID}` });
     expect(await screen.findByTestId('batch-progress-processing-kind')).toHaveTextContent('Tasks decided 30 of 60 (50%)');
-  }, 30_000);
-});
-
-describe('the Master import apply in the background (Reconciliation)', () => {
-  it('shows the run progress while its batches are sent, polls, then says what was sent', async () => {
-    await signIn('pm');
-    const run = {
-      id: 'run-big', file_name: 'PMIS_Site_Master.xlsx', file_sha256: 'c3'.repeat(32), file_size: 1000, status: 'applied', structure: { identified: true, columns_expected: 187, columns_found: 187 },
-      summary: { rows: 300, sites_matched: 300, applicable: 300 }, created_by: { id: '1', display_name: 'Project Manager', employee_id: '1001' }, created_at: T0, applied_by: null, applied_at: T0,
-      apply_reason: 'Initial load', apply_mode: 'submit', group_id: null, outcome: null, has_file: true, version: 2,
-    };
-    let reads = 0;
-    const progress = (done: number) => ({ state: done >= 300 ? 'done' : 'running', batches: 1, batches_running: done >= 300 ? 0 : 1, rows_total: 300, rows_done: done,
-      percent: Math.floor((100 * done) / 300), submitted: done, saved: 0, approved: 0, held: 0, failed: done >= 300 ? 2 : 0, started_at: T0, updated_at: T0, finished_at: done >= 300 ? T0 : null });
-    server.use(
-      http.get(`${API_BASE}/master-import/runs`, () => HttpResponse.json({ items: [run], page: { limit: 50, next_cursor: null } })),
-      http.get(`${API_BASE}/master-import/runs/:id`, () => { reads += 1; return HttpResponse.json({ ...run, progress: progress(reads < 2 ? 75 : 300) }); }),
-      http.get(`${API_BASE}/master-import/runs/:id/diffs`, () => HttpResponse.json({ items: [], page: { limit: 200, next_cursor: null } })),
-    );
-    expect(SAVED_RUN.ms).toBe(3000);
-    renderApp(<Routed />, { route: '/templates/master-import?run=run-big' });
-    const p = await screen.findByTestId('mi-run-progress');
-    expect(p).toHaveAttribute('data-state', 'running');
-    expect(screen.getByTestId('batch-progress-processing-label')).toHaveTextContent('Processing in the background: 75 of 300 rows (25%)');
-    expect(screen.getByTestId('batch-progress-processing-kind')).toHaveTextContent('Tasks submitted 75 of 300 (25%)');
-    expect(screen.getByTestId('mi-run-progress-batches')).toHaveTextContent('Batches still being sent: 1 of 1');
-    expect(screen.queryByTestId('mi-apply')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('mi-run-progress')).toHaveAttribute('data-state', 'done'), { timeout: 8000 });
-    expect(screen.getByTestId('mi-run-progress')).toHaveTextContent('Background sending finished: 300 task(s) submitted, 0 saved, 2 failed, of 300 rows.');
   }, 30_000);
 });
 

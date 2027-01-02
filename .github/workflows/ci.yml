@@ -902,6 +902,5 @@ jobs:
         working-directory: pmis
         run: |
           python3 -m pip install --quiet openpyxl
-          python3 -m unittest discover -s tools/master-import/tests -v
 
 
