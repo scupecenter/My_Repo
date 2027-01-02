@@ -13,7 +13,7 @@ import {
 } from "./pmo-dependency-graph";
 import { DbDoorService } from "../platform/db-door";
 import { PmoInitiationContextService } from "./pmo-initiation-context.service";
-import { withControlledDocumentRefs } from "./pmo-controlled-documents";
+import { controlledDocumentEsignCanMove, withControlledDocumentRefs } from "./pmo-controlled-documents";
 import {
   assessPlcChangeFeasibility,
   plcChangeSettingsFromStored,
@@ -1072,8 +1072,20 @@ export class PmoFeaturesService extends PmoInitiationContextService {
         SELECT pmo_controlled_documents_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${gate}::text, ${status}::text) AS j`,
     );
     // One documents / e-sign vocabulary (#4028): each controlled document is
-    // named by its slot:<uuid> reference from engines/document-esign.
-    return withControlledDocumentRefs(payload);
+    // named by its slot:<uuid> reference from engines/document-esign, and
+    // its envelope may move forward only through the same transitions.
+    const shaped = withControlledDocumentRefs(payload) as Record<string, unknown>;
+    const esignStates = ['draft', 'sent', 'signed', 'declined', 'expired', 'voided', 'failed'];
+    if (Array.isArray(shaped.documents)) {
+      shaped.documents = (shaped.documents as Record<string, unknown>[]).map((d) => {
+        const from = typeof d.esign_state === 'string' && esignStates.includes(d.esign_state)
+          ? d.esign_state : null;
+        return { ...d, esign_can_move_to: from
+          ? esignStates.filter((to) => controlledDocumentEsignCanMove(from as never, to as never))
+          : null };
+      });
+    }
+    return shaped;
   }
 
   /** POST /pmo-features/controlled-documents */

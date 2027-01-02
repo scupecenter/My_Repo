@@ -4,6 +4,7 @@ import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { setCountdownSeconds, setShowConfirmations } from '@/lib/confirmPrefs';
 
 const COUNTDOWNS = ['0', '3', '5', '8', '10', '15', '30'] as const;
 
@@ -24,6 +25,8 @@ export function ConfirmationsCard() {
   const show = appearance.show_confirmations ?? 'on';
   const countdown = appearance.confirm_countdown ?? '0';
   const set = (patch: { show_confirmations?: 'on' | 'off'; confirm_countdown?: (typeof COUNTDOWNS)[number] }) => {
+    if (patch.show_confirmations) setShowConfirmations(patch.show_confirmations === 'on');
+    if (patch.confirm_countdown) setCountdownSeconds(Number(patch.confirm_countdown));
     save.mutate({ version: q.data.version, patch: { ui_prefs: patch } }, { onError: () => toast(t('settings.mode_locked')) });
   };
   return (

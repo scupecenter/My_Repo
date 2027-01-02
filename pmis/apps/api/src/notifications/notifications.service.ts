@@ -20,11 +20,14 @@ import {
 } from './pmi-communications.rules';
 import {
   assessInitiationCommunicationsPlan, buildInitiationCommunicationsAiDraft,
-  effectiveInitiationCommunicationsSettings, INITIATION_COMMUNICATIONS_PERMISSIONS,
+  planInitiationDispatch, transitionInitiationCommunicationsAiDraft,
+  effectiveInitiationCommunicationsSettings, validateInitiationCommunicationsSettings,
+  INITIATION_COMMUNICATIONS_PERMISSIONS,
   INITIATION_COMMUNICATION_EVENTS,
 } from './initiation-communications.rules';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const KINDS = new Set([
   'task_assigned', 'task_returned', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'holiday_tentative',
   'delegation', 'mfa_exemption', 'template_updated', 'import_batch', 'system', 'mention', 'task_rejected', 'no_eligible_holder', 'register_assigned', 'report_source_critical', 'report_certification_expiring',
@@ -54,6 +57,7 @@ const intelligenceSettingsBody = z.object({
 }).strict();
 
 const conflictResolutionBody = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   record_ref: z.string().trim().min(1).max(200),
   owner_user_id: uuidSchema,
   server_version: z.number().int().min(0),
@@ -295,7 +299,12 @@ export class NotificationsService {
         ...body, audit: plan.audit, notify_owner: plan.notify_owner, dedupe_key: plan.dedupe_key,
         dedupe_window_hours: settings.conflict_dedupe_window_hours, actor: auth.user.id,
       })}::jsonb) AS j`);
-    return { ...out[0]!.j, explain: plan.explain, dedupe_key: plan.dedupe_key };
+    const mp = body.mirror_preview ?? {};
+    return { ...out[0]!.j, explain: plan.explain, dedupe_key: plan.dedupe_key,
+      mirror_preview: body.mirror_preview ? {
+        transitionInitiationCommunicationsAiDraft: 'transitionInitiationCommunicationsAiDraft' in mp ? mirrorOk(transitionInitiationCommunicationsAiDraft(...(mp.transitionInitiationCommunicationsAiDraft as Parameters<typeof transitionInitiationCommunicationsAiDraft>))) : null,
+        planInitiationDispatch: 'planInitiationDispatch' in mp ? mirrorOk(planInitiationDispatch(...(mp.planInitiationDispatch as Parameters<typeof planInitiationDispatch>))) : null,
+      } : null };
   }
 
   /** PMI/PRINCE2 communications settings (12112): off by default. */
@@ -335,6 +344,13 @@ export class NotificationsService {
       }).strict().optional(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);
+    if (b.initiation) {
+      const initiationErrors = validateInitiationCommunicationsSettings(b.initiation);
+      if (initiationErrors.length) {
+        throw new ProblemException(422, 'validation_failed',
+          { detail: `Initiation communications settings refused: ${initiationErrors.join(', ')}` });
+      }
+    }
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);

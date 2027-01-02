@@ -45,9 +45,6 @@ export const ATTENDANCE_NOTIFICATION_KINDS = {
   punched: 'attendance_punched',
 } as const;
 
-/** Deep-link route of the attendance screen in the shell. */
-export const ATTENDANCE_ROUTE_ID = 'attendance';
-
 export type PunchKind = 'clock_in' | 'clock_out';
 
 export interface GpsReading {

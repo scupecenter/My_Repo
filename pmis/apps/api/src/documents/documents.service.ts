@@ -21,6 +21,7 @@ import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
+import { slotOwnerError } from '../engines/document-esign';
 
 export const SITE_DOCS = 'sites.documents';
 /** The largest file any document may allow (the library caps max_size_mb at 200); the multipart parser stops there. */
@@ -335,6 +336,15 @@ export class DocumentsService {
   }
 
   private async slotDtosBase(owner: SlotOwner): Promise<Omit<DocumentSlotDto, 'needs_signature' | 'needs_stamp' | 'awaiting_signed_copy'>[]> {
+    // One slot, exactly one owner (document-esign vocabulary): refuse a
+    // malformed owner before any slot query runs.
+    const ownerErr = slotOwnerError({
+      task: owner.kind === 'task' ? owner.key : null,
+      daily_plan_row: owner.kind === 'daily_plan' ? owner.key : null,
+      status_update: owner.kind === 'status_update' ? owner.key : null,
+      register_record: owner.kind === 'record' ? owner.key : null,
+    });
+    if (ownerErr) throw new ProblemException(422, 'validation_failed', { detail: `Document slot owner is invalid (${ownerErr}).` });
     const where =
       owner.kind === 'task' ? Prisma.sql`ds.task_id = ${owner.key}::uuid`
       : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT doc_dp_photo_row_ids(${owner.key}::uuid))`

@@ -9,10 +9,12 @@ import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
-import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { buildAiDraft, geofenceStatus, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { validateCoverage, validateSpatialPlan } from '../reports/contract-field-ai.rules';
+import { mapQueryPlanErrors } from '../reports/report-ai-evidence.rules';
 
 interface GisOverview {
-  settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
+  settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; gis_geofence_radius_m?: number; route_link_url?: string };
   projects: unknown[];
   layers: unknown[];
   networks: { id: string; sites: (GisStop & { latitude: number | null; longitude: number | null; has_coordinates: boolean })[] }[];
@@ -41,7 +43,25 @@ export class GisService {
   /** GET /gis/overview?project_code= — hierarchy, layers, live dashboard summary. */
   async overview(auth: AuthContext, projectCode?: string) {
     await this.access.requireAnyModuleView(auth, ['sites', 'dashboard']);
-    return this.one<GisOverview>(auth, Prisma.sql`SELECT gis_overview(${projectCode ?? null}::text) AS r`);
+    const ov = await this.one<GisOverview>(auth, Prisma.sql`SELECT gis_overview(${projectCode ?? null}::text) AS r`);
+    // Deterministic GIS plan/coverage checks over the live overview itself:
+    // the executor is this engine, never a model, and the coverage figure
+    // declares its source, as-of and assumptions.
+    const layerKeys = ov.layers.map((l) => {
+      const o = (l ?? {}) as Record<string, unknown>;
+      return String(o.key ?? o.code ?? o.name ?? '');
+    }).filter(Boolean);
+    const totalSites = ov.summary.assigned_sites + ov.summary.unassigned_sites;
+    return { ...ov,
+      spatial_plan_problems: validateSpatialPlan({ layers: layerKeys, filters: [],
+        aggregation: 'count', executor: 'gis_engine', citation_required: true }),
+      map_query_plan_problems: mapQueryPlanErrors({ layers: layerKeys, filters: {},
+        citation_source: 'gis_overview', as_of: ov.as_of }),
+      coverage_problems: validateCoverage({
+        percent: totalSites ? Math.round((10000 * ov.summary.assigned_sites) / totalSites) / 100 : 0,
+        source: 'gis_overview', as_of: ov.as_of,
+        assumptions: ['assigned sites over assigned plus unassigned sites'],
+        uncertainty_percent: 0, computed_by: 'gis_engine' }) };
   }
 
   /** POST /gis/networks and PUT /gis/networks/:id — create or edit one network. */
@@ -97,7 +117,9 @@ export class GisService {
       network_id: network.id,
       provider: ov.settings.gis_provider ?? 'osm',
       start: { lat, lon },
-      stops: ordered,
+      stops: ordered.map((s) => ({ ...s,
+        geofence: geofenceStatus({ lat: s.lat, lon: s.lon }, { lat, lon },
+          ov.settings.gis_geofence_radius_m ?? 500) })),
       total_m: ordered.length ? ordered[ordered.length - 1]!.total_m : 0,
       navigation_link: navigationLink(ov.settings.route_link_url ?? '', ordered),
       sites_without_coordinates: network.sites.filter((s) => !s.has_coordinates).length,

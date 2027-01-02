@@ -4,6 +4,7 @@ import {
 } from './automation';
 import type { AutomationDefinition, OpsPlan, RunLog, RunMode } from './automation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { AUTOMATION_SURFACE, OPERATIONS_SURFACE, modeTransition, planRun, progressReport, serviceMayRun, stopOperationsTask, surfaceVisible, validateAutomationDef, validateRunLog, type AutomationDef, type RunMode as OpsRunMode } from '../automation-ops/ai-automation-ops.rules';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -51,12 +52,35 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         ownerId: ctx.scope.user_id, version: 1, mode: (settings.defaultMode as RunMode) ?? 'simulate',
         enabled: true, bounds: { maxActionsPerRun: maxActions, maxRunsPerDay: 50 } };
       const errors = validateAutomation(def, REGISTERED_TOOLS);
+      // The AI-05.01 definition contract judged on the same definition:
+      // registered tools only, named owner/scope/trigger, positive limits.
+      const slug = def.name.toLowerCase().replace(/[^a-z0-9_.]+/g, '_').replace(/^_+|_+$/g, '');
+      const rulesDef: AutomationDef = {
+        key: /^[a-z]/.test(slug) ? slug : `a_${slug || 'automation'}`,
+        version: def.version, owner: def.ownerId,
+        scope: def.scope.projectIds.length ? def.scope.projectIds.join(',') : 'tenant',
+        trigger: { kind: def.trigger.kind, detail: str(body, 'triggerValue') },
+        conditions: def.conditions.map((c) => c.field),
+        tool_keys: def.actions.map((a) => a.tool),
+        mode: def.mode === 'simulate' ? 'dry_run'
+          : def.mode === 'approve-each' ? 'approval_each_time' : 'automatic_within_limits',
+        limits: { max_actions_per_day: def.bounds.maxRunsPerDay * def.bounds.maxActionsPerRun,
+          max_records_per_run: def.bounds.maxActionsPerRun },
+        enabled: def.enabled,
+      };
+      errors.push(...validateAutomationDef(rulesDef, REGISTERED_TOOLS));
       if (errors.length) throw new Error(errors.join('; '));
       const record = await store.saveRecord({ item: 'AI-05.01', kind: 'automation', title: def.name,
         payload: { definition: def }, project: optStr(body, 'project') ?? null, status: 'active' });
       def.id = record.id;
       const saved = await store.saveRecord({ item: 'AI-05.01', kind: 'automation', id: record.id, title: def.name, payload: { definition: def }, status: 'active' });
-      return { definition: def, record: saved, surface: 'SURF-01 list/search/create/edit/simulate/versions/runs/DLQ' };
+      return { definition: def, record: saved, surface: 'SURF-01 list/search/create/edit/simulate/versions/runs/DLQ',
+        automation_surface: { ...AUTOMATION_SURFACE,
+          visible: surfaceVisible(AUTOMATION_SURFACE, settings.enabled !== false, ctx.grants) },
+        operations_surface: { ...OPERATIONS_SURFACE,
+          visible: surfaceVisible(OPERATIONS_SURFACE, settings.enabled !== false, ctx.grants) },
+        service_may_run: serviceMayRun({ automation_engine: settings.enabled !== false }, 'automation_engine'),
+        plan_run: planRun(rulesDef, false) };
     }
     case 'promote-mode': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -67,10 +91,15 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         if (a.status !== 'approved') throw new Error('approval record is not approved');
         approval = { by: a.owner_id, at: a.updated_at, note: a.title };
       }
+      const opsMode = (m: string): OpsRunMode => m === 'simulate' ? 'dry_run'
+        : m === 'approve-each' ? 'approval_each_time' : 'automatic_within_limits';
+      const transition = modeTransition(opsMode(def.mode), opsMode(str(body, 'mode')),
+        approval ? { approved_by: approval.by, note: approval.note } : undefined);
+      if (!transition.ok) throw new Error(transition.reason);
       const next = promoteMode(def, str(body, 'mode') as RunMode, approval);
       const record = await store.saveRecord({ item: 'AI-05.02', kind: 'automation', id: rec.id, title: rec.title,
         payload: { definition: next, approval: approval ?? null }, status: rec.status });
-      return { definition: next, record };
+      return { definition: next, record, mode_transition: transition };
     }
     case 'run': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -89,12 +118,24 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
           }
         }
       }
+      // AI-05.05 run-log contract over the run that just happened: every
+      // planned action must carry a result or an error; a parked or
+      // stopped run reports that gap instead of looking complete.
+      const runLogProblems = validateRunLog({
+        automation_key: def.id || def.name, started_at: run.startedAt,
+        trigger_detail: JSON.stringify(event), read_record_ids: [],
+        decision: run.status,
+        actions: run.plannedActions.map((a) => a.tool),
+        results: executed,
+        errors: run.error ? [run.error] : [],
+        idempotency_key: run.idempotencyKey,
+      });
       const record = await store.saveRecord({ item: 'AI-05.05', kind: 'automation-run', title: `${def.name} run`,
-        payload: { run, event, conditionsMet: conditionsMet(def, event), executedTools: executed },
+        payload: { run, event, conditionsMet: conditionsMet(def, event), executedTools: executed, runLogProblems },
         status: run.status === 'awaiting-approval' ? 'awaiting-approval' : run.status === 'failed' ? 'dead' : 'done',
         idempotencyKey: str(body, 'idempotencyKey'),
         links: [{ type: 'automation', id: rec.id }] });
-      return { run, record };
+      return { run, record, run_log_problems: runLogProblems };
     }
     case 'stop': {
       const rec = await store.getRecord(str(body, 'recordId'));
@@ -116,18 +157,29 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
     case 'ops-progress': {
       const rec = await store.getRecord(str(body, 'recordId'));
       const plan = rec.payload.plan as OpsPlan;
-      const progress = opsProgress(plan, new Date().toISOString());
+      const nowIso = new Date().toISOString();
+      const progress = opsProgress(plan, nowIso);
+      // AI-05.09 progress-vs-plan report over the same stored plan tasks.
+      const report = progressReport(plan.tasks.map((t, i) => ({
+        key: t.id, title: t.title, owner: t.ownerId, due: t.dueAt,
+        depends_on: i === 0 ? [] : [plan.tasks[i - 1]!.id],
+        state: t.state, evidence_ids: [] })), nowIso);
       const record = await store.saveRecord({ item: 'AI-05.09', kind: 'ops-progress', title: plan.goal,
-        payload: { progress, citations: plan.tasks.map((t) => ({ task: t.id, state: t.state, dueAt: t.dueAt })) },
+        payload: { progress, report, citations: plan.tasks.map((t) => ({ task: t.id, state: t.state, dueAt: t.dueAt })) },
         status: progress.needsReplan ? 'pending' : 'done', links: [{ type: 'ops-plan', id: rec.id }] });
       if (progress.needsReplan) await store.notify(rec.id, ctx.scope.user_id, 'Plan needs replan', plan.goal, '/ai/design48/automation');
-      return { progress, record };
+      return { progress, progress_report: report, record };
     }
     case 'ops-stop': {
       const rec = await store.getRecord(str(body, 'recordId'));
       const { plan, report } = stopOpsPlan(rec.payload.plan as OpsPlan);
       const record = await store.transition(rec.id, 'stopped', str(body, 'reason'), { plan, report, needsRollback: report.notDone });
-      return { plan, report, record };
+      return { plan, report, record,
+        stop_operations_task: stopOperationsTask(plan.tasks.map((t, i) => ({
+          key: t.id, title: t.title, owner: t.ownerId, due: t.dueAt,
+          depends_on: i === 0 ? [] : [plan.tasks[i - 1]!.id],
+          state: t.state === 'done' ? 'done' as const : 'pending' as const,
+          evidence_ids: [] }))) };
     }
     case 'dispatch-action': {
       let approved = false;

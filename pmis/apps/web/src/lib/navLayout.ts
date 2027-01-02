@@ -68,10 +68,19 @@ function moveKeyTo(out: NavHead[], key: string, group: string) {
  * once; a future registers key lands at the top level of its group until categorised.
  * Saved layouts are untouched by this default (resolveLayout keeps their headings).
  */
+/**
+ * Readiness key decision (one key per layer, no duplicate): the screen/module
+ * key is `readiness` (permission catalogue, saved layouts, nav) and the one
+ * register it opens is `readiness_handover` (register_definitions). There is
+ * no `readiness_handover` screen key and no second readiness entry.
+ */
+export const READINESS_SCREEN_KEY = 'readiness';
+export const READINESS_REGISTER_KEY = 'readiness_handover';
+
 const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys: string[] }[] = [
   { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned', 'staff_competencies'] },
   { id: 'reg_procurement', name_en: 'Procurement, Finance & Contracts', name_ar: 'المشتريات والمالية والعقود', keys: ['procurement', 'tenders', 'contract_boq', 'contract_lifecycle', 'invoices', 'finance_hub', 'financial_advances', 'warehouse', 'assets', 'contractors', 'car_dispatcher'] },
-  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors', 'field_assignments'] },
+  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', READINESS_SCREEN_KEY, 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors', 'field_assignments'] },
   { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'pmo', 'pmo_control', 'pmo_strategies', 'workload', 'capacity', 'pmo_allocation', 'registers.custom'] },
 ];
 const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });
@@ -88,15 +97,6 @@ export const MATRIX_ONLY_REGISTER_KEYS: readonly string[] = [
   'procurement_hlc', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om',
   'quality_te', 'site_creation', 'daily_plan',
 ];
-
-/**
- * Readiness key decision (one key per layer, no duplicate): the screen/module
- * key is `readiness` (permission catalogue, saved layouts, nav) and the one
- * register it opens is `readiness_handover` (register_definitions). There is
- * no `readiness_handover` screen key and no second readiness entry.
- */
-export const READINESS_SCREEN_KEY = 'readiness';
-export const READINESS_REGISTER_KEY = 'readiness_handover';
 
 /** The layout of the code: the 7 unified headings with their screens. */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useUiFeatures } from '@/api/uiFeatures';
-import { SETTINGS_GROUPS } from './settingsGroups';
+import { SETTINGS_GROUPS, hubOfTab } from './settingsGroups';
+import { usePinList } from '@/lib/pins';
+import { setPinKey } from '@/lib/pinKeys';
 import { changedSections, tabHasChanged } from './settingsDefaults';
 import type { SettingsTab } from './settingsTabs';
 
@@ -13,6 +15,7 @@ import type { SettingsTab } from './settingsTabs';
 export function SettingsSidebar({ tabs, countOf, changedTabs }: { tabs: readonly SettingsTab[]; countOf: (tab: SettingsTab) => number; changedTabs?: ReadonlySet<string> }) {
   const { t } = useTranslation();
   const changed = changedSections(useUiFeatures());
+  const sidebarPins = usePinList();
   return (
     <nav className="space-y-4" aria-label={t('nav.admin.settings')} data-testid="settings-sidebar">
       <ul className="space-y-1">
@@ -35,10 +38,16 @@ export function SettingsSidebar({ tabs, countOf, changedTabs }: { tabs: readonly
                 const n = countOf(tab);
                 return (
                   <li key={tab.key}>
-                    <NavLink to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className="sui-nav-link">
+                    <span className="flex items-center">
+                    <NavLink to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} data-hub={hubOfTab(tab.key)?.key ?? ''} className="sui-nav-link flex-1">
                       <span>{t(`settings.tab_${tab.key}`)}{changedTabs?.has(tab.key) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-tab-changed-${tab.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tabHasChanged(changed, tab.key) && <span data-testid={`settings-dot-${tab.key}`} title={t('settings.has_changed')} className="ms-1.5 inline-block h-2 w-2 rounded-full bg-wait align-middle"><span className="sr-only">{t('settings.has_changed')}</span></span>}</span>
                       {n > 0 && <span className="rounded-full border border-line bg-card2 px-1.5 text-xs tabular-nums text-mute" data-testid={`settings-count-${tab.key}`}>{n}</span>}
                     </NavLink>
+                    {(() => { const k = setPinKey(`/admin/settings/${tab.key}`); const on = sidebarPins.pins.includes(k);
+                      return <button type="button" data-testid={`settings-pin-${tab.key}`} aria-pressed={on}
+                        aria-label={t(on ? 'settings.unpin_sidebar' : 'settings.pin_sidebar', { defaultValue: on ? 'Unpin from sidebar' : 'Pin to sidebar' })}
+                        className="px-1 text-mute" onClick={() => sidebarPins.setPins(on ? sidebarPins.pins.filter((x) => x !== k) : [...sidebarPins.pins, k])}>{on ? '★' : '☆'}</button>; })()}
+                    </span>
                   </li>
                 );
               })}

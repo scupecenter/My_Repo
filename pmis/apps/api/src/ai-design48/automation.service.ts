@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AccessService } from '../access/access.service';
 import { DbDoorService } from '../platform/db-door';
-import { AI_AUTOMATION_OPS_DEFAULTS, BACKGROUND_SERVICES } from '../automation-ops/ai-automation-ops.rules';
+import { AI_AUTOMATION_OPS_DEFAULTS, AUTOMATION_SURFACE, BACKGROUND_SERVICES, OPERATIONS_SURFACE } from '../automation-ops/ai-automation-ops.rules';
 import { AUTOMATION_OPS, runAutomation } from './automation.dispatch';
 import { Design48SurfaceService } from './surface.service';
 
@@ -27,7 +27,7 @@ export class Design48AutomationService extends Design48SurfaceService {
       settingsKey: AUTOMATION_SETTINGS_KEY, defaults: AUTOMATION_DEFAULTS,
       operations: AUTOMATION_OPS, outOfScope: AUTOMATION_OUT_OF_SCOPE, run: runAutomation,
       onTickError: (e: unknown) => log.warn(`automation background tick failed: ${e instanceof Error ? e.message : 'unknown error'}`),
-      surfaceExtra: () => ({ automationOps: { defaults: AI_AUTOMATION_OPS_DEFAULTS, backgroundServices: BACKGROUND_SERVICES } }),
+      surfaceExtra: () => ({ automationOps: { defaults: AI_AUTOMATION_OPS_DEFAULTS, backgroundServices: BACKGROUND_SERVICES, automationSurface: AUTOMATION_SURFACE, operationsSurface: OPERATIONS_SURFACE } }),
     });
   }
 }

@@ -16,10 +16,10 @@ import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
-import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
+import { renderSmsText, SMS_CHANNEL_DEFAULTS, smsSendable, validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
-import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { chatText, outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
 
 const EVERY_MS = 30_000;
@@ -82,7 +82,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>`SELECT admin_outbound_overview() AS j`;
-    return r[0]!.j;
+    const j = withFormat(r[0]!.j) as OverviewJson & { channels?: { key?: string; enabled?: boolean; has_key?: boolean }[] };
+    const sms = (j.channels ?? []).find((c) => c.key === "sms");
+    return { ...j, sms_sendable: smsSendable(sms ? { enabled: sms.enabled === true, has_key: sms.has_key === true } : null) };
   }
 
   /** PUT /settings/integrations/outbound/enabled */
@@ -92,7 +94,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundEnabledPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_enabled(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** POST (id undefined) and PUT /settings/integrations/outbound/destinations[/:id] */
@@ -121,7 +123,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** POST /settings/integrations/outbound/destinations/:id/archive */
@@ -131,7 +133,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundArchiveSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_archive_outbound_destination(${did}::uuid, ${b.archived}::boolean, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** GET /settings/integrations/outbound/deliveries */
@@ -175,6 +177,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (ck === "sms" && !["default", "twilio", "vonage"].includes(b.provider)) throw problems.validation([{ path: "/provider", code: "invalid", message: "default, twilio or vonage." }]);
     if (!CUSTOM_KEY.test(ck) && ck !== "sms" && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
     if (ck === "sms") {
+      // Unset SMS fields take the seeded channel defaults, never literals here.
+      if (!b.templates || Object.keys(b.templates).length === 0) b.templates = { ...SMS_CHANNEL_DEFAULTS.templates };
+      if (!b.max_attempts) b.max_attempts = SMS_CHANNEL_DEFAULTS.max_attempts;
+      if (!b.backoff_minutes?.length) b.backoff_minutes = [...SMS_CHANNEL_DEFAULTS.backoff_minutes];
       const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes });
       if (badCfg) throw problems.validation([{ path: "/provider", code: "invalid", message: badCfg }]);
     }
@@ -380,7 +386,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
         secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
       }
-      const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
+      const text = d.channel === "sms"
+        ? renderSmsText(d.templates, d.payload, this.config.appBaseUrl)
+        : renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
       const templates: Record<string, string> = {};
       for (const [k, v] of Object.entries(d.templates ?? {})) if (typeof v === "string") templates[k] = v;
       return await adapter.send({ to: d.target, text, key: d.id },
@@ -476,7 +484,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (problem) return { ok: false, http: null, error: problem };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const title = chatText((d.payload ?? {}) as { event?: unknown; title?: unknown });
     const meta = await requestPinnedHttpsMeta(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },

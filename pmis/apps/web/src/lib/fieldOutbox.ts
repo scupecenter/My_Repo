@@ -50,6 +50,7 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
+  geofence?: 'inside' | 'outside' | 'unknown';
   // field form (0.15.1496): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
   siteId?: string;
   formCode?: string;

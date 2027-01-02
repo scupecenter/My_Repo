@@ -6,8 +6,8 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import {
-  cumulativePctError, isPaymentMilestone, paymentMilestoneLink, paymentMilestoneSettings,
-  paymentMilestoneShapeErrors, summarizePaymentMilestones,
+  cumulativePctError, isPaymentMilestone, milestoneAutoDate, paymentMilestoneLink, paymentMilestoneMissing,
+  paymentMilestoneSettings, paymentMilestoneShapeErrors, summarizePaymentMilestones, weightedProgress,
 } from './payment-milestone.rules';
 import type { PaymentMilestoneRow } from './payment-milestone.rules';
 
@@ -256,10 +256,10 @@ export class FinanceControlsService {
    * The milestone weight counts computationally (earned_weight_pct) only while
    * finance_hub.payment_milestone_weight_computational is ON; OFF it stays display only.
    */
-  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; rows: PaymentMilestoneRow[] | null }> {
+  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; weighted_progress_pct: number | null; rows: PaymentMilestoneRow[] | null }> {
     const cfg = await this.paymentMilestoneCfg();
     const iv = await regionVisibility(this.access, 'invoices', 'r');
-    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', rows: null };
+    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', weighted_progress_pct: null, rows: null };
     const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'milestone_code' AS milestone_code,
              (r.data ->> 'payment_milestone_pct')::numeric::text AS pct,
@@ -276,13 +276,23 @@ export class FinanceControlsService {
          AND r.data ->> 'payment_milestone_pct' ~ '^[0-9]+([.][0-9]+)?$'
          AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
          AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
-    return {
-      enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD',
-      rows: summarizePaymentMilestones(rows.map((r) => ({
+    const summary = summarizePaymentMilestones(rows.map((r) => ({
         milestone_code: r.milestone_code, pct: Number(r.pct), amount: Number(r.amount),
         approved: r.approved, is_ipc: r.is_ipc,
         weight_value: r.weight_value == null ? null : Number(r.weight_value),
-      })), cfg),
+      })), cfg);
+    return {
+      enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD',
+      weighted_progress_pct: weightedProgress(summary.map((r) => ({
+        weight: r.milestone_weight_value ?? 0, computational: cfg.weightComputational,
+        countsInWeight: r.milestone_weight_value !== null,
+        completion: r.total_pct > 0 ? r.approved_pct / r.total_pct : 0 }))),
+      rows: summary.map((r) => ({ ...r,
+        missing: paymentMilestoneMissing({ paymentMilestone: true, poValid: true,
+          ipcApproved: r.ipc_tranches > 0, ipcNamesPo: r.ipc_tranches > 0,
+          ipcCoversAmount: r.approved_amount >= r.amount && r.amount > 0,
+          approvedBy: null, createdBy: '', requirePo: false, requireApproval: false }),
+        auto_date: milestoneAutoDate({ cpm: null, predecessor: null, task: null }) })),
     };
   }
 }

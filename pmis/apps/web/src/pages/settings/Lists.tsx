@@ -23,7 +23,7 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { Switch, Select } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
-import { KIND_ICON, KIND_TONE, STATE_KINDS, suggestKind, type StateKind } from '@/lib/stateKind';
+import { KIND_ICON, KIND_TONE, STATE_KINDS, statesWithoutKind, suggestKind, type StateKind } from '@/lib/stateKind';
 
 const split = (s: string) =>
   s
@@ -259,6 +259,11 @@ export function Lists() {
               </button>
             )}
           </div>
+          {statesWithoutKind(cur.values.map((v) => ({ key: v.code, kind: v.kind as StateKind | null | undefined }))).length > 0 && (
+            <p role="alert" className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="lists-kind-missing">
+              {t("lists.kind")}: {statesWithoutKind(cur.values.map((v) => ({ key: v.code, kind: v.kind as StateKind | null | undefined }))).join(", ")}
+            </p>
+          )}
           {cur.description && (
             <p className="text-sm text-mute">{cur.description}</p>
           )}

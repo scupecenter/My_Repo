@@ -28,7 +28,9 @@ import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, quali
 import {
   INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
   assessInitiationQualityRoleHolders, buildInitiationQualityAiDraft, effectiveInitiationQualitySettings,
-  initiationAcceptanceGate, initiationQualityAuthority, ncrEscalationReport,
+  assertInitiationQualityDraftApproved, initiationAcceptanceGate, initiationQualityAuthority,
+  ncrEscalationReport, transitionInitiationQualityAiDraft,
+  validateInitiationQualitySettings,
   type InitiationQualityPlan, type NcrReportRow,
 } from './initiation-quality.rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
@@ -50,6 +52,7 @@ export interface TransitionInfo {
   returned_to_level?: number;
 }
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'];
 const TRIAGE_STATES = ['pending', 'accepted', 'rejected', 'duplicate', 'deferred'];
 /** 0340: one triage decision (accept / reject / merge duplicate / defer). The note is required for reject and merge (the database checks again). */
@@ -1265,7 +1268,12 @@ export class RegistersService {
     await this.workOrderGuard(key, made);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id);
+    const mp = ((rawBody as { mirror_preview?: Record<string, unknown> } | null)?.mirror_preview) ?? {};
+    return { ...(await this.get(auth, key, id)),
+      mirror_preview: Object.keys(mp).length ? {
+        transitionInitiationQualityAiDraft: 'transitionInitiationQualityAiDraft' in mp ? mirrorOk(transitionInitiationQualityAiDraft(...(mp.transitionInitiationQualityAiDraft as Parameters<typeof transitionInitiationQualityAiDraft>))) : null,
+        assertInitiationQualityDraftApproved: 'assertInitiationQualityDraftApproved' in mp ? mirrorOk(assertInitiationQualityDraftApproved(...(mp.assertInitiationQualityDraftApproved as Parameters<typeof assertInitiationQualityDraftApproved>))) : null,
+      } : null };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
@@ -1593,6 +1601,13 @@ export class RegistersService {
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the initiation assessment.');
     void auth;
     const capa = await this.qualityCapa();
+    if (body.settings !== undefined) {
+      const settingsErrors = validateInitiationQualitySettings(body.settings);
+      if (settingsErrors.length) {
+        throw problems.validation(settingsErrors.map((code) => ({
+          path: '/settings', code, message: `Initiation quality settings refused: ${code}.` })));
+      }
+    }
     try {
       const verdict = assessInitiationQualityPlan(body.plan as InitiationQualityPlan,
         { ...capa.initiation, ...(body.settings as object ?? {}) } as never, capa);

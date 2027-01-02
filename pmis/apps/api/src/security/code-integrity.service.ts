@@ -9,12 +9,14 @@ import { trustAnchors } from '../common/trust-anchors';
 import {
   assessUpdateDescriptor,
   buildIntegrityAlert,
+  INTEGRITY_SETTING_LABELS,
   CodeIntegritySettings,
   IntegrityAlertSettings,
   IntegrityFinding,
   parseCodeIntegritySettings,
   parseIntegrityAlertSettings,
   readManifest,
+  shouldAlert,
   verifyIntegrity,
 } from './code-integrity';
 
@@ -159,23 +161,23 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
    * manifest at read time (never a stored status field), so the screen cannot show
    * a stale or hand-entered result. Read-only: no alert is emitted from a read.
    */
-  async liveStatus(): Promise<{ status: string; detail: string; checked_at: string; source: string; findings: number }> {
+  async liveStatus(): Promise<{ status: string; detail: string; checked_at: string; source: string; findings: number; setting_labels: typeof INTEGRITY_SETTING_LABELS }> {
     const checked_at = new Date().toISOString();
     try {
       const { integrity } = await this.settings();
-      if (!integrity.enabled) return { status: 'unknown', detail: 'Code integrity checks are off in Settings.', checked_at, source: 'live', findings: 0 };
+      if (!integrity.enabled) return { status: 'unknown', detail: 'Code integrity checks are off in Settings.', checked_at, source: 'live', findings: 0, setting_labels: INTEGRITY_SETTING_LABELS };
       const root = this.codeRoot(integrity);
       const manifestPath =
         integrity.manifest_path || trustAnchors().integrityManifestPath || join(root, 'pmis', 'integrity-manifest.json');
       const findings = verifyIntegrity(root, readManifest(manifestPath), this.publicKey(integrity, root), integrity.exclusions);
-      if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
+      if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0, setting_labels: INTEGRITY_SETTING_LABELS };
       return {
         status: 'mismatch',
         detail: findings.slice(0, 5).map((f) => `${f.kind}:${f.path}`).join(', '),
-        checked_at, source: 'live', findings: findings.length,
+        checked_at, source: 'live', findings: findings.length, setting_labels: INTEGRITY_SETTING_LABELS,
       };
     } catch (e) {
-      return { status: 'unknown', detail: e instanceof Error ? e.message.split('\n')[0]! : 'integrity check failed', checked_at, source: 'live', findings: 0 };
+      return { status: 'unknown', detail: e instanceof Error ? e.message.split('\n')[0]! : 'integrity check failed', checked_at, source: 'live', findings: 0, setting_labels: INTEGRITY_SETTING_LABELS };
     }
   }
 
@@ -191,6 +193,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(() => undefined);
     if (!alert) return;
     const detail = {
+      should_alert_ts: shouldAlert(null, alertSettings.throttle_minutes),
       kind,
       reason,
       channels: alert.channels,

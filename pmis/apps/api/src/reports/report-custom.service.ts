@@ -12,13 +12,19 @@ import { AskService } from '../ask/ask.service';
 import { RegistersService } from '../registers/registers.service';
 import { ReportsService } from './reports.service';
 import {
-  CUSTOM_DEFAULTS, REPORT_PERMISSION_ACTIONS, applyAskDraftPatch, applyDefinition, applyParameters,
-  askDraftContextFilters, askVisibility, assertCited,
+  CUSTOM_DEFAULTS, PLC_EVENTS, REPORT_PERMISSION_ACTIONS, REPORT_QC_DEFAULTS, applyAskDraftPatch,
+  applyDefinition, applyParameters, askDraftContextFilters, askVisibility, assertCited,
   citationsForRun, csvCell, customDefinitionSchema, dataChangeDecisionAllowed, dataChangeNeedsMakerChecker,
   dataChangeProblem, diffDefinitions, drillRows, exportAppendix, mobileMini, narrativeFromRun, nextCronRun,
-  qcRun, queryPlan, resultDiff,
+  PLC_SURFACES, correctionRoute, officialReportRows, permissionMatrix,
+  plcExportAllowed, plcGateApprovalAllowed, plcOfflineProblems, plcReportVersionProblems,
+  plcRetentionDecision, plcShareLinkUsable, plcSurfaceVisible, plcSyncPlan, plcWebhookPayload,
+  qcRun, quarantineQueue, queryPlan, resultDiff,
   type CustomDefinition, type CustomSettings, type ReportPermission,
 } from './report-custom.rules';
+import { dueObligationAlerts } from './contract-field-ai.rules';
+import { coverageResult, evidenceGate, fieldSyncDecision, photoQcSignals } from './report-ai-evidence.rules';
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const settingsBody = z.object({
   custom_enabled: z.boolean(), ask_visible: z.boolean(), ask_contextual: z.boolean(),
   ask_position: z.enum(['auto', 'header', 'navigation']).default('auto'),
@@ -40,10 +46,51 @@ const settingsBody = z.object({
 }).strict();
 const saveBody = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120),
   definition: customDefinitionSchema, shared: z.boolean().default(false), note: z.string().max(500).optional() }).strict();
-const previewBody = z.object({ definition: customDefinitionSchema,
+const previewBody = z.object({ mirror_preview: z.record(z.string(), z.unknown()).optional(),
+  definition: customDefinitionSchema,
   version: z.number().int().min(1).optional(), lang: z.enum(['ar','en']).default('ar'),
   parameters: z.record(z.string().max(60),
-    z.union([z.string().max(200), z.number(), z.boolean()])).optional() }).strict();
+    z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
+  // PLC/QC preview inputs: evaluated against this run, never stored. The
+  // quarantine list is the caller's declared QC state for these rows; the
+  // offline entry and webhook ids are checked exactly as the field/webhook
+  // doors would check them.
+  quarantine: z.array(z.object({ record_id: z.string().min(1).max(120),
+    reason: z.string().max(500), owner: z.string().max(120),
+    state: z.enum(['quarantined', 'released', 'corrected', 'rejected']),
+    quarantined_at: z.string().datetime(), sla_hours: z.number().min(0).max(8760),
+    decided_by: z.string().max(120).optional(), decision_note: z.string().max(500).optional(),
+  }).strict()).max(500).optional(),
+  offline_entry: z.object({ kind: z.string().min(1).max(60), encrypted: z.boolean(),
+    user_id: z.string().max(120), device_id: z.string().max(120),
+    expires_at: z.string().datetime(), fingerprint: z.string().max(200),
+    location: z.unknown().optional(), location_permission: z.boolean().optional(),
+  }).strict().optional(),
+  webhook: z.object({ event: z.enum(PLC_EVENTS), project_id: z.string().uuid(),
+    plc_version_id: z.string().uuid() }).strict().optional(),
+  // Evidence preview inputs on this same preview door: evaluated, never stored.
+  obligations: z.array(z.object({
+    key: z.string().min(1).max(120),
+    kind: z.enum(['expiry', 'renewal', 'guarantee', 'payment']),
+    due: z.string().datetime(), extraction_approved_by: z.string().max(200).optional(),
+    citation_page: z.number().int().min(0),
+  }).strict()).max(500).optional(),
+  obligation_within_days: z.number().int().min(0).max(3650).optional(),
+  photo_visit: z.object({
+    photo: z.object({ id: z.string().min(1).max(120), content_hash: z.string().min(1).max(200),
+      lat: z.number().nullable(), lng: z.number().nullable(),
+      taken_at: z.string().datetime().nullable(), quality_score: z.number().nullable() }).strict(),
+    visit: z.object({ lat: z.number(), lng: z.number(),
+      starts_at: z.string().datetime(), ends_at: z.string().datetime(),
+      known_hashes: z.array(z.string().max(200)).max(500) }).strict(),
+  }).strict().optional(),
+  coverage: z.object({
+    cells: z.array(z.object({ id: z.string().min(1).max(120), covered: z.boolean() }).strict()).max(5000),
+    source: z.string().max(500), as_of: z.string().datetime(),
+    assumptions: z.array(z.string().max(500)).max(50),
+    uncertainty_pct: z.number().nullable().optional(),
+  }).strict().optional(),
+}).strict();
 const askDraftBody = z.object({
   question: z.string().trim().min(2).max(2000),
   lang: z.enum(['ar','en']).default('ar'),
@@ -120,7 +167,8 @@ export class ReportCustomService {
   async askPresence(auth: AuthContext, surface = 'report_center', formFactor?: string) {
     const cfg = await this.settings(); const grants = await this.grants(auth);
     const regions = await this.access.regions('reports', 'view');
-    return { ...askVisibility({ cfg, grants, regions, surface, formFactor }), surface, permissions: grants };
+    return { ...askVisibility({ cfg, grants, regions, surface, formFactor }), surface,
+      permissions: grants, permission_matrix: permissionMatrix() };
   }
   async preview(auth: AuthContext, raw: unknown) {
     await this.require(auth, 'read');
@@ -233,9 +281,42 @@ export class ReportCustomService {
     const cited = assertCited(narrative, citations);
     if (!cited.ok) throw new ProblemException(422, 'validation_failed', {
       detail: `Narrative blocked: uncited number(s) ${cited.uncited.join(', ')}.` });
+    const plcRows = run.rows.filter((r) => typeof r.plc_version_id === 'string')
+      .map((r) => ({ plc_version_id: String(r.plc_version_id) }));
+    const official = officialReportRows(
+      run.rows.filter((r) => typeof r.record_id === 'string')
+        .map((r) => ({ record_id: String(r.record_id) })), b.quarantine ?? []);
+    const grants = await this.grants(auth);
     return { definition: def, plan: executedPlan, run, chart: run.chart, narrative, citations,
-      qc: qcRun(run, cfg), mobile: mobileMini(run, cfg),
+      qc: qcRun(run, cfg), qc_defaults: REPORT_QC_DEFAULTS, mobile: mobileMini(run, cfg),
+      plc_version_problems: plcReportVersionProblems(plcRows),
+      official_row_ids: official.included.map((r) => r.record_id),
+      quarantined_row_ids: official.excluded_ids,
+      plc_offline_problems: b.offline_entry ? plcOfflineProblems(b.offline_entry, new Date()) : null,
+      plc_webhook_payload: b.webhook
+        ? plcWebhookPayload(b.webhook.event, { project_id: b.webhook.project_id,
+            plc_version_id: b.webhook.plc_version_id }) : null,
+      permission_matrix: permissionMatrix(),
+      plc_surfaces: PLC_SURFACES.map((def) => ({ ...def,
+        visible: plcSurfaceVisible(def, { enabled: cfg.custom_enabled }, grants) })),
+      quarantine_queue: quarantineQueue(b.quarantine ?? [], new Date().toISOString()),
+      obligation_alerts: b.obligations
+        ? dueObligationAlerts(b.obligations, new Date().toISOString(),
+            b.obligation_within_days ?? 30) : null,
+      photo_qc_signals: b.photo_visit
+        ? photoQcSignals(b.photo_visit.photo, b.photo_visit.visit) : null,
+      coverage_result: b.coverage
+        ? coverageResult(b.coverage, new Date().toISOString()) : null,
       export_appendix: cfg.export_appendix ? exportAppendix(run, citations, executedPlan) : null,
+      mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
+        fieldSyncDecision: 'fieldSyncDecision' in mp ? mirrorOk(fieldSyncDecision(...(mp.fieldSyncDecision as Parameters<typeof fieldSyncDecision>))) : null,
+        evidenceGate: 'evidenceGate' in mp ? mirrorOk(evidenceGate(...(mp.evidenceGate as Parameters<typeof evidenceGate>))) : null,
+        plcRetentionDecision: 'plcRetentionDecision' in mp ? mirrorOk(plcRetentionDecision(...(mp.plcRetentionDecision as Parameters<typeof plcRetentionDecision>))) : null,
+        plcGateApprovalAllowed: 'plcGateApprovalAllowed' in mp ? mirrorOk(plcGateApprovalAllowed(...(mp.plcGateApprovalAllowed as Parameters<typeof plcGateApprovalAllowed>))) : null,
+        plcShareLinkUsable: 'plcShareLinkUsable' in mp ? mirrorOk(plcShareLinkUsable(...(mp.plcShareLinkUsable as Parameters<typeof plcShareLinkUsable>))) : null,
+        plcSyncPlan: 'plcSyncPlan' in mp ? mirrorOk(plcSyncPlan(...(mp.plcSyncPlan as Parameters<typeof plcSyncPlan>))) : null,
+        plcExportAllowed: 'plcExportAllowed' in mp ? mirrorOk(plcExportAllowed(...(mp.plcExportAllowed as Parameters<typeof plcExportAllowed>))) : null,
+      }; })() : null,
       kind_label: def.kind, approval_kind: null };
   }
   /** Visible query plan before execution (heavy/sensitive runs are reviewed first). */
@@ -366,6 +447,7 @@ export class ReportCustomService {
       sensitive: cfg.sensitive_fields.includes(b.field),
       qc: { ok: true, checks: ['before_value_read_under_caller_grants','no_delete','reason_present'] } })}::jsonb) AS r`);
     return { ...proposed, approval_kind: 'data_change',
+      correction_route: correctionRoute(b.reason),
       diff: [{ register_key: b.register_key, record_id: b.record_id, field: b.field, before, after: b.after }],
       impact: { affected_records: 1, sensitive: cfg.sensitive_fields.includes(b.field),
         maker_checker_required: cfg.require_maker_checker

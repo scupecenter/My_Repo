@@ -1,9 +1,10 @@
 import {
-  FOUNDATION_DEFAULTS, ToolRegistry, aiBackupPlan, backupDue, quarantineRecord,
+  FOUNDATION_DEFAULTS, ToolRegistry, aiBackupPlan, backupDue, quarantineEscalations,
+  quarantineRecord,
   scanUntrusted, toolCallAllowed, trainingDataAllowed, trainingPath,
   translationPreserves, applyToneProfile,
 } from './foundation';
-import type { FoundationSettings, ToneProfile, ToolContract } from './foundation';
+import type { FoundationSettings, QuarantineRecord, ToneProfile, ToolContract } from './foundation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
 import { hash, type Body, str, optStr } from './dispatch-helpers';
 
@@ -68,7 +69,11 @@ export async function runFoundation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
     }
     case 'quarantine-queue': {
       const items = await store.listRecords('AI-04.04', 'quarantine', 'quarantined');
-      return { items, escalations: items.filter((r) => r.due_at && new Date(r.due_at) < new Date()) };
+      const stored = items.map((r) => r.payload as unknown as QuarantineRecord)
+        .filter((q) => q && typeof q.createdAt === 'string');
+      return { items,
+        escalations: quarantineEscalations(stored, new Date().toISOString(), cfg),
+        overdue: items.filter((r) => r.due_at && new Date(r.due_at) < new Date()) };
     }
     case 'tools-list': {
       const registry = new ToolRegistry();

@@ -18,9 +18,9 @@ import { classifyProposal } from "../common/ai-hitl-policy";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { isSensitiveKey, REDACTED } from "../common/redact";
 import { planOps } from "./ai-ops";
-import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
+import { plcExternalAssess, PLC_EXTERNAL_DEFAULTS, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
 import { guardUntrustedMail, meetingTranscriptionGate, proposeInboxTriage, reviewMeetingProposals } from "./meeting-mail-guard";
-import { APPROVED_TONE_PROFILES, checkGlossary, checkTone, checkTranslationIntegrity, flagAmbiguities, impersonationGate, isolateBidiTokens } from "./writing-translation-tone";
+import { APPROVED_TONE_PROFILES, checkGlossary, checkTone, checkTranslationIntegrity, flagAmbiguities, impersonationGate, isolateBidiTokens, resolveGlossary } from "./writing-translation-tone";
 
 const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
@@ -258,8 +258,8 @@ export class AiWriteService {
   async plcExternalSettings(): Promise<Record<string, unknown>> {
     const state = await this.state();
     if (state.can_edit !== true) throw problems.validation([{ path: "/plc_external", code: "invalid", message: "PLC external-read settings are admin only." }]);
-    return { plc_external: this.plcExternalConfig(state), read_only: true, external_write: false,
-      training_allowed: false, storage: PLC_EXTERNAL_STORAGE } as unknown as Record<string, unknown>;
+    return { plc_external: this.plcExternalConfig(state), read_only: PLC_EXTERNAL_DEFAULTS.read_only, external_write: PLC_EXTERNAL_DEFAULTS.external_write,
+      training_allowed: PLC_EXTERNAL_DEFAULTS.training_allowed, defaults: PLC_EXTERNAL_DEFAULTS, storage: PLC_EXTERNAL_STORAGE } as unknown as Record<string, unknown>;
   }
 
   /**
@@ -360,6 +360,10 @@ export class AiWriteService {
       translated: z.string().min(1).max(50000),
       glossary: z.array(z.object({ sourceTerm: z.string().min(1).max(200), approvedTarget: z.string().min(1).max(200),
         forbiddenTargets: z.array(z.string().min(1).max(200)).max(50).optional() }).strict()).max(1000).optional(),
+      glossaries: z.array(z.object({ scope: z.enum(["global", "tenant", "project"]), version: z.number().int().min(0),
+        ownerId: z.string().min(1).max(120), approved: z.boolean(),
+        entries: z.array(z.object({ sourceTerm: z.string().min(1).max(200), approvedTarget: z.string().min(1).max(200),
+          forbiddenTargets: z.array(z.string().min(1).max(200)).max(50).optional() }).strict()).max(1000) }).strict()).max(20).optional(),
       ambiguities: z.array(z.object({ span: z.string().min(1).max(500),
         alternatives: z.array(z.string().min(1).max(500)).min(1).max(20) }).strict()).max(200).optional(),
       tone_profile: z.enum(["formal", "executive", "friendly", "firm", "concise", "technical"]).optional(),
@@ -372,7 +376,10 @@ export class AiWriteService {
     if (state.can_write !== true) throw problems.validation([{ path: "/source", code: "invalid", message: "You do not hold the ai.write right." }]);
     return {
       integrity: checkTranslationIntegrity(b.source, b.translated),
-      glossary_violations: checkGlossary(b.source, b.translated, b.glossary ?? []),
+      glossary_violations: checkGlossary(b.source, b.translated, resolveGlossary([
+        ...(b.glossary?.length ? [{ scope: "global" as const, version: 0, ownerId: "request", approved: true, entries: b.glossary }] : []),
+        ...(b.glossaries ?? []),
+      ])),
       ambiguities: flagAmbiguities(b.ambiguities ?? []),
       bidi_isolated: isolateBidiTokens(b.translated),
       tone_profiles: APPROVED_TONE_PROFILES.map((t) => t.id),

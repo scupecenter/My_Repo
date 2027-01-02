@@ -76,17 +76,17 @@ export function normalizeTowerSettings(raw: unknown): TowerSettings {
   for (const a of RULE_ENGINE_ADAPTERS) {
     const e = (rawEngines[a.key] && typeof rawEngines[a.key] === 'object' ? rawEngines[a.key] : {}) as Record<string, unknown>;
     engines[a.key] = {
-      enabled: typeof e.enabled === 'boolean' ? e.enabled : true,
-      priority: typeof e.priority === 'number' ? Math.min(999, Math.max(1, Math.trunc(e.priority))) : a.default_priority,
+      enabled: typeof e.enabled === 'boolean' ? e.enabled : TOWER_DEFAULTS.engines[a.key].enabled,
+      priority: typeof e.priority === 'number' ? Math.min(999, Math.max(1, Math.trunc(e.priority))) : TOWER_DEFAULTS.engines[a.key].priority,
     };
   }
   return {
-    enabled: bool('enabled', true), silent_enabled: bool('silent_enabled', true), notify_admins: bool('notify_admins', true),
-    heartbeat_stale_minutes: num('heartbeat_stale_minutes', 180, 5, 10080),
-    success_stale_hours: num('success_stale_hours', 48, 1, 720),
-    connector_stale_hours: num('connector_stale_hours', 48, 1, 720),
-    alert_repeat_hours: num('alert_repeat_hours', 24, 1, 720),
-    scan_interval_minutes: num('scan_interval_minutes', 15, 1, 1440),
+    enabled: bool('enabled', TOWER_DEFAULTS.enabled), silent_enabled: bool('silent_enabled', TOWER_DEFAULTS.silent_enabled), notify_admins: bool('notify_admins', TOWER_DEFAULTS.notify_admins),
+    heartbeat_stale_minutes: num('heartbeat_stale_minutes', TOWER_DEFAULTS.heartbeat_stale_minutes, 5, 10080),
+    success_stale_hours: num('success_stale_hours', TOWER_DEFAULTS.success_stale_hours, 1, 720),
+    connector_stale_hours: num('connector_stale_hours', TOWER_DEFAULTS.connector_stale_hours, 1, 720),
+    alert_repeat_hours: num('alert_repeat_hours', TOWER_DEFAULTS.alert_repeat_hours, 1, 720),
+    scan_interval_minutes: num('scan_interval_minutes', TOWER_DEFAULTS.scan_interval_minutes, 1, 1440),
     engines,
   };
 }

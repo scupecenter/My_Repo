@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { ConditionsEditor } from '../wf/Conditions';
 import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
-import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
+import { bracketRole, findCycle, parallelGroups, resolveDrop, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
 import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
@@ -87,6 +87,9 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const rows = c.placements.filter((x) => x.stage_code === task.stage_code);
   const { index, groups } = parallelGroups(rows);
   const beside = (groups[index[rows.findIndex((r) => r.task_code === code)] ?? -1] ?? []).filter((x) => x !== code);
+  const bracket = bracketRole(index, rows.findIndex((r) => r.task_code === code));
+  const dropPreview = other ? resolveDrop(`task:${code}`, `task:${other}`,
+    c.milestones.map((m) => m.code), c.placements) : null;
   const target = c.placements.find((x) => x.task_code === other);
   const loop = target ? findCycle(c.placements.map((x) => (x.task_code === code ? { ...x, predecessors: target.predecessors ?? [] } : x))) : null;
   const dirty = en.trim() !== (task.name_en ?? '') || ar.trim() !== (task.name_ar ?? '') || counts !== (task.counts_toward_milestone ?? true) || pool !== (task.claim_pool ?? false) || stage !== task.stage_code;
@@ -138,7 +141,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <div>
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
+            <span data-testid="studio-parallel" data-bracket-role={bracket} data-drop-preview={dropPreview?.kind ?? ''} className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
             <Select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" aria-invalid={!!loop || undefined} aria-describedby={loop ? 'studio-parallel-loop-error' : undefined} disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
               <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</Select>
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}

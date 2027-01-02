@@ -21,7 +21,7 @@ import { EmptyState } from '@/components/States';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
 import { isHidden, sectionIdOf, typeHides, validateRecord } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
-import { measureBreakdown } from '@/lib/viewAnalytics';
+import { measureBreakdown, numberStats } from '@/lib/viewAnalytics';
 import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivot';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
@@ -332,12 +332,22 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
     (r) => (mf ? r.data[mf.code] : 1),
     t('analytics.none'), t('analytics.other'),
   );
+  const stats = mf ? numberStats(records, (r) => r.data[mf.code]) : null;
   const axisLabel = af ? fieldLabel(af, lang) : t('analytics.by_state');
   const measureLabel = mf ? t('chartv.sum_of', { field: fieldLabel(mf, lang) }) : t('chartv.count');
   return (
     <section className="card p-3" data-testid="register-chart-card" aria-label={t('chartv.title')}>
       <ChartView testid="register-chart" slices={slices} kind={kind} label={t('chartv.label', { axis: axisLabel, measure: measureLabel })}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-chart-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
+      {mf && (stats ? (
+        <p className="mt-2 flex flex-wrap gap-2 text-sm text-mute" data-testid="register-chart-stats">
+          <span>{t('analytics.counted', { n: stats.n })}</span>
+          <span>{t('analytics.sum')}: <b className="tnum">{stats.sum}</b></span>
+          <span>{t('analytics.avg')}: <b className="tnum">{Math.round(stats.avg * 100) / 100}</b></span>
+          <span>{t('analytics.min')}: <b className="tnum">{stats.min}</b></span>
+          <span>{t('analytics.max')}: <b className="tnum">{stats.max}</b></span>
+        </p>
+      ) : <p className="mt-2 text-sm text-mute" data-testid="register-chart-stats-empty">{t('analytics.no_numbers')}</p>)}
     </section>
   );
 }

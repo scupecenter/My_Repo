@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { problems } from '../common/problem';
@@ -8,14 +8,17 @@ import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
-import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
-import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
+import { analyseWbs, wbsDependencyCycle, wbsImpact, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
+import { DEFAULT_WBS_STRUCTURES_SETTINGS, nextWbsCode, raciErrors, wbsDepth, wbsStructuresSettingsErrors, type CodingSettings, type RaciEntry } from './pmo-wbs-structures';
 import {
-  assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
-  resolvePlcTaskContext, validatePlcSequenceGraph,
+  assessPlcGoverningDateChange, assessPlcTaskCompletion,
+  assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath, plcWbsRollup,
+  assertPlcTask, assertPlcWbsBaselineChange, assertPlcWbsPackage, assertPlcWorkflowAutomation,
+  assertPlcWorkflowPublishable, assertPlcWorkflowTransition, assertPlcWorkflowTransitionAllowed,
+  assertPlcWorkflowVersionUse, reopenPlcTask, resolvePlcTaskContext, validatePlcSequenceGraph,
 } from './plc-wbs-sequence-rules';
 import {
-  assessInit03AiDraft, init03AiDraftSettingsFromStored,
+  assessInit03AiDraft, decideInit03AiDraft, init03AiDraftSettingsFromStored,
   type Init03Action, type Init03Role,
 } from './init03-ai-draft.rules';
 import { assertSinglePlcBinding, validatePlcWbsAssignment } from './plc-wbs-assignment';
@@ -24,6 +27,7 @@ import {
   type ScenarioMetrics,
 } from './launch-scenario.rules';
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
   parent_id: uuidSchema.nullable().optional(),
@@ -139,6 +143,7 @@ const launchScenarioPreviewSchema = z.object({
   can_approve: z.boolean().optional(),
 }).strict();
 const plcSequencePreviewSchema = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   nodes: z.array(z.object({
     id: z.string().trim().min(1).max(200),
     stage_code: z.string().trim().min(1).max(80),
@@ -161,6 +166,24 @@ const plcSequencePreviewSchema = z.object({
     kind: z.enum(['not_before', 'not_after']),
     date: z.string().trim().min(1).max(40),
   }).strict()).max(500).optional(),
+  // Optional PLC-030/033/037 preview facts judged on this same preview door.
+  wbs_nodes: z.array(z.object({
+    id: z.string().trim().min(1).max(200),
+    parent_id: z.string().trim().min(1).max(200).nullable(),
+    progress: z.number().min(0).max(100), cost: z.number().min(0),
+  }).strict()).max(2000).optional(),
+  task_completion: z.object({
+    evidence_required: z.boolean(), evidence_verified: z.boolean(),
+    review_required: z.boolean(), review_passed: z.boolean(),
+  }).strict().optional(),
+  governing_date_change: z.object({
+    affected_successors: z.array(z.string().max(200)).max(500),
+    affected_milestones: z.array(z.string().max(200)).max(500),
+    affected_gates: z.array(z.string().max(200)).max(500),
+    impact_previewed_before_save: z.boolean(),
+    exceeds_tolerance: z.boolean(), material_impact: z.boolean(),
+    approved: z.boolean(),
+  }).strict().optional(),
   ai_draft: init03DraftSchema.optional(),
 }).strict();
 
@@ -171,6 +194,7 @@ const plcSequencePreviewSchema = z.object({
  */
 @Injectable()
 export class PmoWbsService extends DoorService {
+  private readonly log = new Logger(PmoWbsService.name);
   constructor(db: DbService, private readonly limiter: RateLimiter) {
     super(db);
   }
@@ -182,7 +206,17 @@ export class PmoWbsService extends DoorService {
   }
 
   async tree(site: string): Promise<unknown> {
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`);
+    const tree = await this.callJ(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`) as Record<string, unknown>;
+    const coding = await this.codingSettings();
+    const nodes = Array.isArray(tree.nodes) ? tree.nodes as Record<string, unknown>[] : [];
+    return { ...tree, nodes: nodes.map((n) => ({
+      ...n, depth: typeof n.code === 'string' ? wbsDepth(n.code, coding) : null })) };
+  }
+  private async codingSettings(): Promise<CodingSettings> {
+    const state = await this.structuresSettings().catch((e: unknown) => { this.log.warn(`wbs structures settings read failed, coding defaults apply: ${e instanceof Error ? e.message : 'error'}`); return null; }) as Record<string, unknown> | null;
+    const settings = (state?.settings ?? state ?? {}) as Record<string, unknown>;
+    const coding = (settings.coding ?? {}) as Partial<CodingSettings>;
+    return { ...DEFAULT_WBS_STRUCTURES_SETTINGS.coding, ...coding };
   }
 
   async saveNode(site: string, id: string | null, body: unknown): Promise<unknown> {
@@ -223,7 +257,9 @@ export class PmoWbsService extends DoorService {
     // Order, cycle and the critical duration+lag chain come from the one graph engine;
     // the CPM dates/float above stay the working-day domain layer over that graph.
     const tree = (await this.tree(site)) as { nodes: WbsGraphNode[]; dependencies: WbsGraphEdge[] };
-    return { ...cpm, graph: analyseWbs(tree.nodes, tree.dependencies) };
+    const graph = analyseWbs(tree.nodes, tree.dependencies);
+    return { ...cpm, graph: { ...graph,
+      impact: Object.fromEntries(graph.critical_path.map((id) => [id, wbsImpact(tree.nodes, tree.dependencies, id)])) } };
   }
 
   async simulate(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
@@ -377,6 +413,35 @@ export class PmoWbsService extends DoorService {
       return {
         publishable: true, report, critical_path: plcCriticalPath(nodes, links),
         calendar, writes: false, ai_draft: aiDraft,
+        wbs_rollup: b.wbs_nodes ? plcWbsRollup(b.wbs_nodes.map((n) => ({
+          id: n.id, parentId: n.parent_id, progress: n.progress, cost: n.cost }))) : null,
+        task_completion: b.task_completion ? assessPlcTaskCompletion({
+          evidenceRequired: b.task_completion.evidence_required,
+          evidenceVerified: b.task_completion.evidence_verified,
+          reviewRequired: b.task_completion.review_required,
+          reviewPassed: b.task_completion.review_passed }) : null,
+        governing_date_change: b.governing_date_change
+          ? assessPlcGoverningDateChange({
+              affectedSuccessors: b.governing_date_change.affected_successors,
+              affectedMilestones: b.governing_date_change.affected_milestones,
+              affectedGates: b.governing_date_change.affected_gates,
+              impactPreviewedBeforeSave:
+                b.governing_date_change.impact_previewed_before_save,
+              exceedsTolerance: b.governing_date_change.exceeds_tolerance,
+              materialImpact: b.governing_date_change.material_impact,
+              approved: b.governing_date_change.approved }) : null,
+        mirror_preview: b.mirror_preview ? (() => { const mp = b.mirror_preview; return {
+          decideInit03AiDraft: 'decideInit03AiDraft' in mp ? mirrorOk(decideInit03AiDraft(...(mp.decideInit03AiDraft as Parameters<typeof decideInit03AiDraft>))) : null,
+          assertPlcWbsPackage: 'assertPlcWbsPackage' in mp ? mirrorOk(assertPlcWbsPackage(...(mp.assertPlcWbsPackage as Parameters<typeof assertPlcWbsPackage>))) : null,
+          assertPlcWbsBaselineChange: 'assertPlcWbsBaselineChange' in mp ? mirrorOk(assertPlcWbsBaselineChange(...(mp.assertPlcWbsBaselineChange as Parameters<typeof assertPlcWbsBaselineChange>))) : null,
+          assertPlcTask: 'assertPlcTask' in mp ? mirrorOk(assertPlcTask(...(mp.assertPlcTask as Parameters<typeof assertPlcTask>))) : null,
+          reopenPlcTask: 'reopenPlcTask' in mp ? mirrorOk(reopenPlcTask(...(mp.reopenPlcTask as Parameters<typeof reopenPlcTask>))) : null,
+          assertPlcWorkflowTransition: 'assertPlcWorkflowTransition' in mp ? mirrorOk(assertPlcWorkflowTransition(...(mp.assertPlcWorkflowTransition as Parameters<typeof assertPlcWorkflowTransition>))) : null,
+          assertPlcWorkflowVersionUse: 'assertPlcWorkflowVersionUse' in mp ? mirrorOk(assertPlcWorkflowVersionUse(...(mp.assertPlcWorkflowVersionUse as Parameters<typeof assertPlcWorkflowVersionUse>))) : null,
+          assertPlcWorkflowTransitionAllowed: 'assertPlcWorkflowTransitionAllowed' in mp ? mirrorOk(assertPlcWorkflowTransitionAllowed(...(mp.assertPlcWorkflowTransitionAllowed as Parameters<typeof assertPlcWorkflowTransitionAllowed>))) : null,
+          assertPlcWorkflowPublishable: 'assertPlcWorkflowPublishable' in mp ? mirrorOk(assertPlcWorkflowPublishable(...(mp.assertPlcWorkflowPublishable as Parameters<typeof assertPlcWorkflowPublishable>))) : null,
+          assertPlcWorkflowAutomation: 'assertPlcWorkflowAutomation' in mp ? mirrorOk(assertPlcWorkflowAutomation(...(mp.assertPlcWorkflowAutomation as Parameters<typeof assertPlcWorkflowAutomation>))) : null,
+        }; })() : null,
       };
     } catch (e) {
       throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);
@@ -441,14 +506,35 @@ export class PmoWbsService extends DoorService {
   }
   async saveNodeStructure(site: string, id: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ structure: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`);
+    const raci = Array.isArray(b.structure.raci) ? b.structure.raci as RaciEntry[] : [];
+    const raciProblems = raci.length ? raciErrors(raci) : [];
+    // A duplicate user+role can never be stored (unique index); refuse it
+    // here with the named problem. Accountable/Responsible completeness
+    // stays governed by require_raci_accountable in the door and is
+    // reported back on every save.
+    if (raciProblems.includes('duplicate_entry')) {
+      throw problems.validation([{ path: '/structure/raci', code: 'duplicate_entry',
+        message: 'The same user holds the same RACI role twice on this node.' }]);
+    }
+    const saved = await this.callJ(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`) as Record<string, unknown>;
+    return { ...saved, raci_problems: raciProblems };
   }
   async saveControlAccount(site: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ account: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
     return this.callJ(Prisma.sql`SELECT pmo_control_account_save(${site}::uuid, ${JSON.stringify(b.account)}::jsonb, ${b.reason}::text) AS j`);
   }
   async codingNext(site: string, parent: string | undefined): Promise<unknown> {
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`);
+    const door = await this.callJ(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`) as Record<string, unknown>;
+    const tree = await this.tree(site) as { nodes?: Record<string, unknown>[] };
+    const nodes = tree.nodes ?? [];
+    const parentNode = parent ? nodes.find((n) => n.id === parent) : undefined;
+    const childCount = nodes.filter((n) => (n.parent_id ?? null) === (parent ?? null)).length;
+    const coding = await this.codingSettings();
+    return { ...door,
+      next_code_preview: nextWbsCode(
+        typeof parentNode?.code === 'string' ? parentNode.code : null, childCount, coding),
+      parent_code: typeof parentNode?.code === 'string' ? parentNode.code : null,
+      child_count: childCount };
   }
 
 }

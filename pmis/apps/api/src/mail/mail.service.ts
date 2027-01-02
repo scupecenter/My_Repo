@@ -17,7 +17,7 @@ import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
-import { MailApiError, mailApiSend, type MailApiConfig } from './mail-api';
+import { MailApiError, mailApiProbe, mailApiSend, type MailApiConfig } from './mail-api';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { redactString } from '../common/redact';
 
@@ -279,6 +279,13 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     const { smtp: cfg, api } = await this.effectiveMail();
     if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or mail API provider settings in Settings and switch the channel on, or set SMTP_HOST and SMTP_FROM in the server environment.' });
+    // Provider key check first (its own probe door): a refused key is the
+    // test result, no test mail is queued behind it.
+    if (api) {
+      const probe = await mailApiProbe(api).catch((e: unknown) => ({ ok: false, status: 0, error: e instanceof Error ? e.message : String(e) }));
+      if (!probe.ok) return { mail_id: null, outcome: 'failed', probe_status: probe.status,
+        error: 'error' in probe ? probe.error : `The ${api.provider} key check answered ${probe.status}.`, to: maskAddress(auth.user.email ?? '') };
+    }
     const subject = '[Workspace] Test mail / رسالة اختبار';
     const text = `This is a test mail of Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Workspace.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;

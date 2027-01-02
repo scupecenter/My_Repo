@@ -95,6 +95,7 @@ async function rejectReaderError(
     if (e.reason === 'macros_not_allowed') return reject('macros_not_allowed', e.message || opts.guardFallback);
     if (e.code !== 'parse') return reject('size_or_rows_exceeded', e.message, { worker_code: e.code });
     if (opts.unreadableWith) { const w = opts.unreadableWith(e); return reject('not_xlsx', w.detail, w.ctx); }
+    if (e.detail) return reject('not_xlsx', e.detail);
     return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
   }
   throw e;

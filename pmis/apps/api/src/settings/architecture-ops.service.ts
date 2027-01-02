@@ -17,7 +17,7 @@ import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-ht
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { gateVerdict, REQUIRED_CONTEXTS } from './ci-gates';
-import { containsPrivateKeyMaterial, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { containsPrivateKeyMaterial, isCacheGroup, perfRegressionVerdict, stepUpRequiredForKey, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -129,7 +129,8 @@ export class ArchitectureOpsService extends TickingJobService {
     const stamp = rows[0]?.stamp ?? '';
     if (this.lastSettingsStamp && stamp !== this.lastSettingsStamp) {
       this.dashboardCache.clear();
-      this.log.log('cache_invalidate poll: group=settings cleared');
+      const group = 'settings';
+      if (isCacheGroup(group)) this.log.log(`cache_invalidate poll: group=${group} cleared`);
     }
     this.lastSettingsStamp = stamp;
   }
@@ -147,6 +148,12 @@ export class ArchitectureOpsService extends TickingJobService {
       workers: workers[0]?.r ?? {}, queues: queues[0]?.r ?? {},
       replication: replication[0]?.r ?? {}, siem: siem[0]?.r ?? {},
       perf_triggers: perf[0]?.r ?? {},
+      perf_regression: perfRegressionVerdict({ mode: String((await this.setting('perf.mode')) ?? 'warn'),
+        baselineEstablished: (await this.setting('perf.baseline_established')) === true,
+        baselineBytes: Number((await this.setting('perf.baseline_bytes')) ?? 0) || null,
+        currentBytes: Number((await this.setting('perf.current_bytes')) ?? 0) || null }),
+      step_up_required: Object.fromEntries(['security.code_integrity', 'integrations.outbound',
+        'standby.enabled', 'retention'].map((k) => [k, stepUpRequiredForKey(k)])),
       standby: { enabled: (await this.setting('standby.enabled')) === true,
         max_lag_seconds: Number((await this.setting('standby.max_lag_seconds')) ?? 60) },
     };

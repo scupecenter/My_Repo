@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { evaluateQc, isQcPoint, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcOverall, qcReport, qcTemplateErrors, type QcFormSettings, type QcPointSetting } from './kcp-smart-qc.rules';
+import { evaluateQc, isQcPoint, qcAiDraft, qcDecisionErrors, qcFollowupPlan, qcFormSettings, qcLinkErrors, qcOverall, qcReport, qcTemplateErrors, type QcFormSettings, type QcPointSetting } from './kcp-smart-qc.rules';
 import { fieldFormToTemplateDef, validateAnswers } from '../template-engine/template-engine';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
@@ -240,7 +240,9 @@ export class FieldFormsService {
     if (errs.length) throw problems.validation(errs.map((e) => ({ path: '/decision', code: e, message: e })));
     await this.one(Prisma.sql`SELECT field_form_qc_decide(${id}::uuid, ${b.field_key}::text, ${b.decision}::text,
       ${b.note ?? null}::text, ${b.snag_id ?? null}::uuid, ${b.ncr_record_id ?? null}::uuid) AS r`);
-    return this.qcState(id);
+    const followup = b.decision === 'approve' ? null
+      : qcFollowupPlan({ key: b.field_key }, new Date().toISOString());
+    return { ...(await this.qcState(id)), qc_followup_plan: followup };
   }
 
   /** ISDP-05: live dashboard/report aggregate for a site's control points. */

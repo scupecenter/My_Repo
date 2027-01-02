@@ -19,8 +19,9 @@ import {
 } from './activation';
 import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
-import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
-import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CLOSED_SNAPSHOT, circuitAllow, circuitSettings, circuitSettingsSchema } from './circuit-breaker';
+import { oauthRefreshDue } from '../self-healing/suppression';
+import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, healthStatus, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
@@ -395,6 +396,14 @@ export class IntegrationFrameworkService extends TickingJobService {
       subscriptions: register.subscriptions ?? [],
       register_events: register.events ?? [],
       smoke_status: connection.smoke_status ?? 'never',
+      health_status_ts: healthStatus({ enabled: connection.enabled === true,
+        lastTestStatus: typeof connection.last_test_status === 'string' ? connection.last_test_status : null,
+        smokeStatus: typeof connection.smoke_status === 'string' ? connection.smoke_status : null,
+        lastErrorAt: typeof connection.last_error_at === 'string' ? connection.last_error_at : null,
+        lastSuccessAt: typeof connection.last_success_at === 'string' ? connection.last_success_at : null,
+        expiry: expiryState(typeof connection.secret_expires_at === 'string' ? connection.secret_expires_at : null) }),
+      circuit_allow_ts: circuitAllow(CLOSED_SNAPSHOT,
+        circuitSettings(((connection.config as Json | null) ?? {}).circuit_breaker), Date.now()),
       last_success_at: connection.last_success_at ?? null,
       last_error: connection.last_error ?? activation.health.last_error,
     };
@@ -915,6 +924,8 @@ export class IntegrationFrameworkService extends TickingJobService {
         checkedAt: new Date().toISOString(), connection: saved };
     }
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
+    const oauth_refresh_due = oauthRefreshDue(expiresAt, Date.now(), 15,
+      typeof c.oauth_refresh_enc === 'string' && c.oauth_refresh_enc.length > 0);
     const credential = authType === 'oauth2' ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
     const circuitCfg = circuitSettings(cfg.circuit_breaker);
     const gate = await this.door(Prisma.sql`SELECT integration_circuit_allow(${'intfw:' + key}::text,
@@ -943,7 +954,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
     if (result.status === 'ok') await this.touchConnectorSeen(key);
-    return { ...result, connection: saved };
+    return { ...result, oauth_refresh_due, connection: saved };
   }
 
   /**

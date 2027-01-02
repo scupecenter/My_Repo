@@ -123,6 +123,12 @@ async function call(cfg: MailApiConfig, c: MailApiCall, method: string): Promise
   return { status: r.status, text: r.body.toString('utf8') };
 }
 
+/** Connection test: the provider's own key-check door, GET only, nothing sent. */
+export async function mailApiProbe(cfg: MailApiConfig): Promise<{ ok: boolean; status: number }> {
+  const r = await call(cfg, mailApiProbeCall(cfg), 'GET');
+  return { ok: r.status >= 200 && r.status < 300, status: r.status };
+}
+
 /** Sends one mail through the provider API. Resolves with the provider message id when it gives one. */
 export async function mailApiSend(cfg: MailApiConfig,
   m: { to: string; subject: string; text: string; attachments?: MailApiAttachment[] }): Promise<{ messageId: string | null }> {

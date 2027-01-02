@@ -16,7 +16,7 @@ import { gated } from '../../jobs/job-gate';
 import { IntegrationFrameworkService } from '../framework/integration-framework.service';
 import {
   feedbackDedupKey, healthState, isSuppressionChannel, maskIdentity, normaliseFeedback,
-  normaliseIdentity, selfHealingSettings, selfHealingSettingsSchema,
+  normaliseIdentity, selfHealingSettings, selfHealingSettingsSchema, suppressionDecision,
   suppressionSettings, suppressionSettingsSchema, verifyFeedbackSignature,
   type FeedbackKind,
 } from './suppression';
@@ -154,6 +154,8 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     if (!identity) {
       throw problems.validation([{ path: '/identity', code: 'invalid', message: 'A recipient identity of this channel.' }]);
     }
+    const { suppression: suppressionCfg } = await this.settings();
+    const decision = suppressionDecision(suppressionCfg, b.channel, b.kind as FeedbackKind, 0);
     const event = {
       channel: b.channel, kind: b.kind as FeedbackKind, identity,
       provider: 'manual', providerMessageId: null, detail: b.reason,
@@ -163,7 +165,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
         ${maskIdentity(b.channel, identity)}::text, 'manual'::text, ${null}::text,
         ${b.reason}::text, ${feedbackDedupKey(event, `${Date.now()}|${b.reason}`)}::text,
         'manual'::text) AS j`);
-    return r;
+    return { ...r, suppression_decision_ts: decision };
   }
 
   async release(_auth: AuthContext, id: string, raw: unknown): Promise<Json> {

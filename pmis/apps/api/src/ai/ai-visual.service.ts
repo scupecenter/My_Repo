@@ -12,6 +12,7 @@ import {
   AI_VISUAL_DEFAULTS, checklistItem, parseVisualReply, visualCostAllowed, visualPrompt,
   type AiVisualSettings, type ChecklistItem,
 } from "./ai-visual";
+import { defectProposalErrors } from "../reports/report-ai-evidence.rules";
 
 const MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 const imageBody = z.object({
@@ -151,12 +152,18 @@ export class AiVisualService {
       ...(row.kcp_code ? [{ entity: "kcp", id: String(row.kcp_code), display: String(row.kcp_code) }] : []),
       ...images.map((i) => ({ entity: "upload", id: i.filename, display: i.filename })),
     ];
-    return this.one(Prisma.sql`SELECT ai_visual_record_draft(${id}::uuid, ${JSON.stringify({
+    const recorded = await this.one<Record<string, unknown>>(Prisma.sql`SELECT ai_visual_record_draft(${id}::uuid, ${JSON.stringify({
       summary: draft.summary, findings: draft.findings, diff: draft.diff, sources,
       overall_confidence: draft.overall_confidence, low_confidence: draft.low_confidence,
       call_id: r.id, provider: r.routing.provider_used, model: settings.model || null,
       cost_estimate: settings.cost_per_call,
     })}::jsonb) AS r`);
+    // A defect proposal needs a position on the photo; the visual draft does
+    // not capture one yet, so each finding carries that gap explicitly for
+    // the human reviewer instead of looking complete.
+    return { ...recorded,
+      defect_proposal_problems: draft.findings.map((f) => ({ code: f.code,
+        problems: defectProposalErrors({ label: f.code, confidence: f.confidence, position: null }) })) };
   }
 
   /** GET /ai/visual-inspection?status=: the caller's region-scoped review queue. */

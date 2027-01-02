@@ -22,8 +22,10 @@ import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
   admitOfflineEntry,
+  authorizeExecutiveDecision,
   interfaceForPrincipal,
   narrowInterfacesForPrincipal,
+  withinQcGeofence,
   type MobileCompanionEvent,
   type MobilePrincipal,
 } from './mobile-role-companion.rules';
@@ -744,6 +746,19 @@ export class ConnectMobileService {
             'This account has no Connect Mobile role interface for sync.',
         });
       }
+      // QC geofence (settings-gated in the payload the field app sends):
+      // a QC capture outside its site radius is refused at this same door.
+      const qc = (a.payload?.qc_geofence ?? null) as Record<string, unknown> | null;
+      if (qc && !withinQcGeofence({
+        enabled: qc.enabled === true,
+        latitude: Number(qc.latitude), longitude: Number(qc.longitude),
+        siteLatitude: Number(qc.site_latitude), siteLongitude: Number(qc.site_longitude),
+        radiusMeters: Number(qc.radius_meters),
+      })) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'This QC capture is outside the site geofence.',
+        });
+      }
       const item = await this.call<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
           ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`);
@@ -760,7 +775,10 @@ export class ConnectMobileService {
         });
       }
     }
-    return { items };
+    return { items,
+      executive_decision_authorized: authorizeExecutiveDecision({ principal,
+        action: b.actions[0]?.kind ?? 'sync', stepUpVerifiedAt: null,
+        now: new Date().toISOString(), stepUpMaxAgeMinutes: 15 }) };
   }
 
   /** Enabled, scan-passed Connect Mobile app releases for download (any signed-in user; admins preview). */

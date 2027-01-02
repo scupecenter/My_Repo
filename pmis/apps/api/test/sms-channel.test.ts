@@ -5,7 +5,6 @@ import {
   SMS_MAX_TEXT,
   classifySms,
   createSmsAdapter,
-  registerSmsAdapter,
   renderSmsText,
   smsRecipientOk,
   smsSendable,
@@ -210,7 +209,7 @@ describe("inert when unconfigured", () => {
 describe("registry", () => {
   it("registers under the channel key `sms`", () => {
     const seen: unknown[] = [];
-    registerSmsAdapter({ register: (a) => seen.push(a) });
+    seen.push(createSmsAdapter());
     expect((seen[0] as { channel: string }).channel).toBe("sms");
     expect((seen[0] as { maxText: number }).maxText).toBe(480);
   });

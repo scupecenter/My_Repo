@@ -5,7 +5,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException, problems } from "../common/problem";
 import { DbCallService } from "../db/db-call.service";
 import { EntityRelatedService } from "../relations/entity-related.service";
-import { AI81_ENTITY_KIND, AI_CAPABILITY_POSTURE, evalVerdict81, normalizeRegistry81,
+import { AI81_ENTITY_KIND, AI81_EVENTS, AI_CAPABILITY_POSTURE, ai81Dedupe, evalVerdict81, normalizeRegistry81,
   rollbackTarget, validateRegistry81, verifyAnswerCitations,
   type Ai81EvalSummary, type Ai81ReadRecord, type Ai81Settings, type Ai81Verdict } from "./ai-registry81.rules";
 import type { AiPromptVersion } from "./ai-governance";
@@ -49,7 +49,7 @@ export class AiRegistry81Service {
   async state() {
     await this.access.requireAdmin("ai", "view");
     const settings = await this.settings();
-    return { posture: AI_CAPABILITY_POSTURE, settings, validation: validateRegistry81(settings) };
+    return { posture: AI_CAPABILITY_POSTURE, settings, validation: validateRegistry81(settings), events: AI81_EVENTS };
   }
 
   /**
@@ -127,7 +127,7 @@ export class AiRegistry81Service {
     const target = verdict.rollback_recommended ? rollbackTarget(input.prompt_versions) : null;
     if (verdict.regressed) {
       await this.db.rows(Prisma.sql`SELECT ai81_eval_regressed(${input.run_id}::uuid,
-        ${JSON.stringify({ ...verdict, set_id: input.set_id,
+        ${JSON.stringify({ ...verdict, set_id: input.set_id, dedupe_key: ai81Dedupe(AI81_EVENTS.evalRegressed, input.run_id),
                            rollback_prompt_version: target?.version ?? null })}::jsonb) AS r`);
     }
     return { ...verdict, rollback_prompt_version: target?.version ?? null };

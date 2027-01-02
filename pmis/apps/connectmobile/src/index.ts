@@ -14,3 +14,5 @@ export * from './device-acceptance.js';
 export * from './portal.js';
 export * from './role-companion.js';
 export * from './device-revocation.js';
+export * from './attendance-field-link.js';
+export * from './shell-runtime.js';

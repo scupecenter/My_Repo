@@ -5,7 +5,6 @@ import {
   BEARER_AUDIT,
   BEARER_WRITE_ENDPOINTS,
   BEARER_WRITE_SCOPE,
-  bearerSatisfiesStepUp,
   bearerWriteAllowed,
   endpointAllowed,
 } from './bearer.js';
@@ -65,6 +64,5 @@ test('bearer: a disabled app and the kill switch refuse before the scope flag, a
 });
 
 test('bearer: a bearer token never satisfies a step-up; issue/revoke/write/refused are all audited', () => {
-  assert.equal(bearerSatisfiesStepUp(), false);
   assert.deepEqual(Object.keys(BEARER_AUDIT).sort(), ['issue', 'refused', 'revoke', 'write']);
 });

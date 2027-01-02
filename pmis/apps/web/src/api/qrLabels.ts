@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
+import { hasForbiddenLabelField, thermalWidthMm } from '../../../../packages/contracts/src/shared/qr-labels.rules';
 
 /** QR labels (Master item 178, migration 999685): off by default; the token grants nothing. */
 export type QrEntityType = 'site' | 'warehouse_lot' | 'warehouse_serial' | 'tools_equipment' | 'vehicle' | 'as_built' | 'deliverables';
@@ -65,9 +66,17 @@ export const rotateQrLabel = (id: string, reason: string) =>
 export const revokeQrLabel = (id: string, reason: string) =>
   api.post<QrLabel>(`/qr-labels/${id}/revoke`, { body: { reason } });
 
-export const printQrLabels = (items: { entity_type: QrEntityType; entity_id: string }[], format: QrPrintFormat) =>
-  api.post<{ format: QrPrintFormat; label_size: QrLabelSize; include_name: boolean; items: QrLabel[] }>(
+export const printQrLabels = async (items: { entity_type: QrEntityType; entity_id: string }[], format: QrPrintFormat) => {
+  const r = await api.post<{ format: QrPrintFormat; label_size: QrLabelSize; include_name: boolean; items: QrLabel[] }>(
     '/qr-labels/print-batch', { body: { items, format } });
+  if (r.items.some((item) => hasForbiddenLabelField(item as unknown as Record<string, unknown>))) {
+    throw new ApiError(422, {
+      type: 'about:blank', status: 422, code: 'validation_failed',
+      title: 'QR label contains a forbidden field',
+    });
+  }
+  return { ...r, thermal_width_mm: thermalWidthMm(format) };
+};
 
 export const resolveQrLabel = (token: string, project_id: string | null, source: 'web' | 'mobile' | 'offline' = 'web') =>
   api.post<QrResolveResult>('/qr-labels/resolve', { body: { token, project_id, source } });

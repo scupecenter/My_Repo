@@ -2,7 +2,9 @@ import { useTranslation } from "react-i18next";
 import { BAND_TONE } from "@/lib/riskBands";
 import {
   BAND_ORDER,
+  bandOf,
   sortSitesByExposure,
+  trendChange,
   type PmoAggregation,
   type PmoTrendItem,
 } from "@/lib/pmoRisk";
@@ -23,6 +25,7 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
   const { portfolio, sites, top_risks: topRisks } = aggregation;
   const bands = portfolio.by_band;
   const sortedSites = sortSitesByExposure(sites);
+  const change = trendChange(trend);
   const typeKey = aggregation.pmo_type ?? null;
 
   return (
@@ -73,7 +76,8 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
             <li key={risk.entity_id} data-testid={`pmo-risk-top-${risk.risk_id}`}>
               <span>{risk.risk_id}</span>
               <span>{risk.statement ?? ""}</span>
-              <span>{risk.score ?? t("pmoRisk.unrated")}</span>
+              <span>{risk.score ?? t("pmoRisk.unrated")}</span>{" "}
+              <span data-testid={`pmo-risk-top-band-${risk.risk_id}`}>{t(`pmoRisk.band_${bandOf(risk.score) ?? "unrated"}`)}</span>
               {risk.record_id ? (
                 <button type="button" onClick={() => onOpenRisk(risk.record_id as string)}>
                   {t("pmoRisk.open_record")}
@@ -96,6 +100,7 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
       ) : null}
 
       <section aria-label={t("pmoRisk.exposure_trend")}>
+        {change !== null && <p data-testid="pmo-risk-trend-change">{t("pmoRisk.exposure_trend")}: {change > 0 ? `+${change}` : change}</p>}
         <ul>
           {trend.map((item) => (
             <li key={item.week_start} data-testid={`pmo-risk-week-${item.week_start}`}>

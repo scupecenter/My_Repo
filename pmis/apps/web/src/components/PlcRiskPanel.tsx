@@ -59,6 +59,8 @@ export function PlcRiskPanel() {
     role: "pmo_controlling", action: "assure", category: "schedule", expires_at: today });
   if (!settingsQuery.data) return null;
   const st = settingsQuery.data.settings;
+  // Surface sorting with real server verdicts lives in the WEB-02 carrier
+  // (#4681); never false-fill blocking/excepted/overdue here.
   const items = linksQuery.data?.items ?? [];
   return (
     <section

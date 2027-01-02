@@ -18,7 +18,7 @@ import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
-import { assignmentScopesOverlap, EnforcedAssignmentScope } from './assignment-scope.rules';
+import { assignmentScopesOverlap, authorityProjects, EnforcedAssignmentScope, filterByProjectScope } from './assignment-scope.rules';
 import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
@@ -168,6 +168,7 @@ export class AssignmentsService {
     const roleId = uuidParam('role_id');
     const userId = uuidParam('user_id');
     const profileId = uuidParam('profile_id');
+    const projectId = uuidParam('project_id');
     const includeEnded = boolParam(q, 'include_ended') ?? false;
     const activeOn = oneParam(q, 'active_on');
     if (activeOn !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(activeOn)) throw problems.validation([{ path: '/active_on', code: 'invalid', message: 'Use a date (YYYY-MM-DD).' }]);
@@ -198,9 +199,12 @@ export class AssignmentsService {
     const memberRows = userIds.length ? await this.db.tx.$queryRaw<{ user_id: string; project_id: string }[]>(Prisma.sql`
       SELECT user_id::text AS user_id, project_id::text AS project_id FROM project_members WHERE user_id = ANY(${userIds}::uuid[])`) : [];
     const membersOf = new Map<string, string[]>();
-    for (const m of memberRows) membersOf.set(m.user_id, [...(membersOf.get(m.user_id) ?? []), m.project_id]);
+    for (const m of filterByProjectScope(memberRows, projectId ? [projectId] : null)) membersOf.set(m.user_id, [...(membersOf.get(m.user_id) ?? []), m.project_id]);
     const items = slice.map((r) => byId.get(r.id)).filter((r): r is AssignmentRow => r !== undefined)
-      .map((r) => toAssignmentDto(r, now, membersOf.get(r.user.id) ?? []));
+      .map((r) => { const dto = toAssignmentDto(r, now, membersOf.get(r.user.id) ?? []);
+        const named = (dto as { projects?: { project_id: string }[] }).projects?.map((p) => p.project_id) ?? [];
+        return { ...dto, authority_project_ids: authorityProjects(named, membersOf.get(r.user.id) ?? [],
+          (dto as { all_projects?: boolean }).all_projects === true) }; });
     const last = slice[slice.length - 1];
     return { items, page: { limit, next_cursor: ids.length > limit && last ? encodeCursor([last.name, last.id]) : null, total: Number(total[0]?.n ?? 0) } };
   }

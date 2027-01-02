@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PINNED_RECORDS_MAX, RECENT_RECORDS_MAX, clearRecentRecords, recordChanged, resetRecordMemory, siteSignature, togglePinRecord, visitRecord, type RecRef } from './recordMemory';
+import { PINNED_RECORDS_MAX, RECENT_RECORDS_MAX, clearRecentRecords, recordChanged, resetRecordMemory, siteSignature, setRecordPinned, visitRecord, type RecRef } from './recordMemory';
 
 const rec = (n: number): RecRef => ({ kind: 'site', id: `id-${n}`, code: `TR${n}`, name: `Site ${n}`, path: `/sites/id-${n}` });
 let latest: ReturnType<typeof snapshot>;
@@ -18,9 +18,9 @@ describe('pins, recents and the changed dot', () => {
   });
 
   it('pins up to the limit and unpins', () => {
-    for (let i = 1; i <= PINNED_RECORDS_MAX + 2; i++) togglePinRecord(rec(i), 's');
+    for (let i = 1; i <= PINNED_RECORDS_MAX + 2; i++) setRecordPinned(rec(i), 's', true);
     expect(snapshot().pins).toHaveLength(PINNED_RECORDS_MAX);
-    togglePinRecord(rec(1), 's');
+    setRecordPinned(rec(1), 's', false);
     expect(snapshot().pins.some((p) => p.id === 'id-1')).toBe(false);
   });
 
@@ -38,7 +38,7 @@ describe('pins, recents and the changed dot', () => {
   });
 
   it('clearing the recent list keeps the pins', () => {
-    togglePinRecord(rec(1), 's');
+    setRecordPinned(rec(1), 's', true);
     visitRecord(rec(2), 's');
     clearRecentRecords();
     expect(snapshot().recent).toHaveLength(0);

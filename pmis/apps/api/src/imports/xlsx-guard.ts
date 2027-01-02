@@ -33,8 +33,11 @@ const MAX_ENTRIES = 500;
 /** The default budget of the unzipped workbook; the Excel security setting raises or lowers it from the settings screen. */
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 /** The uncompressed budget is the Excel security setting (item 8): the settings screen governs it, an environment value no longer widens it past what an admin saved. */
-export const maxUncompressedBytes = (setting?: number): number =>
-  setting !== undefined && setting > 0 ? Math.floor(setting) : excelSecuritySettings().max_uncompressed_bytes;
+export const maxUncompressedBytes = (setting?: number): number => {
+  if (setting !== undefined && setting > 0) return Math.floor(setting);
+  const stored = excelSecuritySettings().max_uncompressed_bytes;
+  return stored > 0 ? stored : MAX_UNCOMPRESSED_BYTES;
+};
 const MAX_RATIO = 200;
 
 function readDirectory(buf: Buffer, maxEntries: number = MAX_ENTRIES): Entry[] | null {

@@ -16,6 +16,8 @@ import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { Select } from '@/components/ui/Select';
+import { usePinList } from '@/lib/pins';
+import { viewPinKey } from '@/lib/pinKeys';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -56,6 +58,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const q = useSavedViews(screen);
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
+  const sidebarPins = usePinList();
   const pinOps = useHomePinOps();
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
@@ -178,6 +181,11 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {view && (() => { const k = viewPinKey(view.id); const on = sidebarPins.pins.includes(k);
+        return <button type="button" className="btn px-2" data-testid="views-pin-sidebar" aria-pressed={on}
+          aria-label={t(on ? 'savedViews.unpin_sidebar' : 'savedViews.pin_sidebar', { defaultValue: on ? 'Unpin from sidebar' : 'Pin to sidebar' })}
+          onClick={() => sidebarPins.setPins(on ? sidebarPins.pins.filter((x) => x !== k) : [...sidebarPins.pins, k])}>
+          <Pin size={14} aria-hidden fill={on ? 'currentColor' : 'none'} /></button>; })()}
       {chipsOn && view && <button type="button" className="btn px-2" data-testid="views-chip-toggle" aria-pressed={chipIds.includes(view.id)} aria-label={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} title={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} onClick={() => toggleChip(view.id)}><Bookmark size={14} aria-hidden fill={chipIds.includes(view.id) ? 'currentColor' : 'none'} /></button>}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}

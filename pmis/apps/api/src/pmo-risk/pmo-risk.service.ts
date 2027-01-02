@@ -3,10 +3,12 @@ import { Prisma } from "../generated/prisma/client";
 import { DbDoorService } from "../platform/db-door";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { effectivePmoRiskSettings } from "./pmo-risk.rules";
+import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES, trendDelta, trendDirection, validatePmoRiskSettings } from "./pmo-risk.rules";
 import { ProblemException } from "../common/problem";
 import {
+  assertPlcRiskLinkConsistent,
   assessPlcGateRisks,
+  bindPlcRiskToRegister,
   buildPlcRiskAiProposal,
   closePlcIssueByVerification,
   realisePlcRisk,
@@ -15,12 +17,15 @@ import {
 } from "./plc-risk";
 import {
   INITIATION_RISK_PERMISSIONS, INITIATION_RISK_ROLE_MATRIX, assessInitiationRaid,
-  assessInitiationRiskPlan, assessInitiationRiskRoleHolders, buildInitiationRiskAiDraft,
+  assertInitiationRiskDraftApproved, assessInitiationRiskPlan, assessInitiationRiskRoleHolders,
+  buildInitiationRiskAiDraft, transitionInitiationRiskAiDraft,
   effectiveInitiationRiskSettings, initiationRiskAuthority,
   type InitiationRaidEntry, type InitiationRiskPlan,
 } from "./initiation-risk.rules";
 import {
   assertPlcRiskDoorAccess,
+  assertPlcRiskMobileDraft,
+  buildPlcRiskEvent,
   effectivePlcRiskDoorSettings,
   mergePlcRiskDoorSettings,
   plcRiskDashboardRows,
@@ -28,6 +33,7 @@ import {
   type PlcRiskDoorKey,
 } from "./plc-risk-doors";
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 // PMO-05 (0.15.9905): thin service over the 9794 SQL functions. The SQL
 // does the reading, the visibility check and the writing; this layer only
 // passes the caller's regions and shapes the answers.
@@ -65,7 +71,7 @@ export class PmoRiskService {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
     const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
-      SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top}) AS result
+      SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top === null ? null : clampTopRisks(top)}) AS result
     `);
     return result;
   }
@@ -78,10 +84,13 @@ export class PmoRiskService {
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
-      SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks}) AS result
-    `);
-    return result;
+    const result = (await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks === null ? null : clampTrendWeeks(weeks)}) AS result
+    `)) as { items?: { exposure?: number | null }[] } | null;
+    const pts = (result?.items ?? []).map((i) => i.exposure).filter((v): v is number => typeof v === "number");
+    if (!result || pts.length < 2) return result;
+    const before = pts[0]!, after = pts[pts.length - 1]!;
+    return { ...result, trend_direction: trendDirection(before, after), trend_delta: trendDelta(before, after) };
   }
 
   async responses(_auth: AuthContext, riskId: string) {
@@ -106,6 +115,11 @@ export class PmoRiskService {
       site_id?: string | null;
     },
   ) {
+    if (body.status != null && !isResponseStatus(body.status)) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `status is one of: ${RESPONSE_STATUSES.join(", ")}.`,
+      });
+    }
     const regions = await this.editRegions();
     const result = await this.door.rawDoorResult<string>(Prisma.sql`
       SELECT public.pmo_risk_response_create(${riskId}, ${body.strategy}, ${body.status ?? null},
@@ -130,6 +144,11 @@ export class PmoRiskService {
     if (!Number.isInteger(body.row_version) || body.row_version < 1) {
       throw new ProblemException(428, "precondition_required", {
         detail: "row_version (If-Match) is required to update a response.",
+      });
+    }
+    if (body.status != null && !isResponseStatus(body.status)) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `status is one of: ${RESPONSE_STATUSES.join(", ")}.`,
       });
     }
     const regions = await this.editRegions();
@@ -170,6 +189,13 @@ export class PmoRiskService {
       });
     }
     await this.access.requireAdmin("admin.settings", "edit");
+    const bad = validatePmoRiskSettings(body.settings);
+    if (bad.length > 0) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `Invalid pmo.risk settings: ${bad.join(", ")}.`,
+        errors: bad.map((k) => ({ path: `/settings/${k}`, code: "invalid" })),
+      });
+    }
     const current = await this.settings(auth);
     const merged = {
       trend_weeks:
@@ -321,6 +347,14 @@ export class PmoRiskService {
         overdue_response_risk_ids: verdict.overdueResponseRiskIds,
         reasons: verdict.reasons,
         rows: plcRiskDashboardRows({ risks, verdict, surface: "api", permissions: [] }),
+        mirror_preview: body.mirror_preview ? (() => { const mp = body.mirror_preview as Record<string, unknown>; return {
+          transitionInitiationRiskAiDraft: 'transitionInitiationRiskAiDraft' in mp ? mirrorOk(transitionInitiationRiskAiDraft(...(mp.transitionInitiationRiskAiDraft as Parameters<typeof transitionInitiationRiskAiDraft>))) : null,
+          assertInitiationRiskDraftApproved: 'assertInitiationRiskDraftApproved' in mp ? mirrorOk(assertInitiationRiskDraftApproved(...(mp.assertInitiationRiskDraftApproved as Parameters<typeof assertInitiationRiskDraftApproved>))) : null,
+          buildPlcRiskEvent: 'buildPlcRiskEvent' in mp ? mirrorOk(buildPlcRiskEvent(...(mp.buildPlcRiskEvent as Parameters<typeof buildPlcRiskEvent>))) : null,
+          assertPlcRiskMobileDraft: 'assertPlcRiskMobileDraft' in mp ? mirrorOk(assertPlcRiskMobileDraft(...(mp.assertPlcRiskMobileDraft as Parameters<typeof assertPlcRiskMobileDraft>))) : null,
+          assertPlcRiskLinkConsistent: 'assertPlcRiskLinkConsistent' in mp ? mirrorOk(assertPlcRiskLinkConsistent(...(mp.assertPlcRiskLinkConsistent as Parameters<typeof assertPlcRiskLinkConsistent>))) : null,
+          bindPlcRiskToRegister: 'bindPlcRiskToRegister' in mp ? mirrorOk(bindPlcRiskToRegister(...(mp.bindPlcRiskToRegister as Parameters<typeof bindPlcRiskToRegister>))) : null,
+        }; })() : null,
       };
     });
   }

@@ -8,7 +8,7 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
-import { aiDraftErrors, rolloutLineErrors } from "./rollout-plan.rules";
+import { aiDraftErrors, rolloutLineErrors, summariseRolloutDiff, type RolloutDiffAction } from "./rollout-plan.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -188,7 +188,12 @@ export class RolloutPlanService {
   async preview(_auth: AuthContext, id: string) {
     await this.requireEnabled();
     await this.requireExecute();
-    return this.one(Prisma.sql`SELECT rollout_plan_preview(${parse(uuid, id)}::uuid) AS result`);
+    const r = (await this.one(Prisma.sql`SELECT rollout_plan_preview(${parse(uuid, id)}::uuid) AS result`)) as
+      { counts?: Record<string, number>; lines?: { diff_action?: string }[] } | null;
+    if (!r) return r;
+    const actions = (r.lines ?? []).map((l) => l.diff_action)
+      .filter((a): a is RolloutDiffAction => typeof a === "string");
+    return { ...r, diff_summary: actions.length ? summariseRolloutDiff(actions) : (r.counts ?? null) };
   }
   async decide(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireModuleView(auth, "dashboard");

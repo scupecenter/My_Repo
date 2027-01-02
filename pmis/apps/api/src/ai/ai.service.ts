@@ -31,9 +31,13 @@ import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { candidateGate81 } from "./ai-registry81.rules";
+import { AI_TOOL_GOVERNANCE_DEFAULTS, authorizeToolCall, registerTool, restorePlan, validateBackup, type ToolContract } from "./ai-tool-governance.rules";
+import { executePlan } from "./ai-platform";
+import { resolveSettings } from "../ai-design48/foundation";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
@@ -675,8 +679,39 @@ export class AiService extends TickingJobService {
   /** Borderline human-review queue (admin). */
   /** Automation decision preview (AI-05): what the policy would do with one action kind. */
   async automationSimulate(raw: unknown) {
-    const b = parse(z.object({ action: z.enum(["read", "draft", "task_create", "data_write", "external_send", "publish", "delete", "financial"]) }).strict(), raw);
-    return automationDecision(await this.governanceSettings(), b.action);
+    const b = parse(z.object({
+      mirror_preview: z.record(z.string(), z.unknown()).optional(),
+      action: z.enum(["read", "draft", "task_create", "data_write", "external_send", "publish", "delete", "financial"]),
+      // Tool-registry / backup preview: the same contracts a registration or a
+      // backup manifest must pass, evaluated without registering or restoring.
+      tool_registry: z.array(z.object({ key: z.string().min(1).max(80), capability: z.string().min(1).max(80),
+        effect: z.enum(["read", "draft", "write", "external"]), reversible: z.boolean(),
+        input_fields: z.array(z.string().max(60)).max(50), output_fields: z.array(z.string().max(60)).max(50),
+        max_records: z.number().int().min(0), max_cost: z.number().min(0), max_seconds: z.number().int().min(0),
+        approval: z.enum(["none", "user", "maker_checker"]) }).strict()).max(100).optional(),
+      tool_candidate: z.object({ key: z.string().min(1).max(80), capability: z.string().min(1).max(80),
+        effect: z.enum(["read", "draft", "write", "external"]), reversible: z.boolean(),
+        input_fields: z.array(z.string().max(60)).max(50), output_fields: z.array(z.string().max(60)).max(50),
+        max_records: z.number().int().min(0), max_cost: z.number().min(0), max_seconds: z.number().int().min(0),
+        approval: z.enum(["none", "user", "maker_checker"]) }).strict().optional(),
+      backup_manifest: z.object({ encrypted: z.boolean(), scheduled: z.boolean(),
+        created_at: z.string().datetime(), includes: z.array(z.string().max(60)).max(50),
+        rebuildable_indexes: z.array(z.string().max(60)).max(50),
+        last_restore_test_at: z.string().datetime().nullable() }).strict().optional(),
+    }).strict(), raw);
+    return { ...automationDecision(await this.governanceSettings(), b.action),
+      tool_governance_defaults: AI_TOOL_GOVERNANCE_DEFAULTS,
+      register_tool: b.tool_candidate
+        ? registerTool((b.tool_registry ?? []) as ToolContract[], b.tool_candidate as ToolContract) : null,
+      backup_problems: b.backup_manifest
+        ? validateBackup(b.backup_manifest, new Date().toISOString()) : null,
+      mirror_preview: b.mirror_preview ? await (async () => { const mp = b.mirror_preview ?? {}; return {
+        executePlan: 'executePlan' in mp ? await executePlan(...((mp.executePlan as unknown[]).concat(
+          async (step: unknown) => step) as Parameters<typeof executePlan>)) : null,
+        authorizeToolCall: 'authorizeToolCall' in mp ? mirrorOk(authorizeToolCall(...(mp.authorizeToolCall as Parameters<typeof authorizeToolCall>))) : null,
+        restorePlan: 'restorePlan' in mp ? mirrorOk(restorePlan(...(mp.restorePlan as Parameters<typeof restorePlan>))) : null,
+        resolveSettings: 'resolveSettings' in mp ? mirrorOk(resolveSettings(...(mp.resolveSettings as Parameters<typeof resolveSettings>))) : null,
+      }; })() : null };
   }
 
   async evalReviews() {

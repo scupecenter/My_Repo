@@ -10,6 +10,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { parseRetryAfter } from "./self-healing/suppression";
 
 const TIMEOUT_MS = 10_000;
 
@@ -233,10 +234,9 @@ export function requestPinnedHttpsMeta(
   return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
 }
 
-/** Retry-After header (delta-seconds) of a pinned response, bounded. */
+/** Retry-After header of a pinned response (delta-seconds or HTTP-date), bounded. */
 export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
-  const v = headers?.["retry-after"]?.trim();
-  return v && /^[0-9]{1,7}$/.test(v) ? Math.min(Number(v), 86400) : undefined;
+  return parseRetryAfter(headers?.["retry-after"], Date.now()) ?? undefined;
 }
 
 function pinnedHttps(

@@ -11,7 +11,7 @@ import {
 } from '../excel/excel-gateway';
 import type { UploadedFile } from '../imports/upload.interceptor';
 import { DbDoorService } from '../platform/db-door';
-import { ASSET_EXCEL_COLUMNS, ASSET_STATUSES, assetTransitionAllowed } from './assets.rules';
+import { ASSET_EXCEL_COLUMNS, ASSET_STATUSES, assetBookValue, assetTransitionAllowed, disposalCandidateReasons, pmNextDue } from './assets.rules';
 
 export const ASSETS_XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -230,7 +230,22 @@ export class AssetsService {
   async get(auth: AuthContext, id: string) {
     await this.requireGrant(auth, 'view');
     this.assertUuid(id);
-    return this.one(Prisma.sql`SELECT asset_get_json(${id}::uuid) AS j`);
+    const row = (await this.one(Prisma.sql`SELECT asset_get_json(${id}::uuid) AS j`)) as Record<string, unknown> | null;
+    if (!row) return row;
+    const today = new Date().toISOString().slice(0, 10);
+    const num = (k: string) => (typeof row[k] === 'number' ? row[k] as number : null);
+    const str = (k: string) => (typeof row[k] === 'string' ? row[k] as string : null);
+    const commissioned = str('commissioned_at') ?? str('installed_date');
+    const ageYears = commissioned ? (Date.parse(today) - Date.parse(commissioned)) / (365.25 * 86400000) : null;
+    return { ...row,
+      book_value: assetBookValue({ purchaseCost: num('purchase_cost'), salvageValue: num('salvage_value'),
+        usefulLifeMonths: num('useful_life_months'), commissionedAt: commissioned, today }),
+      pm_next_due: str('last_maintenance_date') ? pmNextDue({ doneOn: str('last_maintenance_date')!,
+        intervalDays: num('maintenance_interval_days'), scheduleMode: 'completion', previousDue: null }) : null,
+      disposal_candidate_reasons: disposalCandidateReasons({ ageYears, condition: str('condition'),
+        warrantyEnd: str('warranty_end'), failures: num('failures') ?? 0, repairCostRatio: num('repair_cost_ratio'),
+        replacementDue: str('replacement_due'), today, minAgeYears: num('decommission_min_age_years') ?? 10,
+        costRatio: num('decommission_cost_ratio') ?? 0.5 }) };
   }
 
   async create(auth: AuthContext, raw: unknown) {

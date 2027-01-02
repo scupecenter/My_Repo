@@ -3,7 +3,7 @@ import { AccessService } from '../../access/access.service';
 import { Design48SurfaceService } from '../../ai-design48/surface.service';
 import { DbService } from '../../db/db.service';
 import { PLC15_OPS, runPlc15 } from './surfaces15.dispatch';
-import { PLC15_ITEMS, PLC15_STORE_CONFIG, Plc15Store } from './persisted';
+import { PLC15_ITEMS, PLC15_STORE_CONFIG, Plc15Store, plc15Module } from './persisted';
 
 const PLC15_SETTINGS_KEY = 'plc15.surfaces';
 const PLC15_DEFAULTS: Record<string, unknown> = { retentionDays: 3650, shareLinkMaxHours: 72, offlineDraftMaxHours: 168, metricsExcludeDrafts: true, webhookExternalWrite: false, mobileOfflineDraftOnly: true, settingsPrecedence: ['global','tenant','project','role','user'], lockedHigherCannotRelax: true };
@@ -27,6 +27,8 @@ export class PlcSurfaces15Service extends Design48SurfaceService {
       tickGrant: 'deliverables.edit',
       tickDetail: 'You need edit on deliverables to run the trigger tick.',
       surfaceLabel: 'plc-surfaces15',
+      surfaceExtra: () => ({ itemModules: Object.fromEntries(
+        PLC15_ITEMS.map((item) => [item, plc15Module(item)])) }),
     });
   }
 }

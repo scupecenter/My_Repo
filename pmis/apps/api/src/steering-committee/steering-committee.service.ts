@@ -8,8 +8,28 @@ import { parse } from "../common/zod";
 import { problems } from "../common/problem";
 import { DbDoorService } from "../platform/db-door";
 import { parseDocumentRef } from "../engines/document-esign";
-import { DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES } from "./steering-committee.rules";
-import { ALL_MEMBER_ROLES, boardSeatErrors } from "./project-board.rules";
+import {
+  DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES,
+  actionEscalation, completenessDeficiencies, connectBridgeErrors, decisionAlertPayload,
+  conditionTaskKeys, decisionFingerprint, delegationCalc, effectKey, initialStage, loosenedKeys,
+  minutesEvidenceEffect, minutesFingerprint, nextStage, outcomeBinding, parseDecisionReference,
+  resolveSteeringSettings, resolveSteeringSettingsWithSources,
+  responseActivates, selfApprovalError, tallyVotes, undecidedAction, verifyEventChain,
+  verifyEvidencePack, voteEligibility, voteWithoutMeeting, votingBlockedError,
+  bridgeMeetingParticipants, type EvidenceItem, type Member,
+} from "./steering-committee.rules";
+import {
+  ALL_MEMBER_ROLES, PROJECT_BOARD_COPILOT_TEMPLATE, PROJECT_BOARD_DEFAULTS,
+  PROJECT_BOARD_EVENTS, PROJECT_BOARD_ZERO_CODE_TEMPLATE, boardEscalation,
+  boardEventDedupeKey, boardEventEchoSuppressed, boardParentCycle, boardScopeErrors, boardSeatErrors,
+  commandCenterBadge, suggestSeatCandidates, type BoardCommittee,
+  type ProjectBoardSettings,
+} from "./project-board.rules";
+
+type Row = Record<string, unknown>;
+const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => !!x && typeof x === "object") : []);
+const rowOf = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? v as Row : {});
+const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -205,11 +225,11 @@ const evidenceChangeBody = z.object({
   new_evidence: evidence.optional(),
 }).strict();
 const respondBody = z.object({
-  reason, kind: z.enum(RESPONSE_KINDS),
+  reason, echo_source: z.string().trim().max(80).optional(), kind: z.enum(RESPONSE_KINDS),
   note: z.string().trim().min(3).max(4000),
 }).strict();
 const escalateBody = z.object({
-  reason, title: z.string().trim().max(300).optional(), summary: z.string().trim().max(8000).optional(),
+  reason, echo_source: z.string().trim().max(80).optional(), title: z.string().trim().max(300).optional(), summary: z.string().trim().max(8000).optional(),
   deviation_summary: z.string().trim().max(8000).optional(), risks_summary: z.string().trim().max(8000).optional(),
   options_summary: z.string().trim().max(8000).optional(), recommendation: z.string().trim().max(8000).optional(),
   delegation_basis: z.string().trim().max(2000).optional(), amount: z.number().nonnegative().optional(),
@@ -258,10 +278,133 @@ export class SteeringCommitteeService {
   }
   async screen(auth: AuthContext, submissionId?: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
-    const pid = submissionId ? parse(uuid, submissionId) : null;
+    // A decision reference (SC-<uuid>) names its decision; the screen is
+    // keyed by submission, so resolve the reference to the decision id and
+    // let the caller read that decision from the enriched submissions.
+    const refDecisionId = submissionId ? parseDecisionReference(submissionId) : null;
+    const pid = submissionId && !refDecisionId ? parse(uuid, submissionId) : null;
     const screen = await this.door<Record<string, unknown>>(Prisma.sql`SELECT steering_committee_json(${pid}::uuid) AS j`);
-    const projectBoard = await this.door(Prisma.sql`SELECT steering_project_board_json() AS j`);
-    return { ...screen, project_board: projectBoard };
+    const projectBoard = rowOf(await this.door(Prisma.sql`SELECT steering_project_board_json() AS j`));
+    const boards = rowsOf(projectBoard.boards) as unknown as BoardCommittee[];
+    const today = new Date().toISOString().slice(0, 10);
+    const globalCfg = resolveSteeringSettings([rowOf(screen.settings)]);
+    const committees: Row[] = rowsOf(screen.committees).map((c): Row => {
+      const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(c.settings)]);
+      const members = rowsOf(c.members);
+      return { ...c,
+        scope_problems: boardScopeErrors(c as unknown as BoardCommittee),
+        voting_blocked: votingBlockedError(cfg, c.enabled !== false),
+        vote_without_meeting: voteWithoutMeeting(cfg),
+        loosened_keys: loosenedKeys(globalCfg, rowOf(c.settings) as never),
+        settings_with_sources: resolveSteeringSettingsWithSources([
+          { layer: "global", config: rowOf(screen.settings) as never },
+          { layer: "committee", config: rowOf(c.settings) as never }]),
+        members: members.map((m) => ({ ...m,
+          vote_eligibility: voteEligibility(members as unknown as Member[],
+            strOf(m.user_id), cfg, today, !!m.coi_declared_at) })) };
+    });
+    const committeeById = new Map(committees.map((c) => [strOf(c.id), c]));
+    const submissions: Row[] = rowsOf(screen.submissions).map((s): Row => {
+      const committee = committeeById.get(strOf(s.committee_id)) ?? {};
+      const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(committee.settings)]);
+      const members = rowsOf(committee.members) as unknown as Member[];
+      const round = typeof s.voting_round === "number" ? s.voting_round : null;
+      const votes = rowsOf(s.votes)
+        .filter((v) => round === null || v.voting_round === round)
+        .map((v) => ({ seat_user_id: strOf(v.seat_user_id), voter_id: strOf(v.voter_id),
+          choice: v.choice })) as never[];
+      const evidence = rowsOf(s.evidence);
+      return { ...s,
+        delegation_calc_ts: delegationCalc(cfg, {
+          kind: strOf(s.kind),
+          amount: typeof s.amount === "number" ? s.amount : null,
+          schedule_delta_days: typeof s.schedule_delta_days === "number"
+            ? s.schedule_delta_days : null }),
+        completeness_deficiencies: completenessDeficiencies({
+          evidence_pinned: evidence.length > 0,
+          deviation_summary: !!strOf(s.deviation_summary).trim(),
+          risks: !!strOf(s.risks_summary).trim(),
+          options: !!strOf(s.options_summary).trim(),
+          recommendation: !!strOf(s.recommendation).trim() }, cfg.completeness),
+        tally_ts: tallyVotes(members, votes, cfg, today),
+        initial_stage_ts: initialStage(cfg, s.exceeds_pmo_delegation !== false),
+        next_stage_ts: nextStage(strOf(s.stage) || initialStage(cfg), "pass", cfg),
+        undecided_action: undecidedAction(cfg, round ?? 1),
+        event_chain_verified: verifyEventChain(rowsOf(s.events).map((e) => ({
+          seq: Number(e.seq ?? 0), submission_id: strOf(s.id), event: strOf(e.event),
+          actor_id: typeof e.actor_id === "string" ? e.actor_id : null,
+          detail: e.detail ?? null, created_at: strOf(e.created_at),
+          prev_hash: strOf(e.prev_hash), event_hash: strOf(e.event_hash) }))),
+        responses: rowsOf(s.responses).map((r) => ({ ...r,
+          activates: responseActivates(r.kind as never) })),
+        decisions: rowsOf(s.decisions).map((d) => ({ ...d,
+          binding_ts: outcomeBinding(d.outcome as never),
+          fingerprint_ts: decisionFingerprint({ submission_id: strOf(s.id),
+            outcome: d.outcome as never, rationale: strOf(d.rationale),
+            pack_sha256: strOf(d.pack_sha256), votes: votes as never[] }),
+          minutes_fingerprint_ts: minutesFingerprint(strOf(d.pack_sha256), strOf(d.minutes_text)),
+          effect_key_ts: effectKey(strOf(d.id), strOf(d.outcome) || "decision"),
+          condition_task_keys_ts: conditionTaskKeys(strOf(d.id), rowsOf(d.conditions).length),
+          minutes_evidence_effect_ts: minutesEvidenceEffect(),
+          decision_ref_id: parseDecisionReference(`SC-${strOf(d.id)}`),
+          alert_payload: decisionAlertPayload({
+            decision_id: strOf(d.id), submission_id: strOf(s.id),
+            committee_id: strOf(s.committee_id), outcome: strOf(d.outcome),
+            title: strOf(s.title), at: strOf(d.created_at) }),
+          actions: rowsOf(d.actions).map((ac) => ({ ...ac,
+            escalation_state: actionEscalation(
+              strOf(ac.due_at) || today, today, cfg) })) })) };
+    });
+    const boardSettings: ProjectBoardSettings = {
+      enabled: projectBoard.enabled === true,
+      default_escalation_policy: (["parent_steering", "pmo_then_parent", "manual"]
+        .includes(strOf(projectBoard.default_escalation_policy))
+        ? strOf(projectBoard.default_escalation_policy)
+        : PROJECT_BOARD_DEFAULTS.default_escalation_policy) as ProjectBoardSettings["default_escalation_policy"],
+      required_for_high_value: projectBoard.required_for_high_value === true };
+    const seatCandidates = [...new Map(committees.flatMap((c) => rowsOf(c.members))
+      .map((m) => [strOf(m.user_id), { user_id: strOf(m.user_id),
+        display_name: strOf(m.display_name), project_role: strOf(m.role) }])).values()];
+    const pendingBoards = boards.reduce(
+      (n, b) => n + Number((b as unknown as Row).pending_submissions ?? 0), 0);
+    return { ...screen, committees, submissions,
+      ...(refDecisionId ? { requested_decision_id: refDecisionId } : {}),
+      project_board: { ...projectBoard, defaults: PROJECT_BOARD_DEFAULTS,
+        events: PROJECT_BOARD_EVENTS,
+        zero_code_template: PROJECT_BOARD_ZERO_CODE_TEMPLATE,
+        copilot_template: PROJECT_BOARD_COPILOT_TEMPLATE,
+        command_center_badge_ts: commandCenterBadge(boardSettings, pendingBoards),
+        boards: boards.map((b) => {
+          const own = submissions.filter((s) => s.committee_id === b.id);
+          return { ...b,
+            scope_problems: boardScopeErrors(b),
+            event_dedupe_key_ts: boardEventDedupeKey(b.id, "pending_submissions",
+              String(Number((b as unknown as Row).pending_submissions ?? 0))),
+            parent_cycle: boardParentCycle(boards, b.id, b.parent_committee_id ?? null),
+            escalation: boardEscalation({
+              settings: boardSettings,
+              withinAuthorityTolerance: !own.some((s) => s.exceeds_pmo_delegation === true),
+              ackOverdue: own.some((s) => !!strOf(s.ack_deadline)
+                && strOf(s.ack_deadline).slice(0, 10) < today
+                && ["pmo_review", "sponsor_review", "committee"].includes(strOf(s.stage))),
+              undecidedOrQuorumFailed: own.some((s) => strOf(s.stage) === "committee"
+                && !!strOf(s.voting_deadline)
+                && strOf(s.voting_deadline).slice(0, 10) < today),
+              hasParentSteering: !!b.parent_committee_id }),
+            seat_candidates: {
+              executive: suggestSeatCandidates(seatCandidates, "executive"),
+              senior_user: suggestSeatCandidates(seatCandidates, "senior_user"),
+              senior_supplier: suggestSeatCandidates(seatCandidates, "senior_supplier") } };
+        }) } };
+  }
+  /** Live submission + its committee settings, for the pre-door guards. */
+  private async submissionContext(auth: AuthContext, pid: string) {
+    const screen = await this.screen(auth, pid);
+    const submission = rowsOf(screen.submissions).find((s) => s.id === pid) ?? {};
+    const committee = rowsOf(screen.committees)
+      .find((c) => c.id === submission.committee_id) ?? {};
+    const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(committee.settings)]);
+    return { screen, submission, committee, cfg };
   }
   async saveCommittee(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("settings", "edit");
@@ -272,6 +415,19 @@ export class SteeringCommitteeService {
     const isBoard = Boolean(body.project_id || body.project_code || body.parent_committee_id);
     const seatErrors = boardSeatErrors(body.scope_kind, body.enabled, body.members, isBoard);
     if (seatErrors.length > 0) throw problems.validation(seatErrors.map((e) => ({ path: "/members", code: "invalid", message: e })));
+    const current = await this.screen(auth);
+    const existing = rowsOf(current.committees).find((c) => c.code === body.code);
+    const candidate: BoardCommittee = {
+      id: strOf(existing?.id) || `new:${body.code}`, scope_kind: body.scope_kind,
+      project_id: body.project_id ?? null, project_code: body.project_code ?? null,
+      portfolio_id: body.portfolio_id ?? null, party_key: body.party_key ?? null,
+      parent_committee_id: body.parent_committee_id ?? null, enabled: body.enabled };
+    const scopeErrors = boardScopeErrors(candidate);
+    if (scopeErrors.length > 0) throw problems.validation(scopeErrors.map((e) => ({ path: "/scope_kind", code: "invalid", message: e })));
+    const boards = rowsOf(rowOf(current.project_board).boards) as unknown as BoardCommittee[];
+    if (boardParentCycle([...boards, candidate], candidate.id, candidate.parent_committee_id ?? null)) {
+      throw problems.validation([{ path: "/parent_committee_id", code: "invalid", message: "parent_committee_cycle" }]);
+    }
     const { project_id, parent_committee_id, ...committee } = body;
     await this.door(Prisma.sql`SELECT steering_committee_save(${JSON.stringify(committee)}::jsonb, ${r}) AS j`);
     await this.door(Prisma.sql`SELECT steering_project_board_link(${body.code}, ${project_id ?? null}::uuid, ${parent_committee_id ?? null}::uuid, ${r}) AS j`);
@@ -282,7 +438,16 @@ export class SteeringCommitteeService {
     await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(settingsBody, raw);
     delete body.config.version;
-    return this.door(Prisma.sql`SELECT steering_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    const bridgeErrors = connectBridgeErrors(
+      (body.config.connect_bridge ?? {}) as Record<string, unknown>);
+    if (bridgeErrors.length > 0) throw problems.validation(bridgeErrors.map((e) => ({ path: "/config/connect_bridge", code: "invalid", message: e })));
+    const current = await this.screen(auth);
+    const loosened = loosenedKeys(
+      resolveSteeringSettings([rowOf(current.settings)]), body.config as never);
+    const saved = await this.door(Prisma.sql`SELECT steering_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    return saved && typeof saved === "object" && !Array.isArray(saved)
+      ? { ...(saved as Row), loosened_keys: loosened }
+      : { result: saved, loosened_keys: loosened };
   }
   async submit(auth: AuthContext, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
@@ -300,6 +465,9 @@ export class SteeringCommitteeService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(voteBody, raw);
+    const { committee, cfg } = await this.submissionContext(auth, pid);
+    const blocked = votingBlockedError(cfg, committee.enabled !== false);
+    if (blocked) throw problems.validation([{ path: "/committee_id", code: "invalid", message: blocked }]);
     return this.door(Prisma.sql`SELECT steering_vote(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async decide(auth: AuthContext, id: string, raw: unknown) {
@@ -307,6 +475,20 @@ export class SteeringCommitteeService {
     await this.stepUp.require(auth);
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(decideBody, raw);
+    const { submission, cfg } = await this.submissionContext(auth, pid);
+    const selfError = selfApprovalError(cfg, {
+      decider_id: auth.user.id, presenter_id: strOf(submission.presenter_id),
+      outcome: body.outcome,
+      second_approver_id: body.break_glass?.second_approver_id ?? null });
+    if (selfError) throw problems.validation([{ path: "/outcome", code: "invalid", message: selfError }]);
+    if (body.trust_proof) {
+      const items = rowsOf(submission.evidence).map((e) => ({
+        kind: e.kind, ref: e.ref, version_label: e.version_label,
+        sha256: e.sha256, status: e.status })) as unknown as EvidenceItem[];
+      if (!verifyEvidencePack(items, body.trust_proof.evidence_pack_sha256)) {
+        throw problems.validation([{ path: "/trust_proof/evidence_pack_sha256", code: "invalid", message: "evidence_pack_mismatch" }]);
+      }
+    }
     return this.door(Prisma.sql`SELECT steering_decide(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async evidenceChange(auth: AuthContext, id: string, raw: unknown) {
@@ -333,14 +515,24 @@ export class SteeringCommitteeService {
   async escalate(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
-    const { reason: r, ...body } = parse(escalateBody, raw);
+    const { reason: r, echo_source, ...body } = parse(escalateBody, raw);
+    if (boardEventEchoSuppressed({ echo_source })) {
+      return { suppressed: true, echo_source: "project_board", writes: false };
+    }
     return this.door(Prisma.sql`SELECT steering_escalate(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async respond(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
-    const { reason: r, ...body } = parse(respondBody, raw);
-    return this.door(Prisma.sql`SELECT steering_respond(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    const { reason: r, echo_source, ...body } = parse(respondBody, raw);
+    if (boardEventEchoSuppressed({ echo_source })) {
+      return { suppressed: true, echo_source: "project_board", writes: false };
+    }
+    const saved = await this.door(Prisma.sql`SELECT steering_respond(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    const activates = responseActivates(body.kind);
+    return saved && typeof saved === "object" && !Array.isArray(saved)
+      ? { ...(saved as Row), activates }
+      : { result: saved, activates };
   }
   async meeting(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
@@ -352,7 +544,15 @@ export class SteeringCommitteeService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(scheduleMeetingBody, raw);
-    return this.door(Prisma.sql`SELECT steering_meeting_schedule(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    const { submission, committee, cfg } = await this.submissionContext(auth, pid);
+    const participants = bridgeMeetingParticipants(
+      rowsOf(committee.members) as unknown as Member[],
+      strOf(submission.presenter_id), cfg,
+      new Date().toISOString().slice(0, 10), auth.user.id);
+    const saved = await this.door(Prisma.sql`SELECT steering_meeting_schedule(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    return saved && typeof saved === "object" && !Array.isArray(saved)
+      ? { ...(saved as Row), bridge_participants: participants }
+      : { result: saved, bridge_participants: participants };
   }
   async captureMinutes(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
