@@ -1,6 +1,9 @@
 import { threadCfg } from './commentThreads';
 import { customRegistersList } from './handlers.customRegisters';
 import { ocrEnabledNow, ocrVersionNow } from './handlers.documents';
+import { assignedCfg } from './assignedComments';
+// MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
+// staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
 import { PERF_DEFAULTS } from '@/lib/perf';

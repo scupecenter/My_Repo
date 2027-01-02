@@ -258,10 +258,14 @@ DROP POLICY IF EXISTS rls_select ON public.comments;
 DROP POLICY IF EXISTS rls_insert ON public.comments;
 DROP POLICY IF EXISTS rls_update ON public.comments;
 DROP POLICY IF EXISTS rls_delete ON public.comments;
-CREATE POLICY rls_select ON public.comments FOR SELECT USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
-CREATE POLICY rls_insert ON public.comments FOR INSERT WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
-CREATE POLICY rls_update ON public.comments FOR UPDATE USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id)) WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
-CREATE POLICY rls_delete ON public.comments FOR DELETE USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_select ON public.comments FOR SELECT TO sham_app, pmis_app
+  USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_insert ON public.comments FOR INSERT TO sham_app, pmis_app
+  WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_update ON public.comments FOR UPDATE TO sham_app, pmis_app
+  USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id)) WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_delete ON public.comments FOR DELETE TO sham_app, pmis_app
+  USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
 CREATE OR REPLACE FUNCTION reg_add_comment(p_key text, p_record uuid, p_body text, p_mentions uuid[]) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.app_actor(); r public.register_records%ROWTYPE; regs int[]; mod text; cid uuid; m uuid; done uuid[] := ARRAY[]::uuid[];

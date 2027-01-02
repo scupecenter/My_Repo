@@ -84,7 +84,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
 type CommentSendOpts = { parent_id?: string; cell_key?: string };
-export type CommentSendOpts = { parent_id?: string; cell_key?: string; assignee_id?: string; assignment_due_on?: string };
+type CommentSendOpts = { parent_id?: string; cell_key?: string; assignee_id?: string; assignment_due_on?: string };
 
 /**
  * FT-38 (0.15.4286): pick the person a comment is assigned to (people search, the same list as @mentions) and an optional due date.
@@ -111,6 +111,7 @@ export function AssigneePicker({ value, due, onChange, testid, requireDue }: { v
             <li key={u.id}><button type="button" role="option" aria-selected={false} data-testid={`${testid}-opt-${u.employee_id}`} className="flex w-full justify-between gap-2 rounded px-2 py-1 text-start hover:bg-hover" onClick={() => { onChange(u, due); setQ(''); }}><span>{u.display_name}</span><span className="mono text-mute">{u.employee_id}</span></button></li>
           ))}
         </ul>
+      )}
     </div>
   );
 }
