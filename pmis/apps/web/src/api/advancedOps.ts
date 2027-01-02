@@ -9,7 +9,7 @@ export interface QuorumPolicy {
   value_min: number | string | null; value_max: number | string | null; currency: string | null;
   eligible_user_ids: string[]; is_active: boolean;
 }
-export type QuorumPolicyInput = Partial<Pick<QuorumPolicy, 'id' | 'register_key' | 'value_field' | 'value_min' | 'value_max' | 'currency'>> & {
+type QuorumPolicyInput = Partial<Pick<QuorumPolicy, 'id' | 'register_key' | 'value_field' | 'value_min' | 'value_max' | 'currency'>> & {
   area: 'workflow_task'; name_en: string; name_ar: string; quorum_n: number; quorum_m: number; reject_n: number;
   eligible_user_ids: string[]; is_active: boolean; reason?: string;
 };

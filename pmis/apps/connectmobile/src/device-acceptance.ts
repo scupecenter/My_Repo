@@ -141,3 +141,66 @@ export function deviceRunSheetCsv(devices: DeviceProfile[] = REFERENCE_DEVICES):
   }
   return rows.join('\n') + '\n';
 }
+
+export interface DeviceRunSheetImport {
+  results: DeviceTestResult[];
+  errors: string[];
+  verdict: DeviceAcceptanceVerdict;
+}
+
+/**
+ * Import a filled run sheet (the CSV deviceRunSheetCsv prints) back into
+ * results and score it. Every row is validated: an unknown case, a bad
+ * outcome, a duplicate case or a missing signature/evidence is an error
+ * naming the line, never silently dropped. The verdict is the same gate:
+ * only signed passes on real reference devices accept.
+ */
+export function importDeviceRunSheet(
+  csv: string,
+  devices: DeviceProfile[] = REFERENCE_DEVICES,
+): DeviceRunSheetImport {
+  const errors: string[] = [];
+  const results: DeviceTestResult[] = [];
+  const known = new Set(deviceTestMatrix(devices).map((c) => c.caseId));
+  const seen = new Set<string>();
+  const lines = csv.split(/\r?\n/).filter((l) => l.trim() !== '');
+  const header = lines[0]?.trim();
+  if (header !== 'caseId,deviceId,platform,tier,dimension,outcome,signedBy,evidenceRef') {
+    errors.push('line 1: header must be the run-sheet header printed by deviceRunSheetCsv');
+  }
+  lines.slice(1).forEach((line, i) => {
+    const at = `line ${i + 2}`;
+    const cells = line.split(',').map((c) => c.trim());
+    if (cells.length !== 8) {
+      errors.push(`${at}: expected 8 columns, got ${cells.length}`);
+      return;
+    }
+    const [caseId, , , , , outcome, signedBy, evidenceRef] = cells as [
+      string, string, string, string, string, string, string, string,
+    ];
+    if (!known.has(caseId)) {
+      errors.push(`${at}: unknown case ${caseId}`);
+      return;
+    }
+    if (seen.has(caseId)) {
+      errors.push(`${at}: duplicate case ${caseId}`);
+      return;
+    }
+    seen.add(caseId);
+    if (outcome !== 'pass' && outcome !== 'fail' && outcome !== 'blocked') {
+      errors.push(`${at}: outcome must be pass, fail or blocked (got "${outcome}")`);
+      return;
+    }
+    if (outcome === 'pass' && (!signedBy || !evidenceRef)) {
+      errors.push(`${at}: a pass needs signedBy and evidenceRef`);
+      return;
+    }
+    results.push({
+      caseId,
+      outcome,
+      signedBy: signedBy || undefined,
+      evidenceRef: evidenceRef || undefined,
+    });
+  });
+  return { results, errors, verdict: deviceAcceptanceGate(results, devices) };
+}

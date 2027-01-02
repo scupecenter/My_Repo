@@ -17,7 +17,7 @@ for (const locale of ['en', 'ar'] as const) {
     ] as const) {
       test(`connect ${locale} ${theme} ${view.name}`, async ({ page }) => {
         await page.setViewportSize({ width: view.width, height: view.height });
-        await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
+        await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [locale, theme]);
         await login(page, 'pm');
         await page.goto('/connect/chat');
         await page.getByTestId('page-connect').waitFor({ timeout: 15000 });

@@ -1,4 +1,8 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { usePmoCoreAction } from "@/api/pmoCore";
+import { errText } from "@/components/FormDialog";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
 import {
@@ -48,6 +52,11 @@ export function PlcRiskPanel() {
       void qc.invalidateQueries({ queryKey: ["plc-risk-settings"] });
     },
   });
+  const refs = usePmoRefs();
+  const coreAct = usePmoCoreAction();
+  const today = new Date().toISOString().slice(0, 10);
+  const [form, setForm] = useState({ risk_id: "", owner_id: "", issue_id: "", evidence_ref: "",
+    role: "pmo_controlling", action: "assure", category: "schedule", expires_at: today });
   if (!settingsQuery.data) return null;
   const st = settingsQuery.data.settings;
   const items = linksQuery.data?.items ?? [];
@@ -146,6 +155,58 @@ export function PlcRiskPanel() {
           ))}
         </ul>
       )}
+      <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-3" data-testid="plc-risk-actions">
+        <h3 className="font-semibold sm:col-span-3">{t("pmoCore.plc_risk_actions")}</h3>
+        <label className="block text-sm">{t("pmoCore.risk")}
+          <select className="input mt-1 block w-full" value={form.risk_id}
+            onChange={(e) => setForm({ ...form, risk_id: e.target.value })}>
+            <option value="" />
+            {items.map((r) => <option key={r.risk_id} value={r.risk_id}>{r.title}</option>)}
+          </select></label>
+        <label className="block text-sm">{t("pmoCore.owner")}
+          <select className="input mt-1 block w-full" value={form.owner_id}
+            onChange={(e) => setForm({ ...form, owner_id: e.target.value })}>
+            <option value="" />
+            {refOptions(refs.data, "users", "members").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select></label>
+        <label className="block text-sm">{t("pmoCore.evidence_ref")}
+          <input className="input mt-1 block w-full" value={form.evidence_ref}
+            onChange={(e) => setForm({ ...form, evidence_ref: e.target.value })} /></label>
+        <label className="block text-sm">{t("pmoCore.role")}
+          <select className="input mt-1 block w-full" value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}>
+            {["steering_board", "executive_sponsor", "pmo_controlling", "project_manager", "assurance", "finance", "operations"].map((o) => <option key={o} value={o}>{o}</option>)}
+          </select></label>
+        <label className="block text-sm">{t("pmoCore.action")}
+          <select className="input mt-1 block w-full" value={form.action}
+            onChange={(e) => setForm({ ...form, action: e.target.value })}>
+            {["approve_initiation", "set_tolerance", "assure", "waive_qualification", "close_ncr"].map((o) => <option key={o} value={o}>{o}</option>)}
+          </select></label>
+        <div className="flex flex-wrap gap-1 self-end">
+          <button type="button" className="btn" onClick={() => coreAct.mutate({
+            path: "/pmo/risks/plc/roles", body: { role: form.role, action: form.action, actor_id: form.owner_id || undefined } })}>
+            {t("pmoCore.check_role")}</button>
+          <button type="button" className="btn" disabled={!form.risk_id || !form.owner_id}
+            onClick={() => coreAct.mutate({ path: "/pmo/risks/plc/exceptions", body: {
+              reason: "PLC risk exception", record: { risk_id: form.risk_id, reason: "PLC risk exception",
+                scope: "risk", owner_id: form.owner_id, expires_at: form.expires_at, category: form.category } } })}>
+            {t("pmoCore.add_exception")}</button>
+          <button type="button" className="btn" disabled={!form.risk_id || !form.owner_id || !form.evidence_ref}
+            onClick={() => coreAct.mutate({ path: "/pmo/risks/plc/realise", body: {
+              reason: "Risk realised", record: { risk_id: form.risk_id, issue_id: form.issue_id || form.risk_id,
+                owner_id: form.owner_id, due_date: today, realised_at: today,
+                evidence_ref: form.evidence_ref, expected_row_version: 1 } } })}>
+            {t("pmoCore.realise")}</button>
+          <button type="button" className="btn" disabled={!form.risk_id || !form.owner_id || !form.evidence_ref}
+            onClick={() => coreAct.mutate({ path: "/pmo/risks/plc/close", body: {
+              reason: "Risk closed", record: { risk_id: form.risk_id, issue_status: "resolved",
+                resolved_by: form.owner_id, resolved_at: today, verified_by: form.owner_id, verified_at: today,
+                verification_evidence_ref: form.evidence_ref, residual_probability: 1, residual_impact: 1,
+                expected_row_version: 1 } } })}>
+            {t("pmoCore.close_risk")}</button>
+        </div>
+        {coreAct.isError && <p role="alert" className="text-sm text-lateInk sm:col-span-3">{errText(coreAct.error, t)}</p>}
+      </div>
     </section>
   );
 }

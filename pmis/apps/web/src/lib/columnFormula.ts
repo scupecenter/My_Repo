@@ -6,8 +6,8 @@
 // More text and date (ported from #3133): upper(t), trim(t), left(t, n), right(t, n), substr(t, from, count), today(). A linked record's field: link(link_field, source_field), typed from the linked register.
 export type VType = 'number' | 'text' | 'date';
 type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'length' | 'date_add' | 'date_diff' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
-export type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
-export type ParseResult = { ok: true; expr: ExprNode } | { ok: false; error: 'empty' | 'syntax' | 'unknown_column' | 'too_big' | 'type'; detail?: string };
+type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
+type ParseResult = { ok: true; expr: ExprNode } | { ok: false; error: 'empty' | 'syntax' | 'unknown_column' | 'too_big' | 'type'; detail?: string };
 
 type Tok = { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'id'; v: string } | { t: 'sym'; v: string };
 
