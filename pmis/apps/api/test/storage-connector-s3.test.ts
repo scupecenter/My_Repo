@@ -12,8 +12,8 @@ import {
 /** Package 27 (12732): S3 / MinIO under the central framework. */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '12732_storage_connector_s3', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12732_storage_connector_s3.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '202701021553_storage_connector_s3', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021553_storage_connector_s3.sql'), 'utf8');
 
 const cfg = {
   endpoint: 'https://minio.example.com', bucket: 'docs-bucket', region: 'us-east-1',

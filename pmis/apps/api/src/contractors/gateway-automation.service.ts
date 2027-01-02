@@ -96,17 +96,8 @@ export class GatewayAutomationService {
    * (no second store). Counts only — no subject payload leaves here.
    */
   async towerSummary(): Promise<{ pending: number; dead: number; done_today: number }> {
-    try {
-      const r = await this.doorSvc.queryRows<{ pending: number; dead: number; done_today: number }[]>(
-        Prisma.sql`
-          SELECT count(*) FILTER (WHERE status = 'pending')::int AS pending,
-                 count(*) FILTER (WHERE status = 'dead')::int AS dead,
-                 count(*) FILTER (WHERE status = 'done' AND processed_at >= date_trunc('day', now()))::int AS done_today
-            FROM public.automation_event_outbox
-           WHERE source = 'contractors_gateway'`);
-      return r[0] ?? { pending: 0, dead: 0, done_today: 0 };
-    } catch {
-      return { pending: 0, dead: 0, done_today: 0 };
-    }
+    const r = await this.doorSvc.queryRows<{ j: { pending: number; dead: number; done_today: number } }[]>(
+      Prisma.sql`SELECT gateway_outbox_summary_json() AS j`);
+    return r[0]?.j ?? { pending: 0, dead: 0, done_today: 0 };
   }
 }

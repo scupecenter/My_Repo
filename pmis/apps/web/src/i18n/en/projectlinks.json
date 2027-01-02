@@ -1,0 +1,29 @@
+{
+  "projectlinks": {
+    "title": "Project {{code}}: register links",
+    "subtitle": "The register records linked to this project. A link binds one current record to the project identity; the code is display only.",
+    "off": "The multi-project layer is off. A System Admin can turn it on in the settings below.",
+    "count": "{{count}} linked records",
+    "mobile_off": "These links are hidden on mobile. A System Admin can show them again in the settings below.",
+    "empty": "No records linked to this project yet.",
+    "register": "Register",
+    "record": "Record",
+    "state": "Record state",
+    "note": "Note",
+    "not_current": "not current",
+    "add": "Link a record",
+    "add_title": "Link a record to {{code}}",
+    "pick_register": "Choose a register",
+    "record_id": "Record id",
+    "remove": "Unlink",
+    "remove_title": "Unlink {{register}} record",
+    "added": "Record linked to the project.",
+    "removed": "Record unlinked from the project.",
+    "settings_title": "Multi-project layer settings",
+    "enabled": "Layer enabled",
+    "show_on_mobile": "Show on mobile",
+    "notify": "Notify System Admins when a link is added or removed",
+    "settings_saved": "Layer settings saved.",
+    "record_title": "Linked projects"
+  }
+}

@@ -135,7 +135,7 @@ export function exportTotalsBlock(
 }
 
 /** Which functions the status bar shows on this device (Settings: the totals_row switch gates the bar itself). */
-const FNS_KEY = 'sham.statusbar.fns';
+const FNS_KEY = 'workspace.statusbar.fns';
 export function loadShownFns(): TotalFn[] {
   const raw = loadPref<unknown>(FNS_KEY, [...TOTAL_FNS]);
   const fns = Array.isArray(raw) ? TOTAL_FNS.filter((f) => raw.includes(f)) : [...TOTAL_FNS];
@@ -146,6 +146,6 @@ export function saveShownFns(fns: readonly TotalFn[]): void {
 }
 
 /** Whether exports carry their totals block on this device. On by default where totals are on. */
-const EXPORT_KEY = 'sham.export.totals';
+const EXPORT_KEY = 'workspace.export.totals';
 export const loadExportTotals = (): boolean => loadPref<boolean>(EXPORT_KEY, true);
 export const saveExportTotals = (on: boolean): void => savePref(EXPORT_KEY, on);

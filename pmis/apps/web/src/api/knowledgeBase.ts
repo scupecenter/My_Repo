@@ -6,16 +6,16 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type KbArticleSummary = S['KbArticleSummary'];
 export type KbArticle = S['KbArticle'];
-export type KbArticleInput = S['KbArticleInput'];
-export type KbList = S['KbList'];
-export type KbRevision = S['KbRevision'];
-export type KbSettings = S['KbSettings'];
-export type KbSettingsInput = S['KbSettingsInput'];
+type KbArticleInput = S['KbArticleInput'];
+type KbList = S['KbList'];
+type KbRevision = S['KbRevision'];
+type KbSettings = S['KbSettings'];
+type KbSettingsInput = S['KbSettingsInput'];
 export type KbStatus = KbArticleSummary['status'];
 export type KbGovernanceSettings = S['KbGovernanceSettings'];
-export type KbGovernanceSettingsInput = S['KbGovernanceSettingsInput'];
-export type KbGovernanceCitable = S['KbGovernanceCitable'];
-export type KbGovernanceDeindex = S['KbGovernanceDeindex'];
+type KbGovernanceSettingsInput = S['KbGovernanceSettingsInput'];
+type KbGovernanceCitable = S['KbGovernanceCitable'];
+type KbGovernanceDeindex = S['KbGovernanceDeindex'];
 
 const KB_KEY = ['knowledge-base'] as const;
 interface KbFilters { q?: string; route?: string; category?: string; status?: KbStatus }

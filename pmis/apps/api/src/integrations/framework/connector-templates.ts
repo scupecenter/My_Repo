@@ -15,6 +15,11 @@ type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
   key: string;
+  /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
+  catalog_tab?: string;
+  default_enabled?: boolean;
+  label_ar?: string;
+  label_en?: string;
   provider: string;
   display_name: string;
   auth_type: 'api_key' | 'oauth2' | 'webhook' | 'none';
@@ -33,6 +38,8 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** INT-05: a tile is visible/available only when this runtime resolves. */
+  runtime?: { settings_route: string; test_route: string; job_code: string | null };
   /** Central catalogue placement (Settings -> Integrations & Connectors tab). */
   tab?: number;
   label_ar?: string;
@@ -239,9 +246,35 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    key: 'kms_hsm', provider: 'kms-hsm', display_name: 'KMS / HSM / PKCS#11', auth_type: 'api_key',
+    catalog_tab: 'security', default_enabled: false,
+    label_ar: 'إدارة المفاتيح / وحدة أمن العتاد', label_en: 'KMS / HSM / PKCS#11',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: {
+      imposed: false, provider: 'aws_kms', pkcs11_mode: 'network_https',
+      // Central connector contract (one engine, package 1): key-metadata
+      // sync mapping/conflict/pagination and delivery reliability ride the
+      // shared field_map, automation_event_outbox and intfw_events log.
+      direction: 'outbound', conflict_policy: 'manual', sync_interval_minutes: 15,
+      field_map: [
+        { source: 'key_id', target: 'kid', required: true, transform: 'trim' },
+        { source: 'provider', target: 'provider', transform: 'lower' },
+        { source: 'key_version', target: 'key_version', transform: 'number' },
+      ],
+      pagination: { style: 'cursor', page_size: 100 },
+      retry: { max_attempts: 5, backoff_minutes: [1, 5, 15, 60] },
+      dead_letter: true, outbox: 'automation_event_outbox', delivery_log: 'intfw_events',
+    },
+    required_config: ['provider', 'key_id', 'endpoint'],
+    secret_fields: ['key_provider_secret'],
+    scopes: [{ name: 'sign', purpose: 'Sign inside the provider; the private key never enters this system.' }, { name: 'verify', purpose: 'Verify artefacts inside the provider through the rotation overlap.' }],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 's3_storage', provider: 's3-minio', display_name: 'S3 / MinIO storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين S3 / MinIO', label_en: 'S3 / MinIO storage', default_enabled: false,
-    deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { variant: 'minio', region: 'us-east-1', path_style: true, prefix: '',
       conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['base_url', 'bucket', 'region'],
@@ -253,107 +286,93 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
       { name: 's3:DeleteObject', purpose: 'Remove objects and complete data-reset quarantine moves.' },
     ],
     webhook_events: ['s3:ObjectCreated:*', 's3:ObjectRemoved:*'],
-    expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'connection', 'bucket_access'],
-  }),
-  T({
     key: 'azure_blob_storage', provider: 'azure-blob', display_name: 'Azure Blob Storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين Azure Blob', label_en: 'Azure Blob Storage', default_enabled: false,
     deployment_modes: ['cloud'],
     config_defaults: { prefix: '', conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['account_name', 'container'],
     secret_fields: ['azure_credential'],
-    scopes: [
       { name: 'blob:List', purpose: 'List blobs for inbound sync and health.' },
       { name: 'blob:Get', purpose: 'Read stored documents and exports.' },
       { name: 'blob:Put', purpose: 'Write stored documents and exports.' },
       { name: 'blob:Delete', purpose: 'Remove blobs and complete data-reset quarantine moves.' },
-    ],
     webhook_events: ['Microsoft.Storage.BlobCreated', 'Microsoft.Storage.BlobDeleted'],
-    expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'connection', 'container_access'],
-  }),
-  T({
     key: 'gcs_storage', provider: 'google-cloud-storage', display_name: 'Google Cloud Storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين Google Cloud', label_en: 'Google Cloud Storage', default_enabled: false,
-    deployment_modes: ['cloud'],
-    config_defaults: { prefix: '', conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['bucket'],
     secret_fields: ['gcs_credential'],
-    scopes: [
       { name: 'storage.objects.list', purpose: 'List objects for inbound sync and health.' },
       { name: 'storage.objects.get', purpose: 'Read stored documents and exports.' },
       { name: 'storage.objects.create', purpose: 'Write stored documents and exports.' },
       { name: 'storage.objects.delete', purpose: 'Remove objects and complete data-reset quarantine moves.' },
-    ],
     webhook_events: ['google.cloud.storage.object.v1.finalized', 'google.cloud.storage.object.v1.deleted'],
-    expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection', 'container_access'],
-  }),
-  T({
     key: 'webdav_storage', provider: 'webdav', display_name: 'WebDAV storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين WebDAV', label_en: 'WebDAV storage', default_enabled: false,
-    deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { prefix: '', conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['base_url'],
     secret_fields: ['webdav_credential'],
-    scopes: [
       { name: 'webdav:PROPFIND', purpose: 'List objects for inbound sync and health.' },
       { name: 'webdav:GET', purpose: 'Read stored documents and exports.' },
       { name: 'webdav:PUT', purpose: 'Write stored documents and exports.' },
       { name: 'webdav:DELETE', purpose: 'Remove objects and complete data-reset quarantine moves.' },
-    ],
-    webhook_events: [],
-    expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection', 'container_access'],
-  }),
-  T({
     key: 'ftp_storage', provider: 'ftp', display_name: 'FTP / FTPS storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين FTP / FTPS', label_en: 'FTP / FTPS storage', default_enabled: false,
-    deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { port: 21, base_path: '', ftp_tls: 'explicit', prefix: '',
-      conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['host', 'username'],
     secret_fields: ['ftp_credential'],
-    scopes: [
       { name: 'ftp:LIST', purpose: 'List files for inbound sync and health.' },
       { name: 'ftp:RETR', purpose: 'Read stored documents and exports.' },
       { name: 'ftp:STOR', purpose: 'Write stored documents and exports.' },
       { name: 'ftp:DELE', purpose: 'Remove files and complete data-reset quarantine moves.' },
-    ],
-    webhook_events: [],
-    expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection', 'container_access'],
-  }),
-  T({
     key: 'sftp_storage', provider: 'sftp', display_name: 'SFTP storage', auth_type: 'api_key',
     tab: 6, label_ar: 'تخزين SFTP', label_en: 'SFTP storage', default_enabled: false,
-    deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { port: 22, base_path: '', prefix: '',
-      conflict_policy: 'manual', inbound_enabled: false, document_store: true },
     required_config: ['host', 'username', 'host_key_fingerprint'],
     secret_fields: ['sftp_credential'],
-    scopes: [
       { name: 'sftp:opendir', purpose: 'List files for inbound sync and health.' },
       { name: 'sftp:read', purpose: 'Read stored documents and exports.' },
       { name: 'sftp:write', purpose: 'Write stored documents and exports.' },
       { name: 'sftp:remove', purpose: 'Remove files and complete data-reset quarantine moves.' },
-    ],
-    webhook_events: [],
-    expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection', 'container_access'],
-  }),
-  T({
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
   }),
+  T({
+    key: 'servicenow', provider: 'servicenow', display_name: 'ServiceNow', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15, table: 'incident' },
+    required_config: ['base_url'], secret_fields: ['secret'],
+    scopes: [{ name: 'incident:read', purpose: 'Read incidents for two-way sync.' }, { name: 'incident:write', purpose: 'Create and update incidents.' }],
+    webhook_events: ['incident.created', 'incident.updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+    runtime: { settings_route: '/settings/integrations/connections/servicenow', test_route: '/settings/integrations/connections/servicenow/test', job_code: 'itsm_sync' },
+  }),
+  T({
+    key: 'zendesk', provider: 'zendesk', display_name: 'Zendesk', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15 },
+    required_config: ['base_url'], secret_fields: ['secret'],
+    scopes: [{ name: 'tickets:read', purpose: 'Read tickets for two-way sync.' }, { name: 'tickets:write', purpose: 'Create and update tickets.' }],
+    webhook_events: ['ticket.created', 'ticket.updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+    runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
+  }),
+
 ];
 
+for (const t of CONNECTOR_TEMPLATES) {
+  t.runtime ??= { settings_route: `/settings/integrations/connections/${t.key}`,
+    test_route: `/settings/integrations/connections/${t.key}/test`,
+    job_code: ({ teams: 'teams_dispatch', slack: 'slack_dispatch', jira: 'jira_sync', erp: 'ext_sync', push: 'mobile_push', background_jobs: 'durable_jobs' } as Record<string, string>)[t.key] ?? null };
+}
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>
   CONNECTOR_TEMPLATES.find((t) => t.key === key) ?? null;
+/** INT-05: only entries whose runtime resolves are shown; no disabled tiles. */
+export const visibleConnectorTemplates = (): ConnectorTemplate[] =>
+  CONNECTOR_TEMPLATES.filter((t) => Boolean(t.runtime?.settings_route && t.runtime?.test_route));
 
 export interface SmokeCheck { name: string; ok: boolean; detail: string }
 export interface SmokeResult {

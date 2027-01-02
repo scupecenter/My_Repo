@@ -22,8 +22,8 @@ import {
 /** Packages 50 + 59 (12733): Azure Blob, GCS, WebDAV, FTP, SFTP drivers. */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '12733_storage_connector_drivers', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12733_storage_connector_drivers.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '202701021554_storage_connector_drivers', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021554_storage_connector_drivers.sql'), 'utf8');
 const noSleep = async () => undefined;
 
 const azureCfg: AzureConnectorConfig = {

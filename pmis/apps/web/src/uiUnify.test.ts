@@ -24,8 +24,8 @@ describe('UI/UX unification 140-149', () => {
     expect(html).toContain('<script src="/prepaint.js"></script>');
     expect(html.indexOf('/prepaint.js')).toBeLessThan(html.indexOf('/src/main.tsx'));
     const pre = read('public/prepaint.js');
-    expect(pre).toContain("localStorage.getItem('sham.locale')");
-    expect(pre).toContain("localStorage.getItem('sham.theme.system')");
+    expect(pre).toContain("localStorage.getItem('workspace.locale')");
+    expect(pre).toContain("localStorage.getItem('workspace.theme.system')");
     expect(pre).toContain("root.dir = locale === 'ar' ? 'rtl' : 'ltr'");
   });
 
@@ -67,12 +67,12 @@ describe('UI/UX unification 140-149', () => {
     expect(d.headings).toHaveLength(7);
     const all = d.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
     expect([...all].sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
-    // Coding 2: the registers heading holds only its 4 category sub-headings, 45 registers folded, none on top.
+    // Coding 2: the registers heading holds only its 4 category sub-headings, 48 registers folded, none on top.
     const regs = d.headings.find((h) => h.id === 'registers')!.children;
     expect(regs.every((c) => typeof c !== 'string')).toBe(true);
     const folded = regs.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
-    expect(folded).toHaveLength(45);
-    expect(new Set(folded).size).toBe(45);
+    expect(folded).toHaveLength(48);
+    expect(new Set(folded).size).toBe(48);
   });
 
   it('146: Arabic and English catalogues carry the same keys', () => {

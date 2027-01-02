@@ -1,0 +1,32 @@
+{
+  "tt": {
+    "title": "Timesheet",
+    "subtitle": "Your hours per task and day, for the week.",
+    "off": "Time tracking is switched off",
+    "off_hint": "A System Admin can switch it on in Settings > Screens > Time tracking.",
+    "prev": "Previous week",
+    "next": "Next week",
+    "task": "Task",
+    "pick_task": "Pick a task",
+    "start": "Start timer",
+    "stop": "Stop timer",
+    "timer_running": "Timer running on {{task}}",
+    "timer_stopped": "Timer stopped, {{minutes}} minutes added to today",
+    "week_total": "Week total {{hours}}",
+    "day_total": "Day total",
+    "bad_hours": "Enter hours as a number, for example 1.5",
+    "note_label": "Note for the hours you enter",
+    "submit": "Submit the week",
+    "submitted": "Week submitted",
+    "locked": "This week is locked.",
+    "no_tasks": "No tasks to log time on.",
+    "state_open": "Open",
+    "state_submitted": "Submitted",
+    "state_approved": "Approved",
+    "state_returned": "Returned",
+    "team_title": "Timesheets of your team",
+    "return_note": "Reason, when returning",
+    "approve": "Approve",
+    "return": "Return"
+  }
+}
