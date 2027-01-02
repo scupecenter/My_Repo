@@ -60,6 +60,7 @@ CREATE OR REPLACE FUNCTION link_triggers_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE t record; r record; n integer; total integer := 0; h record; tr text;
 BEGIN
+  PERFORM public.arc19_caller_check('link_triggers_run');
   FOR t IN SELECT x.id, x.register_key, x.field_code, x.target_field, k.target_register FROM public.link_triggers x
            JOIN public.register_links k ON k.register_key = x.register_key AND k.field_code = x.field_code AND k.is_active WHERE x.enabled AND x.action_kind = 'propose_change' ORDER BY x.register_key, x.field_code, x.target_field LOOP
     n := 0;
@@ -263,6 +264,7 @@ CREATE OR REPLACE FUNCTION link_rule_open_drafts(p_record uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n public.register_records%ROWTYPE; t record; d public.register_definitions%ROWTYPE; draft uuid; made integer := 0; cap integer;
 BEGIN
+  PERFORM public.arc19_caller_check('link_rule_open_drafts');
   SELECT * INTO n FROM public.register_records x WHERE x.id = p_record;
   IF NOT FOUND OR n.state <> 'approved' THEN RETURN 0; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.link_triggers x JOIN public.register_links k ON k.register_key = x.register_key AND k.field_code = x.field_code AND k.is_active
