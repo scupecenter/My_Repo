@@ -1,0 +1,405 @@
+# arc20-order: 891
+  /daily-plans:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlans
+      summary: The plans of one day (one per region the caller sees)
+      description: |
+        0.15.67 (migration 0149). For each region of the session (the regions the person's assignments cover; a System Admin or an all-regions assignment sees all) where the caller holds `view` on `daily_plan` or `sites` for that region (an assignment covering the region and the module, or a delegation covering the region); the other regions are left out, and with none left the answer is 403 `action_forbidden`. `region_id` (repeatable) narrows the regions. The rows of a locked day are the frozen copy taken at the lock. `version` of each plan is the If-Match of its changes (0 before the first change).
+      x-db-path: daily_plan_json
+      parameters:
+      - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: query, required: false, schema: {type: array, items: {type: integer}}, style: form, explode: true}
+      responses:
+        '200':
+          description: The day.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 892
+  /daily-plans/needs-action:
+    get:
+      tags: [daily-plan]
+      operationId: dailyPlanNeedsAction
+      summary: The Create-plan candidates of a region (every site that needs action)
+      description: |
+        0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+      x-db-path: dp_needs_action
+      parameters:
+      - {name: region_id, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The candidates and the caller's discipline default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanNeedsAction'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 893
+  /daily-plans/import:
+    post:
+      tags: [daily-plan]
+      operationId: importDailyPlan
+      summary: Upload the TPL-DAILY-PLAN template (applied at once, all or nothing)
+      description: |
+        0.15.407 (migration 0564). The approved xlsx template `TPL-DAILY-PLAN` only (download: `GET /templates/TPL-DAILY-PLAN/download`, blank or with `date` and `region_id`). One row per date and site. The rows go through the same database doors as the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so the region scope, the Matrix level (L1 edits), the day lock, the audit and the plan version apply per row. What a file changes: the manual values of the auto-filled columns, Reason, Remark, a site added by hand (a row for a site not in the plan) and a site removed by hand (`Remove from plan` = yes). A cell equal to the value now shown, or empty, changes nothing. Site name and Region are read only and ignored. One refused row (a locked day, a region the caller may not edit, an unknown Site ID, a bad value) refuses the whole file: 422 `validation_failed` with `errors[]` at `/rows/<line>/<field>`. A file of another template, an older version or a changed header is 422 `template_rejected`.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '202':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, rows, updated, added, removed, unchanged, template_id, template_version, status]
+                properties:
+                  id: {type: string, format: uuid}
+                  rows: {type: integer}
+                  updated: {type: integer}
+                  added: {type: integer}
+                  removed: {type: integer}
+                  unchanged: {type: integer}
+                  template_id: {type: string, example: TPL-DAILY-PLAN}
+                  template_version: {type: integer}
+                  source: {type: string, example: template}
+                  file_name: {type: string}
+                  status: {type: string, example: applied}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 894
+  /daily-plans/export:
+    get:
+      tags: [daily-plan]
+      operationId: exportDailyPlans
+      summary: Export Daily Progress and Tomorrow Plan as Excel
+      description: |
+        0.15.67. One sheet with the two tables of the owner's sheet: "Daily Progress <date>" (No, Site ID, Tower Owner, Owner ID, Latitude, Longitude, Region, Site Type, SOW, Vendor / Contractor Name, AAT SE, Planned Work, Actual Work, Reason (if not reach target)) and "Tomorrow Plan <next working day>" (No, Site ID, Tower Owner, Owner ID, Latitude, Longitude, Region, Site Type, SOW, Vendor / Contractor Name, AAT SE, Access Valid, Planned Work, Remark), always in this order. `site_id` (repeatable) keeps the rows of the current view. Needs `view` and `export` on `daily_plan` or `sites` for each region exported (the others are left out; none left = 403 `action_forbidden`). Audited (`daily_plan.exported`).
+      x-db-path: dp_export_json
+      parameters:
+      - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: query, required: false, schema: {type: array, items: {type: integer}}, style: form, explode: true}
+      - {name: site_id, in: query, required: false, schema: {type: array, items: {type: string, format: uuid}}, style: form, explode: true}
+      responses:
+        '200':
+          description: The workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 895
+  /daily-plans/{date}/regions/{region_id}/sites:
+    post:
+      tags: [daily-plan]
+      operationId: addDailyPlanSite
+      summary: Add a site to the plan by hand (or bring back a removed one)
+      description: 'L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day. The site must be active and in the region (422 `/site_code` `not_in_region`); a site already in the plan is 409 `duplicate`. Audited.'
+      x-db-path: dp_add_site
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site_code]
+              additionalProperties: false
+              properties:
+                site_code: {type: string, maxLength: 60}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 896
+  /daily-plans/{date}/regions/{region_id}/sites/{site_id}:
+    patch:
+      tags: [daily-plan]
+      operationId: saveDailyPlanRow
+      summary: Change a row (manual values over the auto-filled columns, Reason, Remark)
+      description: |
+        L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). `overrides` sets the manual value of an auto-filled column (`null` goes back to the auto value; Site ID, Site Name and Region cannot be changed: `read_only`). On a day up to today a row whose Actual Work has fewer lines than its Planned Work needs a Reason (422, `/reason` `required`). Audited with before and after.
+      x-db-path: dp_save_row
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DailyPlanRowInput'}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [daily-plan]
+      operationId: removeDailyPlanSite
+      summary: Remove a site from the plan
+      description: 'L1 of the row, unlocked day. A site added by hand leaves the plan; an auto-filled one is marked removed (it comes back with POST). Audited.'
+      x-db-path: dp_remove_site
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 897
+  /daily-plans/{date}/regions/{region_id}/history:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanHistory
+      summary: History of one plan day (0.15.410)
+      description: The audit trail of the plan day (rows changed, added, removed, locked, unlocked, claimed, triaged), newest first, with the field changes. Needs view on the Daily Plan in the region.
+      x-db-path: dp_plan_history
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The trail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HistoryEntries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 898
+  /daily-plans/{date}/regions/{region_id}/triage:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanTriage
+      summary: Claim and triage state of a plan day (0.15.410)
+      x-db-path: dp_plan_triage_get
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanTriage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [daily-plan]
+      operationId: triageDailyPlan
+      summary: Accept or defer a plan day, with a note (0.15.410)
+      description: The L2 holder of the Daily Plan in the region or a System Admin. States `accepted` and `deferred`; reject and merge do not apply to a plan day. Never blocks editing or the lock of the day. Audited.
+      x-db-path: dp_plan_triage
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state, note]
+              properties:
+                state: {type: string, enum: [accepted, deferred]}
+                note: {type: string, minLength: 3}
+      responses:
+        '200':
+          description: The state after the decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanTriage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 899
+  /daily-plans/{date}/regions/{region_id}/claim:
+    post:
+      tags: [daily-plan]
+      operationId: claimDailyPlan
+      summary: Claim the review of a plan day (0.15.410)
+      description: The L2 holder of the Daily Plan in the region or a System Admin. A day claimed by someone else is taken over only by a System Admin.
+      x-db-path: dp_plan_claim
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The state after the claim.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanTriage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [daily-plan]
+      operationId: releaseDailyPlan
+      summary: Release a claimed plan day (0.15.410)
+      description: The person who claimed it, or a System Admin.
+      x-db-path: dp_plan_claim
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: The state after the release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanTriage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 900
+  /daily-plans/{date}/regions/{region_id}/lock:
+    post:
+      tags: [daily-plan]
+      operationId: lockDailyPlan
+      summary: Lock the day (L2)
+      description: 'L2 of the Matrix row `daily_plan` in the region, or a System Admin. Every row below target needs its reason first (422, `errors[].path` `/rows/<site_code>/reason`). The rows are frozen as they are. Audited.'
+      x-db-path: dp_lock
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 901
+  /daily-plans/{date}/regions/{region_id}/unlock:
+    post:
+      tags: [daily-plan]
+      operationId: unlockDailyPlan
+      summary: Reopen a locked day (admin override)
+      description: 'A System Admin, or a delegate of `overrides.unlock` for the region; reason and step-up; the audit row is flagged admin override. A day reopened this way is never locked again by the automatic lock.'
+      x-db-path: dp_unlock
+      x-step-up: true
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 902
+  /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs:
+    post:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowNeeds
+      summary: Declare a plan row's PMO needs (vehicle / custody / assignment)
+      description: 'The Daily Plan entry holder of the region (or a System Admin), before the plan is approved. The needs carry the row project; approving (locking) the plan generates the unified PMO requests (12527).'
+      x-db-path: dp_set_row_needs
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The declared need., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 903
+  /daily-plans/{date}/regions/{region_id}/generate-requests:
+    post:
+      tags: [daily-plan]
+      operationId: generateDailyPlanRequests
+      summary: Generate the unified PMO requests of an approved plan (idempotent)
+      description: 'The plan approver or the PMO. Locking the plan also generates; a second call generates nothing (12527).'
+      x-db-path: dp_generate_requests
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: How many requests were generated., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

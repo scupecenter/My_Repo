@@ -1,0 +1,95 @@
+{
+  "appearance": {
+    "title": "Appearance",
+    "subtitle": "Your own look of the whole app: density, type size, corners, motion, icons, the menu and the accent. Every change shows at once before you save it.",
+    "preset": "Ready-made profile",
+    "preset_classic": "Classic",
+    "preset_comfortable": "Comfortable",
+    "preset_night": "Night",
+    "preset_compact": "Compact",
+    "apply": "Apply",
+    "revert": "Revert",
+    "preview_note": "What you see now is a preview. Apply saves it to your account; Revert returns to the saved appearance.",
+    "org_default": "Organization default ({{name}})",
+    "dim": {
+      "density": "Density",
+      "font_scale": "Type size",
+      "radius": "Corners",
+      "motion": "Motion",
+      "icon_style": "Icon weight",
+      "menu_style": "Side menu",
+      "accent": "Accent colour",
+      "contrast": "Contrast",
+      "inbox_panel": "Notification panel",
+      "inbox_anchor": "Floating panel corner",
+      "more_menu": "More menu",
+      "settings_mode": "Settings mode"
+    },
+    "opt": {
+      "density": {
+        "comfortable": "Comfortable",
+        "standard": "Standard",
+        "compact": "Compact"
+      },
+      "font_scale": {
+        "small": "Small",
+        "standard": "Standard",
+        "large": "Large"
+      },
+      "radius": {
+        "sharp": "Sharp",
+        "standard": "Standard",
+        "rounded": "Rounded"
+      },
+      "motion": {
+        "full": "Full",
+        "reduced": "Reduced"
+      },
+      "icon_style": {
+        "light": "Light",
+        "regular": "Regular",
+        "bold": "Bold"
+      },
+      "menu_style": {
+        "default": "Default",
+        "rail": "Icons only",
+        "autohide": "Hide until the edge"
+      },
+      "accent": {
+        "default": "Of the design",
+        "teal": "Teal",
+        "blue": "Blue",
+        "violet": "Violet",
+        "green": "Green",
+        "orange": "Orange",
+        "red": "Red",
+        "amber": "Amber"
+      },
+      "contrast": {
+        "standard": "Standard",
+        "high": "High"
+      },
+      "inbox_panel": {
+        "overlay": "Overlay (default)",
+        "floating": "Floating window",
+        "docked": "Docked at the edge"
+      },
+      "inbox_anchor": {
+        "end-top": "End, top",
+        "end-bottom": "End, bottom",
+        "start-top": "Start, top",
+        "start-bottom": "Start, bottom"
+      },
+      "more_menu": {
+        "list": "List (default)",
+        "grid": "Icon grid with search"
+      },
+      "settings_mode": {
+        "basic": "Basic (hide rarely used tabs)",
+        "advanced": "Advanced (every tab)"
+      },
+      "show_confirmations": {},
+      "confirm_countdown": {}
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# arc20-order: 588
+  /permissions/unopenable-modules:
+    get:
+      tags: [permissions]
+      operationId: getUnopenableModules
+      summary: Modules that no active profile gives View to (read-only warning)
+      description: |
+        N-045. For a holder of `admin.roles` or `admin.users` view. Checks Car Dispatcher, Daily Plan, Deliverables, Financial Advances, Incidents, Invoices, Lessons Learned and Tools and Equipment. `suggested_profile` is an active profile that already carries another right on the module, or null. The warning grants nothing: View is added by hand in the profile editor (step-up, reason, audit).
+      responses:
+        '200':
+          description: Modules nobody but a System Admin can open.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, name_en, suggested_profile]
+                      properties:
+                        module_key: { type: string }
+                        name_en: { type: string }
+                        suggested_profile:
+                          type: [object, 'null']
+                          required: [id, code, name_en]
+                          properties:
+                            id: { type: string, format: uuid }
+                            code: { type: string }
+                            name_en: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 592
+  /permissions/catalogue:
+    get:
+      tags: [permissions]
+      operationId: getPermissionCatalogue
+      summary: Modules, screens, actions and delegable rights (for the grid editor)
+      responses:
+        '200':
+          description: Catalogue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionCatalogue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }

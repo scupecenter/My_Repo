@@ -1,0 +1,241 @@
+# arc20-order: 680
+  /document-library/{doc_type_id}/delete:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    post:
+      tags: [document-library]
+      operationId: deleteDocumentType
+      summary: System Admin. Hard delete when no file was ever uploaded, otherwise deactivation (0097)
+      description: |
+        A type with no file and no blank form is deleted with its placements, versions, drafts and empty slots. A type with any file (or blank form) is deactivated with the reason and kept. Needs System Admin and step-up. Audited with before and after.
+        This amends the rule "documents are deactivated, never deleted" for types that never held a file.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mode: { type: string, enum: [deleted, deactivated] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1651
+  /document-library:
+    get:
+      tags: [document-library]
+      operationId: listDocumentTypes
+      summary: Document Library definitions
+      description: Data, never code (owner-answers-2026-11-04.md "Document Library").
+      parameters:
+      - name: placement_ref
+        in: query
+        schema: {type: string}
+        description: Task code, snag type code or register key.
+      - name: kind
+        in: query
+        schema: {type: string}
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Document types.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/DocumentType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [document-library]
+      operationId: createDocumentType
+      summary: Define a document (saved as a draft until published)
+      x-db-path: admin_save_document_type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentTypeInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1652
+  /document-library/{doc_type_id}:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: getDocumentType
+      summary: One definition
+      responses:
+        '200':
+          description: Document type.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [document-library]
+      operationId: updateDocumentType
+      summary: Edit or deactivate (never deleted)
+      description: Saves to the draft. `is_active=false` deactivates. Nothing reaches tasks until `publish`.
+      x-db-path: admin_save_document_type
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentTypePatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1653
+  /document-library/{doc_type_id}/publish:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    post:
+      tags: [document-library]
+      operationId: publishDocumentType
+      summary: 'Publish: new tasks only, or open tasks too (ADR 0007 §4)'
+      description: Approved tasks never change. Tasks in review or approval keep their slots until returned or approved.
+      x-step-up: true
+      x-db-path: admin_publish_document_type
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublishRequest'}
+      responses:
+        '200':
+          description: Published.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1654
+  /document-library/{doc_type_id}/versions:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: listDocumentTypeVersions
+      summary: Published versions of a definition (newest first), with the reason and the publish scope
+      responses:
+        '200':
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DocumentTypeVersion' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1655
+  /document-library/{doc_type_id}/blank-form:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: downloadBlankForm
+      summary: Download the blank form of a document (audited)
+      description: Same rules as `GET /files/{file_id}/download`. 404 when the document has no blank form.
+      responses:
+        '200':
+          description: The blank form.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [document-library]
+      operationId: uploadBlankForm
+      summary: Upload the optional blank form to download
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: Attached to the draft.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

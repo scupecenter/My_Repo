@@ -1,0 +1,33 @@
+{
+  "ffset": {
+    "title": "Field forms",
+    "note": "The forms a site team fills in Field mode, with or without a connection. Each kind has its own fields and can ask for a signature drawn on the screen. A filled form is saved on the device and sent later; it is never changed afterwards.",
+    "code": "Form code",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "enabled": "Available in Field mode",
+    "enabled_tip": "Off hides the form from Field mode. Forms already filled are kept.",
+    "signature": "Signed on the screen",
+    "signature_tip": "The person who fills the form must write the signer name and draw a signature.",
+    "key": "Field key",
+    "label_en": "Field label (English)",
+    "label_ar": "Field label (Arabic)",
+    "type": "Type",
+    "required": "Required",
+    "type_text": "Short text",
+    "type_longtext": "Long text",
+    "type_number": "Number",
+    "type_yesno": "Yes or no",
+    "type_choice": "Choice",
+    "options": "Choices",
+    "options_hint": "Choices separated by commas (2 to 20)",
+    "add_form": "Add a form",
+    "add_field": "Add a field",
+    "remove_form": "Remove the form",
+    "remove_field": "Remove the field",
+    "updated": "Last saved by {{name}}, {{when}}.",
+    "never": "Never saved: no forms are defined yet.",
+    "readonly": "Only a System Admin, or a delegate of Settings for all regions, can change this.",
+    "confirm": "Save the field forms? It is audited."
+  }
+}

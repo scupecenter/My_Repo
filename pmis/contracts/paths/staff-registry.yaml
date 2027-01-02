@@ -1,0 +1,301 @@
+# arc20-order: 826
+  /staff-registry:
+    get:
+      tags: [staff-registry]
+      operationId: listStaffRegistry
+      summary: List and search the staff registry (admin view, full rows)
+      description: Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+      parameters:
+      - name: q
+        in: query
+        schema: {type: string}
+        description: Name EN/AR, employee ID, email or phone.
+      - name: team
+        in: query
+        schema: {$ref: '#/components/schemas/TeamKind'}
+      - name: region
+        in: query
+        schema: {$ref: '#/components/schemas/StaffRegion'}
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [active, inactive]
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Rows.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/StaffMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [staff-registry]
+      operationId: createStaffMember
+      x-step-up: true
+      summary: Add a staff member (admin or delegate)
+      description: Employee ID must be 4 digits and unique across all rows. Duplicate ID, email or phone gives 409 `duplicate`.
+      x-db-path: people_create_staff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 827
+  /staff-registry/{employee_id}:
+    parameters:
+    - {$ref: '#/components/parameters/EmployeeIdPath'}
+    get:
+      tags: [staff-registry]
+      operationId: getStaffMember
+      summary: Hover-card payload for one person
+      description: Any signed-in employee may read a card. The server applies the field-visibility settings and the per-employee hide; hidden fields come back null and are named in `hidden_fields`. An inactive person is still returned, with status
+        `inactive`. Since 0.15.56 the database decides (a registry administrator, the System Admin or an all-regions holder of `users.edit`, sees both fields); an ID that is not 4 digits or not in the registry is 404.
+      x-db-path: people_staff_card
+      responses:
+        '200':
+          description: Card.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffCard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [staff-registry]
+      operationId: updateStaffMember
+      x-step-up: true
+      summary: Edit a row or hide fields for this employee
+      description: Changing `employee_id` is not possible here (blocked when linked to an account). `hidden_fields` hides email or phone for this one employee. Since 0.15.56 the System Admin or a holder of `users.edit` for all regions (403 before the step-up for anyone else); `employee_id`, `status` or an unknown key in the body is 422; an email (case-blind) or phone of another row is 409 `duplicate`; a patch that changes nothing keeps the version; audited with the full row before and after.
+      x-db-path: people_save_staff
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 828
+  /staff-registry/{employee_id}/deactivate:
+    parameters:
+    - {$ref: '#/components/parameters/EmployeeIdPath'}
+    post:
+      tags: [staff-registry]
+      operationId: deactivateStaffMember
+      x-step-up: true
+      summary: Deactivate (never deleted)
+      description: The person keeps their ID and history and cannot sign in. Refused with `last_admin` when the linked account is the last active System Admin.
+      x-db-path: people_set_staff_status
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Deactivated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 829
+  /staff-registry/{employee_id}/reactivate:
+    parameters:
+    - {$ref: '#/components/parameters/EmployeeIdPath'}
+    post:
+      tags: [staff-registry]
+      operationId: reactivateStaffMember
+      x-step-up: true
+      summary: Reactivate a row
+      x-db-path: people_set_staff_status
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Reactivated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 830
+  /staff-registry/bulk-deactivate:
+    post:
+      tags: [staff-registry]
+      operationId: bulkDeactivateStaff
+      x-step-up: true
+      summary: Deactivate selected rows (admin only, one step-up)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.'
+      x-db-path: people_set_staff_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee_ids, reason]
+              properties:
+                employee_ids: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Done, skipped and failed rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffBulkResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 831
+  /staff-registry/import/template:
+    get:
+      tags: [staff-registry]
+      operationId: downloadStaffTemplate
+      summary: Download the issued TPL-STAFF template (admin only)
+      description: Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+      responses:
+        '200':
+          description: The TPL-STAFF workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 832
+  /staff-registry/import:
+    post:
+      tags: [staff-registry]
+      operationId: importStaffRegistry
+      x-step-up: true
+      summary: Upload the TPL-STAFF template (preview, then apply)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.'
+      x-db-path: people_import_staff
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                mode: {type: string, enum: [preview, apply], default: preview}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The preview diff, or the applied batch with its counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 833
+  /staff-registry/visibility:
+    get:
+      tags: [staff-registry]
+      operationId: getStaffVisibility
+      summary: Field-visibility settings for email and phone
+      description: Since 0.15.56, the System Admin or a holder of `users.edit` for all regions; anyone else gets 403.
+      x-db-path: people_staff_visibility_get
+      responses:
+        '200':
+          description: Settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [staff-registry]
+      operationId: setStaffVisibility
+      x-step-up: true
+      summary: Set who sees email and phone
+      description: 'Per field: default (everyone signed in), roles, groups or persons who see it, and who never do (deny wins). Audited with before/after values. Since 0.15.56: the System Admin or a holder of `users.edit` for all regions (403 before the step-up for anyone else); each field given replaces that field; an entry counts by `kind` and `ref_id` (the label is read from the source); an unknown person, role, group or key is 422; the same settings again keep the version. A registry administrator always sees both fields on the card.'
+      x-db-path: people_save_staff_visibility
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffVisibilityInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

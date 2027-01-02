@@ -1,0 +1,88 @@
+# arc20-order: 1739
+  /snag-types:
+    get:
+      tags: [qc]
+      operationId: listSnagTypes
+      summary: Snag types with photo requirements
+      parameters:
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Types.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/SnagType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [qc]
+      operationId: createSnagType
+      summary: Define a snag type
+      x-db-path: admin_save_snag_type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/SnagTypeFields'}
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [code, name_en, photo_rules]
+                properties:
+                  code: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1740
+  /snag-types/{snag_type_id}:
+    parameters:
+    - {$ref: '#/components/parameters/SnagTypeId'}
+    patch:
+      tags: [qc]
+      operationId: updateSnagType
+      summary: Change photo rules or deactivate
+      x-db-path: admin_save_snag_type
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/SnagTypeFields'}
+              - {$ref: '#/components/schemas/WithReason'}
+              - {type: object, minProperties: 2}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

@@ -1,0 +1,9 @@
+{
+  "presence": {
+    "editing_record_one": "{{names}} يحرّر هذا السجل الآن",
+    "editing_record_other": "{{names}} يحرّرون هذا السجل الآن",
+    "editing_task_one": "{{names}} يحرّر هذه المهمة الآن",
+    "editing_task_other": "{{names}} يحرّرون هذه المهمة الآن",
+    "editing_join": "، "
+  }
+}

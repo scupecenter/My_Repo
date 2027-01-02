@@ -1,0 +1,227 @@
+# arc20-order: 916
+  /bi/datasets:
+    get:
+      tags: [reports]
+      operationId: getBiDatasets
+      summary: The datasets of the BI feed (0.15.1702)
+      description: 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      responses:
+        '200':
+          description: The datasets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datasets, row_cap]
+                properties:
+                  row_cap: {type: integer}
+                  datasets:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 917
+  /bi/dictionary:
+    get:
+      tags: [reports]
+      operationId: getBiDictionary
+      summary: The metric dictionary of the BI feed (0.15.9916)
+      description: >-
+        0.15.9916. One entry per dataset the caller may read: its curated metrics
+        (code, EN/AR description, unit; [] until the dictionary grows one) and whether
+        it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
+        scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar, metrics, deletes]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+                        deletes: {type: boolean, description: 'Whether a <key>__deletes companion dataset exists.'}
+                        metrics:
+                          type: array
+                          items:
+                            type: object
+                            required: [code, description_en, description_ar]
+                            properties:
+                              code: {type: string}
+                              description_en: {type: string}
+                              description_ar: {type: string}
+                              unit: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 918
+  /bi/datasets/{key}:
+    get:
+      tags: [reports]
+      operationId: getBiDatasetRows
+      summary: One page of a BI dataset (0.15.1702)
+      description: 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: page_size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 5000}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, as_of, page, page_size, row_cap, total_rows, truncated, has_more, columns, rows]
+                properties:
+                  dataset: {type: string}
+                  as_of: {type: string}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  row_cap: {type: integer}
+                  total_rows: {type: integer}
+                  truncated: {type: boolean}
+                  has_more: {type: boolean}
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, label_en]
+                      properties:
+                        code: {type: string}
+                        label_en: {type: string}
+                  rows:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 919
+  /bi/odata:
+    get:
+      tags: [reports]
+      operationId: getBiODataServiceDocument
+      summary: The OData v4 service document of the BI feed (0.15.9894)
+      description: 0.15.9894. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The service document.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, url]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string, enum: [EntitySet]}
+                        url: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 920
+  /bi/odata/{set}:
+    get:
+      tags: [reports]
+      operationId: getBiODataEntitySet
+      summary: One page of a BI OData entity set (0.15.9894)
+      description: 0.15.9894. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: $select, in: query, required: false, schema: {type: string}}
+      - {name: $orderby, in: query, required: false, schema: {type: string}}
+      - {name: $count, in: query, required: false, schema: {type: string, enum: ['true', 'false']}}
+      - {name: $format, in: query, required: false, schema: {type: string, enum: [json]}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  '@odata.count': {type: integer}
+                  '@odata.nextLink': {type: string}
+                  '@workspace.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
+                  value:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 921
+  /bi/odata/{set}/$count:
+    get:
+      tags: [reports]
+      operationId: getBiODataCount
+      summary: The count of a BI OData entity set after $filter (0.15.9894)
+      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The count.
+          content:
+            text/plain:
+              schema: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2565
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata document of the BI feed (0.15.9894)
+      description: 0.15.9894. The CSDL metadata document (namespace Workspace.Bi, synthetic Int32 key row_id) for the datasets the caller may read. Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The CSDL metadata document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

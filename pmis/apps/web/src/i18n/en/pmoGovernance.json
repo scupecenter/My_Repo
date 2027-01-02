@@ -1,0 +1,6 @@
+{
+  "pmoGovernance": {
+    "authority_matrix": "Authority & Tolerance Matrix (JSON: per decision kind approver, recommender, notify roles, financial and time tolerance)",
+    "enforce_on_air": "Block On-Air until readiness is complete"
+  }
+}

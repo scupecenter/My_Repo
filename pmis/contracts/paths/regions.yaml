@@ -1,0 +1,19 @@
+# arc20-order: 601
+  /regions:
+    get:
+      tags: [regions]
+      operationId: listRegions
+      summary: The 7 regions (with the caller's visibility flag)
+      responses:
+        '200':
+          description: Regions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Region' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ------------------------------------------------------------------ sites

@@ -1,0 +1,19 @@
+# arc20-order: 824
+  /jobs/{job_id}:
+    get:
+      tags: [system]
+      operationId: getJob
+      summary: Status of a background job (exports, migrations)
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }

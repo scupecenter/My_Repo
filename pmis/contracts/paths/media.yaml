@@ -1,0 +1,409 @@
+# arc20-order: 1080
+  /media/annotations:
+    get:
+      tags: [media-annotations]
+      operationId: listMediaAnnotations
+      summary: The pins of one stored media item (0.15.4266)
+      description: The pins of one stored media item (0.15.4266)
+      parameters:
+        - {name: media_kind, in: query, required: true, schema: {type: string, enum: [document_file, snag_photo]}}
+        - {name: media_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Pins, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MediaAnnotation'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [media-annotations]
+      operationId: addMediaAnnotation
+      summary: Pin feedback on a stored image or PDF (0.15.4266)
+      description: Pin feedback on a stored image or PDF (0.15.4266)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaAnnotationInput'}
+      responses:
+        '201':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1081
+  /media/annotations/{id}:
+    get:
+      tags: [media-annotations]
+      operationId: getMediaAnnotation
+      summary: One pin with its approval rounds (0.15.4266)
+      description: One pin with its approval rounds (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The pin and its rounds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotation, rounds]
+                properties:
+                  annotation: {$ref: '#/components/schemas/MediaAnnotation'}
+                  rounds: {type: array, items: {$ref: '#/components/schemas/AnnotationRound'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1082
+  /media/annotations/{id}/decide:
+    post:
+      tags: [media-annotations]
+      operationId: decideMediaAnnotation
+      summary: An approval-round decision on a pin (0.15.4266)
+      description: An approval-round decision on a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              additionalProperties: false
+              properties:
+                decision: {type: string, enum: [approve, request_changes, reject]}
+                note: {type: [string, 'null'], maxLength: 1000}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1083
+  /media/annotations/{id}/resolve:
+    post:
+      tags: [media-annotations]
+      operationId: resolveMediaAnnotation
+      summary: Close or reopen a pin without an approval decision (0.15.4266)
+      description: Close or reopen a pin without an approval decision (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolved]
+              additionalProperties: false
+              properties:
+                resolved: {type: boolean}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1084
+  /media/annotations/{id}/link-task:
+    post:
+      tags: [media-annotations]
+      operationId: linkTaskMediaAnnotation
+      summary: Attach a task to a pin (0.15.4266)
+      description: Attach a task to a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              additionalProperties: false
+              properties:
+                task_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1085
+  /media/settings:
+    get:
+      tags: [media]
+      operationId: getMediaSettings
+      summary: The Media gallery settings (0.15.292)
+      description: Every signed-in user may read them (the gallery screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `thumbnails_available` is false when the server cannot make thumbnails (the gallery then shows type icons).
+      x-db-path: media_gallery_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaSettings
+      summary: Set the Media gallery settings (reason, step-up, If-Match, audited) (0.15.292)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_gallery_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_media_gallery
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1086
+  /media/geo/settings:
+    get:
+      tags: [media]
+      operationId: getMediaGeoSettings
+      summary: The geotag settings of the Media gallery (0.15.539)
+      description: Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: media_geo_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaGeoSettings
+      summary: Set the geotag settings (reason, step-up, If-Match, audited) (0.15.539)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_geo_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_media_geo
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaGeoSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1087
+  /media/geo/status:
+    get:
+      tags: [media]
+      operationId: getMediaGeoStatus
+      summary: How many images have been scanned for a location (0.15.539)
+      description: Needs `settings` view. `pending` counts the current images without a row yet.
+      x-db-path: media_geo_status
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaGeoStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1088
+  /media/geo/scan:
+    post:
+      tags: [media]
+      operationId: scanMediaGeo
+      summary: Read the location of older images (0.15.539)
+      description: A System Admin or an all-regions delegate of `settings` edit. Reads up to `limit` (1 to 200, default 50) images that have no row yet, oldest first, and writes one row each. Nothing in the file or its record changes. Audited in the system log as `media_geo_scan`. Does nothing while the setting is off.
+      x-db-path: media_geo_pending
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {limit: {type: integer, minimum: 1, maximum: 200}}}
+      responses:
+        '201':
+          description: What was done and what is left.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaGeoScanResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1099
+  /media/items:
+    get:
+      tags: [media]
+      operationId: listMediaItems
+      summary: The images the caller may see, newest first (0.15.292)
+      description: |
+        Reads `document_files` (through their slots) and `snag_photos` live; nothing is copied. Visibility is the owning slot's. The scope (kinds, registers, excluded codes,
+        images only) comes from the setting `media.gallery`. `status` is `current` (default), `withdrawn` (only when the setting allows it) or `pending_evidence`.
+        `has_thumbnail` says whether `.../thumbnail` can answer; `link` names the record the item belongs to.
+      parameters:
+      - {name: source, in: query, schema: {type: string, enum: [documents, snags]}}
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: region_id, in: query, schema: {type: integer}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: doc_code, in: query, schema: {type: string}}
+      - {name: snag_type, in: query, schema: {type: string}}
+      - {name: status, in: query, schema: {type: string, enum: [current, withdrawn, pending_evidence]}}
+      - {name: uploaded_by, in: query, schema: {type: string, format: uuid}}
+      - {name: uploaded_from, in: query, schema: {type: string, format: date}}
+      - {name: uploaded_to, in: query, schema: {type: string, format: date}}
+      - {name: geo, in: query, description: '0.15.539. far and near compare the distance to the site with the setting `max_distance_m`; has has a point; missing was scanned and has none; unscanned has no row yet.', schema: {type: string, enum: [far, near, has, missing, unscanned]}}
+      - {name: media_kind, in: query, description: '0.15.539.', schema: {type: string, enum: [photo, panorama, drone]}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: A page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaItemPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1100
+  /media/facets:
+    get:
+      tags: [media]
+      operationId: getMediaFacets
+      summary: The filter values of the gallery for the caller (0.15.292)
+      responses:
+        '200':
+          description: Document types with images in scope, active snag types, register keys.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1101
+  /media/items/{kind}/{id}/thumbnail:
+    get:
+      tags: [media]
+      operationId: getMediaThumbnail
+      summary: A thumbnail of one gallery item (0.15.292)
+      description: Made from the stored original on the first request (EXIF orientation applied, metadata removed) and kept beside it. 404 when the item is not visible to the caller; 415 `thumbnail_unsupported` for a file type without a thumbnail; 503 `thumbnails_unavailable` when thumbnails are off or the maker is not installed.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [document_file, snag_photo]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: size, in: query, schema: {type: string, enum: [small, medium], default: small}}
+      responses:
+        '200':
+          description: The image (webp or jpeg, as configured).
+          content:
+            image/webp: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1102
+  /media/exports:
+    post:
+      tags: [media]
+      operationId: startMediaExport
+      summary: Export a selection of gallery items as a zip with an index (0.15.532)
+      description: 'Each chosen item must be in the caller''s gallery (422 `not_visible`), the total size must be within `export_max_mb` (422 `export_too_large`), and a step-up is required (401 `step_up_required`). The job runs in the background with the requester''s own rights; files that wait for the virus scan are left out and listed in `index.csv`.'
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaExportInput'}
+      responses:
+        '202':
+          description: The job.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1103
+  /media/exports/{id}:
+    get:
+      tags: [media]
+      operationId: getMediaExport
+      summary: State of one media export (0.15.532)
+      description: Only the person who started the export sees it (404 otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The job.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1104
+  /media/exports/{id}/download:
+    get:
+      tags: [media]
+      operationId: downloadMediaExport
+      summary: Download a finished media export (0.15.532)
+      description: A zip of `SITE/NAME` files plus `index.csv`. Audited; available for 7 days (410 `export_expired` after that, 409 `invalid_transition` while it runs).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The zip.
+          content:
+            application/zip: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '410': {$ref: '#/components/responses/Gone'}

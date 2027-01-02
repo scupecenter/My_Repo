@@ -1,0 +1,13 @@
+{
+  "settingsHealthSet": {
+    "credential_rotation": "Credentials to rotate",
+    "credential_rotation_none": "No audit row carries an unmasked credential.",
+    "credential_rotation_action": "Rotate these credentials; audit rows are append-only and are not rewritten.",
+    "credential_rotation_loading": "Checking credential rotation…",
+    "credential_rotation_record": "Record rotation"
+  },
+  "settingsHealthSet.meta_last_rotation": "Last rotation",
+  "settingsHealthSet.meta_name": "Name",
+  "settingsHealthSet.meta_status": "Status",
+  "settingsHealthSet.preflight": "Security preflight (KEK / trust bundle)"
+}

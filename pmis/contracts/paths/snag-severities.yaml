@@ -1,0 +1,41 @@
+# arc20-order: 1756
+  /snag-severities:
+    get:
+      tags: [qc]
+      operationId: listSnagSeverities
+      summary: The severity catalogue of QC snags (Q233)
+      responses:
+        '200':
+          description: Severities in display order.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagSeverityList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [qc]
+      operationId: setSnagSeverities
+      summary: Replace the severity catalogue (System Admin or a delegate of document_types edit)
+      description: The whole list in display order, a reason and If-Match. Unknown keys and duplicate codes are refused with field errors; a code cannot be removed (422 `cannot_remove`), only deactivated. Audited with before and after.
+      x-db-path: admin_save_snag_severities
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagSeveritiesPut'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagSeverityList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

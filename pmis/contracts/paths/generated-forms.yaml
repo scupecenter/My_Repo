@@ -1,0 +1,130 @@
+# arc20-order: 2685
+  /generated-forms:
+    description: Superseded by the Library forms since 0.15.712 (migration 0712); kept for the contract record, not served.
+    get:
+      tags: [forms]
+      operationId: listGeneratedForms
+      summary: Forms issued by the system
+      parameters:
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: form_kind
+        in: query
+        schema: {$ref: '#/components/schemas/FormKind'}
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [prepared, generated, voided]
+      - name: number
+        in: query
+        schema: {type: string}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Forms.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/GeneratedForm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [forms]
+      operationId: prepareGeneratedForm
+      summary: Prepare the record for a DN, RN, PAC, FAC or snag list
+      description: DN and RN lines come from the warehouse (stock is reserved as "pending issue" or "pending return"). PAC computes the BoQ (DN minus RN) and attaches the site snags. FAC references its PAC. No number is consumed yet.
+      x-db-path: forms_prepare
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GeneratedFormInput'}
+      responses:
+        '201':
+          description: Prepared.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GeneratedForm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /generated-forms/{form_id}:
+    parameters:
+    - {$ref: '#/components/parameters/FormId'}
+    get:
+      tags: [forms]
+      operationId: getGeneratedForm
+      summary: One form
+      responses:
+        '200':
+          description: Form.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GeneratedForm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [forms]
+      operationId: updateGeneratedForm
+      summary: Edit a prepared form (before generation)
+      x-db-path: forms_prepare
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GeneratedFormPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GeneratedForm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2687
+  /generated-forms/{form_id}/download:
+    parameters:
+    - {$ref: '#/components/parameters/FormId'}
+    get:
+      tags: [forms]
+      operationId: downloadGeneratedForm
+      summary: Download the PDF (audited)
+      responses:
+        '200':
+          description: The PDF.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/pdf:
+              schema: {type: string, contentMediaType: application/pdf}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}

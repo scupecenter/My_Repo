@@ -6,7 +6,7 @@ export interface HistoryRow {
   party_id: string; name: string; period: string; total: number | null; base: number | null; rank: number | null; rank_of: number | null;
   factors: unknown[]; adjustment: { points: number; reason: string } | null; frozen_at: string;
 }
-export type Direction = 'up' | 'down' | 'flat' | 'none';
+type Direction = 'up' | 'down' | 'flat' | 'none';
 export interface TrendRow extends HistoryRow { change: number | null; direction: Direction; previous_period: string | null }
 
 /** Rows of one company, any order in, newest first out, each with the change against the month before it. */

@@ -1,0 +1,89 @@
+# arc20-order: 1711
+  /number-sequences:
+    get:
+      tags: [forms]
+      operationId: listNumberSequences
+      summary: Numbering sequences
+      responses:
+        '200':
+          description: Sequences.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/NumberSequence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [forms]
+      operationId: createNumberSequence
+      summary: Create a sequence (System Admin or a delegate of settings.edit for all regions)
+      x-db-path: admin_save_doc_sequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/NumberSequenceFields'}
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [key, pattern]
+                properties:
+                  key: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
+                  form_kind: {$ref: '#/components/schemas/FormKind'}
+                  record_type: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj], description: 'With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN and ADJ have none.'}
+                  region_id: {$ref: '#/components/schemas/RegionId'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberSequence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1712
+  /number-sequences/{sequence_key}:
+    parameters:
+    - {$ref: '#/components/parameters/SequenceKey'}
+    patch:
+      tags: [forms]
+      operationId: updateNumberSequence
+      summary: Change pattern, reset rule or deactivate
+      description: '`next_value` can only go up (422 `validation_failed`, `only_up`): numbers are never reused.'
+      x-db-path: admin_save_doc_sequence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/NumberSequenceFields'}
+              - {$ref: '#/components/schemas/WithReason'}
+              - {type: object, minProperties: 2}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberSequence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

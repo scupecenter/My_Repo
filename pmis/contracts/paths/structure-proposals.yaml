@@ -1,0 +1,163 @@
+# arc20-order: 1578
+  /structure-proposals:
+    get:
+      tags: [registers]
+      operationId: listStructureProposals
+      summary: Structure proposals (System Admin or a delegate of fields.edit)
+      x-db-path: admin_structure_proposals_json
+      parameters:
+        - {name: register_key, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, applied, reverted]}}
+      responses:
+        '200':
+          description: The proposals, newest first, with the items, the summary and the blocked count.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/StructureProposal'}}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [registers]
+      operationId: createStructureProposal
+      summary: Make a structure proposal from rows (nothing is written to the register)
+      x-db-path: admin_structure_proposal_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register_key, rows, reason]
+              properties:
+                register_key: {type: string}
+                rows: {type: array, minItems: 1, items: {type: object, additionalProperties: true}}
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: The pending proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StructureProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1579
+  /structure-proposals/upload:
+    post:
+      tags: [registers]
+      operationId: uploadStructureProposal
+      summary: Upload a modified register template (its Structure sheet becomes a proposal)
+      description: 'The data sheets are not read. Refused with 422 `template_rejected` (reason `not_xlsx`, `macros_not_allowed`, `tpl_missing`, `not_register_template`, `structure_missing`, `headers_missing`, `bad_value`) or `validation_failed` when the sheet describes the structure the register has already.'
+      x-db-path: admin_structure_proposal_create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason]
+              properties:
+                file: {type: string, format: binary}
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: The pending proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StructureProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1580
+  /structure-proposals/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [registers]
+      operationId: getStructureProposal
+      summary: One structure proposal
+      x-db-path: admin_structure_proposal_get
+      responses:
+        '200':
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StructureProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1581
+  /structure-proposals/{id}/differences:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [registers]
+      operationId: downloadStructureProposalDifferences
+      summary: The differences of a proposal as an .xlsx (an audited download in the category templates)
+      x-db-path: admin_structure_proposal_get
+      responses:
+        '200':
+          description: The workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1582
+  /structure-proposals/{id}/decision:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [registers]
+      operationId: decideStructureProposal
+      summary: Approve (System Admin, step-up) or reject (a note is needed)
+      x-db-path: admin_structure_proposal_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [approve, reject]}
+                note: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: The proposal after the decision (applied or rejected).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StructureProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1583
+  /structure-proposals/{id}/revert:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [registers]
+      operationId: revertStructureProposal
+      summary: Make the opposite proposal of an applied one (it goes through the same approval)
+      x-db-path: admin_structure_proposal_revert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: { $ref: '#/components/schemas/Reason' }}}
+      responses:
+        '201':
+          description: The new pending proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StructureProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

@@ -1,0 +1,133 @@
+# arc20-order: 593
+  /permission-profiles:
+    get:
+      tags: [permissions]
+      operationId: listPermissionProfiles
+      summary: Named permission profiles
+      parameters:
+        - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PermissionProfile' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [permissions]
+      operationId: createPermissionProfile
+      summary: Create a profile with its grid and field rules
+      x-step-up: true
+      x-db-path: idm_save_profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PermissionProfileInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 594
+  /permission-profiles/{profile_id}:
+    delete:
+      tags: [permissions]
+      operationId: deletePermissionProfile
+      description: '12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.'
+      summary: Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [permissions]
+      operationId: getPermissionProfile
+      summary: One profile
+      responses:
+        '200':
+          description: Profile.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [permissions]
+      operationId: replacePermissionProfile
+      summary: Replace the grid and field rules of a profile (or deactivate it)
+      description: A caller linked to this profile through an active assignment is refused with `self_beneficiary`, unless they are a System Admin acting without delegation.
+      x-step-up: true
+      x-db-path: idm_save_profile
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PermissionProfileInput' }
+      responses:
+        '200':
+          description: Saved (new version).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  # ------------------------------------------------------------------ groups
+# arc20-order: 2427
+  /permission-profiles/{profile_id}/impact:
+    get:
+      tags: [permissions]
+      operationId: getPermissionProfileImpact
+      description: '12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.'
+      summary: Impact preview of a permission profile before delete or disable (12311)
+      parameters:
+        - { name: profile_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Grant, role-default, assignment, user and field-rule counts, and can_delete.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }

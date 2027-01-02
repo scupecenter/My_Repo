@@ -1,0 +1,2 @@
+## 2026-12-08 (ENG-19): alert-rules job gate reads the signed context
+**Security.** The `alert_rules_kpi_run` function checked the job name through the ordinary session setting `app.job_name`, which any session can set. It now reads `job_name` from the signed session context (`app_ctx_get`), so only the actual alert-rules job or the System Admin triggers it. A change inside the unmerged migration 4918 (and the identical copy in `db/sql`), with no new table, permission key or grant.

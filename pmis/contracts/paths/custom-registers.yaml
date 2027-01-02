@@ -1,0 +1,142 @@
+# arc20-order: 1757
+  /custom-registers:
+    get:
+      tags: [registers]
+      operationId: listCustomRegisters
+      summary: The custom registers (hidden ones too) with their usage and the limit
+      description: 0.15.533. System Admin or an all-regions delegate of the custom fields.
+      x-db-path: register_definitions (is_custom)
+      responses:
+        '200':
+          description: The custom registers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, limit]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/CustomRegister'}
+                  limit:
+                    type: object
+                    required: [max, active]
+                    properties:
+                      max: {type: integer, description: The setting registers.custom_max.}
+                      active: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [registers]
+      operationId: createCustomRegister
+      x-step-up: true
+      summary: Create a custom register (disabled until it has columns and is enabled)
+      description: 0.15.533. The key is generated from the English name (`custom_` and letters). Fails when the limit registers.custom_max is reached.
+      x-db-path: admin_register_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomRegisterInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1758
+  /custom-registers/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: {type: string, pattern: '^custom_[a-z_]{2,24}$'}
+    get:
+      tags: [registers]
+      operationId: getCustomRegister
+      summary: One custom register
+      x-db-path: register_definitions (is_custom)
+      responses:
+        '200':
+          description: The register.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [registers]
+      operationId: updateCustomRegister
+      x-step-up: 'when is_active changes'
+      summary: Rename, hide or show a custom register
+      description: 0.15.533. The key never changes. Hiding removes the menu entry and the module from the grid editor; records and grants stay.
+      x-db-path: admin_register_update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomRegisterPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1759
+  /custom-registers/{key}/enable:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: {type: string, pattern: '^custom_[a-z_]{2,24}$'}
+    post:
+      tags: [registers]
+      operationId: enableCustomRegister
+      x-step-up: true
+      summary: Enable a custom register (menu key, template, permission module)
+      description: 0.15.533. Needs at least one active column and one required column. Adds the menu key, the upload and download template and refreshes the templates.
+      x-db-path: admin_register_enable
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Enabled.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

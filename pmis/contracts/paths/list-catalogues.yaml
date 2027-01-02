@@ -1,0 +1,193 @@
+# arc20-order: 1715
+  /list-catalogues:
+    get:
+      tags: [lists]
+      operationId: listListCatalogues
+      summary: The list catalogue (every list with its values)
+      description: Any signed-in user may read the lists (their values appear in the forms). `include_inactive` also returns the deactivated lists and values.
+      parameters:
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [lists]
+      operationId: createListCatalogue
+      summary: Add a list (System Admin or a delegate of fields edit for all regions)
+      x-db-path: admin_save_list_catalogue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListCatalogueInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1716
+  /list-catalogues/{catalogue_code}:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    get:
+      tags: [lists]
+      operationId: getListCatalogue
+      summary: One list with its values and the fields that use it
+      responses:
+        '200':
+          description: List.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [lists]
+      operationId: updateListCatalogue
+      summary: Rename, mark critical, confirm or deactivate a list (never deleted)
+      description: A critical list accepts only its own values (`allow_other` false). A list is confirmed only with at least one active value. A list that an active field uses cannot be deactivated (422 `item_in_use`).
+      x-db-path: admin_save_list_catalogue
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListCataloguePatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1717
+  /list-catalogues/{catalogue_code}/values:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    post:
+      tags: [lists]
+      operationId: createListValue
+      summary: Add a value to a list
+      description: The code is the text stored in the records and never changes. A code, a label or an alias names one value only (ignoring case). The templates that use the list get a new version. **0.13.0 (Q292):** the list `TeamSpecialization` mirrors the team specializations of Settings and is never edited here (422 `validation_failed`, field error `managed_elsewhere`).
+      x-db-path: admin_save_list_value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListValueInput'}
+      responses:
+        '201':
+          description: Created; the list with its values.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1718
+  /list-catalogues/{catalogue_code}/values/{value_id}:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    delete:
+      tags: [lists]
+      operationId: deleteListValue
+      summary: Hard delete of a value that is not used (F17)
+      description: Allowed only when the value is unused, that is not in a register record, a child-list column, a dependent value of a child list and not the default value. The `reason` is a query parameter. If-Match is optional. Audited with the before state and the reason.
+      x-db-path: admin_delete_list_value
+      parameters:
+      - name: reason
+        in: query
+        required: true
+        schema: {type: string, minLength: 3}
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: Deleted; the list with its values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    patch:
+      tags: [lists]
+      operationId: updateListValue
+      summary: Relabel, add aliases or groups, reorder or deactivate a value (never deleted; the code is fixed)
+      description: The If-Match is the value's own `version`. A critical list keeps at least one active value (422 `validation_failed`, code `last_active_value`). **0.13.0 (Q292):** the values of the list `TeamSpecialization` cannot be edited here (422 `validation_failed`, field error `managed_elsewhere`); they follow `PUT /settings/team-scope-match`.
+      x-db-path: admin_save_list_value
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListValuePatch'}
+      responses:
+        '200':
+          description: Updated; the list with its values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2372
+  /list-catalogues/{code}/values/import:
+    post:
+      tags: [lists]
+      operationId: postListCataloguesByCodeValuesImport
+      summary: "Create or run list catalogues by code values import (importValues)"
+      description: "Create or run list catalogues by code values import (importValues)."
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

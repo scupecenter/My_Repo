@@ -1,0 +1,195 @@
+{
+  "cmset": {
+    "release_steps": "Builds register themselves: press Build Android or Build iOS above and the finished signed file is stored in the system and recorded automatically as an enabled App Marketplace release with its SHA-256 fingerprint — no hosting and no manual release record. An unsigned test build is recorded only and never enabled. Users then download and install from the cards below (turn Connect Mobile on, and Direct download for the Android APK).",
+    "release_qr": "Install QR code",
+    "release_qr_note": "Scan with the phone camera to download and install the app file from this system's App Marketplace. No external store is used; sign-in may be asked first.",
+    "release_install_link": "Install link",
+    "keygen": {
+      "delete_button": "Delete stored signing key",
+      "deleting": "Deleting…",
+      "delete_success": "The stored signing key was deleted. Later builds are unsigned test builds until a key is entered again.",
+      "delete_warning": "Deleting removes the sealed keystore and its metadata from the system; the signing test then fails closed and no build can sign with it. Export a backup first if you may need the same key again — a different key breaks updates for installed apps."
+    },
+    "section": {
+      "interfaces": "Role interfaces (field / contractor / reviewer / executive, off until enabled)",
+      "branding": "White-label app identity (name and colours stamped into the next Build)"
+    },
+    "opt": {
+      "automatic": "Automatic",
+      "manual": "Manual",
+      "default": "Default",
+      "light": "Light icons",
+      "dark": "Dark icons",
+      "/field": "Field (/field)",
+      "/my-work": "My Work (/my-work)",
+      "/sites": "Sites (/sites)",
+      "/inbox": "Inbox (/inbox)",
+      "/connect/chat": "Connect (/connect/chat)",
+      "/attendance": "Attendance (/attendance)",
+      "/portal": "Portal (/portal)",
+      "/approvals": "Approvals (/approvals)",
+      "/dashboard": "Dashboard (/dashboard)",
+      "/steering-committee": "Steering Committee (/steering-committee)"
+    },
+    "f": {
+      "server": {},
+      "distribution": {},
+      "branding": {
+        "enabled": "White-label identity on (off = built-in Connect Mobile name and colours)",
+        "appNameEn": "App display name (English, empty = Connect Mobile)",
+        "appNameAr": "App display name (Arabic, empty = English name)",
+        "shortNameEn": "Short name under the icon (English, empty = display name)",
+        "shortNameAr": "Short name under the icon (Arabic, empty = Arabic display name)",
+        "primaryColor": "Primary colour (#rrggbb, empty = built-in)",
+        "accentColor": "Accent colour (#rrggbb, empty = built-in)",
+        "backgroundColor": "Background colour (#rrggbb, empty = built-in)",
+        "splashColor": "Splash / launch colour (#rrggbb, empty = background colour)",
+        "iconBackgroundColor": "Launcher icon background colour (#rrggbb, empty = built-in)",
+        "statusBarStyle": "Status-bar icon style"
+      },
+      "auth": {},
+      "offline": {
+        "conflictRule": {}
+      },
+      "connect": {},
+      "employee": {},
+      "interfaces": {
+        "field": {
+          "enabled": "Field: interface enabled",
+          "tabOrder": "Field: tab order (comma-separated tab keys)",
+          "startRoute": "Field: start route",
+          "executivePulse": "Field: executive pulse",
+          "geofenceQcEnabled": "Field: geofence QC",
+          "offlineEnabled": "Field: offline queue"
+        },
+        "contractor": {
+          "enabled": "Contractor: interface enabled",
+          "tabOrder": "Contractor: tab order (comma-separated tab keys)",
+          "startRoute": "Contractor: start route",
+          "executivePulse": "Contractor: executive pulse",
+          "geofenceQcEnabled": "Contractor: geofence QC",
+          "offlineEnabled": "Contractor: offline queue"
+        },
+        "reviewer": {
+          "enabled": "Reviewer: interface enabled",
+          "tabOrder": "Reviewer: tab order (comma-separated tab keys)",
+          "startRoute": "Reviewer: start route",
+          "executivePulse": "Reviewer: executive pulse",
+          "geofenceQcEnabled": "Reviewer: geofence QC",
+          "offlineEnabled": "Reviewer: offline queue"
+        },
+        "executive": {
+          "enabled": "Executive: interface enabled",
+          "tabOrder": "Executive: tab order (comma-separated tab keys)",
+          "startRoute": "Executive: start route",
+          "executivePulse": "Executive: executive pulse",
+          "geofenceQcEnabled": "Executive: geofence QC",
+          "offlineEnabled": "Executive: offline queue"
+        }
+      },
+      "notifications": {
+        "googleServices": {
+          "configured": "google-services.json stored sealed",
+          "packageName": "google-services package name",
+          "projectId": "google-services Firebase project",
+          "uploadedAt": "google-services entered at"
+        }
+      },
+      "capture": {},
+      "location": {},
+      "accessibility": {},
+      "lifecycle": {},
+      "bearer": {},
+      "attendance": {},
+      "release": {
+        "android": {
+          "keyGeneration": {}
+        },
+        "version": {},
+        "marketplace": {},
+        "ios": {
+          "certificate": {
+            "configured": "iOS certificate stored sealed",
+            "expiresAt": "iOS certificate expiry",
+            "fingerprint": "iOS certificate fingerprint (SHA-256)",
+            "uploadedAt": "iOS certificate entered at"
+          },
+          "provisioningProfile": {
+            "configured": "Provisioning profile stored sealed",
+            "expiresAt": "Provisioning profile expiry",
+            "name": "Provisioning profile name",
+            "uploadedAt": "Provisioning profile entered at"
+          },
+          "signingEnabled": "iOS release signing",
+          "signingStyle": "iOS signing style",
+          "teamId": "Developer team ID"
+        }
+      }
+    },
+    "iossign": {
+      "cert_file": "Certificate file",
+      "cert_password": "Certificate password",
+      "cert_title": "Distribution certificate (.p12)",
+      "note": "Enter the distribution certificate and provisioning profile once here. They are stored sealed and reused for every signed iOS build. With nothing stored, the iOS file stays the unsigned test build.",
+      "profile_file": "Provisioning profile file (.mobileprovision)",
+      "profile_title": "Provisioning profile",
+      "reason": "Reason",
+      "reason_required": "Enter a reason first.",
+      "required": "Choose the file (and password) first.",
+      "success": "Saved. The stored material is sealed and will not be shown.",
+      "title": "iOS release signing"
+    },
+    "build": {
+      "android_workflow": "Android workflow file",
+      "build_android": "Build Android",
+      "build_ios": "Build iOS",
+      "dispatched": "Build started for {{platform}}. The runner exchanges its one-time token for the sealed inventory.",
+      "enabled": "Release build enabled",
+      "ios_workflow": "iOS workflow file",
+      "note": "Enter the build repository, the public server address and a token once here. The token is stored sealed. Build dispatches the workflow with a one-time token, and the runner receives the client file and signing material entered above from the sealed inventory. Nothing is sealed by hand outside the system.",
+      "owner": "Repository owner",
+      "reason": "Reason",
+      "reason_required": "Enter a reason first.",
+      "ref": "Branch or tag",
+      "repo": "Repository name",
+      "server_url": "Public server address (https)",
+      "success": "Saved. The token is sealed and will not be shown.",
+      "test": "Test",
+      "test_android_signing": "Android signing",
+      "test_apns": "APNs",
+      "test_build": "build connection",
+      "test_fcm": "FCM",
+      "test_google_services": "Android client file",
+      "test_ios_signing": "iOS signing",
+      "title": "Release build from the sealed inventory",
+      "token": "Build token (write-only)"
+    },
+    "pushkeys": {
+      "apns_file": "APNs key file",
+      "apns_note": "The Apple push key file. Team ID and Key ID are set in the notifications fields above.",
+      "apns_paste": "Or paste the APNs key",
+      "apns_title": "APNs key (.p8)",
+      "clear": "Clear stored",
+      "configured_no": "Not configured",
+      "configured_yes": "Configured",
+      "fcm_file": "FCM service-account file",
+      "fcm_note": "The Firebase service-account JSON the server uses to send Android push.",
+      "fcm_paste": "Or paste the FCM service-account JSON",
+      "fcm_title": "FCM service account (JSON)",
+      "file_error": "The file could not be read.",
+      "google_file": "google-services.json file",
+      "google_note": "The Android client file from the Firebase project. Stored sealed and injected into every Android build.",
+      "google_paste": "Or paste google-services.json",
+      "google_title": "google-services.json",
+      "note": "Enter each item once here. It is stored sealed on the server and reused by the push sender and every build. Stored values are never shown back.",
+      "reason": "Reason",
+      "reason_required": "Enter a reason first.",
+      "required": "Choose a file or paste the value first.",
+      "save": "Save sealed",
+      "saving": "Saving…",
+      "success": "Saved. The stored value is sealed and will not be shown.",
+      "test_send": "Send a test push to my device",
+      "title": "Push keys and Android client file"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "customWidgets": {
+    "kind_label": "Widget kind (library)",
+    "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
+    "kind": {
+      "count": "Number: records matching",
+      "share": "Number: share of all records",
+      "avg_days": "Number: average days between two dates",
+      "by_state_bar": "Bar chart: records by state",
+      "by_state_donut": "Donut chart: records by state",
+      "custom": "Custom (choose the measure and the chart below)"
+    },
+    "view_label": "Fill the filter from a saved view",
+    "view_hint": "Copies the filter of one of your saved views of this register into the widget. The widget keeps its own copy.",
+    "view_pick": "Pick a saved view",
+    "title": "Custom metric widgets",
+    "note": "A widget counts the records of one register that match a filter. Each one is a dashboard card that you show, hide and order above.",
+    "empty": "No custom widgets yet. Use Add widget, then Custom metric.",
+    "new": "Custom metric…",
+    "remove": "Remove",
+    "remove_hint": "Removes the widget and its card from every tab. The records are not touched.",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "register": "Register",
+    "register_hint": "The register whose records are counted. You only see the figures of registers you may view.",
+    "pick": "Choose…",
+    "filter": "Filter (optional)",
+    "measure_label": "Measure",
+    "measure": {
+      "count": "Count",
+      "share": "Share of all records",
+      "avg_days": "Average days between two dates"
+    },
+    "measure_hint": {
+      "count": "How many records match the filter.",
+      "share": "Matching records as a percentage of all the records of the register you can see.",
+      "avg_days": "Average of the second date minus the first, over matching records that have both."
+    },
+    "chart": "Chart",
+    "chart_none": "Number only",
+    "chart_bar": "Bars by state",
+    "chart_donut": "Donut by state",
+    "date_from": "From date",
+    "date_to": "To date"
+  }
+}

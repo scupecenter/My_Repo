@@ -216,3 +216,45 @@ describe('DELETE /groups/{id}/members/{user_id}', () => {
     expect((await db.query('SELECT 1 FROM group_members WHERE group_id = $1', [g])).rowCount).toBe(1);
   });
 });
+
+describe('PATCH /groups/{id} (item 251)', () => {
+  it('renames, describes and deactivates with step-up, reason and If-Match; stale or missing If-Match is refused', async () => {
+    const { api } = await adminApi();
+    const g = await newGroup();
+    const before = await api.call('get', `/groups/${g}`);
+    expect(before.status).toBe(200);
+
+    const missing = await api.call('patch', `/groups/${g}`, { name: 'Renamed crew', reason: 'rename for clarity' });
+    expect(missing.status).toBe(428);
+    const stale = await api.call('patch', `/groups/${g}`, { name: 'Renamed crew', reason: 'rename for clarity' }, { 'If-Match': '"1"' });
+    expect(stale.status).toBe(412);
+
+    const etag = before.headers['etag'];
+    expect(etag).toBeDefined();
+    const res = await api.call('patch', `/groups/${g}`,
+      { name: 'Renamed crew', description: 'night shift', is_active: false, reason: 'rename for clarity' },
+      { 'If-Match': etag as string });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: 'Renamed crew', description: 'night shift', is_active: false });
+    expect(res.headers['etag']).toBe(`"${res.body.version}"`);
+    const row = await db.query('SELECT name, description, is_active FROM groups WHERE id = $1', [g]);
+    expect(row.rows[0]).toMatchObject({ name: 'Renamed crew', description: 'night shift', is_active: false });
+  });
+
+  it('refuses deactivating the System Admins group with 409 last_admin', async () => {
+    const { api } = await adminApi();
+    const sys = await db.query('SELECT id::text AS id FROM groups WHERE is_system_admins LIMIT 1');
+    expect(sys.rowCount).toBe(1);
+    const id = sys.rows[0].id as string;
+    const before = await api.call('get', `/groups/${id}`);
+    const etag = before.headers['etag'];
+    expect(etag).toBeDefined();
+    const res = await api.call('patch', `/groups/${id}`,
+      { is_active: false, reason: 'try to switch admins off' },
+      { 'If-Match': etag as string });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('last_admin');
+    const row = await db.query('SELECT is_active FROM groups WHERE id = $1', [id]);
+    expect(row.rows[0].is_active).toBe(true);
+  });
+});

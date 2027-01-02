@@ -1,0 +1,55 @@
+# arc20-order: 1862
+  /record-templates:
+    get:
+      tags: [record-templates]
+      operationId: listRecordTemplates
+      summary: The caller's own templates of one register (0.15.621)
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active templates by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RecordTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: saveRecordTemplate
+      summary: Save field values as a template (0.15.621)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordTemplateInput'}
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1863
+  /record-templates/{id}/archive:
+    post:
+      tags: [record-templates]
+      operationId: archiveRecordTemplate
+      summary: Hide a template (0.15.621)
+      description: Stays stored, drops out of the list. Never deleted.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}

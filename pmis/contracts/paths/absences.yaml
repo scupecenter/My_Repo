@@ -1,0 +1,137 @@
+# arc20-order: 834
+  /absences:
+    get:
+      tags: [absences]
+      operationId: listAbsences
+      summary: Absence records
+      description: An employee sees their own. A Team Lead (or anyone with `reassign` for the module and region) sees their people. A System Admin sees all.
+      parameters:
+      - name: user_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: active_on
+        in: query
+        schema: {type: string, format: date}
+      - name: from
+        in: query
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        schema: {type: string, format: date}
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [annual, sick, emergency, other]
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Absences.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/Absence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [absences]
+      operationId: createAbsence
+      summary: Record an absence (informational; nothing moves automatically)
+      x-db-path: ops_save_absence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbsenceInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Absence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 835
+  /absences/delegation-status:
+    get:
+      tags: [absences]
+      operationId: getAbsenceDelegationStatus
+      summary: Absence approval-delegation settings and counts (9919)
+      description: |
+        9919. The absence.delegation settings (who covers approvals during an absence, the scope, the regions and the notices; saved through the settings registry door absence_delegation_settings_save) and the absence-delegation link counts by state. Recording an absence creates the delegation these settings describe for the absence window; changing or deleting the absence cancels/replaces it, and expiry is notified by the hourly absence_delegation job.
+      responses:
+        '200': {description: The settings and counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 836
+  /absences/{absence_id}:
+    parameters:
+    - {$ref: '#/components/parameters/AbsenceId'}
+    get:
+      tags: [absences]
+      operationId: getAbsence
+      summary: One absence
+      responses:
+        '200':
+          description: Absence.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Absence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [absences]
+      operationId: updateAbsence
+      summary: Change dates, kind or note
+      x-db-path: ops_save_absence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbsencePatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Absence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [absences]
+      operationId: deleteAbsence
+      summary: Remove an absence record (audited)
+      description: Absence records are informational, so they can be removed; the audit row keeps the values.
+      x-db-path: ops_delete_absence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

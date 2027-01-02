@@ -1,0 +1,421 @@
+# arc20-order: 1295
+  /site-master/sections:
+    x-deprecated-alias: /site360/sections
+    get:
+      tags: [sites]
+      operationId: getSiteMasterSections
+      summary: The Site Master menus and the Master columns of each (0.15.21, F15)
+      description: |
+        0.15.21. The seven menus of Site Master in the order of the menu. Each menu lists the Master columns of its section, in Master order, and the status columns (in every menu). `bands` is the 3-level grid header: a phase band, its groups, and the Master column ords of each group. `frozen_ords` are the identity columns that stay on screen when the grid scrolls (# to Site Name by default; the user can change them on screen). `can_move` is true for a System Admin, who may move a column with `PATCH /site-master/columns/{ord}/section`. Needs the `sites` view in a region.
+      responses:
+        '200':
+          description: The menus.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterSections' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1296
+  /site-master/structure-review:
+    x-deprecated-alias: /site360/structure-review
+    get:
+      tags: [settings]
+      operationId: listSiteHubStructureReview
+      summary: The pending Site Hub structure review queue (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. The Master columns that do not match the system definition (added outside the system template at any order, inactive, or carrying a section outside the Site Hub menus) and the orphan template assignments the migration kept, exactly as they are with their values. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+      x-db-path: site_hub_structure_review_json
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1297
+  /site-master/structure-review/{id}/decision:
+    x-deprecated-alias: /site360/structure-review/{id}/decision
+    post:
+      tags: [settings]
+      operationId: decideSiteHubStructureReview
+      summary: Decide one Site Hub structure review row (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition: a Master column returns to `structure_origin` `system`, every pending reason of the column decided together. `keep_review` leaves `structure_origin` `review`. The decision is documented on the queue row (`decided_by`, `decided_at`, `decide_note`) and in one audit row; no value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+      x-db-path: site_hub_structure_review_decide
+      parameters:
+        - { name: id, in: path, required: true, description: 'The queue row id.', schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row, with the structure origin of its Master column.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1298
+  /site-master/{menu}/rows:
+    x-deprecated-alias: /site360/{menu}/rows
+    get:
+      tags: [sites]
+      operationId: getSiteMasterRows
+      summary: The grid rows of one Site Master menu, one page at a time (0.15.21, F15)
+      description: |
+        0.15.45: `filter` is compiled against the screen `site360-<menu>` of `GET /saved-views/filter-fields` (the `sites` fields and the Master columns of the menu as `m:<ord>`, typed date, number, bool, enum or text); a condition on a Master column is set-based (one derived table per column used) and reads only what the caller may see.
+        0.15.21. The rows of one menu (`master`, `design_acq`, `sow`, `cw`, `te`, `hoto`, `dismantle`, `om`) with the Master values of its columns, read from the set-based view `site360_master_values` (one query per page, no per-site path). `menu` gives the columns, bands and frozen columns as `GET /site-master/sections`. Each row has `row_no`, the running number of the rows in view (the # column), and `values` keyed by the Master column order (ord); a value is `null` when the column has no source yet. `total` counts the sites the caller may see (region scope, B3); `filtered` counts the sites that match the filters. Filters are multi-value (comma-separated): Site ID, region, sub region, phase, batch, scenario, delivery model, status, milestone. The contractor filter (`contractor`) is in 0.15.21 item (5). `sort` takes a site field or `ord:<n>` of a column of the menu. Needs the `sites` view in a region; reading only, every value is written through the site and task paths.
+      parameters:
+        - $ref: '#/components/parameters/FilterTree'
+        - { name: menu, in: path, required: true, description: 'The Site Master menu.', schema: { type: string, enum: [master, design_acq, sow, cw, te, hoto, dismantle, om] } }
+        - $ref: '#/components/parameters/SiteSearch'
+        - { name: site_code, in: query, required: false, description: 'Site IDs, comma-separated (multi Site ID search, exact match).', schema: { type: string, maxLength: 4000 } }
+        - { name: region_id, in: query, required: false, description: 'Region numbers 1 to 7, comma-separated.', schema: { type: string, maxLength: 40 } }
+        - { name: sub_region, in: query, required: false, schema: { type: string, maxLength: 4000 } }
+        - { name: phase, in: query, required: false, description: 'Project phase, comma-separated.', schema: { type: string, maxLength: 4000 } }
+        - { name: batch, in: query, required: false, description: 'Delivery batch, comma-separated.', schema: { type: string, maxLength: 4000 } }
+        - { name: scenario, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: delivery_model, in: query, required: false, description: 'CW delivery model (outsourced or internal).', schema: { type: string, maxLength: 200 } }
+        - { name: status, in: query, required: false, description: 'Overall status, comma-separated.', schema: { type: string, maxLength: 400 } }
+        - { name: milestone, in: query, required: false, description: 'Current milestone, comma-separated.', schema: { type: string, maxLength: 4000 } }
+        - { name: contractor, in: query, required: false, description: 'Contractor Name (Master AJ) of the first procurement order of scope CW, Tower Erection or Site Adaption that is neither cancelled nor rejected (0.15.33, the workbook rule), comma-separated. A caller without the procurement view matches no site.', schema: { type: string, maxLength: 4000 } }
+        - { name: stage_code, in: query, required: false, description: '0.15.50. The current stage (milestone code, for example MS2) of the site, as in `GET /sites`.', schema: { type: string, maxLength: 40 } }
+        - { name: bucket, in: query, required: false, description: '0.15.50. `mine` (sites with open work held by the caller), `late` (an overdue open task), `waiting_approval`, `closed`; as in `GET /sites`.', schema: { type: string, enum: [all, mine, late, waiting_approval, closed], default: all } }
+        - { name: workflow_locks, in: query, required: false, description: '0.15.50. `locked` keeps the sites whose sequencing locks apply, `open` the sites whose locks are off.', schema: { type: string, enum: [locked, open] } }
+        - { name: data_gaps, in: query, required: false, description: '0.15.50. `with` keeps the sites with at least one missing required value, `without` the others.', schema: { type: string, enum: [with, without] } }
+        - { name: sort, in: query, required: false, description: 'site_code (default), name, region, status, milestone, phase, or ord:<n> of a column of the menu.', schema: { type: string, maxLength: 40 } }
+        - { name: dir, in: query, required: false, schema: { type: string, enum: [asc, desc], default: asc } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: The page of rows with the menu's columns and the counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterRows' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1299
+  /site-master/sites/{site_id}/sources:
+    x-deprecated-alias: /site360/sites/{site_id}/sources
+    get:
+      tags: [sites]
+      operationId: getSiteMasterSiteSources
+      summary: The value and the source of each Master cell of one site (0.15.35, P1 Master)
+      description: |
+        0.15.35 (migration 0121). For one site, every Master column of `menu` (default `master`, all 187) in Master order with its value and its source:
+        the kind of source, how the value got in (`origin`) and the ids to open the source record (the register record drawer `/registers/{register_key}?record={record_id}`,
+        the task drawer of the site page, the baseline version). The source is read from the same branch of `site360_master_values` that computes the value,
+        with the caller's rights (row security of every table). Per site, not per page: the grid asks for it when a cell is opened.
+        A site outside the caller's `sites` view regions, or an unknown id, answers 404. A value the caller may not see (the register's module view, B3, or a
+        site custom field hidden by a field rule) answers `hidden: true` with the kind and no value, record or task id. A column with no source in the
+        system is `not_tracked`; a column with a source but no value for this site has the column's kind and a null value.
+      parameters:
+        - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: menu, in: query, required: false, description: 'Limit the cells to the columns of one Site Master menu.', schema: { $ref: '#/components/schemas/SiteMasterMenu' } }
+      responses:
+        '200':
+          description: The cells of the site.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterSiteSources' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1300
+  /site-master/columns:
+    x-deprecated-alias: /site360/columns
+    get:
+      tags: [settings]
+      operationId: listSiteMasterColumns
+      summary: Every Site Master column with its display order, band, group, type, list, source, menus and protection (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43 (migration 0133). The Studio's view of the Master columns: the 187 original columns and the columns an admin added, in display order (`display_order`,
+        which is not the Master order `ord`: a new column can sit after any column). `bands` lists the distinct bands and groups in display order, to pick the place of
+        a new column. Only a System Admin, or a delegate of `fields` edit for all regions (checked in the database with `app_actor_is_admin` and the region
+        filter), reads it; anyone else gets 403 `action_forbidden`.
+        `value_type` and `list_catalogue` are the effective ones: for a column filled by a task input they are the input's own type and list, so the two never differ.
+        `is_protected` marks a column the system depends on (the Site ID and the row number, the identity and scope columns, calculated columns, milestones, baselines,
+        register-fed columns and the status columns): it allows only a rename and its menus. An original column keeps its letter, order, band, group and place.
+      parameters:
+        - { name: include_inactive, in: query, required: false, description: 'true (default) also lists the deactivated columns.', schema: { type: boolean, default: true } }
+      responses:
+        '200':
+          description: The columns in display order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [settings]
+      operationId: createSiteMasterColumn
+      summary: Add a Site Master column after any column (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43 (migration 0133). Adds a column after the column `after_ord`, inside a band (`group_top`) and a group (`group_mid`), with a type, an optional dropdown
+        list and a source. The new column takes the next free Master order after the 187 and its letter (GF, GG, ...), so the Master-format export carries it after the
+        187 under that letter; its place on the grid is `display_order` (right after `after_ord`).
+        The source is one of: a task input (`kind` `task_input`, `task_code`, optional `field_key`: an existing input that no column uses is linked, a missing one
+        (`v:<key>`, or one of the date keys) is created with the column's type and list; its `template_task_fields.master_col` becomes the new letter, so the existing
+        task branch of `site360_master_values`, the stream templates, the Master import and the inline edit of the grid all follow) or a site custom field (`kind`
+        `site_field`, `field_id`: its values fill the column; the field must not carry another Master column).
+        The placement keeps the header coherent: inside a band the column must take that band, and inside a group that group; at the end of a band or a group it may
+        extend it, join the next one or start a new one (422 `validation_failed`, `/group_top` or `/group_mid`, code `placement_splits_band` or `placement_splits_group`;
+        the bands `#`, `Phase Gate` and `STATUS` are reserved, code `reserved_band`).
+        `value_type` is the type of the input when an existing input is linked (a different value is 422 `type_follows_source`); for a new input and for a site field
+        it is the type of the column. A `list` type needs `list_catalogue` (an active list); another type takes none (422 `list_required` or `list_not_allowed`).
+        System Admin, or a delegate of `fields` edit for all regions; a reason and a step-up; audited `site_master.column_created` with after. The new column has no value
+        yet. 409 `duplicate` when the header exists, 409 `input_already_mapped` or `field_already_mapped` when the source already feeds a column, 422 `unknown_task`.
+      x-db-path: site_master_column_create
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnCreate' }
+      responses:
+        '201':
+          description: The new column.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1301
+  /site-master/columns/{ord}:
+    x-deprecated-alias: /site360/columns/{ord}
+    parameters:
+      - { $ref: '#/components/parameters/SiteMasterColumnOrd' }
+    get:
+      tags: [settings]
+      operationId: getSiteMasterColumn
+      summary: One Site Master column with its usage (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43. The column as in `GET /site-master/columns`, with `value_count` (the number of sites that hold a value in it; null when protected) and `delete_mode`: `hard` (an added column that never held a
+        value: `DELETE` removes it), `deactivate` (it holds values or is an original column that is not protected) or `blocked` (protected). The ETag is the column's
+        `version`. Same permission as the list.
+      responses:
+        '200':
+          description: The column.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [settings]
+      operationId: updateSiteMasterColumn
+      summary: Rename, retype, change the list, band, group or place of a Site Master column (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43 (migration 0133). Send the keys to change and a `reason`. Rename (`name_en`, `name_ar`; the header `Group / Name` follows), change the type (`value_type`)
+        and the dropdown list (`list_catalogue`, null clears it), move the column (`after_ord`, the same placement rules as the creation) and change its band and group.
+        A protected column allows only the rename (its menus change with `PATCH /site-master/columns/{ord}/sections`); any other key is 409 `system_field`. An original
+        column keeps its letter, order, band, group and place: `group_top`, `group_mid` and `after_ord` on one are 409 `system_field`; its type and list can change
+        when it is not protected (a task input column). A column filled by a task input changes the input's own type and list (`template_task_fields.field_type`,
+        `list_catalogue`), so the task form, the stream templates and the Master import follow, and the templates are issued again with a new version; a date key of a
+        task (planned, actual, start, submitted, approved) is always a date and the external party is text (422 `type_follows_source`). A column filled by a site field
+        keeps its own type; the type of the field itself stays in Settings > Custom fields.
+        A type or list change never rewrites a stored value. The values that would not convert are counted (see `POST .../type-preview`); when there are some and
+        `confirm_unconvertible` is not true the answer is 409 `conversion_unconfirmed` with `conversion` (the preview). An `If-Match` with the column's `version` is
+        required (428, 412). System Admin, or a delegate of `fields` edit for all regions; a reason and a step-up; one audit row with before and after
+        (`site_master.column_updated`). Changing nothing is 409 `invalid_transition`.
+      x-db-path: site_master_column_update
+      x-step-up: true
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnUpdate' }
+      responses:
+        '200':
+          description: The column after the change.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [settings]
+      operationId: deleteSiteMasterColumn
+      summary: Delete an added Site Master column that never held a value (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43 (migration 0133). Only a column that an admin added and that never held a value (no site has a value in it, in the task input or the site field that fills
+        it) is deleted for good; the task input it created is deleted with it and an input it only linked is released (`master_col` null). The `reason` is a query
+        parameter. An original column is never deleted (409 `system_field`); a column that holds values is 409 `column_in_use` (`why`: `has_values`, `count`): deactivate
+        it with `POST .../deactivate`. The letter and the Master order are free again only when it was the last added column; otherwise the export keeps an empty column
+        at that position so the letters of the others stay true. `If-Match` is required. System Admin, or a delegate of `fields` edit for all regions; a step-up; audited
+        `site_master.column_deleted` with before.
+      x-db-path: site_master_column_delete
+      x-step-up: true
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { name: reason, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 1000 } }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDeleted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1302
+  /site-master/columns/{ord}/type-preview:
+    x-deprecated-alias: /site360/columns/{ord}/type-preview
+    parameters:
+      - { $ref: '#/components/parameters/SiteMasterColumnOrd' }
+    post:
+      tags: [settings]
+      operationId: previewSiteMasterColumnType
+      summary: Preview the values that would not convert to another type or list (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43. Reads the values the column holds in every site (a read, nothing changes, no step-up, no If-Match) and counts how many would not fit the new `value_type`
+        and `list_catalogue`: a number is `[+-]digits[.digits]`, a date starts with `YYYY-MM-DD`, a yes or no is one of yes, no, true, false, y, n, 1, 0, a list value is
+        a code, a label or an alias of an active value of the list, and text accepts everything. `samples` gives up to 50 of the failing values with their site. Same
+        permission as the list. The answer is the `conversion` of the 409 `conversion_unconfirmed` of the PATCH.
+      x-db-path: site_master_column_type_preview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnTypePreviewRequest' }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnTypePreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1303
+  /site-master/columns/{ord}/deactivate:
+    x-deprecated-alias: /site360/columns/{ord}/deactivate
+    parameters:
+      - { $ref: '#/components/parameters/SiteMasterColumnOrd' }
+    post:
+      tags: [settings]
+      operationId: deactivateSiteMasterColumn
+      summary: Deactivate a Site Master column (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43 (migration 0133). The column leaves every menu, the grid and the Master-format export (which keeps its position empty so the letters of the others stay true); its values, its source and its letter stay, so it can be
+        reactivated. A protected column cannot be deactivated (409 `system_field`); an inactive one is 409 `invalid_transition`. `If-Match` is required. System Admin,
+        or a delegate of `fields` edit for all regions; a reason and a step-up; audited `site_master.column_deactivated`.
+      x-db-path: site_master_column_set_active
+      x-step-up: true
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnReasonRequest' }
+      responses:
+        '200':
+          description: The column, inactive.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1304
+  /site-master/columns/{ord}/reactivate:
+    x-deprecated-alias: /site360/columns/{ord}/reactivate
+    parameters:
+      - { $ref: '#/components/parameters/SiteMasterColumnOrd' }
+    post:
+      tags: [settings]
+      operationId: reactivateSiteMasterColumn
+      summary: Reactivate a deactivated Site Master column (0.15.43, Workflow Studio S2)
+      description: |
+        0.15.43. The column returns to its menus, the grid and the export at its place and with its letter. An active column is 409 `invalid_transition`. `If-Match`
+        is required. System Admin, or a delegate of `fields` edit for all regions; a reason and a step-up; audited `site_master.column_reactivated`.
+      x-db-path: site_master_column_set_active
+      x-step-up: true
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnReasonRequest' }
+      responses:
+        '200':
+          description: The column, active.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumnDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1305
+  /site-master/columns/{ord}/sections:
+    x-deprecated-alias: /site360/columns/{ord}/sections
+    patch:
+      tags: [settings]
+      operationId: setSiteMasterColumnSections
+      summary: Replace the Site Master menus of one Master column (0.15.21, F15)
+      description: |
+        0.15.21. Only a System Admin (`admin.settings` edit, checked in the database) may change the menus of a column. The body replaces the whole set; a column may be in several menus. The step-up is required and the reason is mandatory. The status columns are in every menu and cannot be changed (422 `validation_failed`, `/sections`). Audited with the menus before and after.
+      x-db-path: site_master_set_sections
+      parameters:
+        - { $ref: '#/components/parameters/SiteMasterColumnOrd' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteMasterColumnSectionsRequest' }
+      responses:
+        '200':
+          description: The column with its new menus; the menus are read again with `GET /site-master/sections`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMasterColumn' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

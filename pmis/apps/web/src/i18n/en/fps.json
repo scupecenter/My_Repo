@@ -1,0 +1,19 @@
+{
+  "fps": {
+    "show_distance": "Show the distance to each site and offer Nearest first",
+    "distance_unit": "Unit of distance",
+    "unit_km": "Kilometres",
+    "unit_mi": "Miles",
+    "title": "Field mode",
+    "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.",
+    "enabled": "Turn Field mode on",
+    "cache_hours": "Hours a saved copy is kept",
+    "max_queue": "Most waiting actions per device",
+    "max_photo_mb": "Largest photo (MB)",
+    "sync_seconds": "Seconds between send attempts",
+    "registers": "Registers open for offline entry",
+    "registers_note": "Only registers whose required fields are simple (text, number, date, yes/no, list) can be filled offline; the others stay online only.",
+    "registers_none": "No registers.",
+    "reg_online_only": "online only"
+  }
+}

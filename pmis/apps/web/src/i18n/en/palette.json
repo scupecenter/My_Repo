@@ -1,0 +1,31 @@
+{
+  "palette": {
+    "fuzzy": "similar",
+    "title": "Go to",
+    "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
+    "empty": "No match",
+    "searching": "Searching…",
+    "error": "Search failed. Try again.",
+    "nav": "Pages",
+    "group": {
+      "sites": "Sites",
+      "registers": "Register records",
+      "documents": "Documents",
+      "meetings": "Meetings",
+      "people": "People",
+      "contractors": "Contractors",
+      "tasks": "Tasks",
+      "warehouse_items": "Warehouse items",
+      "snags": "QC snags",
+      "risks": "Risks",
+      "issues": "Issues",
+      "invoices": "Invoices",
+      "linked": "Linked records"
+    },
+    "site_list": "Site ID in list",
+    "site_list_found": "{{count}} found",
+    "site_list_open": "Open these sites",
+    "not_found": "Not found ({{count}}):",
+    "too_many": "Only the first {{max}} IDs are checked"
+  }
+}

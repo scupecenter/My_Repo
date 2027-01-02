@@ -1,0 +1,73 @@
+# arc20-order: 683
+  /approvals:
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      summary: Approvals inbox (items where I can act at review or approve level)
+      parameters:
+        - { name: tab, in: query, schema: { type: string, enum: [all, review, approve], default: all } }
+        - name: region_id
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
+        - { name: stage_code, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/SiteSearch'
+        - { name: group_only, in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/SlaColourFilter'
+        - $ref: '#/components/parameters/StaleFilter'
+        - $ref: '#/components/parameters/FilterTree'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 'Inbox. 0.15.68: `counts.total` = every item of the caller''s inbox (all tabs, no filter), `counts.filtered` = the items matching the tab, the filters, the `filter` tree (the whitelist of the screen `tasks-board`) and the search.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/ApprovalItem' } }
+                      counts: { $ref: '#/components/schemas/ListCounts' }
+                      search: { $ref: '#/components/schemas/PastedSearch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 684
+  /approvals/bulk:
+    post:
+      tags: [approvals]
+      operationId: bulkApprovals
+      summary: Pass or approve many tasks at once (one step-up)
+      description: Each item is processed in its own transaction; the result lists done, skipped (with reason) and failed items. Rejection is never bulk because each needs its own note.
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, items]
+              properties:
+                action: { type: string, enum: [pass, approve], description: 'pass = review level, approve = final level.' }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { $ref: '#/components/schemas/VersionedRef' }
+                note: { type: string, maxLength: 2000 }
+                via: { description: 'Default bulk; a board drag of several cards sends drag.', $ref: '#/components/schemas/WorkflowVia' }
+      responses:
+        '200':
+          description: Per-item result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ matrix

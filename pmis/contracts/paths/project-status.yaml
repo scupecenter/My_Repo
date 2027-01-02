@@ -1,0 +1,164 @@
+# arc20-order: 1834
+  /project-status:
+    get:
+      tags: [project-status]
+      operationId: getProjectStatus
+      summary: Project Status (ends at HOTO) with the weight-set version used
+      description: Uses the active weight set, or `weight_set_version` / `weight_set_id` (0.2.6) to re-run with an older set for comparison. Both together, a set of another code, or an unknown `weight_set_version` is 422. Weekly snapshots are never recomputed. Since 0.15.45 `filter` (a `FilterTree`, screen `dashboard`) narrows the sites (not project wide then). Since 0.15.368 `project_phase` narrows them further, and `group_by=phase` returns one row per project phase (the same engine run once per phase site set; sites without a phase are in no row).
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: group_by
+        in: query
+        schema:
+          type: string
+          enum: [none, region, site, phase]
+          default: none
+      - name: weight_set_version
+        in: query
+        schema: {type: integer, minimum: 1}
+      - name: weight_set_id
+        in: query
+        description: 'Re-run with this weight set (any published or older set of code `project_status`) instead of the one in force, for comparison (0.2.6). Not together with `weight_set_version` (422). The response `weight_set.is_active` is false. Nothing is saved and snapshots are not touched.'
+        schema: {type: string, format: uuid}
+      - name: exclude_overrides
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1835
+  /project-status/snapshots:
+    get:
+      tags: [project-status]
+      operationId: listProjectStatusSnapshots
+      summary: Saved weekly snapshots (values frozen at the time)
+      parameters:
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: from
+        in: query
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        schema: {type: string, format: date}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Snapshots.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/ProjectStatusSnapshot'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1836
+  /project-status/manual-items:
+    get:
+      tags: [project-status]
+      operationId: listManualProjectStatusItems
+      summary: The central Project Status items with their manual percentage and its history (0.11.0, Q118)
+      description: |
+        The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManualItemList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1837
+  /project-status/manual-items/{item_code}/values:
+    parameters:
+    - {name: item_code, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,20}$'}}
+    post:
+      tags: [project-status]
+      operationId: addManualProjectStatusValue
+      summary: Enter a manual percentage for a central item (0.11.0, Q118)
+      description: |
+        A new version of the item's value: 0 to 100 (3 decimals), an effective date today or earlier, a reason and its `source` (required since 0.12.7, Q176). An effective date before the first day of the current month (Africa/Tripoli) is a historical correction (0.12.7, Q178): it needs `dashboard.historical_correction` edit (403 `action_forbidden` otherwise) and is flagged `historical_correction`. The value in force on a date is the entry with the latest effective date on or before it (the highest version on the same date); entries are never changed or deleted, a correction is a new entry. A saved snapshot keeps the values known when it was taken. A caller who may not is 403 `action_forbidden`; an item that is not a weighted central item of the set in force is 422 with `/item_code` `not_central_item`; a future date is 422 `/effective_date` `in_future`. Audited (`project_status.manual_value_set`, with the value it replaces on that date).
+      x-db-path: ps_manual_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value_pct, effective_date, reason]
+              properties:
+                value_pct: {type: number, minimum: 0, maximum: 100}
+                effective_date: {type: string, format: date}
+                reason: {$ref: '#/components/schemas/Reason'}
+                source: {type: string, minLength: 2, maxLength: 500, description: '0.12.7 (Q176): where the value comes from, for example a report or a log.'}
+      responses:
+        '201':
+          description: The entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManualItemValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1838
+  /project-status/manual-items/{item_code}/plan:
+    parameters:
+    - {name: item_code, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,20}$'}}
+    post:
+      tags: [project-status]
+      operationId: setManualProjectStatusPlan
+      summary: Set the approved plan of a central item (0.12.7, Q177)
+      description: |
+        A new version of the item's plan, by the same people as the manual values. Send `points` (1 to 120 dates with a planned %, cumulative: the planned % never falls with the date; 422 `/points/<i>/planned_pct` `not_cumulative`, `/points/<i>/date` `duplicate`) or a `target_date` (100% on that date; with `start_date`, 0% on the start date). The planned % on a date is 0 before the first point, a straight line by calendar day between two points, and the last value after the last point. Future dates are allowed. Plans are never changed or deleted; a snapshot reads the plan known when it was taken. Audited (`project_status.manual_plan_set`, with the plan it replaces).
+      x-db-path: ps_manual_plan_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, source]
+              properties:
+                points:
+                  type: array
+                  minItems: 1
+                  maxItems: 120
+                  items: {$ref: '#/components/schemas/ManualPlanPoint'}
+                target_date: {type: string, format: date}
+                start_date: {type: string, format: date, description: 'Only with target_date, before it.'}
+                reason: {$ref: '#/components/schemas/Reason'}
+                source: {type: string, minLength: 2, maxLength: 500}
+      responses:
+        '201':
+          description: The plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManualPlan'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
