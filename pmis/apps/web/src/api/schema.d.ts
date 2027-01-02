@@ -16500,7 +16500,6 @@ export interface paths {
         trace?: never;
     };
     "/reports/library": {
-    "/knowledge/lessons": {
         parameters: {
             query?: never;
             header?: never;
@@ -16512,9 +16511,6 @@ export interface paths {
          * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
-         * The knowledge base, the lessons of the project (0.15.8603)
-         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
-        get: operations["listKnowledgeLessons"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19807,6 +19803,27 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description 0.15.612. The columns the report shows, in order, with a width. Applied last (after join, calculated columns and colours), so every format follows it. */
+            canvas?: {
+                code: string;
+                /**
+                 * @default normal
+                 * @enum {string}
+                 */
+                width: "narrow" | "normal" | "wide";
+            }[];
+            /** @description 0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller. */
+            join?: {
+                /** @description A report key that reads a register (a source `src_<register>` or a ready report; not the ranking). */
+                source: string;
+                left: string;
+                right: string;
+                /**
+                 * @default left
+                 * @enum {string}
+                 */
+                type: "inner" | "left";
+            };
             /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
             calc?: {
                 label_en: string;
@@ -19917,9 +19934,6 @@ export interface components {
             last_error?: string | null;
             /** Format: uuid */
             last_delivery_id?: string | null;
-            alert?: components["schemas"]["ReportAlert"];
-            last_alert_hit?: boolean | null;
-            last_alert_value?: number | null;
             /** Format: date-time */
             next_due_at: string;
         };
@@ -19933,6 +19947,8 @@ export interface components {
             to?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            canvas?: components["schemas"]["ReportRunInput"]["canvas"];
+            join?: components["schemas"]["ReportRunInput"]["join"];
             calc?: components["schemas"]["ReportRunInput"]["calc"];
             colours?: components["schemas"]["ReportRunInput"]["colours"];
         };
@@ -20047,9 +20063,21 @@ export interface components {
                 label_ar: string;
                 /** @enum {string} */
                 kind: "text" | "number" | "date";
+                /** @enum {string} */
+                width?: "narrow" | "normal" | "wide";
             }[];
             rows: {
                 [key: string]: unknown;
+            }[];
+            /** @description 0.15.612. The full column list when a canvas hides or reorders columns. */
+            available_columns?: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+                /** @enum {string} */
+                width?: "narrow" | "normal" | "wide";
             }[];
             truncated: boolean;
             /** @description 0.15.4931. Cells painted by the colour rules of the run. */
@@ -20084,11 +20112,16 @@ export interface components {
         };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
+            /** @enum {string} */
             type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
             text?: string;
             items?: string[];
             done?: boolean[];
+        };
         WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
             parent_id: string | null;
             team: string;
             title: string;
@@ -20096,122 +20129,68 @@ export interface components {
             body: components["schemas"]["WikiBlock"][];
             body_text: string;
             owner: null | {
+                /** Format: uuid */
                 id?: string;
                 display_name?: string;
+            };
+            /** Format: date-time */
             last_verified_at: string | null;
+            /** Format: uuid */
             verified_by: string | null;
             reverify_days: number;
+            /** @enum {string} */
             verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            /** Format: date-time */
             due_at: string;
             /** @description The ETag value. */
             version: number;
+            /** Format: uuid */
             created_by: string | null;
+            /** Format: date-time */
             created_at: string;
+            /** Format: date-time */
             updated_at: string;
             /** @description The linked sites the caller may see (0.15.8066). */
             sites: components["schemas"]["WikiSiteRef"][];
             /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
             history?: components["schemas"]["WikiHistoryRow"][];
+        };
         WikiSiteRef: {
+            /** Format: uuid */
+            id: string;
             site_code: string;
+            name: string;
+        };
         WikiHistoryRow: {
             version: number;
             title: string;
+            /** Format: uuid */
             changed_by: string | null;
+            /** Format: date-time */
             changed_at: string;
+        };
         /** @description The setting `wiki.pages` (0.15.8066). */
         WikiPagesSettings: {
+            enabled: boolean;
             max_body: number;
+            /** Format: date-time */
             updated_at: string | null;
             updated_by: null | {
                 /** Format: uuid */
                 id?: string;
                 display_name?: string;
                 employee_id?: string | null;
-            } | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ReportLibrary: {
-            groups: {
-                key: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            items: {
-                key: string;
-                group: string;
-                title_en: string;
-                title_ar: string;
-                /** @enum {string} */
-                group_by: "state" | "region" | "record_type" | "site_code";
-                /** @enum {string} */
-                default_view: "table" | "grouped" | "chart" | "cards";
-            }[];
-        };
-        ReportRun: {
-            key: string;
-            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
-            register?: string | null;
-            title_en: string;
-            title_ar: string;
-            /** Format: date-time */
-            as_of: string;
-            /** @enum {string} */
-            freshness: "live";
-            params: {
-                region_id: number | null;
-                from: string | null;
-                to: string | null;
-                company_id: string | null;
-                group_by: string;
-            };
-            columns: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-                /** @enum {string} */
-                kind: "text" | "number" | "date";
-            }[];
-            rows: {
-                [key: string]: unknown;
-            }[];
-            truncated: boolean;
-            /** @description 0.15.608. Cells painted by the colour rules of the run. */
-            cell_colours?: {
-                row: number;
-                column: string;
-                /** @enum {string} */
-                colour: "red" | "amber" | "green";
-            }[];
-            groups: {
-                key: string;
-                label: string;
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            }[];
-            totals: {
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            };
-            chart: {
-                /** @enum {string} */
-                type: "bar";
-                series: {
-                    label: string;
-                    value: number;
-                }[];
             };
             /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
             can_write: boolean;
+        };
         WikiPagesSettingsInput: {
             enabled: boolean;
             max_body: number;
             reason: string;
+        };
         WikiPageInput: {
             /** Format: uuid */
             parent_id?: string | null;
@@ -21346,7 +21325,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -65696,13 +65675,6 @@ export interface operations {
     listReportDeliveries: {
         parameters: {
             query?: {
-    listKnowledgeLessons: {
-                q?: string;
-                /** @description A code of the list LessonCategory. */
-                category?: string;
-                site_id?: string;
-                offset?: number;
-                /** @description Default: the page size of Settings. */
                 limit?: number;
             };
             header?: never;
@@ -65712,7 +65684,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The log. */
-            /** @description One page of lessons. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -65895,7 +65866,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getStageTimesReport: {
