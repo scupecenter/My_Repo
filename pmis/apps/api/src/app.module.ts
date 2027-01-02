@@ -177,6 +177,10 @@ import { IssuesTrendController } from './dashboard/issues-trend.controller';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
+import { TablePrefsController } from './me/table-prefs.controller';
+import { TablePrefsService } from './me/table-prefs.service';
+import { UserMemoryController } from './me/user-memory.controller';
+import { UserMemoryService } from './me/user-memory.service';
 import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
@@ -497,6 +501,8 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { WeatherController } from './weather/weather.controller';
+import { WeatherService } from './weather/weather.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -534,6 +540,8 @@ GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController,
+      NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
+TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, UserMemoryController, TablePrefsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -631,6 +639,7 @@ GuestAccessController,
       FileSourcesController,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
+      WeatherController,
     ],
     providers: [
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
@@ -665,6 +674,8 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+      NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
+TrainingModeService, CapacityService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, UserMemoryService, TablePrefsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, StartChecklistService, OpsLimitsService, GuestAccessService, ApiTokensService, AccessTransparencyService, SecurityPagesService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
@@ -761,6 +772,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       LinkTypesService,
       FileSourcesService,
       ApprovalLimitsService,
+      WeatherService,
     ],
   })
   class AppModule {}

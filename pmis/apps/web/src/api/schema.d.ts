@@ -42322,6 +42322,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own record memory and recent filters (0.15.1402)
+         * @description 0.15.1402 (migration 1402, UX-13 phase 3). `records` (pins, recent, seen) and `recent_filters.<screen>`. Personal: only the caller's rows.
+         */
+        get: operations["getMyMemory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/memory/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-time move of the memory kept in the browser (0.15.1402)
+         * @description 0.15.1402 (UX-13 phase 3). Idempotent: a kind that already exists is skipped (the server copy wins); unknown kinds and empty values are skipped and counted. At most 200 kinds.
+         */
+        post: operations["importMyMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/memory/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save or remove one kind of the caller's memory (0.15.1402)
+         * @description 0.15.1402 (UX-13 phase 3). An empty object or array removes the kind. At most 16 kB; an unknown kind or a larger value answers 422 `validation_failed`.
+         */
+        put: operations["saveMyMemory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -64914,7 +64976,7 @@ export interface components {
             };
             version: number;
         };
-        /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
+        /** @description 0.15.1400: the caller's own notes on Dashboard cards, by card code. */
         DashboardCardNotes: {
             notes: {
                 [key: string]: {
@@ -144887,6 +144949,101 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memory by kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    importMyMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    data: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Counts and the memory after the import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        imported: number;
+                        skipped: number;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMyMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description An object or an array. */
+                    data: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved memory (null after a removal). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        data: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };

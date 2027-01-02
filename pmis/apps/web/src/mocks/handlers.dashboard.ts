@@ -53,12 +53,12 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; notes: Record<string, Record<string, { text: string; at: string }>>; tprefs: Record<string, Record<string, Record<string, unknown>>> };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; notes: Record<string, Record<string, { text: string; at: string }>>; tprefs: Record<string, Record<string, Record<string, unknown>>>; mem: Record<string, Record<string, unknown>> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {}, notes: {}, tprefs: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {}, notes: {}, tprefs: {}, mem: {} }; states.set(d, s); }
   return s;
 };
 
@@ -112,6 +112,7 @@ const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_na
 const who = (): string => viewer()?.key ?? 'anon';
 const mineOf = (): Record<string, MineTab> => (S().mine[who()] ??= {});
 const tplsOf = (): Tpl[] => (S().tpls[who()] ??= []);
+const memOf = () => (S().mem[who()] ??= {});
 const tprefsOf = () => (S().tprefs[who()] ??= {});
 const notesOf = () => (S().notes[who()] ??= {});
 const dupCards = (o: string[], h: string[]) => new Set([...o, ...h]).size !== o.length + h.length;
@@ -136,6 +137,41 @@ const widgetHandlers = [
     delete mineOf()[String(params.tab)];
     return HttpResponse.json({ tab: String(params.tab), reset: true });
   }),
+  // UX-13 phase 3 (0.15.1402): the caller's own record memory and recent filters
+  http.get(`${B}/me/memory`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ data: memOf() }); }),
+  http.post(`${B}/me/memory/import`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { data: Record<string, unknown> };
+    let imported = 0; let skipped = 0;
+    for (const [kind, v] of Object.entries(b.data ?? {})) {
+      const empty = Array.isArray(v) ? !v.length : !v || !Object.keys(v as object).length;
+      if (empty || memOf()[kind] || !/^(records|recent_filters\..{1,60})$/.test(kind)) { skipped++; continue; }
+      memOf()[kind] = v; imported++;
+    }
+    return HttpResponse.json({ imported, skipped, data: memOf() });
+  }),
+  http.put(`${B}/me/memory/:kind`, async ({ params, request }) => {
+    const kind = String(params.kind);
+    if (!/^(records|recent_filters\..{1,60})$/.test(kind)) return fields('/kind', 'invalid');
+    const v = ((await request.json()) as { data: unknown }).data;
+    const empty = Array.isArray(v) ? !v.length : !v || !Object.keys(v as object).length;
+    if (empty) { delete memOf()[kind]; return HttpResponse.json({ kind, data: null }); }
+    memOf()[kind] = v;
+    return HttpResponse.json({ kind, data: v });
+  // UX-13 phase 2 (0.15.1401): the caller's own table preferences per screen
+  http.get(`${B}/me/table-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ prefs: tprefsOf() }); }),
+  http.post(`${B}/me/table-prefs/import`, async ({ request }) => {
+    const b = (await request.json()) as { prefs: Record<string, Record<string, unknown>> };
+    for (const [screen, p] of Object.entries(b.prefs ?? {})) {
+      if (!p || !Object.keys(p).length || tprefsOf()[screen]) { skipped++; continue; }
+      tprefsOf()[screen] = p; imported++;
+    return HttpResponse.json({ imported, skipped, prefs: tprefsOf() });
+  http.put(`${B}/me/table-prefs/:screen`, async ({ params, request }) => {
+    const screen = String(params.screen);
+    const p = ((await request.json()) as { prefs: Record<string, unknown> }).prefs ?? {};
+    if (!Object.keys(p).length) { delete tprefsOf()[screen]; return HttpResponse.json({ screen, prefs: null }); }
+    tprefsOf()[screen] = p;
+    return HttpResponse.json({ screen, prefs: p });
   http.get(`${B}/me/dashboard-card-notes`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ notes: notesOf() }); }),
   http.post(`${B}/me/dashboard-card-notes/import`, async ({ request }) => {
     const g = guard(); if (g) return g;
