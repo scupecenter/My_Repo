@@ -13,7 +13,7 @@ import type {
 
 const LIVE = { 'X-Sham-Live': '1' };
 /** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
-export const POLL_MS = 60_000;
+const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -634,7 +634,7 @@ export function useSetConnectAdvancedSettings() {
 }
 
 // ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
-export const useTaskProposals = (threadId: string, enabled = true) =>
+const useTaskProposals = (threadId: string, enabled = true) =>
   useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
 
 export const useProposeTask = (threadId: string) => {
@@ -645,7 +645,7 @@ export const useProposeTask = (threadId: string) => {
   });
 };
 
-export const useWithdrawTaskProposal = (threadId: string) => {
+const useWithdrawTaskProposal = (threadId: string) => {
   const qc = useQueryClient();
   return useMutation<void, ApiError, string>({
     mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
@@ -653,7 +653,7 @@ export const useWithdrawTaskProposal = (threadId: string) => {
   });
 };
 
-export const useLinkTaskProposal = (threadId: string) => {
+const useLinkTaskProposal = (threadId: string) => {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; task_id: string }>({
     mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
