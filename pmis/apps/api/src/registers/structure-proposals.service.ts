@@ -106,7 +106,7 @@ export class StructureProposalsService {
       unreadable: 'The file could not be read as a spreadsheet workbook.',
     });
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
-    if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
+    if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Telecom ALM template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();
     tpl.eachRow((row) => { const k = String(row.getCell(1).value ?? '').trim(); if (k) kv.set(k, String(row.getCell(2).value ?? '').trim()); });
     const registerKey = kv.get('register_key') ?? '';
@@ -155,7 +155,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = createExcelWorkbook('structure-proposals');
-    wb.creator = 'Workspace';
+    wb.creator = 'Telecom ALM';
     writeDifferences(wb, p.items);
     const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
     await auditExcelSurface(this.dbDoor, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);

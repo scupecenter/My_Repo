@@ -322,7 +322,7 @@ export class ListCataloguesService {
       messages: {
         fileRequired: 'Send the filled template as the form field "file".',
         guardFallback: "The file is not accepted.",
-        tplMissing: "This file is not an approved Workspace template: the hidden _tpl sheet is missing.",
+        tplMissing: "This file is not an approved Telecom ALM template: the hidden _tpl sheet is missing.",
         wrongTemplate: (id) => `This file is not the list values template (TPL-LISTVALUES); it names ${id || "no template"}.`,
         unknownOrInactive: "The list values template is not in use.",
         outdated: (v, cur) => `This file was made from version ${v} of TPL-LISTVALUES; the current version is ${cur}. Download the template again.`,

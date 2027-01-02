@@ -8,7 +8,6 @@ Scripts and small programs that support the project. Each folder or file below h
 | [`data-reset/`](data-reset/) | Reset the project data of a server and keep users, accounts and configuration (see `docs/ops/data-reset.md`). |
 | [`capacity-sizer/`](capacity-sizer/README.md) | Infrastructure sizing tool (one HTML page). |
 | [`master-import/`](master-import/README.md) | Fill the register templates from the Master workbook; `mapping.csv` is the column mapping. |
-| [`workbook-generator/`](workbook-generator/README.md) | Generates the governed Excel workbooks. |
 | [`staff-registry/`](staff-registry/) | `check_registry.py` validates the staff registry CSV files in `db/seed/`. |
 | [`walkthrough/`](walkthrough/) | `start.sh` and `stop.sh` run a scratch database, the API and the web app for screenshots; `seed.cjs` and `builddb.sh` prepare the data. |
 | [`quality/`](quality/README.md) | Code quality review tools: Knip, jscpd, Spectral in CI; SonarQube Community weekly/manual as a temporary in-job server. |

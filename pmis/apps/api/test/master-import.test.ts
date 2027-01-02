@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with Workspace, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Telecom ALM, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -141,7 +141,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in Workspace
+    // nothing changed in Telecom ALM
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
@@ -175,7 +175,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const wb = await load(x.buffer);
     const ws = wb.getWorksheet('Differences')!;
     const head = (ws.getRow(1).values as unknown[]).slice(1);
-    expect(head).toEqual(['Site ID', 'Region', 'Source (Sheet!row)', 'Master column', 'Field', 'Workspace field', 'Master value', 'Workspace value', 'Kind', 'Reason', 'Applicable',
+    expect(head).toEqual(['Site ID', 'Region', 'Source (Sheet!row)', 'Master column', 'Field', 'Telecom ALM field', 'Master value', 'Telecom ALM value', 'Kind', 'Reason', 'Applicable',
       'Resolution', 'Resolution note', 'Resolved by', 'Resolved at']);
     const txt = (v: unknown): string => (v && typeof v === 'object' && 'richText' in (v as object) ? (v as { richText: { text: string }[] }).richText.map((t) => t.text).join('') : String(v ?? ''));
     let found = false;
