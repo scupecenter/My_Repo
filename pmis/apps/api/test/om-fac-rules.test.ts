@@ -6,9 +6,9 @@ import {
 } from '../src/om/om-fac.rules';
 
 const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999737_om_fac_retention_warranty/migration.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/202701021251_om_fac_retention_warranty/migration.sql'), 'utf8');
 const mirror = readFileSync(
-  resolve(__dirname, '../../../db/sql/999737_om_fac_retention_warranty.sql'), 'utf8');
+  resolve(__dirname, '../../../db/sql/202701021251_om_fac_retention_warranty.sql'), 'utf8');
 const financeControls = readFileSync(
   resolve(__dirname, '../src/finance-hub/finance-controls.service.ts'), 'utf8');
 

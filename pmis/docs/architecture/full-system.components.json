@@ -123,8 +123,7 @@
         {
           "id": "slack",
           "name": "Connect: Slack",
-          "state": "open",
-          "pr": 3883
+          "state": "merged"
         },
         {
           "id": "zoom",
@@ -147,14 +146,12 @@
         {
           "id": "jira",
           "name": "Jira sync and template import",
-          "state": "open",
-          "pr": 3908
+          "state": "merged"
         },
         {
           "id": "erp",
           "name": "ERP template packs",
-          "state": "open",
-          "pr": 3790
+          "state": "merged"
         },
         {
           "id": "msproject",
@@ -247,8 +244,7 @@
         {
           "id": "circuit-breaker",
           "name": "Circuit breaker and automatic dead-letter handling",
-          "state": "open",
-          "pr": 3896
+          "state": "merged"
         }
       ]
     },
@@ -314,7 +310,7 @@
         {
           "id": "backup-restore",
           "name": "Backup on by default, restore drill, time consistency",
-          "state": "open",
+          "state": "merged",
           "pr": 841
         },
         {

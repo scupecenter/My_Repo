@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { likePattern } from '../common/cursor';
 import { checkIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { calendarDate, parse, uuidSchema } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { finalAccountBalance, isOverdue, ltifr, noticeDeadline, recoveryPct } from './construction-pack.rules';
 import { bondFinalAccountErrors, deliveryCloseErrors, facSequenceErrors, omFacSettings } from '../finance-hub/om-fac-retention.rules';
@@ -24,16 +24,9 @@ const siteEsgAssetSaveSchema = constructionSaveSchema;
 
 const AMENDMENT_TYPES = ['scope', 'value', 'time', 'parties', 'renewal', 'other'] as const;
 
-const dateRe = /^\d{4}-\d{2}-\d{2}$/;
-/** A real calendar date in YYYY-MM-DD form (2026-02-31 is a 422 here, never a database error). */
-const dateStr = z.string().regex(dateRe, 'Use YYYY-MM-DD.').refine((v) => {
-  const [y, m, d] = v.split('-').map(Number);
-  const dt = new Date(Date.UTC(y!, m! - 1, d!));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
-}, 'Use a real calendar date (YYYY-MM-DD).');
 const refRe = /^[A-Za-z0-9][A-Za-z0-9\-/]{0,59}$/;
 const money = z.number().finite().min(0).max(999999999999999);
-const optDate = dateStr.optional();
+const optDate = calendarDate.optional();
 const optUuid = uuidSchema.optional();
 
 const createSchema = z.object({
@@ -88,11 +81,11 @@ const updateSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/, 'A 3-letter currency code.').optional(),
   advance_amount: money.optional(),
   advance_record_id: uuidSchema.nullable().optional(),
-  start_date: dateStr.nullable().optional(),
-  end_date: dateStr.nullable().optional(),
-  signed_date: dateStr.nullable().optional(),
-  award_date: dateStr.nullable().optional(),
-  renewal_due_date: dateStr.nullable().optional(),
+  start_date: calendarDate.nullable().optional(),
+  end_date: calendarDate.nullable().optional(),
+  signed_date: calendarDate.nullable().optional(),
+  award_date: calendarDate.nullable().optional(),
+  renewal_due_date: calendarDate.nullable().optional(),
   auto_renewal: z.boolean().optional(),
   renewal_notice_days: z.number().int().min(1).max(365).nullable().optional(),
   renewal_terms: z.string().trim().min(1).max(2000).nullable().optional(),
@@ -136,13 +129,13 @@ const amendmentUpdateSchema = z.object({
   amendment_type: z.enum(AMENDMENT_TYPES).optional(),
   title: z.string().trim().min(1).max(200).optional(),
   value_delta: z.number().finite().min(-999999999999999).max(999999999999999).optional(),
-  new_end_date: dateStr.nullable().optional(),
-  effective_date: dateStr.nullable().optional(),
+  new_end_date: calendarDate.nullable().optional(),
+  effective_date: calendarDate.nullable().optional(),
   reason: z.string().trim().min(3).max(2000).nullable().optional(),
 }).strict();
 
 const renewalCompleteSchema = z.object({
-  new_end_date: dateStr,
+  new_end_date: calendarDate,
   value_delta: z.number().finite().min(-999999999999999).max(999999999999999).optional(),
   reason: z.string().trim().min(3).max(2000).optional(),
 }).strict();
@@ -319,14 +312,8 @@ export class ContractLifecycleService {
   private async resolveAdvance(auth: AuthContext, recordId: string | null): Promise<{ record_id: string; open_balance: number | null } | null> {
     if (!recordId) return null;
     if (!(await this.access.hasGrant(auth, 'financial_advances', 'view'))) return { record_id: recordId, open_balance: null };
-    // The open balance is the finance register's own number (fin_balance); when the caller cannot execute it the
-    // contract still reads, with the balance hidden, instead of failing the whole detail.
-    try {
-      const r = await this.door.queryRows<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance(${recordId}::uuid)::float8 AS balance`);
-      return { record_id: recordId, open_balance: r[0]?.balance ?? null };
-    } catch {
-      return { record_id: recordId, open_balance: null };
-    }
+    const r = await this.door.queryRows<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance_checked(${recordId}::uuid)::float8 AS balance`);
+    return { record_id: recordId, open_balance: r[0]?.balance ?? null };
   }
 
   private async loadContract(id: string): Promise<ContractRow> {
@@ -921,8 +908,8 @@ export class ContractLifecycleService {
   async constructionAssess(auth: AuthContext, raw: unknown) {
     await this.requirePackView(auth);
     const b = parse(z.object({
-      event_date: dateStr.optional(), notice_days: z.number().int().min(0).max(3650).optional(),
-      deadline: dateStr.nullable().optional(), done: z.boolean().optional(), today: dateStr.optional(),
+      event_date: calendarDate.optional(), notice_days: z.number().int().min(0).max(3650).optional(),
+      deadline: calendarDate.nullable().optional(), done: z.boolean().optional(), today: calendarDate.optional(),
       lost_time_injuries: z.number().min(0).optional(), man_hours: z.number().min(0).optional(),
       final_account: z.object({ original: money, variations: z.number().finite(), claims: z.number().finite(),
         deductions: money, previouslyPaid: money }).strict().optional(),
@@ -947,8 +934,8 @@ export class ContractLifecycleService {
       solar_kwh: z.number().min(0).optional(), waste_kg: z.number().min(0).optional(),
       recycled_kg: z.number().min(0).optional(), permit_status: z.string().max(60).nullable().optional(),
       community_incidents: z.number().int().min(0).optional(),
-      last_maintenance: dateStr.nullable().optional(), maintenance_interval_days: z.number().int().min(1).max(3650).nullable().optional(),
-      warranty_end: dateStr.nullable().optional(), today: dateStr.optional(), alert_days: z.number().int().min(0).max(3650).optional(),
+      last_maintenance: calendarDate.nullable().optional(), maintenance_interval_days: z.number().int().min(1).max(3650).nullable().optional(),
+      warranty_end: calendarDate.nullable().optional(), today: calendarDate.optional(), alert_days: z.number().int().min(0).max(3650).optional(),
     }).strict(), raw);
     const today = b.today ?? new Date().toISOString().slice(0, 10);
     return {

@@ -5,6 +5,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEncKey } from '../common/totp';
+import { trustAnchors } from '../common/trust-anchors';
 
 // Android release signing key (Connect Mobile, 9732): the admin enters the signing key ONCE from
 // Settings > Connect > Mobile — generated here, or an existing PKCS#12 keystore imported — and it persists
@@ -51,9 +52,9 @@ export interface InspectedKeystore {
 /** The alias form the settings contract and the record door accept: letters, digits, dot, dash, underscore. */
 const SIGNING_KEY_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-/** Fixed absolute locations only: openssl is never resolved through PATH (a writable PATH entry must not choose the binary that handles signing keys). OPENSSL_BIN may override with an absolute path. */
+/** Fixed absolute locations only: openssl is never resolved through PATH (a writable PATH entry must not choose the binary that handles signing keys). The operator OPENSSL_BIN infrastructure value, parsed by loadConfig into the trust anchors, may override with an absolute path. */
 function opensslBin(): string {
-  const override = process.env.OPENSSL_BIN?.trim();
+  const override = trustAnchors().opensslBin?.trim();
   if (override && override.startsWith('/')) return override;
   for (const candidate of ['/usr/bin/openssl', '/usr/local/bin/openssl', '/opt/homebrew/bin/openssl']) {
     try { accessSync(candidate, constants.X_OK); return candidate; } catch { /* try the next fixed location */ }

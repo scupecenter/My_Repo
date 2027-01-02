@@ -117,7 +117,7 @@ SELECT 'governance_roles_seed_applied', 'workflow', NULL,
        'Standard governance roles seed (migration 12711).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'governance_roles_seed_applied');
 
--- QA_ASSURANCE independence (Gemini 15:17): Read + Audit + Escalate only.
+-- QA_ASSURANCE independence (review 15:17): Read + Audit + Escalate only.
 -- assurance_reviewer grants no approve/create/edit/delete (asserted in tests);
 -- audit_full_reader reads the whole audit log; can_hold_matrix_levels=false so QA
 -- never sits in an approval matrix; hide_messages_inbox defaults true and remains

@@ -75,7 +75,7 @@ export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): stri
 export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
 
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
-export interface FieldSnapshot { at: string; data: unknown }
+interface FieldSnapshot { at: string; data: unknown }
 
 export interface FieldStore {
   getSnapshot(key: string): Promise<FieldSnapshot | null>;
@@ -541,7 +541,7 @@ export const newActionId = (): string => {
   return `fa-${Date.now().toString(36)}-${actionIdCounter.toString(36)}`;
 };
 
-export type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
+type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
 
 /** Queues an action when the limits of the setting allow it (the queue size counts what still waits or needs attention; the photo size is the device limit). */
 export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'>, limits: { max_queue: number; max_photo_mb: number }, now: () => Date = () => new Date()): Promise<EnqueueResult> {
