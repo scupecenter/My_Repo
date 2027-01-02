@@ -346,11 +346,11 @@ export function useHandoverOpenCounts(siteId: string | null | undefined, enabled
 }
 
 export type ImportUndoResult = { batch_id: string; discarded: boolean; voided: number; restore_submitted: number; left: { row_no: number; sheet: string; reason: string }[] };
-/** DI-14 step 2 (contract 0.15.928): `POST /import-batches/{id}/undo` runs the plan through the existing flows (step-up, caller's own rights, one transaction). */
+/** DI-14 step 2 (contract 0.15.928): `POST /import-batches/{id}/undo-run` runs the plan through the existing flows (step-up, caller's own rights, one transaction). Own door since FR-9 (0.15.1098) holds `/undo`. */
 export const useUndoImportBatch = (batchId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) => api.post<ImportUndoResult>(`/import-batches/${batchId}/undo`, { body: { reason } }),
+    mutationFn: (reason: string) => api.post<ImportUndoResult>(`/import-batches/${batchId}/undo-run`, { body: { reason } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-undo-plan', batchId] }); void qc.invalidateQueries({ queryKey: ['import-batches'] }); },
   });
 };
