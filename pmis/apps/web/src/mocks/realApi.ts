@@ -1680,6 +1680,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/new-device-code/bypass'],
   ['get', '/settings/passkeys'],
   ['put', '/settings/passkeys'],
+  ['delete', '/settings/passkeys'],
+  ['post', '/settings/passkeys/test-connection'],
   ['get', '/me/passkeys'],
   ['post', '/me/passkeys/register/options'],
   ['post', '/me/passkeys/register/verify'],

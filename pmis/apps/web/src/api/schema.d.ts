@@ -25395,17 +25395,21 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The passkey setting (0.15.194)
-         * @description Every signed-in user reads `enabled` and `ready` (`ready` is false when `APP_BASE_URL` is not an https address, so passkeys cannot be turned on). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
+         * The passkey setting (0.15.194; base URL as a setting 0.15.9634)
+         * @description Every signed-in user reads `enabled` and `ready` (`ready` is false when no usable address is set, so passkeys cannot be turned on). `base_url` is the address stored in the setting (or null); `effective_base_url` is the address the relying party uses (the stored address first, `APP_BASE_URL` second, or null); `base_url_source` says which one it is; `env_base_url` is the server address (or null). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
          */
         get: operations["getPasskeys"];
         /**
-         * Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194)
-         * @description System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
+         * Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194; base URL 0.15.9634)
+         * @description System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). `base_url` (optional, 0.15.9634) sets the public address of the workspace: omitted keeps the stored address, null clears it back to `APP_BASE_URL`; an unusable address is 400 `validation_failed` (https, or http for localhost only). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
          */
         put: operations["setPasskeys"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the whole passkey setting (System Admin, reason, step-up, If-Match, audited) (0.15.9634)
+         * @description System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The whole setting is deleted — the switch and the stored address together, the row itself — so it reads as never set afterwards (`enabled` false, `base_url` null, `updated_at` null; the effective address falls back to `APP_BASE_URL`) and the deleted address does not come back: only a fresh explicit save creates the setting again. Deleting when nothing is set is 409 `invalid_transition`. Registered passkeys are kept, as when turning passkeys off; the authenticator code is never affected. Audited `passkeys_delete` with the value before.
+         */
+        delete: operations["deletePasskeys"];
         options?: never;
         head?: never;
         patch?: never;
@@ -58056,6 +58060,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/passkeys/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live-test the workspace address for passkeys (settings edit, step-up, rate-limited, audited) (0.15.9634)
+         * @description A real HTTPS request from the server to the WebAuthn related-origins discovery document (`/.well-known/webauthn`) of the address sent as `base_url`, or of the address in force when omitted; when no discovery document exists the address itself is requested (its body is discarded unread). The answer is honest either way (`ok` false with `reason`: `base_url_missing`, `base_url_not_https`, `private_address`, `unreachable`, `redirect`, `http_error` or `discovery_invalid`): redirects are never followed, the name is resolved once and the connection is pinned to the checked public addresses so DNS rebinding cannot reach a private address, the discovery body is capped at 64 KiB while it streams, a localhost address is refused in production, and no setting is saved. Every result is recorded in the audit log (`passkeys_test_connection`) with no secret sent or returned. Settings edit (not view) and a step-up (401 `step_up_required`) are required.
+         */
+        post: operations["testPasskeyConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -77089,21 +77113,55 @@ export interface components {
             /** @description Omitted = default_hours. */
             hours?: number;
         };
-        /** @description 0.15.194. The passkey setting (`security.passkeys`, migration 0294). */
+        /** @description 0.15.194. The passkey setting (`security.passkeys`, migration 0294; base URL as a setting 0.15.9634, migration 9634). */
         PasskeySetting: {
             /** @description false until a System Admin turns it on. */
             enabled: boolean;
-            /** @description Whether the workspace address (APP_BASE_URL, https) is set, so a relying party exists. */
+            /** @description Whether a usable workspace address is set, so a relying party exists. */
             ready: boolean;
+            /**
+             * @description Why passkeys are not ready, or null when they are ready and on.
+             * @enum {string|null}
+             */
+            not_ready_reason: "disabled" | "base_url_missing" | "base_url_not_https" | null;
+            /** @description The not-ready reason in plain English, or null. */
+            not_ready_detail_en: string | null;
+            /** @description The not-ready reason in plain Arabic, or null. */
+            not_ready_detail_ar: string | null;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+            /**
+             * Format: uri
+             * @description The address stored in the setting, or null when none is stored.
+             */
+            base_url: string | null;
+            /**
+             * Format: uri
+             * @description The address the relying party uses: the stored address first, APP_BASE_URL second, or null.
+             */
+            effective_base_url: string | null;
+            /**
+             * @description Where the effective address comes from, or null when neither is set.
+             * @enum {string|null}
+             */
+            base_url_source: "setting" | "env" | null;
+            /**
+             * Format: uri
+             * @description The server address (APP_BASE_URL), or null when the server sets none.
+             */
+            env_base_url: string | null;
         };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
+            /**
+             * Format: uri
+             * @description Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only.
+             */
+            base_url?: string | null;
         };
         PasskeyItem: {
             /** Format: uuid */
@@ -77120,6 +77178,11 @@ export interface components {
         MyPasskeys: {
             enabled: boolean;
             ready: boolean;
+            /**
+             * @description Why this account cannot add a passkey yet, or null when it can.
+             * @enum {string|null}
+             */
+            not_ready_reason: "disabled" | "base_url_missing_or_not_https" | "two_factor_required_first" | null;
             /** @description True only when the account has two-step verification on and enrolled. */
             can_add: boolean;
             items: components["schemas"]["PasskeyItem"][];
@@ -90017,6 +90080,34 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        PasskeyConnectionTestInput: {
+            /**
+             * Format: uri
+             * @description The address typed in the form to test; omitted tests the address in force. https, or http for localhost only.
+             */
+            base_url?: string | null;
+        };
+        /** @description 0.15.9634. The honest result of the live HTTPS test of the workspace address; nothing was saved. */
+        PasskeyConnectionTest: {
+            /** @description True only when the address answered over HTTPS as the relying party origin. */
+            ok: boolean;
+            /** Format: uri */
+            base_url: string | null;
+            /** @description The relying party id (the hostname), or null when there is no usable address. */
+            rp_id: string | null;
+            /** Format: uri */
+            origin: string | null;
+            /** @description The HTTP status the address answered with, or null when it could not be reached. */
+            http_status: number | null;
+            /** @enum {string} */
+            webauthn_discovery: "found" | "not_found" | "invalid" | "not_checked";
+            /** @enum {string} */
+            reason: "ok" | "base_url_missing" | "base_url_not_https" | "private_address" | "unreachable" | "redirect" | "http_error" | "discovery_invalid";
+            detail_en: string;
+            detail_ar: string;
+            /** Format: date-time */
+            checked_at: string;
         };
     };
     responses: {
@@ -133846,6 +133937,40 @@ export interface operations {
         };
         responses: {
             /** @description The setting now in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePasskeys: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The setting as never set. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -189617,6 +189742,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    testPasskeyConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasskeyConnectionTestInput"];
+            };
+        };
+        responses: {
+            /** @description The live test result, success or honest failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyConnectionTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

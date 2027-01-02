@@ -2,6 +2,36 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } f
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PasskeyItem, PasskeyService } from '../auth/passkeys.service';
+import { etagHeader } from '../common/etag';
+import { PasskeyConnectionTestDto, PasskeyItem, PasskeyService, PasskeySettingDto } from '../auth/passkeys.service';
+
+/** Contract `settings` and `me` (0.15.194, migration 0294): the passkey setting (System Admin writes), the account holder's own passkeys, and the admin recovery. */
+@Controller('settings/passkeys')
+export class PasskeySettingController {
+  constructor(private readonly svc: PasskeyService) {}
+
+  @Get()
+  async get(@Res({ passthrough: true }) res: Response): Promise<PasskeySettingDto> {
+    const r = await this.svc.getSetting();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put()
+  async put(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<PasskeySettingDto> {
+    const r = await this.svc.setSetting(auth, ifMatch, body);
+
+  /** Whole-setting delete (migration 9634): switch and stored address together; reads as never set afterwards, no resurrection. */
+  @Delete()
+  async remove(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<PasskeySettingDto> {
+    const r = await this.svc.deleteSetting(auth, ifMatch, body);
+
+  /** Live test of the workspace address (migration 9634): a real pinned HTTPS probe, settings edit + step-up; saves no setting, result audited. */
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<PasskeyConnectionTestDto> {
+    return this.svc.testConnection(auth, body);
+}
 
 @Controller()
 export class PasskeyController {

@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -34266,8 +34246,8 @@ paths:
     get:
       tags: [settings]
       operationId: getPasskeys
-      summary: The passkey setting (0.15.194)
-      description: Every signed-in user reads `enabled` and `ready` (`ready` is false when `APP_BASE_URL` is not an https address, so passkeys cannot be turned on). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
+      summary: The passkey setting (0.15.194; base URL as a setting 0.15.9634)
+      description: Every signed-in user reads `enabled` and `ready` (`ready` is false when no usable address is set, so passkeys cannot be turned on). `base_url` is the address stored in the setting (or null); `effective_base_url` is the address the relying party uses (the stored address first, `APP_BASE_URL` second, or null); `base_url_source` says which one it is; `env_base_url` is the server address (or null). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
       x-db-path: passkey_state
       responses:
         '200':
@@ -34281,9 +34261,9 @@ paths:
     put:
       tags: [settings]
       operationId: setPasskeys
-      summary: Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194)
+      summary: Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194; base URL 0.15.9634)
       description: |
-        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
+        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). `base_url` (optional, 0.15.9634) sets the public address of the workspace: omitted keeps the stored address, null clears it back to `APP_BASE_URL`; an unusable address is 400 `validation_failed` (https, or http for localhost only). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
       x-step-up: true
       x-db-path: admin_set_passkeys
       parameters:
@@ -34296,6 +34276,35 @@ paths:
       responses:
         '200':
           description: The setting now in force.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeySetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deletePasskeys
+      summary: Delete the whole passkey setting (System Admin, reason, step-up, If-Match, audited) (0.15.9634)
+      description: |
+        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The whole setting is deleted — the switch and the stored address together, the row itself — so it reads as never set afterwards (`enabled` false, `base_url` null, `updated_at` null; the effective address falls back to `APP_BASE_URL`) and the deleted address does not come back: only a fresh explicit save creates the setting again. Deleting when nothing is set is 409 `invalid_transition`. Registered passkeys are kept, as when turning passkeys off; the authenticator code is never affected. Audited `passkeys_delete` with the value before.
+      x-step-up: true
+      x-db-path: admin_delete_passkeys
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The setting as never set.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
@@ -45742,7 +45751,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73657,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76660,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76732,28 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/passkeys/test-connection:
+    post:
+      tags: [settings]
+      operationId: testPasskeyConnection
+      summary: Live-test the workspace address for passkeys (settings edit, step-up, rate-limited, audited) (0.15.9634)
+      description: |
+        A real HTTPS request from the server to the WebAuthn related-origins discovery document (`/.well-known/webauthn`) of the address sent as `base_url`, or of the address in force when omitted; when no discovery document exists the address itself is requested (its body is discarded unread). The answer is honest either way (`ok` false with `reason`: `base_url_missing`, `base_url_not_https`, `private_address`, `unreachable`, `redirect`, `http_error` or `discovery_invalid`): redirects are never followed, the name is resolved once and the connection is pinned to the checked public addresses so DNS rebinding cannot reach a private address, the discovery body is capped at 64 KiB while it streams, a localhost address is refused in production, and no setting is saved. Every result is recorded in the audit log (`passkeys_test_connection`) with no secret sent or returned. Settings edit (not view) and a step-up (401 `step_up_required`) are required.
+      x-step-up: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasskeyConnectionTestInput'}
+      responses:
+        '200':
+          description: The live test result, success or honest failure.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyConnectionTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -95588,15 +95614,22 @@ components:
             hours: { type: integer, minimum: 1, maximum: 168, description: Omitted = default_hours. }
     PasskeySetting:
       type: object
-      description: '0.15.194. The passkey setting (`security.passkeys`, migration 0294).'
-      required: [enabled, ready, version, can_edit]
+      description: '0.15.194. The passkey setting (`security.passkeys`, migration 0294; base URL as a setting 0.15.9634, migration 9634).'
+      required: [enabled, ready, not_ready_reason, not_ready_detail_en, not_ready_detail_ar, version, can_edit, base_url, effective_base_url, base_url_source, env_base_url]
       properties:
         enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
-        ready: { type: boolean, description: 'Whether the workspace address (APP_BASE_URL, https) is set, so a relying party exists.' }
+        ready: { type: boolean, description: 'Whether a usable workspace address is set, so a relying party exists.' }
+        not_ready_reason: { type: [string, 'null'], enum: [disabled, base_url_missing, base_url_not_https], description: 'Why passkeys are not ready, or null when they are ready and on.' }
+        not_ready_detail_en: { type: [string, 'null'], description: 'The not-ready reason in plain English, or null.' }
+        not_ready_detail_ar: { type: [string, 'null'], description: 'The not-ready reason in plain Arabic, or null.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address stored in the setting, or null when none is stored.' }
+        effective_base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address the relying party uses: the stored address first, APP_BASE_URL second, or null.' }
+        base_url_source: { type: [string, 'null'], enum: [setting, env], description: 'Where the effective address comes from, or null when neither is set.' }
+        env_base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The server address (APP_BASE_URL), or null when the server sets none.' }
     PasskeySettingInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -95604,6 +95637,7 @@ components:
           required: [enabled]
           properties:
             enabled: { type: boolean }
+            base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only.' }
     PasskeyItem:
       type: object
       required: [id, label, created_at, last_used_at, device_type, backed_up]
@@ -95616,10 +95650,11 @@ components:
         backed_up: { type: boolean }
     MyPasskeys:
       type: object
-      required: [enabled, ready, can_add, items]
+      required: [enabled, ready, can_add, not_ready_reason, items]
       properties:
         enabled: { type: boolean }
         ready: { type: boolean }
+        not_ready_reason: { type: [string, 'null'], enum: [disabled, base_url_missing_or_not_https, two_factor_required_first], description: 'Why this account cannot add a passkey yet, or null when it can.' }
         can_add: { type: boolean, description: 'True only when the account has two-step verification on and enrolled.' }
         items: { type: array, items: { $ref: '#/components/schemas/PasskeyItem' } }
     PasskeySignInOptions:
@@ -112352,3 +112387,22 @@ components:
         recipe:
           type: array
           items: {type: string}
+    PasskeyConnectionTestInput:
+      type: object
+      properties:
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address typed in the form to test; omitted tests the address in force. https, or http for localhost only.' }
+    PasskeyConnectionTest:
+      type: object
+      description: '0.15.9634. The honest result of the live HTTPS test of the workspace address; nothing was saved.'
+      required: [ok, base_url, rp_id, origin, http_status, webauthn_discovery, reason, detail_en, detail_ar, checked_at]
+      properties:
+        ok: { type: boolean, description: 'True only when the address answered over HTTPS as the relying party origin.' }
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253 }
+        rp_id: { type: [string, 'null'], description: 'The relying party id (the hostname), or null when there is no usable address.' }
+        origin: { type: [string, 'null'], format: uri }
+        http_status: { type: [integer, 'null'], description: 'The HTTP status the address answered with, or null when it could not be reached.' }
+        webauthn_discovery: { type: string, enum: [found, not_found, invalid, not_checked] }
+        reason: { type: string, enum: [ok, base_url_missing, base_url_not_https, private_address, unreachable, redirect, http_error, discovery_invalid] }
+        detail_en: { type: string }
+        detail_ar: { type: string }
+        checked_at: { type: string, format: date-time }
