@@ -3,7 +3,7 @@ import { api, ApiError } from './client';
 import type { CancelImpact } from '@/components/SiteCancelImpact';
 
 /** SC-1: the open work of a site that a Cancellation would leave behind. Display only; the endpoint lists the registers the caller may see. */
-export type CancelImpactResponse = CancelImpact & { site_id: string; site_code: string; overall_status: string };
+type CancelImpactResponse = CancelImpact & { site_id: string; site_code: string; overall_status: string };
 export const useCancelImpact = (siteId: string | null | undefined, enabled: boolean) =>
   useQuery({ queryKey: ['cancel-impact', siteId ?? ''], enabled: enabled && !!siteId, retry: false, queryFn: () => api.get<CancelImpactResponse>(`/sites/${siteId}/cancel-impact`) });
 
