@@ -11,6 +11,16 @@ export type SiteFilters = { q: string; region_id: string; scenario: string; over
 
 /** 0.15.4 (migration 0085): switch the workflow locks of one site, of a selection, or of every site of a Master import run or a batch (reason, step-up). */
 export type LocksTarget = { site_id: string } | { site_ids: string[] } | { master_run_id: string } | { import_batch_id: string };
+/** Contract 0.15.839: move the planned date of a milestone (a Change Control draft; the date moves on the final approval). */
+export interface MilestoneDateProposal { record_id: string; change_id: string; stage_code: string; old_date?: string | null; new_date: string }
+export function useProposeMilestoneDate(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<MilestoneDateProposal, ApiError, { stage_code: string; new_date: string; reason: string }>({
+    mutationFn: (body) => api.post<MilestoneDateProposal>(`/sites/${siteId}/date-proposals`, { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['change-control'] }); },
+  });
+}
+
 export function useSetWorkflowLocks() {
   const qc = useQueryClient();
   return useMutation<SiteWorkflowLocksResult, ApiError, { target: LocksTarget; locked: boolean; reason: string }>({

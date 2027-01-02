@@ -447,7 +447,7 @@ describe('hybrid mode list', () => {
       'GET /admin/attendance/daily', 'GET /admin/attendance/holidays', 'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals',
       'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv', 'POST /admin/attendance/entries/decide-many',
       'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /me/attendance/field-options', 'POST /me/attendance/clock-in-field', 'POST /me/attendance/entries/:id/field-link', 'GET /admin/attendance/field-link/config', 'PUT /admin/attendance/field-link/config', 'GET /admin/attendance/distance-report', 'GET /admin/attendance/distance-report.csv', 'GET /admin/attendance/field-dashboard', 'POST /admin/attendance/field-ask-draft', 'GET /phone-change-requests',
-      'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals', 'GET /saved-views', 'POST /saved-views',
+      'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals', 'POST /sites/:id/date-proposals', 'GET /saved-views', 'POST /saved-views',
       'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values', 'GET /projects',
       'PUT /projects/default', 'GET /settings/multi-project', 'PUT /settings/multi-project', 'GET /portfolio/rollup',
       'GET /settings/dashboard/portfolio', 'PUT /settings/dashboard/portfolio', 'GET /saved-views/:id', 'PATCH /saved-views/:id',
