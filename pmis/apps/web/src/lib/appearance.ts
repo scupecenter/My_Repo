@@ -11,6 +11,22 @@ import { UI_PREF_OPTIONS } from '../../../../packages/contracts/src/shared/ui-pr
 /** One owner with the API (jscpd wave 2): the dimension list lives in
  * the API's platform/ui-pref-options.ts. */
 export const APPEARANCE_OPTIONS = UI_PREF_OPTIONS;
+export const APPEARANCE_OPTIONS = {
+  density: ['comfortable', 'standard', 'compact'],
+  font_scale: ['small', 'standard', 'large'],
+  radius: ['sharp', 'standard', 'rounded'],
+  motion: ['full', 'reduced'],
+  icon_style: ['light', 'regular', 'bold'],
+  menu_style: ['default', 'rail', 'autohide'],
+  accent: ['default', 'teal', 'blue', 'violet', 'green', 'orange', 'red', 'amber'],
+  contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
+  inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
+  more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
+  settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
+  inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
+  show_confirmations: ['on', 'off'], // 8500: the short success toasts after an action (an error always shows)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 8500: seconds OK waits on a high-risk confirmation
+} as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
 export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTIONS)[K][number] }>;
@@ -18,6 +34,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
   density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '0', settings_default_page: 'start', settings_show_goals: 'on', settings_show_changed_by_others: 'on', settings_show_changed_dots: 'on', settings_show_defaults: 'on', settings_search_shortcut: 'on',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '5',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -59,6 +76,7 @@ export function paint(prefs: Appearance): void {
     if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
+    if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
     if (k === 'motion') {
       if (v === 'reduced' || currentMotion() === 'reduced') el.setAttribute('data-motion', 'reduced');
       else el.removeAttribute('data-motion');

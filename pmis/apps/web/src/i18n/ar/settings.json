@@ -387,7 +387,17 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "goal_on_time": "إبقاء العمل في موعده",
+    "goal_approvals": "تحديد من يعتمد ماذا",
+    "goal_notified": "تحديد من يُبلَّغ بماذا",
+    "goal_look": "تغيير شكل الشاشات",
+    "goal_data": "استيراد البيانات أو تصديرها",
+    "goal_records": "تغيير حقول سجل",
+    "goal_who_sees": "تحديد من يرى ماذا",
+    "goal_brand": "تغيير الاسم والشعار وصفحة الدخول",
+    "attention_empty": "لم يغيّر أحد غيرك إعدادًا في آخر 7 أيام.",
+    "recent_empty": "لا توجد تغييرات في الإعدادات بعد."
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

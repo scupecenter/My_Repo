@@ -74713,45 +74713,15 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
+             * @description 8500: the short success messages after an action (on, default). An error and a lock notice always show.
              * @enum {string}
              */
             show_confirmations?: "on" | "off";
             /**
-             * @description 0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, the default).
+             * @description 8500: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
-            /**
-             * @description 0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.
-             * @enum {string}
-             */
-            settings_default_page?: "start" | "all" | "last";
-            /**
-             * @description 0.15.10182 (10182): the goals strip on the Settings start page (on, default).
-             * @enum {string}
-             */
-            settings_show_goals?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).
-             * @enum {string}
-             */
-            settings_show_changed_by_others?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).
-             * @enum {string}
-             */
-            settings_show_changed_dots?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the shipped default beside each setting (on, default).
-             * @enum {string}
-             */
-            settings_show_defaults?: "on" | "off";
-            /**
-             * @description 0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).
-             * @enum {string}
-             */
-            settings_search_shortcut?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {

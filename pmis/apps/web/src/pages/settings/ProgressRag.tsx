@@ -67,6 +67,36 @@ export function ProgressRag() {
         error={set.error}
         onSaved={() => setDraft(null)}
       />
+      <button
+        className="btn btn-accent"
+        data-testid="progress-rag-save" data-sui-save=""
+        disabled={draft === null || !changed || invalid}
+        onClick={() => setOpen(true)}
+      >
+        {t("scopeMatch.save")}
+      </button>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="progress-rag-dialog"
+          title={t("progressRag.title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate(
+              { version: q.data!.version, body: body(reason) },
+              {
+                onSuccess: () => {
+                  toast(t("settings.audited"));
+                  setOpen(false);
+                  setDraft(null);
+                },
+              },
+            )
+          }
+        />
+      )}
     </fieldset>
   );
 }

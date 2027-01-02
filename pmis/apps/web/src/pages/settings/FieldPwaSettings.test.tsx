@@ -38,6 +38,7 @@ describe('Settings > Screens > Field mode', () => {
     await u.click(screen.getByTestId('fps-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
     expect(screen.getByTestId('fps-show-distance')).toHaveAttribute('aria-checked', 'false');
+    expect((screen.getByTestId('fps-distance-unit') as HTMLSelectElement).value).toBe('mi');
   });
   it('is read only for a user who cannot edit display defaults', async () => {
     await signIn('reviewer');
