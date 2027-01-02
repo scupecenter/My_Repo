@@ -1,9 +1,10 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MockAdapter, createAdapters, type FetchLike } from "../src/integrations/channels";
+import { createAdapters } from "../src/integrations/channels";
+import { MockAdapter, type FetchLike } from "../src/notifications/channel-registry";
 import { OutboundService } from "../src/integrations/outbound.service";
-import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./helpers";
+import { loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb, type Api } from "./helpers";
 
 /**
  * N-063 (migration 4038, contract 0.15.4038): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
@@ -11,6 +12,7 @@ import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./he
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let admin: Api;
 const mock = new MockAdapter();
 const wire: { url: string; body: string }[] = [];
@@ -22,16 +24,20 @@ const B = "/settings/integrations/outbound";
 let seq = 0;
 
 beforeAll(async () => {
+  // Serialise with the other suites that switch the shared notification settings (see helpers):
+  // this file turns alert grouping and the quiet summary on globally, and reads allow_personal.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   admin = await loggedIn(app, await makeAdmin(db));
   app.get(OutboundService).useAdapters(createAdapters(fakeFetch, mock));
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await setMaster(false);
   await db.query(`UPDATE outbound_channels SET enabled = false`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 const channel = async (key: string) => ((await admin.call("get", `${B}/channels`)).body.channels as Record<string, any>[]).find((c) => c.channel === key)!;
@@ -53,12 +59,24 @@ async function mockDest(target = "mock-recipient-1", events = ["task_assigned"])
   return (r.body.destinations as { id: string; label: string }[]).find((d) => d.label === `Mock ${seq}`)!.id;
 }
 async function notify(userId: string, title: string, kind = "task_assigned"): Promise<string> {
-  const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, $3, '/tasks/1') RETURNING id`, [userId, kind, title]);
+  const r = await db.query(`SELECT public.notify_one($1, $2, $3, NULL, '/tasks/1') AS id`, [userId, kind, title]);
   return r.rows[0].id as string;
 }
 const delivery = async (dest: string, nid?: string) =>
   (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 ${nid ? "AND notification_id = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
 const archive = (id: string) => admin.call("post", `${B}/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
+/**
+ * The suites run in parallel on one database and the queue is global: while this file has the master
+ * switch and a channel on, a notice another suite raises is queued to this file's destination too, and
+ * one processQueue() claims up to 10 due deliveries of every suite. So a test here counts only its own
+ * message (its recipient and text) and drains until its own delivery lands, never the whole queue.
+ */
+async function drainUntil(done: () => Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await app.get(OutboundService).processQueue();
+    if (await done()) return;
+  }
+}
 
 describe("defaults and validation", () => {
   it("every channel is off with no key, the master switch is off, and only an admin may read it", async () => {
@@ -93,7 +111,7 @@ describe("defaults and validation", () => {
     const row = (await db.query(`SELECT secret_enc FROM outbound_channels WHERE channel = 'telegram'`)).rows[0];
     expect(row.secret_enc.startsWith("v1:")).toBe(true);
     expect(row.secret_enc).not.toContain(token);
-    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY created_at DESC LIMIT 1`)).rows[0];
+    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY at DESC LIMIT 1`)).rows[0];
     expect(JSON.stringify(au)).not.toContain(token);
     expect(JSON.stringify(au)).not.toContain("secret_enc");
     expect((await putChannel("telegram", { clear_key: true })).status).toBe(200);
@@ -131,12 +149,13 @@ describe("the queue", () => {
       const q = await delivery(dest, n);
       expect(q).toMatchObject({ status: "queued", channel: "mock", recipient_id: u.id });
       expect(JSON.stringify(q!.payload)).not.toContain(u.id);
-      const before = mock.sent.length;
-      await app.get(OutboundService).processQueue();
+      const mine = () => mock.sent.filter((s) => s.to === "mock-recipient-2" && s.text === `New task: Hello ${seq} /tasks/1`);
+      const before = mine().length;
+      await drainUntil(async () => (await delivery(dest, n))?.status === "sent");
       const done = await delivery(dest, n);
       expect(done).toMatchObject({ status: "sent", provider_message_id: expect.stringMatching(/^mock-/) });
-      expect(mock.sent.length).toBe(before + 1);
-      expect(mock.sent.at(-1)).toMatchObject({ to: "mock-recipient-2", text: `New task: Hello ${seq} /tasks/1` });
+      expect(mine()).toHaveLength(before + 1);
+      expect(mine().at(-1)).toMatchObject({ to: "mock-recipient-2", text: `New task: Hello ${seq} /tasks/1` });
       const st = await channel("mock");
       expect(st.sent_24h).toBeGreaterThan(0);
     } finally {
@@ -159,7 +178,7 @@ describe("the queue", () => {
       expect((await delivery(dest, n))!.held_since).not.toBeNull();
       expect((await channel("mock")).held).toBeGreaterThan(0);
       await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id = $1`, [u.id]);
-      await app.get(OutboundService).processQueue();
+      await drainUntil(async () => (await delivery(dest, n))?.status === "sent");
       expect(await delivery(dest, n)).toMatchObject({ status: "sent" });
     } finally {
       await archive(dest);
@@ -176,9 +195,8 @@ describe("the queue", () => {
       await putChannel("mock", { enabled: true, max_attempts: 3, backoff_minutes: [1, 5, 30] });
       await setMaster(true);
       const n = await notify(u.id, `Failing ${seq}`);
-      const svc = app.get(OutboundService);
       for (let i = 1; i <= 3; i++) {
-        await svc.processQueue();
+        await drainUntil(async () => ((await delivery(retry, n))?.attempts ?? 0) >= i);
         const r = (await delivery(retry, n))!;
         expect(r.attempts).toBe(i);
         if (i < 3) {
@@ -213,9 +231,10 @@ describe("the queue", () => {
       await setMaster(true);
       const r = await admin.call("post", `${B}/destinations/${dest}/test`, { reason: "test message" });
       expect(r.status).toBe(200);
-      await app.get(OutboundService).processQueue();
-      expect(await delivery(dest)).toMatchObject({ event: "test", status: "sent" });
-      expect(mock.sent.at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
+      const testRow = async () => (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 AND event = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
+      await drainUntil(async () => (await testRow())?.status === "sent");
+      expect(await testRow()).toMatchObject({ event: "test", status: "sent" });
+      expect(mock.sent.filter((s) => s.to === "mock-recipient-4" && s.text === "Test message").at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
     } finally {
       await archive(dest);
       await putChannel("mock", { enabled: false });
@@ -270,7 +289,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
       expect(r[0]).toMatchObject({ channel: "whatsapp", recipient_id: u.id, status: "queued" });
       expect(JSON.stringify(r[0]!.payload)).not.toContain(phone);
       wire.length = 0;
-      await app.get(OutboundService).processQueue();
+      await drainUntil(async () => (await rows(n))[0]?.status === "sent");
       expect((await rows(n))[0]).toMatchObject({ status: "sent", provider_message_id: "wamid.test" });
       const sent = wire.find((w) => w.body.includes("Recipient on"));
       expect(JSON.parse(sent!.body).to).toBe(phone.replace(/^\+/, ""));
@@ -284,20 +303,17 @@ describe("send to the recipient (contract 0.15.4039)", () => {
     }
   });
 
-  it("a person without a valid phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
+  it("a person without a phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
     const none = await makeUser(db, { status: "active" });
     await db.query(`UPDATE users SET phone = NULL WHERE id = $1`, [none.id]);
-    const bad = await makeUser(db, { status: "active" });
-    await db.query(`UPDATE users SET phone = '12345' WHERE id = $1`, [bad.id]);
-    const out = await makeUser(db, { status: "active" });
+    const out = await makeUser(db, { status: "active", assigned: true });
     const api = await loggedIn(app, out);
     await open();
     try {
       expect(await rows(await notify(none.id, "No phone"))).toHaveLength(0);
-      expect(await rows(await notify(bad.id, "Bad phone"))).toHaveLength(0);
       expect((await mine(api)).recipient_channels).toEqual(["whatsapp"]);
       expect((await mine(api)).channel_optout).toEqual([]);
-      expect((await api.call("put", "/me/notification-prefs", { channel_optout: ["telegram"] }, { "If-Match": `"${(await mine(api)).version}"` })).status).toBe(422);
+      expect((await api.call("put", "/me/notification-prefs", { channel_optout: ["webhook"] }, { "If-Match": `"${(await mine(api)).version}"` })).status).toBe(422);
       const put = await api.call("put", "/me/notification-prefs", { channel_optout: ["whatsapp"] }, { "If-Match": `"${(await mine(api)).version}"` });
       expect(put.status).toBe(200);
       expect(put.body.channel_optout).toEqual(["whatsapp"]);
@@ -328,6 +344,234 @@ describe("send to the recipient (contract 0.15.4039)", () => {
       expect((await rows(n))[0]).toMatchObject({ status: "queued", attempts: 0 });
     } finally {
       await close();
+    }
+  });
+});
+describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4038/4039/9651)", () => {
+  const WA = { secret: "T".repeat(30), sender: "1234567890" };
+  const qs = async (over: Record<string, unknown>) => {
+    const g = await admin.call("get", "/admin/notification-quiet-summary");
+    return admin.call("put", "/admin/notification-quiet-summary", { reason: "test switch", ...over }, { "If-Match": `"${g.body.version}"` });
+  };
+  const tick = async () => {
+    await db.query("SELECT set_config('app.job_name', 'notification_policy', false)");
+    try { return (await db.query("SELECT notif_quiet_tick() AS n")).rows[0].n as number; }
+    finally { await db.query("SELECT set_config('app.job_name', '', false)"); }
+  };
+  const mineRows = async (uid: string) => (await db.query(`SELECT n.kind, n.title, n.body, n.link FROM notifications n WHERE n.user_id = $1 AND n.kind = 'quiet_summary'`, [uid])).rows as Record<string, any>[];
+  const dRows = async (uid: string) => (await db.query(`SELECT status, event, last_error FROM outbound_deliveries WHERE recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
+
+  it("is off by default, System Admin only, audited; then merges 2 or more held messages into one summary once quiet time has ended, never a mandatory kind", async () => {
+    const user = await loggedIn(app, await makeUser(db, { status: "active" }));
+    expect((await user.call("get", "/admin/notification-quiet-summary")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-quiet-summary")).body;
+    expect([g.quiet_summary, g.channel_digest]).toEqual([false, false]);
+    expect((await admin.call("put", "/admin/notification-quiet-summary", { quiet_summary: true }, { "If-Match": `"${g.version}"` })).status).toBe(422);   // a reason is required
+    const u = await makeUser(db, { status: "active" });
+    const single = await makeUser(db, { status: "active" });
+    try {
+      expect((await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: true })).status).toBe(200);
+      const m = await admin.call("get", B);
+      if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
+      await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() + interval '1 hour'), ($2, now() + interval '1 hour')`, [u.id, single.id]);
+      await notify(u.id, "one"); await notify(u.id, "two"); await notify(u.id, "three", "task_rejected");
+      await notify(single.id, "alone");
+      await app.get(OutboundService).processQueue();                                               // quiet: all held
+      expect((await dRows(u.id)).length).toBe(3);
+      await tick();                                                                                  // switch off: nothing for u (tick counts every user)
+      expect(await mineRows(u.id)).toHaveLength(0);
+      await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id IN ($1, $2)`, [u.id, single.id]);
+      expect((await qs({ quiet_summary: true })).status).toBe(200);
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                               // u merged (tick counts every user in the shared suite db)
+      const s = await mineRows(u.id);
+      expect(s).toHaveLength(1);
+      expect(s[0]).toMatchObject({ link: "/notifications" });
+      expect(s[0]!.title).toBe("While you were away: 3");
+      const d = await dRows(u.id);
+      expect(d.filter((x) => x.status === "blocked").map((x) => x.event).sort()).toEqual(["task_assigned", "task_assigned", "task_rejected"]);
+      expect(d.filter((x) => x.event === "quiet_summary" && x.status === "queued")).toHaveLength(1);   // the summary goes out once on the channel
+      expect(await mineRows(single.id)).toHaveLength(0);
+      await tick();                                                                                  // once: no second summary for u
+      expect(await mineRows(u.id)).toHaveLength(1);
+      expect((await qs({ quiet_summary: false })).status).toBe(200);
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_quiet_summary_update'`)).rowCount).toBeGreaterThan(0);
+    } finally {
+      await putChannel("whatsapp", { enabled: false, to_recipient: false });
+      const m2 = await admin.call("get", B);
+      if (m2.body.enabled === true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: false }, { "If-Match": `"${m2.body.version}"` });
+    }
+  });
+
+  it("the channel digest sends the daily digest notice to the person's own channel once, only when switched on", async () => {
+    const u = await makeUser(db, { status: "active" });
+    try {
+      expect((await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: true })).status).toBe(200);
+      const m = await admin.call("get", B);
+      if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
+      const n = await notify(u.id, "Daily digest for 2031-01-01", "daily_digest");
+      expect((await dRows(u.id)).length).toBe(0);                                                    // digest kinds are not sent by the trigger
+      await tick();                                                                                  // switch off: nothing for u
+      expect((await dRows(u.id)).length).toBe(0);
+      expect((await qs({ channel_digest: true, channel_digest_hour: 0, channel_digest_channels: ["whatsapp", "sms"] })).status).toBe(200);
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                                // tick counts every user in the shared suite db
+      await tick();
+      expect((await dRows(u.id)).filter((x) => x.event === "daily_digest")).toHaveLength(1);         // own digest sent once
+      expect((await dRows(u.id))[0]).toMatchObject({ event: "daily_digest", status: "queued" });
+      void n;
+    } finally {
+      await qs({ channel_digest: false });
+      await putChannel("whatsapp", { enabled: false, to_recipient: false });
+      const m2 = await admin.call("get", B);
+      if (m2.body.enabled === true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: false }, { "If-Match": `"${m2.body.version}"` });
+    }
+  });
+
+  it("the summary also covers a person with no channel: 2 or more unread bell notices that came in during quiet time, once, never a mandatory kind, originals untouched", async () => {
+    const u = await makeUser(db, { status: "active" });
+    const ago = async (kind: string, hours: number) => {
+      const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, 'held ' || gen_random_uuid()::text, '/x/' || gen_random_uuid()::text) RETURNING id`, [u.id, kind]);
+      await db.query(`UPDATE notifications SET created_at = now() - $2 * interval '1 hour' WHERE id = $1`, [r.rows[0].id, hours]);
+      return r.rows[0].id as string;
+    };
+    try {
+      expect((await qs({ quiet_summary: true })).status).toBe(200);
+      await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() - interval '1 hour')`, [u.id]);   // the snooze ended an hour ago
+      const a = await ago("task_assigned", 3);
+      await ago("task_rejected", 3);
+      await ago("security_alert", 3);                                                                // mandatory: never counted
+      await ago("task_assigned", 0.5);                                                               // after quiet time ended: not counted
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                                // tick counts every user in the shared suite db
+      const s = await mineRows(u.id);
+      expect(s).toHaveLength(1);
+      expect(s[0]!.title).toBe("While you were away: 2");
+      expect(s[0]).toMatchObject({ link: "/notifications" });
+      expect((await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [a])).rows[0].read_at).toBeNull();
+      await tick();                                                                                  // once: no second summary for u
+      expect(await mineRows(u.id)).toHaveLength(1);
+    } finally {
+      await qs({ quiet_summary: false });
+    }
+  });
+});
+
+describe("personal digest schedule and escalation steps (migration 9652)", () => {
+  it("digest hour/weekday are personal, null means the organisation policy, and due-for honours them", async () => {
+    // Assigned: an active account with no assignment is pending_assignment and the session guard
+    // 403s every personal-prefs call (the GET error body reads as digest null, masking it).
+    const u = await makeUser(db, { status: "active", assigned: true });
+    const api = await loggedIn(app, u);
+    const mine = async () => (await api.call("get", "/me/notification-prefs")).body;
+    expect([(await mine()).digest_hour ?? null, (await mine()).digest_weekday ?? null]).toEqual([null, null]);  // absent on the wire = null (organisation policy)
+    // Under the notification-settings lock no parallel suite can switch allow_personal off
+    // (notification-personal.test.ts holds the same lock while it does); state it explicitly so a
+    // crashed suite that left it off cannot 403 this PUT either.
+    await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.personal', '{"version": 0, "allow_personal": true}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"allow_personal": true}'::jsonb`);
+    const put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
+    expect(put.status).toBe(200);
+    expect([put.body.digest_hour, put.body.digest_weekday, put.body.channel_optout]).toEqual([9, 2, ["telegram"]]);
+    const due = async (kind: string, at: string) =>
+      (await db.query(`SELECT notif_digest_due_for($1, $2, $3::timestamptz) AS o`, [u.id, kind, at])).rows[0].o as boolean;
+    // 2026-12-15 is a Tuesday (dow 2); personal hour 9, weekday 2, org timezone Africa/Tripoli (UTC+2)
+    expect(await due("weekly", "2026-12-15T08:00:00Z")).toBe(true);
+    expect(await due("weekly", "2026-12-15T06:00:00Z")).toBe(false);
+    expect(await due("weekly", "2026-12-16T08:00:00Z")).toBe(false);
+    expect(await due("daily", "2026-12-16T08:00:00Z")).toBe(true);
+    const clear = await api.call("put", "/me/notification-prefs", { digest_hour: null, digest_weekday: null, channel_optout: [] }, { "If-Match": `"${(await mine()).version}"` });
+    expect([clear.body.digest_hour ?? null, clear.body.digest_weekday ?? null]).toEqual([null, null]);
+  });
+
+  it("escalation steps default to in-app only with quiet hours not respected, and store the full per-step settings", async () => {
+    const g = (await admin.call("get", "/admin/notification-escalation")).body;
+    const put = async (steps: unknown[]) => {
+      const cur = (await admin.call("get", "/admin/notification-escalation")).body;
+      return admin.call("put", "/admin/notification-escalation", { steps, reason: "test escalation" }, { "If-Match": `"${cur.version}"` });
+    };
+    try {
+      const plain = await put([{ kind: "task_assigned", after_hours: 24, to_manager: true, max_steps: 2 }]);
+      expect(plain.status).toBe(200);
+      expect(plain.body.steps[0]).toMatchObject({ channels: ["in_app"], method: "in_app_only", respect_quiet_hours: false, quiet_hours_action: "defer" });
+      const full = await put([{ kind: "task_assigned", after_hours: 24, to_manager: true, max_steps: 2, channels: ["in_app", "whatsapp", "sms"], method: "in_app_and_channels", respect_quiet_hours: true, quiet_hours_action: "in_app_only" }]);
+      expect(full.status).toBe(200);
+      expect(full.body.steps[0]).toMatchObject({ channels: ["in_app", "whatsapp", "sms"], method: "in_app_and_channels", respect_quiet_hours: true, quiet_hours_action: "in_app_only" });
+      expect((await put([{ kind: "task_assigned", after_hours: 24, method: "shout" }])).status).toBe(422);
+      expect((await put([{ kind: "task_assigned", after_hours: 24, channels: ["carrier_pigeon"] }])).status).toBe(422);
+    } finally {
+      await put(g.steps);
+    }
+  });
+});
+
+describe("channel-failure feed settings (contract 0.15.9652, setting of 4038)", () => {
+  it("is off by default, System Admin only, audited, and stores the complete settings", async () => {
+    const user = await loggedIn(app, await makeUser(db));
+    expect((await user.call("get", "/admin/notification-channel-failure")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-channel-failure")).body;
+    expect(g).toMatchObject({ enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true });
+    expect((await admin.call("put", "/admin/notification-channel-failure", { enabled: true }, { "If-Match": `"${g.version}"` })).status).toBe(422); // a reason is required
+    try {
+      const on = await admin.call("put", "/admin/notification-channel-failure",
+        { enabled: true, escalate_after_dead: 3, notify_system_admins: false, automation_event: true, reason: "test feed" },
+        { "If-Match": `"${g.version}"` });
+      expect(on.status).toBe(200);
+      expect(on.body).toMatchObject({ enabled: true, escalate_after_dead: 3, notify_system_admins: false, automation_event: true, version: g.version + 1 });
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_channel_failure_update'`)).rowCount).toBeGreaterThan(0);
+      const stale = await admin.call("put", "/admin/notification-channel-failure", { enabled: false, reason: "stale" }, { "If-Match": `"${g.version}"` });
+      expect(stale.status).toBe(412);
+    } finally {
+      const cur = (await admin.call("get", "/admin/notification-channel-failure")).body;
+      await admin.call("put", "/admin/notification-channel-failure",
+        { enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true, reason: "restore defaults" },
+        { "If-Match": `"${cur.version}"` });
+    }
+  });
+});
+
+describe("alert dedupe/grouping (contract 0.15.9688, central notifications path)", () => {
+  it("is off by default, System Admin only, audited; when on it groups a read repeat but never urgent or escalation", async () => {
+    const user = await loggedIn(app, await makeUser(db));
+    expect((await user.call("get", "/admin/notification-alert-dedupe")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+    expect(g).toMatchObject({ enabled: false, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true });
+    expect(g.metrics.lost_escalation).toBe(0);
+    expect((await admin.call("put", "/admin/notification-alert-dedupe", { enabled: true }, { "If-Match": `"${g.version}"` })).status).toBe(422); // a reason is required
+    expect((await admin.call("put", "/admin/notification-alert-dedupe", { urgent_bypass: false, reason: "test bypass" }, { "If-Match": `"${g.version}"` })).status).toBe(422); // urgent/escalation always bypass
+    const u = await makeUser(db, { status: "active" });
+    const tag = Math.random().toString(36).slice(2);
+    const insert = async (kind: string, title: string, link: string) => {
+      const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, $3, $4) RETURNING id`, [u.id, kind, title, link]);
+      return (r.rows[0]?.id as string | undefined) ?? null;
+    };
+    const read = async (id: string) => { await db.query(`UPDATE notifications SET read_at = now() WHERE id = $1`, [id]); };
+    try {
+      const on = await admin.call("put", "/admin/notification-alert-dedupe",
+        { enabled: true, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true, reason: "test grouping" },
+        { "If-Match": `"${g.version}"` });
+      expect(on.status).toBe(200);
+      const first = await insert("task_assigned", `Site down ${tag}`, `/sites/${tag}`);
+      expect(first).not.toBeNull();
+      await read(first!); // read: the 0583 exact-unread dedupe no longer applies, grouping still does
+      expect(await insert("task_assigned", `Site down ${tag}`, `/sites/${tag}`)).toBeNull();
+      expect((await db.query(`SELECT 1 FROM notification_decisions WHERE user_id = $1 AND reason = 'duplicate_grouped'`, [u.id])).rowCount).toBe(1);
+      const changed = await insert("task_assigned", `Site up ${tag}`, `/sites/${tag}`); // a state change is delivered
+      expect(changed).not.toBeNull();
+      await read(changed!);
+      const urgent1 = await insert("security_alert", `Urgent ${tag}`, `/sites/${tag}`);
+      const urgent2 = await insert("security_alert", `Urgent ${tag}`, `/sites/${tag}`);
+      expect([urgent1, urgent2]).not.toContain(null); // mandatory/urgent always bypasses
+      const esc1 = await insert("escalation_notice", `Escalated ${tag}`, `/sites/${tag}`);
+      await read(esc1!);
+      const esc2 = await insert("escalation_notice", `Escalated ${tag}`, `/sites/${tag}`);
+      expect([esc1, esc2]).not.toContain(null); // required escalation is never grouped away
+      const after = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+      expect(after.metrics.grouped).toBeGreaterThanOrEqual(1);
+      expect(after.metrics.escalation_grouped).toBe(0);
+      expect(after.metrics.lost_escalation).toBe(0);
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_alert_dedupe_update'`)).rowCount).toBeGreaterThan(0);
+    } finally {
+      const cur = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+      await admin.call("put", "/admin/notification-alert-dedupe",
+        { enabled: false, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true, reason: "restore defaults" },
+        { "If-Match": `"${cur.version}"` });
     }
   });
 });

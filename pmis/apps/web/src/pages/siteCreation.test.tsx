@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { ImportBatch, Page, SiteDraft } from '@/api/types';
 import { siteMeta } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { NewSite } from './NewSite';
 import { RegisterBatch } from './RegisterBatch';
 import { Sites } from './Sites';
@@ -22,7 +22,7 @@ const Routed = () => (
 const fill = async (u: ReturnType<typeof userEvent.setup>, o: Record<string, string>) => {
   for (const [k, v] of Object.entries(o)) {
     const el = await screen.findByTestId(`ns-${k}`);
-    if (el.tagName === 'SELECT') await u.selectOptions(el, v);
+    if (el.getAttribute('role') === 'combobox') await pickSelect(u, el, v);
     else { await u.clear(el); await u.type(el, v); }
   }
 };
@@ -165,7 +165,7 @@ describe('New sites: the template and the L2 review of the batch', () => {
     expect(await screen.findByTestId('batch-count-valid')).toHaveTextContent('2');
     expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('2');
     // the preview: the diff of a new row (with the Arabic name), the reasons of the invalid ones, the cluster warning
-    expect(screen.getByTestId('batch-diff-2-name_ar')).toHaveTextContent('الموقع الجديد الأول');
+    expect(await screen.findByTestId('batch-diff-2-name_ar')).toHaveTextContent('الموقع الجديد الأول');
     expect(screen.getByTestId('batch-cell-error-4-site_code')).toHaveTextContent(/never reused/);
     expect(screen.getByTestId('batch-cell-error-5-region')).toHaveTextContent(/Unknown region/);
     expect(screen.getByTestId('batch-warning-3-cluster_will_be_created')).toBeInTheDocument();

@@ -1,0 +1,11 @@
+{
+  "slash": {
+    "title": "Quick text",
+    "date": "Today's date",
+    "ack": "Acknowledged",
+    "done": "Done",
+    "blocked": "Blocked",
+    "review": "Ask for a review",
+    "followup": "Follow up on today's date"
+  }
+}

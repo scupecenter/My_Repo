@@ -1,5 +1,7 @@
 # Dashboard card width and sections (DB-R) and the no-access line (DB-N)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Display only. No grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
 
 ## Width (DB-R, migration 1290, contract 0.15.1290)

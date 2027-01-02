@@ -1,5 +1,7 @@
 # Plan: schedules
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Spec: `docs/specs/s3-schedules.md`. Migration 2772, contract 0.15.2772.
 
 1. Setting `jobs.hours` and three definer functions (db/sql + prisma mirror, byte identical).

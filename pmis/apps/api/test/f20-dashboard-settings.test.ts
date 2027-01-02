@@ -227,7 +227,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       expect(saved.status).toBe(200);
       expect(saved.body.green).toBe(90);
       expect(saved.body.amber).toBe(75);
-      expect(saved.body.version).toBe(v0 + 1);
+      expect(saved.body.version).toBeGreaterThan(v0); // the version is the update time in seconds and always moves on a save
       // the same version cannot be used twice
       expect((await put(ok)).status).toBe(412);
       const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'health_bands_update' AND entity_id = 'dashboard.health_bands'`);
@@ -508,7 +508,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
     const admin = await plainAdmin(app, db);
-    const base = { kind: "webhook", label: "Record hook", target: "https://example.com/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    const base = { kind: "webhook", label: "Record hook", target: "https://8.8.8.8/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
     const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
     const mine = keys[0]!.register_key;

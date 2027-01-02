@@ -1,5 +1,7 @@
 # Status chip coverage (WH-25)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 ## What
 One StateChip component (components/TableKit.tsx) colours a state by its kind (open, wait, done, late, lock). It wraps the existing StatusChip, so shape, no-wrap and tooltip stay the same. Colours live in lib/stateKind.ts.
 

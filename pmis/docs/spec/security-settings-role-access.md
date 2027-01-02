@@ -1,5 +1,7 @@
 # Security settings pages hidden from view-only roles (N-050)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Part of the security section. Migration 0893 (mirror `db/sql/893_security_settings_role_access.sql`), contract 0.15.893.
 
 ## What a view-only role sees

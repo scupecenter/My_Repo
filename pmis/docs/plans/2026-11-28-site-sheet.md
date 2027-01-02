@@ -1,5 +1,7 @@
 # One-page printable site sheet EN/AR (data-entry item 13)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Label: 0.15.733. Web only: no migration, no contract change. Additive.
 
 ## What
@@ -26,7 +28,7 @@ Sections, top to bottom, compact enough for one page:
 4. People: project manager, contractor, region owner, from the existing site people data.
 5. Open work: counts of open tasks, open snags and pending approvals for the site, linking back to the site page on screen (links are inert on paper).
 
-A footer carries the workspace name ("Telecom Site Delivery Workspace"), the print date and the site code.
+A footer carries the workspace name ("Sham EPM"), the print date and the site code.
 
 ## Tests
 

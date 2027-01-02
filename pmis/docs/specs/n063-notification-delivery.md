@@ -2,6 +2,8 @@
 
 Status: spec for review, then built in small draft batches in this PR chain. Scope as assigned on 1 Dec 2026: the full foundation with all options, ending at activation.
 
+Carrier check (2026-12-04, against main and open PR heads): no migration 1005 exists on main or in any open PR head. Related outbound work: migration 612 on main, kinds extended in #1615 and #1649 (open), chat webhooks in #1812 (open). The delivery foundation described here is not built.
+
 ## Goal
 Everything needed to send a notification through a messenger channel is built, tested with a mock and switched off. Activation is only Settings: enter the channel key, choose the provider settings, turn the channel on. No new code at activation.
 
@@ -48,7 +50,7 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
 ## Not in this work
-- A phone number or messenger id per person, and per-person opt-in. That adds personal contact data and who-may-see logic and goes back to the owner as its own decision. Destinations are organisation level (a number or group the owner chooses).
+- A new phone number or messenger id field per person. The channels send to organisation-level destinations (a number or group the owner chooses). The one per-person path is "Send to the recipient" below (migration 4039), which reads the phone already on the user profile and adds no field.
 - Delivery receipts from the provider (they need an inbound endpoint).
 - Two-way messaging, media, interactive buttons, WhatsApp template-approval management (the owner's provider account holds that).
 - Live provider tests; a provider choice stays a Settings value.
@@ -72,3 +74,78 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
 - Migration 4039 (additive only), contract 0.15.4039, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
 - Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).
+
+## Status of batch 3 (web), built 4 Dec 2026
+- Settings > Alerts > Outbound: the Channels card (one row per channel with on or off, key saved or missing, queued, held, sent and failed in 24 h, the last error), the setup dialog (switch, sender, write-only key with remove, send-to-recipient for whatsapp and sms, attempts 1 to 8, backoff, default text and one text per kind, preview cut to the channel limit), destination form with all six kinds, a Send a test action per channel destination, the delivery log with channel, held state, last error and a Try again action for dead rows (reason, audited).
+- Profile > My notifications: the "My phone" opt-out for WhatsApp and SMS, shown only when the organisation sends to the recipient on that channel; saved with the person's own preferences.
+- Mocks, i18n (en and ar) and tests cover all of it. No new permission, role, table or endpoint beyond batches 2 and 3 above.
+
+## Reconciliation note (2026-12-05, migration 9668)
+
+Main's migration 5066 (N-094, the chat destination) landed after this spec: it re-created the destination kind CHECK and `admin_save_outbound_destination` with (webhook, email, chat) only, which numerically runs after 4038 and so dropped the messenger channel kinds again. Migration 9668 (`9668_notification_channel_kinds_after_chat`, byte-identical mirror `db/sql/9668_notification_channel_kinds_after_chat.sql`) restores the union (webhook, email, chat, whatsapp, sms, telegram, mock) in both places: the kind CHECK is re-added, and the save door is patched in place from the stored 5066 text with the same asserted, idempotent replaces as 4038 (the channel target rules ride on the email line). The 5066 extras stay as they are: the chat events CHECK (approval_due and sla_escalation only), the secret rule (webhook and chat), the masked chat target, and `outbound_claim` returning the kind; channel kinds keep their own door `outbound_claim_channels`. No table, RLS, role, permission key or grant changes; the function keeps its owner and grants.
+
+
+## Engine ownership
+
+The channel rows, recipient opt-out, delivery log and worker doors in this carrier are the channel
+store of the central notifications unit, read through its registry and governed by the type x method
+matrix, personal preferences and the one quiet test (`notif_user_quiet`). No module keeps a second
+channel, opt-in, preference or delivery store, and every notice enters through `notify_emit` /
+`notify()`. Notifications are a separate central unit, not part of Connect.
+
+
+## Personal choice for every channel (2026-12-12, migration 9651, contract 0.15.9651)
+
+The per-type personal choice (0583, bell and e-mail only) now covers every channel: in_app, email,
+sms, whatsapp, telegram, web_push, webhook, chat and every admin-defined custom_* channel, stored
+in the same `notification_user_prefs.types` object (no second store). Profile > Notifications shows
+one column per channel (custom columns carry the administrator's ar/en labels from the definition);
+the administrator still only chooses, activates and adds data in settings, the person chooses for
+themselves. A mandatory type is locked on every channel and never stored; quiet hours, snooze and
+digest are unchanged; the whole-channel phone opt-out (4039) still applies on top.
+
+Enforcement where delivery is to the person: the bell/e-mail gate (0583, already generic per channel
+key), WhatsApp/SMS to the recipient at enqueue and again at claim, and web push in `push_due`, all
+through the one test `notif_personal_channel_on`. Telegram, webhook, chat and custom_* are
+organisation destinations governed by the admin matrix; a personal value for them is stored and
+shown but never blocks an organisation destination. The claim door again claims recipient rows
+(`destination_id IS NULL`), which the 9627 claim lost, keeping the custom definition column.
+Tests: `apps/api/test/notification-personal-channels.test.ts`, web personal test (all columns,
+mandatory locked, WhatsApp choice saved and read back).
+
+## Quiet summary, channel digest, escalation channels (2026-12-12, migration 9652, contract 0.15.9652)
+
+One store only: `outbound_channels` (4038), the to-recipient switch and opt-out (4039) and the
+personal per-type choice (9651). Migration 9652 adds no table and no second preference store.
+
+- Setting `notifications.quiet_summary` (System Admin, reason, If-Match, audited):
+  `quiet_summary` and `channel_digest`, both **off by default**, plus `channel_digest_hour`,
+  `channel_digest_weekday` and `channel_digest_channels` (defaults: policy digest hour, Monday,
+  whatsapp+sms). Settings > Alerts card with full settings.
+- Quiet-time summary: when quiet time ends, 2 or more held own-number deliveries become one
+  in-app `quiet_summary` notice (count by type, bell link) also sent to the person's own channels
+  under the same checks; a person with no channel gets the same summary for 2 or more unread
+  bell notices that arrived in quiet time. Mandatory kinds are never held, counted or merged;
+  shared destinations and originals are untouched. The hourly `notif_quiet_tick` rides the
+  notification-policy job; skipped while the policy is off.
+- Channel digest: daily/weekly digest notices also go to the person's own channels once, at the
+  personal digest hour and weekly weekday (Profile > Notifications; null = organisation policy,
+  else the admin hour/weekday), honouring the admin channel list for own-number channels, the
+  opt-out (now whatsapp, sms, telegram, web_push) and the 9651 personal choice.
+- Escalation steps (1008) gain per-step `channels`, `method` (`in_app_only` default, or
+  `in_app_and_channels` for an own-number copy), `respect_quiet_hours` (default false) and
+  `quiet_hours_action` (`defer` default: wait until quiet hours end, mandatory kinds never wait;
+  `in_app_only`: bell only). Existing steps behave exactly as before; empty steps = off.
+
+## Channel-failure feed to escalation
+
+When a channel delivery ends `dead`, `outbound_mark_channel` calls
+`outbound_channel_failure_escalate`. Off by default
+(`notifications.channel_failure` = `{enabled:false, escalate_after_dead:1,
+notify_system_admins:true, automation_event:true}`, edited in Settings > Alerts > Channel-failure escalation, `GET`/`PUT /admin/notification-channel-failure`, audited with a reason and `If-Match`, migration 9652): once the
+dead count for the channel in 24 hours reaches `escalate_after_dead`, the failure is fed to
+escalation as an automation `engine_event` {source: `notifications`, event: `channel_failed`}
+(through `automation_emit_event` when the automation carrier is installed; rules start off) and/or
+one deduped in-app escalation notice to the System Admins. Channel, delivery id and error only,
+never the recipient or the message; a failing feed never fails the worker mark.
+

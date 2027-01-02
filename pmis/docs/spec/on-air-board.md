@@ -1,5 +1,7 @@
 # On-Air board of the regions (N-115, contract 0.15.896, no migration)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 A card on the dashboard that shows which region took the most sites On-Air this month and how many months in a row each region has taken at least one.
 
 - A site is On-Air when its MS6 task is approved (as the monthly On-Air counter reads it). The month is that of the approved date.

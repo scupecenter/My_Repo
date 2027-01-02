@@ -1,5 +1,7 @@
 # Workspace logo in the identity (proposal item 5)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Owner approval 2026-11-27 (the improvement proposal, item 5). Migration 0243, contract 0.15.232, CHANGELOG WorkspaceLogo.
 
 ## Decision

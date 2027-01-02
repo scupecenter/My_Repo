@@ -5,8 +5,9 @@ import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, s
 import { GECOL, createRec, patch, team } from './reg-helpers';
 import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
-import { parseDevice } from '../src/logs/context';
+import { OpsLimitsService } from '../src/ops/ops-limits.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
+import { parseDevice } from '../src/common/context';
 
 /**
  * Migration 0045 (logs core, contract 0.10.0). Runs on its own database (TEST_DATABASE_URL_LOGS): it breaks and restores a hash chain, changes the
@@ -240,7 +241,7 @@ describe('sign-in and security log', () => {
     const next = await api.call('get', `/security-log?limit=1&cursor=${page.body.page.next_cursor}`);
     expect(next.body.items[0].id).toBeLessThan(page.body.items[0].id);
     expect((await api.call('get', '/security-log?event=nonsense')).status).toBe(422);
-    // pmis_app cannot read the table directly
+    // sham_app cannot read the table directly
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await app2.connect();
     await expect(app2.query('SELECT * FROM security_log LIMIT 1')).rejects.toThrow(/permission denied/);
@@ -252,7 +253,7 @@ describe('sign-in and security log', () => {
     const u = await makeUser(db, { assigned: true });
     const uapi = new Api(app);
     await request(uapi, u.email, u.password);
-    const list = await api.call('get', '/admin/sessions', undefined, { 'X-PMIS-Live': '1' });
+    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Workspace-Live': '1' });
     expect(list.status).toBe(200);
     const s = list.body.items.find((x: { user: { id: string } }) => x.user.id === u.id);
     expect(s).toBeTruthy();
@@ -276,7 +277,7 @@ describe('sign-in and security log', () => {
 async function request(a: Api, id: string, pw: string): Promise<void> {
   const r = await (await import('supertest')).default(a.app.getHttpServer()).post('/api/v1/auth/local/login').set('X-Forwarded-For', a.ip).set('User-Agent', UA_IPHONE).send({ identifier: id, password: pw });
   if (r.status !== 200) throw new Error(`login failed ${r.status}`);
-  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('pmis_session='))!.split(';')[0]!.slice('pmis_session='.length);
+  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('workspace_session='))!.split(';')[0]!.slice('workspace_session='.length);
   a.csrf = r.body.csrf_token;
 }
 
@@ -313,7 +314,7 @@ describe('security alerts', () => {
     const { api } = await adminApi(app, db);
     const cur = await api.call('get', '/settings/security-alerts');
     expect(cur.status).toBe(200);
-    const body = { reason: 'tighten for the pilot', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
+    const body = { reason: 'tighten the limits', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
     const bad = await api.call('put', '/settings/security-alerts', body, { 'If-Match': String(cur.headers.etag) });
     expect(bad.status).toBe(422);
     expect(bad.body.errors).toContainEqual(expect.objectContaining({ path: '/failed_sign_ins/count' }));
@@ -365,17 +366,17 @@ describe('retention', () => {
     const api = await loggedIn(app, admin);
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.status).toBe(200);
-    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_years: 10 });
+    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: 365 });
     const etag = cur.headers.etag as string;
-    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100 }, { 'If-Match': etag });
+    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100, audit_log_days: 365 }, { 'If-Match': etag });
     expect(low.status).toBe(422);
     expect(low.body.errors.map((e: { path: string }) => e.path)).toEqual(expect.arrayContaining(['/system_log_days', '/security_log_days']));
-    expect((await api.call('put', '/settings/log-retention', { reason: 'x years', system_log_days: 365, security_log_days: 730, audit_log_years: 5 }, { 'If-Match': etag })).status).toBe(422);
-    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    expect((await api.call('put', '/settings/log-retention', { reason: 'below the audit floor', system_log_days: 365, security_log_days: 730, audit_log_days: 300 }, { 'If-Match': etag })).status).toBe(422);
+    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(noStep.status).toBe(401);
     expect(noStep.body.code).toBe('step_up_required');
     expect((await api.stepUp(admin.password)).status).toBe(200);
-    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(reduced.status).toBe(200);
     expect(reduced.body.system_log_days).toBe(200);
     const audit = await lastAudit('log_retention_reduced');
@@ -384,7 +385,7 @@ describe('retention', () => {
     expect((await db.query(`SELECT 1 FROM security_alerts WHERE rule = 'retention_reduced' AND severity = 'critical' AND (detail ->> 'audit_id')::bigint = $1`, [audit.id])).rowCount).toBe(1);
     // raising needs no step-up
     const fresh = await loggedIn(app, admin);
-    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730 }, { 'If-Match': String(reduced.headers.etag) });
+    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': String(reduced.headers.etag) });
     expect(raised.status).toBe(200);
     expect((await lastAudit('log_retention_set')).after.system_log_days).toBe(365);
 
@@ -392,7 +393,7 @@ describe('retention', () => {
     await app.get(JobRunsService).purge();
     const left = await db.query(`SELECT message FROM system_log WHERE source = 'test' ORDER BY message`);
     expect(left.rows.map((r) => r.message)).toEqual(['young row']);
-    // the security log loses nothing younger than its retention, and the audit log is never purged
+    // the security log loses nothing younger than its retention; the audit purge archives only the expired prefix (1844)
     expect((await api.call('get', '/security-log/integrity')).body.status).toBe('ok');
     const runs = await api.call('get', '/admin/job-runs?name=log_purge');
     expect(runs.body.items[0]).toMatchObject({ name: 'log_purge', outcome: 'ok' });
@@ -477,7 +478,7 @@ describe('exports, System Log, deployments and the activity report', () => {
     const { api, admin } = await adminApi(app, db);
     const sys = await api.call('get', '/system-log?limit=5');
     expect(sys.status).toBe(200);
-    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'pmis-test')`);
+    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'sham-test')`);
     const dep = await api.call('get', '/admin/deployments');
     expect(dep.status).toBe(200);
     expect(dep.body.items[0]).toMatchObject({ version: '0.10.0', git_sha: 'abcdef1234567', migrations: ['0045_logs_core'], by: 'installer-test' });
@@ -500,7 +501,7 @@ describe('exports, System Log, deployments and the activity report', () => {
   });
 });
 
-describe('pmis_app writes no log', () => {
+describe('sham_app writes no log', () => {
   it('cannot insert, update or delete the Audit Log, the System Log or the security log, nor forge a chain entry', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await c.connect();
@@ -520,6 +521,16 @@ describe('pmis_app writes no log', () => {
 
 describe('performance of the field-change trigger', () => {
   it('keeps 1000 register saves under budget', async () => {
+    // 1300 saves by one entry user in this suite's own database: the subject is the
+    // field-change trigger overhead, not the general per-minute rate limit (covered by
+    // arch46-rate-cost-limits and ops-limits), whose window the saves can cross on a
+    // fast or shared runner (429 at save 198 on the #4455 shard-1 run). Remove that
+    // limit here through its own setting (catalogue maxima; 0 falls back to the shipped cap) and restore it after.
+    const prevLimits = ((await db.query(`SELECT value FROM settings WHERE key = 'ops.limits'`)).rows[0]?.value ?? {}) as Record<string, unknown>;
+    await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`,
+      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 60000, 'rate.global_ip_per_minute': 300000 })]);
+    await app.get(OpsLimitsService).refresh();
+    try {
     const t = await team(app, db, 'gecol', 'gecol', 4);
     const rec = await createRec(t, { ...GECOL, pr_no: `GP-${uid()}` });
     let version = rec.version as number;
@@ -546,6 +557,10 @@ describe('performance of the field-change trigger', () => {
     expect(withTrigger - without).toBeLessThan(25);
     const n = await db.query(`SELECT count(*) FROM audit_field_changes WHERE record_id = $1 AND field = 'remark'`, [rec.id]);
     expect(Number(n.rows[0].count)).toBeGreaterThanOrEqual(1000);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`, [JSON.stringify(prevLimits)]);
+      await app.get(OpsLimitsService).refresh();
+    }
   }, 600_000);
 });
 

@@ -1,7 +1,7 @@
 -- Self-service profile (migration 0044, ADR 0014 amendment 2). A user changes only their own display name, phone, language and theme,
 -- only through idm_update_own_profile; an email change is a request that only a System Admin, or a delegate holding users.edit for all
 -- regions, decides, never on their own account and a delegate never for an admin; two-factor self enrolment and self disable work on the
--- signed-in user's own row and session only, and self disable is refused while an admin enforces it. pmis_app has no right on
+-- signed-in user's own row and session only, and self disable is refused while an admin enforces it. sham_app has no right on
 -- email_change_requests or user_totp.
 
 -- @case SP-01

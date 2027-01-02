@@ -1,5 +1,7 @@
 # Log hygiene (S-6 of the security review, no migration)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 No behaviour change; this makes "no secrets in the journal" enforceable.
 
 - `src/common/redact.ts`: `redact()` deep-masks sensitive keys (password, token, secret, OTP/TOTP, recovery code, authorization, cookie, private key, ...) in objects; `redactString()` masks the same keys in `key=value`, `key: value` and `"key":"value"` forms inside a free-text line.

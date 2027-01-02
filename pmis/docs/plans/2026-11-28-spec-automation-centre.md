@@ -1,5 +1,7 @@
 # Automation centre (over the alert rules)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Choices recorded here:
 
 - No second rule engine. The centre reads and creates alert rules (0.15.242 and later). The action is a notification only.

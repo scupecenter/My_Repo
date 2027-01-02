@@ -10,9 +10,10 @@
 --   Doors:   admin_outbound_channels, admin_save_outbound_channel, admin_outbound_test, admin_outbound_requeue. Worker doors: outbound_claim_channels, outbound_mark_channel.
 
 CREATE TABLE IF NOT EXISTS outbound_channels (
-  channel text PRIMARY KEY CHECK (channel IN ('whatsapp', 'sms', 'telegram', 'mock')),
+  channel text PRIMARY KEY CHECK (channel IN ('whatsapp', 'sms', 'telegram', 'mock') OR channel ~ '^custom_[a-z][a-z0-9_]{1,39}$'),
   enabled boolean NOT NULL DEFAULT false,
-  provider text NOT NULL DEFAULT 'default' CHECK (provider IN ('default')),
+  provider text NOT NULL DEFAULT 'default' CHECK (provider IN ('default', 'custom')),
+  definition jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(definition) = 'object'),
   sender text NOT NULL DEFAULT '' CHECK (char_length(sender) <= 100),
   secret_enc text,
   templates jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(templates) = 'object'),
@@ -25,6 +26,12 @@ CREATE TABLE IF NOT EXISTS outbound_channels (
 );
 INSERT INTO outbound_channels (channel) VALUES ('whatsapp'), ('sms'), ('telegram'), ('mock') ON CONFLICT (channel) DO NOTHING;
 REVOKE ALL ON outbound_channels FROM PUBLIC;
+
+-- Row security forced, one definer-only policy (the standard of 9178): only the door-owner roles reach the rows; pmis_app sees and writes none (the doors read and write for it).
+ALTER TABLE outbound_channels ENABLE ROW LEVEL SECURITY;
+ALTER TABLE outbound_channels FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON outbound_channels;
+CREATE POLICY rls_definer ON outbound_channels TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true);
 
 ALTER TABLE outbound_deliveries ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE outbound_deliveries ADD COLUMN IF NOT EXISTS recipient_id uuid;
@@ -67,6 +74,10 @@ CREATE OR REPLACE FUNCTION outbound_claim_channels(p_limit integer)
 RETURNS TABLE (id uuid, destination_id uuid, channel text, target text, payload jsonb, attempts integer, provider text, sender text, secret_enc text, templates jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- Door rule: a worker door. Only the signed job 'outbound_send' (OutboundService.drainChannels signs it with jobContext) may call it.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
+    RAISE EXCEPTION '%: only the outbound_send job may call it', 'outbound_worker' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT public.outbound_enabled_now() THEN RETURN; END IF;
   UPDATE public.outbound_deliveries l SET held_since = coalesce(l.held_since, now())
    WHERE l.status = 'queued' AND l.channel IS NOT NULL AND l.next_attempt_at <= now() AND l.recipient_id IS NOT NULL
@@ -85,12 +96,71 @@ BEGIN
   RETURNING l.id, l.destination_id, l.channel, d.target, l.payload, l.attempts, c.provider, c.sender, c.secret_enc, c.templates;
 END $$;
 
+-- Channel-failure feed to escalation (off by default): when a delivery ends dead, the failure is fed
+-- to escalation instead of only sitting in the delivery log. Settings key
+-- notifications.channel_failure {enabled, escalate_after_dead, notify_system_admins, automation_event}:
+-- an automation engine_event {source: notifications, event: channel_failed} through
+-- automation_emit_event (automation carrier, when installed) for enabled rules, and/or one
+-- in-app escalation notice to the System Admins (kind alert_rule, deduped per channel per day).
+-- Channel, delivery id and error only, never the recipient or the message. A failing feed never
+-- fails the worker mark.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('notifications.channel_failure',
+        '{"enabled":false,"escalate_after_dead":1,"notify_system_admins":true,"automation_event":true}'::jsonb,
+        'Feed dead channel deliveries to escalation (off by default).', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION outbound_channel_failure_escalate(p_id uuid, p_channel text, p_error text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb; dead_n integer; rcpts uuid[]; result jsonb; dedupe text;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'notifications.channel_failure';
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'off');
+  END IF;
+  SELECT count(*) INTO dead_n FROM public.outbound_deliveries
+   WHERE channel = p_channel AND status = 'dead' AND created_at > now() - interval '24 hours';
+  IF dead_n < greatest(coalesce((cfg ->> 'escalate_after_dead')::integer, 1), 1) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'below_threshold', 'dead_24h', dead_n);
+  END IF;
+  BEGIN
+    IF coalesce((cfg ->> 'automation_event')::boolean, true)
+       AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+      dedupe := 'channel_failed:' || p_id::text;
+      EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)' INTO result
+        USING 'notifications', 'channel_failed',
+              jsonb_build_object('channel', p_channel, 'delivery_id', p_id, 'dead_24h', dead_n,
+                                 'error', left(coalesce(p_error, ''), 200), 'occurrence_key', dedupe),
+              dedupe;
+    END IF;
+    IF coalesce((cfg ->> 'notify_system_admins')::boolean, true)
+       AND to_regprocedure('public.notify_admin_ids()') IS NOT NULL THEN
+      SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+      IF rcpts IS NOT NULL THEN
+        PERFORM public.notify_emit(rcpts, 'alert_rule',
+          'Notification channel delivery failed: ' || p_channel,
+          dead_n::text || ' dead deliver' || CASE WHEN dead_n = 1 THEN 'y' ELSE 'ies' END
+            || ' on channel ' || p_channel || ' in the last 24 hours. Last error: '
+            || left(coalesce(p_error, 'unknown'), 200),
+          '/admin/settings/alerts/outbound', NULL, NULL, 'notifications', 'title_window', interval '1 day');
+      END IF;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('status', 'error', 'detail', left(SQLERRM, 200));
+  END;
+  RETURN jsonb_build_object('status', 'escalated', 'channel', p_channel, 'dead_24h', dead_n, 'automation', result);
+END $$;
+
 -- The result of one attempt. ok: sent with the provider message id. Not ok and not retryable (a wrong key or number): dead at once. Otherwise the next attempt follows the
 -- backoff of the channel, and the delivery is dead when its attempts are used.
 CREATE OR REPLACE FUNCTION outbound_mark_channel(p_id uuid, p_ok boolean, p_retry boolean, p_provider_id text, p_http integer, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a integer; ch text; m integer; bo integer[];
 BEGIN
+  -- Door rule: a worker door. Only the signed job 'outbound_send' (OutboundService.drainChannels signs it with jobContext) may call it.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
+    RAISE EXCEPTION '%: only the outbound_send job may call it', 'outbound_worker' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT l.attempts, l.channel INTO a, ch FROM public.outbound_deliveries l WHERE l.id = p_id FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   SELECT c.max_attempts, c.backoff_minutes INTO m, bo FROM public.outbound_channels c WHERE c.channel = ch;
@@ -99,6 +169,7 @@ BEGIN
     UPDATE public.outbound_deliveries SET status = 'sent', sent_at = now(), last_status = p_http, last_error = NULL, provider_message_id = left(p_provider_id, 200) WHERE id = p_id;
   ELSIF NOT coalesce(p_retry, false) OR a >= m THEN
     UPDATE public.outbound_deliveries SET status = 'dead', last_status = p_http, last_error = left(p_error, 300) WHERE id = p_id;
+    PERFORM public.outbound_channel_failure_escalate(p_id, ch, p_error);
   ELSE
     UPDATE public.outbound_deliveries SET last_status = p_http, last_error = left(p_error, 300),
       next_attempt_at = now() + make_interval(mins => coalesce(bo[least(a, cardinality(bo))], 5)) WHERE id = p_id;
@@ -112,14 +183,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'master_enabled', coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'integrations.outbound_enabled'), 'false') = 'true',
     'locked', public.security_lock_active('disable_export'),
     'channels', coalesce((SELECT jsonb_agg(jsonb_build_object('channel', c.channel, 'enabled', c.enabled, 'provider', c.provider, 'sender', c.sender,
-        'has_key', c.secret_enc IS NOT NULL, 'templates', c.templates, 'max_attempts', c.max_attempts, 'backoff_minutes', to_jsonb(c.backoff_minutes),
+        'has_key', c.secret_enc IS NOT NULL, 'definition', c.definition, 'templates', c.templates, 'max_attempts', c.max_attempts, 'backoff_minutes', to_jsonb(c.backoff_minutes),
         'version', c.version, 'updated_at', c.updated_at,
         'queued', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'queued' AND l.held_since IS NULL),
         'held', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'queued' AND l.held_since IS NOT NULL),
         'sent_24h', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'sent' AND l.sent_at > now() - interval '24 hours'),
         'dead_24h', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'dead' AND l.created_at > now() - interval '24 hours'),
         'last_error', (SELECT left(l.last_error, 200) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.last_error IS NOT NULL ORDER BY l.created_at DESC LIMIT 1))
-        ORDER BY array_position(ARRAY['whatsapp', 'sms', 'telegram', 'mock'], c.channel)) FROM public.outbound_channels c), '[]'::jsonb))
+        ORDER BY array_position(ARRAY['whatsapp', 'sms', 'telegram', 'mock'], c.channel) NULLS LAST, c.channel) FROM public.outbound_channels c), '[]'::jsonb))
 $$;
 
 CREATE OR REPLACE FUNCTION admin_outbound_channels() RETURNS jsonb
@@ -141,7 +212,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_enabled IS NULL THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
-  IF coalesce(p_provider, 'default') <> 'default' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default.'); END IF;
+  IF coalesce(p_provider, 'default') <> 'default' AND NOT (p_key LIKE 'custom\_%' AND p_provider = 'custom') THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default (custom for an admin-defined channel).'); END IF;
   IF p_key = 'whatsapp' AND snd <> '' AND snd !~ '^[0-9]{5,30}$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'The sender id of the account (digits).'); END IF;
   IF p_key = 'sms' AND snd <> '' AND snd !~ '^(\+[1-9][0-9]{6,14}|[A-Za-z0-9 ]{3,11})$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'A number in international form or a sender name of 3 to 11 letters and digits.'); END IF;
   IF p_key IN ('telegram', 'mock') AND char_length(snd) > 100 THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'At most 100 characters.'); END IF;
@@ -171,6 +242,35 @@ BEGIN
   PERFORM public.log_audit_write('outbound_channel_save', 'outbound_channel', p_key, before,
     jsonb_build_object('enabled', p_enabled, 'sender', snd, 'templates', tpl, 'max_attempts', p_max_attempts, 'backoff_minutes', to_jsonb(p_backoff), 'has_key', haskey, 'key_changed', p_secret_enc IS NOT NULL OR coalesce(p_clear_key, false)),
     btrim(p_reason));
+  RETURN public.outbound_channels_json();
+END $$;
+
+
+-- Admin-defined channel (add-ability): a new program/provider is added entirely from settings, no coding.
+-- The definition (labels, https endpoint, auth kind, sender, payload/message templates, events, attempts/backoff)
+-- is stored in definition; the secret is sealed in secret_enc (write-only). The channel is created OFF; the admin
+-- test-sends through the generic adapter and only then turns it on with admin_save_outbound_channel.
+CREATE OR REPLACE FUNCTION admin_add_custom_channel(p_definition jsonb, p_secret_enc text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE k text := p_definition ->> 'key'; errs jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_definition) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/definition', 'invalid', 'An object.')))); END IF;
+  IF k IS NULL OR k !~ '^custom_[a-z][a-z0-9_]{1,39}$' THEN errs := errs || public.reg_err_item('/key', 'invalid', 'custom_ followed by a lower-case slug.'); END IF;
+  IF coalesce(p_definition ->> 'label_en', '') = '' OR coalesce(p_definition ->> 'label_ar', '') = '' THEN errs := errs || public.reg_err_item('/label', 'required', 'Arabic and English labels.'); END IF;
+  IF coalesce(p_definition ->> 'endpoint', '') !~ '^https://[^@[:space:]]+$' OR char_length(coalesce(p_definition ->> 'endpoint', '')) > 500 THEN errs := errs || public.reg_err_item('/endpoint', 'invalid', 'An https URL of at most 500 characters, with no credentials in it.'); END IF;
+  IF coalesce(p_definition ->> 'auth', '') NOT IN ('none', 'bearer', 'basic', 'api_key_header', 'hmac_sha256') THEN errs := errs || public.reg_err_item('/auth', 'invalid', 'none, bearer, basic, api_key_header or hmac_sha256.'); END IF;
+  IF coalesce(p_definition ->> 'auth', '') <> 'none' AND p_secret_enc IS NULL THEN errs := errs || public.reg_err_item('/secret', 'required', 'Enter the key of the provider.'); END IF;
+  IF EXISTS (SELECT 1 FROM public.outbound_channels WHERE channel = k) THEN errs := errs || public.reg_err_item('/key', 'conflict', 'A channel with this key already exists.'); END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  INSERT INTO public.outbound_channels (channel, enabled, provider, definition, sender, secret_enc, templates, max_attempts, backoff_minutes, updated_by)
+  VALUES (k, false, 'custom', p_definition - 'secret', left(coalesce(p_definition ->> 'sender', ''), 100), p_secret_enc,
+    CASE WHEN jsonb_typeof(p_definition -> 'templates') = 'object' THEN p_definition -> 'templates' ELSE '{}'::jsonb END,
+    CASE WHEN (p_definition ->> 'max_attempts') ~ '^[1-8]$' THEN (p_definition ->> 'max_attempts')::integer ELSE 3 END,
+    '{1,5,30}'::integer[], public.app_actor());
+  PERFORM public.log_audit_write('outbound_channel_add', 'outbound_channel', k, NULL,
+    jsonb_build_object('enabled', false, 'provider', 'custom', 'has_key', p_secret_enc IS NOT NULL), btrim(p_reason));
   RETURN public.outbound_channels_json();
 END $$;
 
@@ -246,7 +346,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['outbound_deliveries_fill()', 'outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channels_json()',
+  FOREACH f IN ARRAY ARRAY['outbound_deliveries_fill()', 'outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channel_failure_escalate(uuid,text,text)', 'outbound_channels_json()',
     'admin_outbound_channels()', 'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)',
     'admin_outbound_requeue(uuid,text)', 'admin_outbound_deliveries(integer)', 'admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -256,13 +356,17 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON outbound_channels TO pmis_definer;
   GRANT SELECT ON notifications TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'admin_outbound_channels()',
+    FOREACH f IN ARRAY ARRAY['outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channels_json()', 'admin_outbound_channels()',
       'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)', 'admin_outbound_requeue(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
-    REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM pmis_app;  -- the channels (and their encrypted key) are written only through the admin_*outbound_channel doors (owner pmis_definer)
-    REVOKE SELECT ON outbound_channels FROM pmis_app;
-    GRANT SELECT (channel, enabled, provider, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
+    -- Dual-role revoke (sham_app holds the blanket grant directly; pmis_app is its alias): revoke from
+    -- whichever of the two roles exist at this point in the migration order.
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    EXECUTE format('REVOKE SELECT ON outbound_channels FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
   END IF;
 END $$;
 
