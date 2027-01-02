@@ -1,0 +1,31 @@
+{
+  "siteSheet": {
+    "action": "Print sheet",
+    "title": "Site sheet",
+    "identity": "Identity",
+    "status": "Status",
+    "dates": "Key dates",
+    "open_work": "Open work",
+    "region": "Region",
+    "sub_region": "Sub-region",
+    "cluster": "Cluster",
+    "coords": "Coordinates",
+    "site_type": "Site type",
+    "address": "Address",
+    "tower_owner": "Tower owner",
+    "current_stage": "Current stage",
+    "progress": "Stages done",
+    "progress_v": "{{done}} of {{total}}",
+    "late_stages": "Late stages",
+    "stage_planned": "Stage planned",
+    "stage_actual": "Stage actual",
+    "next_planned": "Next planned",
+    "late_tasks": "Late tasks",
+    "waiting_approvals": "Approvals waiting",
+    "open_snags": "Open snags",
+    "open_issues": "Open issues",
+    "missing_docs": "Missing documents",
+    "none": "—",
+    "footer": "Workspace · Printed {{date}} · {{code}}"
+  }
+}

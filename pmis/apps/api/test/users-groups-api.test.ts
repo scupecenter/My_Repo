@@ -287,9 +287,14 @@ describe('POST /auth/employee-id', () => {
     expect(answers[2]).toEqual(answers[0]);
     const bad = await api.call('post', '/auth/employee-id', { employee_id: '12a4' });
     expect(bad.status).toBe(422);
-    const logs = await db.query("SELECT context::text AS c FROM system_log WHERE message = 'employee_id_link_refused' AND user_id = $1", [pending.id]);
+    const logs = await db.query("SELECT context FROM system_log WHERE message = 'employee_id_link_refused' AND user_id = $1", [pending.id]);
     expect(logs.rowCount).toBe(3);
-    expect(logs.rows.some((r) => String(r.c).includes(used.employeeId))).toBe(false);
+    // Structural, not a substring search over the serialised context: the 4-digit ID can occur by chance inside the 16-hex keyed hash.
+    for (const row of logs.rows) {
+      expect(Object.keys(row.context).sort()).toEqual(['auth_method', 'employee_id_hmac', 'reason']);
+      expect(row.context.employee_id_hmac).toMatch(/^[0-9a-f]{16}$/);
+      expect(Object.values(row.context)).not.toContain(used.employeeId);
+    }
     expect((await db.query('SELECT employee_id FROM users WHERE id = $1', [pending.id])).rows[0].employee_id).toBe(pending.employeeId);
 
     let last = 0;

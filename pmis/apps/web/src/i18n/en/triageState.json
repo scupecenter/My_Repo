@@ -1,0 +1,9 @@
+{
+  "triageState": {
+    "pending": "Waiting for intake review",
+    "accepted": "Accepted at intake",
+    "deferred": "Deferred at intake",
+    "rejected": "Rejected at intake",
+    "merged": "Merged as a duplicate"
+  }
+}

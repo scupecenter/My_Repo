@@ -1,0 +1,15 @@
+{
+  "org": {
+    "title": "Manager and department",
+    "manager": "Direct manager",
+    "department": "Department",
+    "none": "Not set",
+    "edit": "Edit manager and department",
+    "edit_title": "Manager and department of {{name}}",
+    "manager_hint": "The manager must be an active user. Leave empty to clear it.",
+    "no_department": "No department",
+    "self_manager": "A person cannot be their own manager.",
+    "manager_loop": "This would make the manager report to this person, directly or through others. Choose another manager.",
+    "saved": "Manager and department saved."
+  }
+}

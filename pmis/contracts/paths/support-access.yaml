@@ -1,0 +1,126 @@
+# arc20-order: 1151
+  /support-access/break-glass:
+    post:
+      tags: [settings]
+      operationId: openBreakGlass
+      summary: Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+      description: Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+      x-step-up: true
+      x-db-path: support_break_glass_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BreakGlassInput'}
+      responses:
+        '201':
+          description: Break-glass grant opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BreakGlassGrant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1167
+  /support-access:
+    get:
+      tags: [delegations]
+      operationId: listSupportAccess
+      summary: The support grants, newest first, with their state (System Admin only) (0.15.191)
+      description: A support grant is a delegation whose reason starts with `[support-access] `. `state` is active, expired (by itself at `valid_to`) or revoked. At most 200.
+      responses:
+        '200':
+          description: Support grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Delegation' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [delegations]
+      operationId: grantSupportAccess
+      summary: Give a user a few write rights for a limited time (System Admin, step-up, reason, rate limited) (0.15.191)
+      description: |
+        System Admin only. Refused (409 `invalid_transition`) while support access is off. Creates an ordinary delegation (`idm_delegate`) with an expiry of now plus `hours` (default
+        `default_hours`, at most `max_hours`), no re-delegation and all regions. `rights` are from `templates.edit`, `fields.edit`, `documents.edit`, `warehouse.items.edit` (anything else is 422).
+        The target must be an active user other than the caller (422). At most 10 grants a minute (429 `rate_limited`). Audited as `delegation_created` with the reason prefixed `[support-access] `.
+      x-step-up: true
+      x-db-path: support_access_check_grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportAccessGrantInput'}
+      responses:
+        '201':
+          description: Granted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Delegation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1168
+  /support-access/{delegation_id}/revoke:
+    post:
+      tags: [delegations]
+      operationId: revokeSupportAccess
+      summary: End one support grant now (System Admin, step-up, reason) (0.15.191)
+      description: 404 for a delegation that is not a support grant, 409 `invalid_transition` when it is already revoked. Audited as `delegation_revoked`.
+      x-step-up: true
+      x-db-path: support_access_check_revoke
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Delegation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1169
+  /support-access/revoke-all:
+    post:
+      tags: [delegations]
+      operationId: revokeAllSupportAccess
+      summary: End every support grant still in force (System Admin, step-up, reason) (0.15.191)
+      description: Returns how many were ended. Expired and already revoked grants and ordinary delegations are not touched.
+      x-step-up: true
+      x-db-path: support_access_check_revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
