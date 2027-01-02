@@ -24,7 +24,12 @@ afterAll(async () => {
 
 describe('start checklist (0.15.660)', () => {
   it('answers the items with counts and links, changes nothing, and is admin only', async () => {
-    const before = (await db.query('SELECT count(*)::int AS c FROM audit_log')).rows[0].c;
+    // Scoped to this admin: parallel suites share the DB and write audit_log
+    // under their own actors, so a global count races them. Any audit row the
+    // GET itself wrote would carry this admin as actor_id and still fail here.
+    const auditCount = async () =>
+      (await db.query('SELECT count(*)::int AS c FROM audit_log WHERE actor_id = $1', [admin.user.id])).rows[0].c;
+    const before = await auditCount();
     const res = await admin.api.call('get', '/settings/start-checklist');
     expect(res.status).toBe(200);
     const b = res.body as { items: { key: string; done: boolean; count: number; link: string }[]; done: number; total: number };
@@ -33,7 +38,7 @@ describe('start checklist (0.15.660)', () => {
     expect(b.items.map((i) => i.key)).toEqual(expect.arrayContaining(['mail_sending', 'web_push', 'background_jobs', 'license', 'backup']));
     expect(b.items.every((i) => i.link.startsWith('/admin/settings/'))).toBe(true);
     expect(b.done).toBe(b.items.filter((i) => i.done).length);
-    expect((await db.query('SELECT count(*)::int AS c FROM audit_log')).rows[0].c).toBe(before);
+    expect(await auditCount()).toBe(before);
     expect((await plain.api.call('get', '/settings/start-checklist')).status).toBe(403);
   });
 });
