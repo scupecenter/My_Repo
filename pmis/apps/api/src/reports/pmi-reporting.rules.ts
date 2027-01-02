@@ -583,7 +583,7 @@ export function officialReportDedupeKey(input: OfficialReportInput): string {
   const versions = Object.values(input.runs ?? {})
     .filter((r): r is LiveSectionRun => Boolean(r))
     .map((r) => `${r.report_key}@${r.definition_version}`)
-    .sort().join(',');
+    .sort((a, b) => a.localeCompare(b)).join(',');
   return ['pmi-report', input.template_key, input.project_ref, input.period, versions].join(':');
 }
 
@@ -740,7 +740,7 @@ export function assembleOfficialReport(cfg: PmiReportingSettings, input: Officia
     const hasBenefit = typeof init.benefit_planned === 'number' || typeof init.benefit_actual === 'number';
     if (!hasBenefit) problems.push('benefit_figures_required');
     else if (!init.benefit_unit?.trim() || !init.benefit_source_ref?.trim()) problems.push('benefit_source_required');
-    const dev = hasBenefit ? deviationPct(init.benefit_planned ?? NaN, init.benefit_actual ?? NaN) : null;
+    const dev = hasBenefit ? deviationPct(init.benefit_planned ?? Number.NaN, init.benefit_actual ?? Number.NaN) : null;
     initiation = {
       next_gate_ref: init.next_gate_ref?.trim() || null,
       next_gate_due: init.next_gate_due?.trim() || null,

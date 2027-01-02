@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PMO14_OPS, runPmo14 } from '../src/pmo-features/pmo14.dispatch';
+import { PMO14_READINESS_OPS, runPmo14Readiness } from '../src/pmo14/pmo14-readiness.dispatch';
 import {
   contractExtraction, dependencyImpact, gateFeasibilityReview, gridPowerNaming,
   plcChangeImpact, predictiveHealth, readinessGate,
-} from '../src/pmo-features/pmo14.rules';
+} from '../src/pmo14/pmo14-readiness.rules';
 
 const ITEMS = ['APPROVED-04', 'APPROVED-08', 'APPROVED-16', 'APPROVED-18', 'APPROVED-25',
   'APPROVED-33', 'APPROVED-34', 'APPROVED-35', 'AI-06.01', 'AI-06.04', 'AI-06.05',
@@ -14,8 +14,8 @@ const SETTINGS = { enabled: true, killSwitch: false, minConfidence: 0.7, healthW
 
 describe('pmo14 completion acceptance', () => {
   it('covers all 14 items with typed fields and no forged-scope field', () => {
-    expect(new Set(PMO14_OPS.map((o) => o.item))).toEqual(new Set(ITEMS));
-    for (const op of PMO14_OPS) for (const field of op.fields) {
+    expect(new Set(PMO14_READINESS_OPS.map((o) => o.item))).toEqual(new Set(ITEMS));
+    for (const op of PMO14_READINESS_OPS) for (const field of op.fields) {
       expect(['scope', 'permissions', 'tenantId', 'userId', 'roles', 'regions', 'grants']).not.toContain(field.name);
     }
   });
@@ -68,7 +68,7 @@ describe('pmo14 completion acceptance', () => {
       notify: async (_id: string, _to: string, title: string) => { notes.push(title); return {}; },
     };
     const ctx = { scope: { user_id: 'u1' } };
-    const out = await runPmo14(store as never, ctx as never, 'readiness-gate',
+    const out = await runPmo14Readiness(store as never, ctx as never, 'readiness-gate',
       { siteId: 'S1', checks: 'grid_power|true|e1|o1' }, SETTINGS) as { onAirAllowed: boolean };
     expect(out.onAirAllowed).toBe(false);
     expect(saved[0]).toMatchObject({ item: 'APPROVED-18', status: 'pending' });
@@ -77,7 +77,7 @@ describe('pmo14 completion acceptance', () => {
 
   it('kill switch in stored settings stops every operation', async () => {
     const store = { require: () => undefined, saveRecord: async () => ({}), notify: async () => ({}) };
-    await expect(runPmo14(store as never, { scope: { user_id: 'u1' } } as never,
+    await expect(runPmo14Readiness(store as never, { scope: { user_id: 'u1' } } as never,
       'grid-power-naming', { text: 'ge' + 'col' }, { ...SETTINGS, killSwitch: true })).rejects.toThrow(/disabled/);
   });
 });

@@ -6,14 +6,15 @@ import {
   traceFor, usageAnalytics, validateGovernance,
 } from '../src/ai/ai-governance';
 
-describe('AI governance (9937, off by default)', () => {
-  it('defaults are all off and normalize merges partial stored objects', () => {
+describe('AI governance (9937, on by default ARCH46-32)', () => {
+  it('defaults are all on and normalize merges partial stored objects', () => {
     const g = normalizeGovernance(undefined);
     expect(g).toEqual(AI_GOVERNANCE_DEFAULTS);
-    expect(Object.values(g).every((s) => s.enabled === false)).toBe(true);
+    expect(Object.values(g).every((s) => s.enabled === true)).toBe(true);
+    expect(normalizeGovernance({ analytics: { enabled: false } }).analytics.enabled).toBe(false); // an explicit admin off stays off
     expect(normalizeGovernance({ routing: { enabled: true } }).routing.strategy).toBe('configured');
   });
-  it('registry: blocked wins, approved wildcard, inert while off', () => {
+  it('registry: blocked wins, approved wildcard, no approval list means no refusal', () => {
     const g = normalizeGovernance({ registry: { enabled: true, require_approved: true, approved_models: ['llama*'], blocked_models: ['llama-bad'] } });
     expect(modelMatches('llama*', 'Llama3')).toBe(true);
     expect(registryRefusal(g, 'llama3')).toBeNull();
@@ -21,7 +22,7 @@ describe('AI governance (9937, off by default)', () => {
     expect(registryRefusal(g, 'gpt-x')).toContain('not approved');
     expect(registryRefusal(normalizeGovernance(undefined), 'anything')).toBeNull();
   });
-  it('routing: legacy order while off, strategy + chain + cap while on', () => {
+  it('routing: default-on keeps the configured-first fallback, strategy + chain + cap while on', () => {
     expect(routingOrder(normalizeGovernance(undefined), 'external', true)).toEqual(['external', 'local']);
     expect(routingOrder(normalizeGovernance(undefined), 'local', false)).toEqual(['local']);
     const g = normalizeGovernance({ routing: { enabled: true, strategy: 'local_first', fallback_chain: ['external', 'local'], max_attempts: 2 } });
@@ -30,7 +31,8 @@ describe('AI governance (9937, off by default)', () => {
     expect(routingOrder(one, 'local', true)).toEqual(['external']);
   });
   it('trace carries prompt/agent versions and a prompt hash only while observability is on', () => {
-    expect(traceFor(normalizeGovernance(undefined), 'p', 'k')).toBeNull();
+    expect(traceFor(normalizeGovernance({ observability: { enabled: false } }), 'p', 'k')).toBeNull();
+    expect(traceFor(normalizeGovernance(undefined), 'p', 'k')?.prompt_version).toBe('v1'); // observability on by default
     const g = normalizeGovernance({ observability: { enabled: true, sample_rate: 1, include_prompt_hash: true }, versioning: { enabled: true, prompt_version: 'p2', agent_version: 'a1' } });
     const t = traceFor(g, 'hello', 'k');
     expect(t?.prompt_version).toBe('p2'); expect(t?.agent_version).toBe('a1');
@@ -136,11 +138,12 @@ describe('AI governance (9937, off by default)', () => {
   });
 });
 
-describe('AI capability + automation policy (AI-04..AI-13, off by default)', () => {
+describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-32)', () => {
   it('capability gate refuses only while enforcement is on; automation never deletes or pays', async () => {
     const { automationDecision, capabilityRefusal, imageMagicOk } = await import('../src/ai/ai-governance');
-    const off = normalizeGovernance(undefined);
+    const off = normalizeGovernance({ capabilities: { enabled: false, enforced: false }, automation: { enabled: false } });
     expect(capabilityRefusal(off, 'draft_text')).toBeNull();
+    expect(capabilityRefusal(normalizeGovernance(undefined), 'draft_text')).toBeNull(); // enforced, switch on, human approval
     const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
     expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
     expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
@@ -149,6 +152,20 @@ describe('AI capability + automation policy (AI-04..AI-13, off by default)', () 
     const auto = normalizeGovernance({ automation: { enabled: true, mode: 'auto_limited', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
     expect(automationDecision(auto, 'external_send').decision).toBe('approve');
     expect(automationDecision(auto, 'draft').decision).toBe('allow');
+    // Decision 551: registry flags + HITL. Read/review/draft granted, execute never.
+    const reg = normalizeGovernance(undefined);
+    expect(capabilityRefusal(reg, 'nl_search')).toBeNull();
+    expect(capabilityRefusal(reg, 'data_quality')).toBeNull();
+    expect(capabilityRefusal(reg, 'draft_text', 'can_execute')).toContain('can_execute');
+    const noDraft = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', can_read: true, can_review: true, can_draft: false, can_execute: false, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    expect(capabilityRefusal(noDraft, 'draft_text')).toContain('can_draft');
+    expect(automationDecision(auto, 'task_create').decision).toBe('approve'); // HITL: execution waits for a human
+    const exec = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', can_execute: true } } } });
+    // Hard server policy: normalize drops a stored can_execute:true, and
+    // validation still refuses it if it ever reaches a save un-normalized.
+    expect(exec.capabilities.switches.writing.can_execute).toBe(false);
+    exec.capabilities.switches.writing.can_execute = true;
+    expect(validateGovernance(exec).join(' ')).toContain('can_execute is never granted');
     const sim = normalizeGovernance({ automation: { enabled: true, mode: 'simulate', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
     expect(automationDecision(sim, 'data_write').decision).toBe('simulate');
     expect(imageMagicOk('image/png', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))).toBe(true);
@@ -156,13 +173,20 @@ describe('AI capability + automation policy (AI-04..AI-13, off by default)', () 
   });
   it('validation refuses auto-publish, delete and financial approval', () => {
     const bad = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { finance: { enabled: true, approval: 'human', allow_auto_publish: true, allow_delete: true, allow_financial_approval: true } } } });
+    // Normalize forces all three off; validation refuses them un-normalized.
+    expect(bad.capabilities.switches.finance.allow_auto_publish).toBe(false);
+    expect(bad.capabilities.switches.finance.allow_delete).toBe(false);
+    expect(bad.capabilities.switches.finance.allow_financial_approval).toBe(false);
+    bad.capabilities.switches.finance.allow_auto_publish = true;
+    bad.capabilities.switches.finance.allow_delete = true;
+    bad.capabilities.switches.finance.allow_financial_approval = true;
     const errs = validateGovernance(bad).join(' ');
     expect(errs).toContain('auto-publish'); expect(errs).toContain('never deletes');
     expect(errs).toContain('never approves payments');
   });
   it('sensitive stays local even while routing is off', () => {
-    const off = normalizeGovernance(undefined);
-    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'sensitive' }).order).toEqual(['local']);
+    const off = normalizeGovernance({ routing: { enabled: false } });
+    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'ar', sensitivity: 'sensitive' }).order).toEqual(['local']);
     expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'internal' }).order).toEqual(['external', 'local']);
   });
 });

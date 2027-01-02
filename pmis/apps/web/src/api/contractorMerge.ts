@@ -3,9 +3,9 @@ import { api, type ApiError } from './client';
 import type { components } from './schema';
 
 /** Contract 0.15.3151 (migration 8460): merge a duplicate contractor into the one that stays (Settings > Imports). Same door and setting as the site merge. */
-export type ContractorMergePreview = components['schemas']['ContractorMergePreview'];
-export type ContractorMergeResult = components['schemas']['ContractorMergeResult'];
-export type ContractorMergeLog = components['schemas']['ContractorMergeLog'];
+type ContractorMergePreview = components['schemas']['ContractorMergePreview'];
+type ContractorMergeResult = components['schemas']['ContractorMergeResult'];
+type ContractorMergeLog = components['schemas']['ContractorMergeLog'];
 
 export const useContractorMergePreview = (keep: string, duplicate: string) =>
   useQuery({ queryKey: ['contractor-merge', keep, duplicate], enabled: !!keep && !!duplicate, retry: false,

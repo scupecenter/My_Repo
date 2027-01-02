@@ -1,7 +1,7 @@
 # Report center: intelligence core (R1-6, #837, #828)
 
 - **Items:** #837, #828; must-haves P1-1 (portfolio intelligence), P1-2 (computed project health), P1-3 (EVM & forecasting).
-- **Migration:** 10121 (`10121_report_intelligence_core`, mirror `db/sql/10121_report_intelligence_core.sql`).
+- **Migration:** 10121 (`202701021254_report_intelligence_core`, mirror `db/sql/202701021254_report_intelligence_core.sql`).
 - **Depends on:** R1-2 (settings page surfaces the key; not uploaded yet — this PR seeds the key so the engine can
   compute before then). PMO dependencies are open PRs, not on main: J-1 #3913 (metric dictionary + portfolio rollup),
   J-3 #3914 (approved baseline + cost matching + EVM), J-4 #3915 (Monte Carlo), #3870 (portfolio board), #3873

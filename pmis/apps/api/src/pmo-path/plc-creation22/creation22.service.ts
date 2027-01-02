@@ -136,7 +136,6 @@ export class PlcCreation22Service extends Design48SurfaceService {
       tickGrant: 'deliverables.edit',
       tickDetail: 'You need edit on deliverables to run the trigger tick.',
       surfaceLabel: 'plc-creation22',
-      tickDisabledEnv: 'PLC22_TICK_DISABLED',
       onTickError: (error) => {
         new Logger(PlcCreation22Service.name)
           .error('plc22 background tick failed', error instanceof Error ? error.stack : String(error));

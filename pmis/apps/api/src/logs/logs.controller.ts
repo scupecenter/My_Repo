@@ -1,9 +1,8 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { downloadHeaders } from '../documents/naming';
@@ -162,48 +161,6 @@ export class LogsAdminController {
   @HttpCode(200)
   ack(@Param('id') id: string, @Body() body: unknown) {
     return this.logs.ack(id, body);
-  }
-
-  @Get('settings/log-retention')
-  async retention(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.retention(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/log-retention')
-  async setRetention(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setRetention(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Get('settings/log-legal-hold')
-  async legalHold(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.legalHold(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/log-legal-hold')
-  async setLegalHold(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setLegalHold(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Get('settings/security-alerts')
-  async alertSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.alertSettings(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/security-alerts')
-  async setAlertSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setAlertSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
   }
 
   /** JSON by default; `format=xlsx` (0.12.3, Q169) answers the workbook. */

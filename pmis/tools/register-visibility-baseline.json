@@ -22,6 +22,7 @@
   "meeting-carry/meeting-carry.service.ts#previous",
   "meeting-carry/meeting-carry.service.ts#state",
   "pmo-integration/pmo-integration.service.ts#(top level)",
+  "pmo-path/pmo-path.service.ts#siteHubSourceEvent",
   "qc/snags.service.ts#(top level)",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",

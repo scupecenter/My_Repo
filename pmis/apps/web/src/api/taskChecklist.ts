@@ -4,7 +4,7 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type TaskChecklist = S['TaskChecklist'];
-export type TaskChecklistItem = S['TaskChecklistItem'];
+type TaskChecklistItem = S['TaskChecklistItem'];
 
 const key = (taskId: string) => ['task-checklist', taskId] as const;
 
