@@ -27,6 +27,15 @@ const putSchema = z.object({ reason, rules: z.array(ruleSchema).max(500) }).stri
 const applySchema = z.object({ reason }).strict();
 const exceptionSchema = z.object({ task_code: z.string().min(1).max(40), reason, change_request_id: uuidSchema.nullable().optional() }).strict();
 const revokeSchema = z.object({ reason }).strict();
+// 5080 (D40): the three fixed E2E-B bounds, sent together
+const e2eSchema = z.object({
+  reason,
+  items: z.array(z.object({
+    sla_code: z.enum(['E2E-B1', 'E2E-B2', 'E2E-B3']),
+    min_working_days: z.number().int().min(0).max(365),
+    max_working_days: z.number().int().min(0).max(365),
+  }).strict()).length(3),
+}).strict();
 
 type UserRef = { id: string; display_name: string; employee_id: string | null };
 
@@ -41,7 +50,7 @@ interface Applicability {
 
 /**
  * Scenario applicability (owner answers Q2, Q3, Q15; migration 0052), the Master SLA sheet column map (Q14) and the gate history (Q9).
- * The database decides every rule; writes go through the audited admin_* functions (owner pmis_definer).
+ * The database decides every rule; writes go through the audited admin_* functions (owner sham_definer).
  */
 @Injectable()
 export class ScenarioService {
@@ -94,6 +103,34 @@ export class ScenarioService {
     const b = parse(putSchema, raw);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_scenario_rules(${JSON.stringify(b.rules)}::jsonb, ${b.reason}::text, ${version}::int)`);
     return this.rules(auth);
+  }
+
+  /** GET /settings/sla-e2e-bounds (D40): the three fixed end-to-end CW bounds with their SLA sheet column. */
+  async e2eBounds(auth: AuthContext): Promise<{ body: Record<string, unknown>; version: number }> {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    const v = await this.db.tx.$queryRaw<{ version: number }[]>(Prisma.sql`SELECT version FROM sla_e2e_state`);
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT b.sla_code, c.name_en, c.from_to, c.applies_when, b.min_working_days, b.max_working_days, b.updated_at
+      FROM sla_e2e_bounds b JOIN sla_master_columns c ON c.sla_code = b.sla_code ORDER BY b.sla_code COLLATE "C"`);
+    const version = v[0]?.version ?? 1;
+    return { body: { version, items: rows }, version };
+  }
+
+  /** PUT /settings/sla-e2e-bounds (step-up): saves the three bounds together; a site's evaluation reads them at once. */
+  async putE2eBounds(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ body: Record<string, unknown>; version: number }> {
+    await this.access.requireAdmin('task_definitions', 'edit');
+    await this.stepUp.require(auth);
+    const version = parseIfMatch(ifMatch);
+    const b = parse(e2eSchema, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_sla_e2e_bounds(${JSON.stringify(b.items)}::jsonb, ${b.reason}::text, ${version}::int)`);
+    return this.e2eBounds(auth);
+  }
+
+  /** GET /sites/{id}/sla-e2e (D40): the end-to-end CW evaluation of one site (variant, start, end, elapsed working days, bound, colour). */
+  async siteE2e(auth: AuthContext, rawId: string): Promise<Record<string, unknown>> {
+    const site = await this.site(rawId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT sla_e2e_b(${site.id}::uuid) AS j`);
+    return r[0]!.j;
   }
 
   /** GET /settings/sla-master-columns (Q14) */

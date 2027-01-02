@@ -59,12 +59,12 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
   who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));
+  root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
   store = join(root, 'files');
   outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
@@ -115,7 +115,7 @@ describe('who may use the data reset', () => {
     expect(await q(db, 'SELECT 1 FROM data_reset_requests')).toHaveLength(0);
   });
 
-  it('pmis_app never writes the System Log source backup (the backup precondition reads it)', async () => {
+  it('sham_app never writes the System Log source backup (the backup precondition reads it)', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DRST });
     await c.connect();
     try {
@@ -815,7 +815,7 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
-    const r = mkdtempSync(join(tmpdir(), 'pmis-drst-q-'));
+    const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
       mkdirSync(join(s, 'docs', 'a'), { recursive: true });

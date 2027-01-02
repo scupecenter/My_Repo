@@ -352,7 +352,7 @@ describe('Q84: the daily job applies due SLA versions and reminds the System Adm
   it('is off in the test configuration, and loadConfig defaults it on except in tests', () => {
     expect(jobs().enabled).toBe(false);
     expect(jobs().nextRun).toBeNull();
-    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), PMIS_CONTEXT_KEY: 'd'.repeat(64) };
+    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), SHAM_CONTEXT_KEY: 'd'.repeat(64) };
     expect(loadConfig({ ...env, NODE_ENV: 'production' }).jobsEnabled).toBe(true);
     expect(loadConfig({ ...env, NODE_ENV: 'test' }).jobsEnabled).toBe(false);
     expect(loadConfig({ ...env, NODE_ENV: 'production', JOBS_ENABLED: 'false' }).jobsEnabled).toBe(false);
@@ -361,6 +361,16 @@ describe('Q84: the daily job applies due SLA versions and reminds the System Adm
   });
 
   afterEach(restoreSeedHolidays);
+
+  // These tests assert the SLA applies and the reminders, not the dashboard snapshots - but runOnce also takes every due weekly and
+  // month-end snapshot of the catch-up window (Q127), which on this fully-seeded database outlasts the 30-second test timeout when a
+  // month end and two Sundays fall into the window together, and a test killed in the middle of it leaves the job's in-flight run
+  // stuck for the next test. Recording the due runs up front keeps the snapshot step a no-op here, on any weekday.
+  beforeAll(async () => {
+    await db.query(`INSERT INTO dash_snapshot_runs (snapshot_date, kind, sites, source)
+      SELECT snapshot_date, kind, 0, CASE WHEN snapshot_date = cal_today() THEN 'schedule' ELSE 'catch_up' END
+      FROM dash_snapshot_due(cal_today()) ON CONFLICT DO NOTHING`);
+  });
 
   it('reminds every System Admin once for a tentative holiday within 14 days, and not for the others; a second run the same day adds nothing', async () => {
     const soon = await addHoliday('Tentative feast (test, soon)', 5);

@@ -1,8 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DashboardOps } from '@/api/dashboard';
 import { HubCardsCard } from './dashboardHubCards';
+
+const strip = vi.hoisted(() => ({ v: undefined as unknown }));
+vi.mock('@/api/dashboard', () => ({ useAlertsStrip: () => ({ data: strip.v }) }));
 
 const na = { available: false };
 const ops = (over: Record<string, unknown>) => ({ approvals: na, warehouse_pending: na, quality: na, permits_hse: na, compare: na, finance: na, ...over }) as unknown as DashboardOps;
@@ -20,6 +23,12 @@ describe('HubCardsCard (FINAL-D1)', () => {
     expect(screen.getByTestId('dash-hub-pass')).toHaveTextContent('91.5%');
     expect(screen.queryByTestId('dash-hub-stock')).toBeNull();
     expect(screen.queryByTestId('dash-hub-finance')).toBeNull();
+  });
+  it('shows the warranty and DLP tile from the alerts strip when that register has dates to watch', () => {
+    strip.v = { expiries: [{ register_key: 'warranty_dlp', name_en: 'Warranty', name_ar: null, field: 'end_date', expired: 2, soon: 5, lead_days: 90 }], failed_jobs: null, link_health: null };
+    show(ops({}));
+    expect(screen.getByTestId('dash-hub-warranty')).toHaveTextContent('7');
+    strip.v = undefined;
   });
   it('says so when no tile is available', () => {
     show(ops({}));

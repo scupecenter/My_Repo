@@ -18,13 +18,13 @@ What it does, in order (`pmis/tools/install/update.sh`, then `install-ubuntu.sh 
 4. Runs the installer in update mode: applies every migration that is not recorded yet, refreshes the application role grants (`pmis/db/sql/app_grants.sql`), rebuilds the API and the web app, restarts the API service and reloads nginx.
 5. Writes a row in the deployment log (version, git commit, the migrations of this run, who ran it and where). Admins read it at `GET /admin/deployments`.
 
-Data and settings (`/etc/gsdn-pmis/pmis.env`, `install.conf`) are kept. The installer needs no answers on update.
+Data and settings (`/etc/sham/sham.env`, `install.conf`) are kept. The installer needs no answers on update.
 
 Before you run it: take a database backup (`pmis/infra/RUNBOOK.md` section 8) and read the newest CHANGELOG entries for anything marked as needing a manual step.
 
 ## 2. How migrations are applied
 
-The installer reads `pmis/apps/api/prisma/migrations/0*/migration.sql` in name order. For each one that is not in `pmis_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `pmis_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `pmis_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
+The installer reads `pmis/apps/api/prisma/migrations/0*/migration.sql` in name order. For each one that is not in `sham_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `sham_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `sham_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
 
 ## 3. A migration failed
 
@@ -38,7 +38,7 @@ Do this, in order:
 2. Confirm the state (as the postgres user, with the right port and database name from `install.conf`):
 
    ```bash
-   sudo -u postgres psql -d <database> -c "SELECT name, applied_at FROM pmis_admin.migrations ORDER BY name DESC LIMIT 5"
+   sudo -u postgres psql -d <database> -c "SELECT name, applied_at FROM sham_admin.migrations ORDER BY name DESC LIMIT 5"
    ```
 
    The failed migration must not be in the list.
@@ -47,19 +47,19 @@ Do this, in order:
 
 ### A migration was applied by hand and marked as applied
 
-If someone ran a migration by hand and inserted its name into `pmis_admin.migrations` to make the installer skip it, but the migration did not really finish (for example it stopped half way outside a transaction), the installer will never run it again. To put the record right:
+If someone ran a migration by hand and inserted its name into `sham_admin.migrations` to make the installer skip it, but the migration did not really finish (for example it stopped half way outside a transaction), the installer will never run it again. To put the record right:
 
 1. Find out what the migration really changed. Compare with the file. Do not guess.
 2. Remove only the wrong record, as the postgres user:
 
    ```bash
-   sudo -u postgres psql -d <database> -c "DELETE FROM pmis_admin.migrations WHERE name = '<migration name>'"
+   sudo -u postgres psql -d <database> -c "DELETE FROM sham_admin.migrations WHERE name = '<migration name>'"
    ```
 
    This deletes the record of the migration, not data. It is the one case where deleting a row there is right, and it needs the owner's permission.
 3. Put the database back to the state before the migration if it is half done (restore from the backup of section 1, or undo by hand with a reviewed script), then run `update.sh`. The installer applies the migration again, this time as one transaction.
 
-Never delete a row of `pmis_admin.migrations` for a migration that finished correctly: the installer would run it a second time.
+Never delete a row of `sham_admin.migrations` for a migration that finished correctly: the installer would run it a second time.
 
 ## 4. Walkthrough: a normal update
 

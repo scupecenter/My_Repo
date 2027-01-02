@@ -24,7 +24,7 @@ const reason = z.string().trim().min(3).max(1000);
 const quantityRule = z
   .object({
     per: z.enum(["te_site", "rf_sector", "mw_half_link"]).optional(),
-    wl_vendor: z.enum(["Cambium", "Intracom"]).optional(),
+    wl_vendor: z.string().trim().min(1).max(60).optional(),
     group: z
       .string()
       .regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/)
@@ -168,6 +168,20 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
+    lots: z
+      .array(
+        z
+          .object({
+            lot_no: z.string().trim().min(1).max(60),
+            expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+            qty: z.number().positive(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200)
+      .optional(),
   })
   .strict();
 const movementInput = z
@@ -283,7 +297,9 @@ const MOVEMENT_SELECT = Prisma.sql`
     coalesce(m.doc_date::text, (SELECT r.data ->> 'doc_date' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1)) AS doc_date,
     (m.status = 'pending' AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND EXISTS (SELECT 1 FROM wh_movement_lines x WHERE x.movement_id = m.id AND x.qty < 0)))) AS reserved,
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
-                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials)) ORDER BY l.sort_order)
+                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials),
+                'lots', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', o.lot_no, 'expiry_date', o.expiry_date, 'qty', o.qty::float8) ORDER BY o.expiry_date NULLS LAST, o.lot_no)
+                                  FROM wh_movement_lots o WHERE o.line_id = l.id), '[]'::jsonb)) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
     ${Prisma.raw(TS_TEXT("m.created_at"))} AS ts
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
@@ -678,17 +694,18 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
-      for (const l of lines) {
-        const key = `${l.need_unit}|${l.need_group}`;
-        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
-        g.sites += 1;
-        if (l.need !== null) g.needed += Number(l.need);
-        if (l.short !== null) g.short += Number(l.short);
-        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
-        byGroup.set(key, g);
-      }
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
+    const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
+      SELECT x.ord::int AS site_ord, l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) WITH ORDINALITY AS x(id, ord)
+      CROSS JOIN LATERAL wh_site_need_lines(x.id) l ORDER BY x.ord`);
+    for (const l of lines) {
+      const key = `${l.need_unit}|${l.need_group}`;
+      const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+      g.sites += 1;
+      if (l.need !== null) g.needed += Number(l.need);
+      if (l.short !== null) g.short += Number(l.short);
+      if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+      byGroup.set(key, g);
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
     return { days, planned_sites: sites.length, items };

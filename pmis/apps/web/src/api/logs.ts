@@ -57,7 +57,7 @@ export function filterQuery(f: LogFilter, kind: 'audit' | 'field') {
 function usePaged<T>(key: string, path: string, query: Record<string, string | number | undefined | null>, opts: { enabled?: boolean; limit?: number; live?: boolean } = {}) {
   const q = useInfiniteQuery({
     queryKey: [key, query], enabled: opts.enabled ?? true, initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => api.get<PagedList<T>>(path, { query: { ...query, limit: opts.limit ?? 50, cursor: pageParam || undefined }, headers: opts.live ? { 'X-PMIS-Live': '1' } : undefined }),
+    queryFn: ({ pageParam }) => api.get<PagedList<T>>(path, { query: { ...query, limit: opts.limit ?? 50, cursor: pageParam || undefined }, headers: opts.live ? { 'X-Sham-Live': '1' } : undefined }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
   return Object.assign(q, { items: q.data?.pages.flatMap((p) => p.items) ?? [], windowFull: q.data?.pages.some((p) => p.page.filter_window?.full) ?? false });
@@ -102,7 +102,7 @@ export const exportAuditLog = (f: LogFilter) => runExport('/audit-log/exports', 
 export const ONLINE_POLL_MS = 15_000;
 type Snap = { rollback: () => void };
 export const useAdminSessions = () =>
-  useQuery({ queryKey: ['admin-sessions'], refetchInterval: ONLINE_POLL_MS, refetchIntervalInBackground: false, queryFn: () => api.get<{ items: AdminSession[] }>('/admin/sessions', { headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items) });
+  useQuery({ queryKey: ['admin-sessions'], refetchInterval: ONLINE_POLL_MS, refetchIntervalInBackground: false, queryFn: () => api.get<{ items: AdminSession[] }>('/admin/sessions', { headers: { 'X-Sham-Live': '1' } }).then((r) => r.items) });
 export function useEndSession() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { session: AdminSession; reason: string }, Snap>({
@@ -128,7 +128,7 @@ export const useAlerts = (status: string) => usePaged<SecurityAlert>('security-a
 export const useOpenAlertCount = (enabled: boolean) =>
   useQuery({
     queryKey: ['security-alerts-open-count'], enabled, refetchInterval: 60_000, refetchIntervalInBackground: false,
-    queryFn: () => api.get<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
+    queryFn: () => api.get<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
   });
 export function useAckAlert() {
   const qc = useQueryClient();
@@ -181,7 +181,7 @@ export const INTEGRITY_POLL_MS = 2_000;
 export const useIntegrityRuns = () =>
   useQuery({
     queryKey: ['integrity-runs'],
-    queryFn: () => api.get<PagedList<LogIntegrityRun>>('/admin/log-integrity/runs', { query: { limit: 20 }, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<PagedList<LogIntegrityRun>>('/admin/log-integrity/runs', { query: { limit: 20 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
     refetchInterval: (q) => ((q.state.data ?? []).some((r) => r.status === 'running') ? INTEGRITY_POLL_MS : false),
   });
 export function useStartIntegrityRun() {

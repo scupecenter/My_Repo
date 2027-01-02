@@ -9,7 +9,10 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    // Cold start: as the first e2e test of its shard this pays the dev-server compile and the dashboard's first paint, which can pass
+    // the 30 s default (the en/light cold-start reds of 2026-12-07/08). Every assertion below is unchanged.
+    test.setTimeout(90_000);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
@@ -81,7 +84,7 @@ for (const c of CASES) {
 
 test('main dashboard on a phone: no horizontal page scroll, filters and cards stack', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.addInitScript(() => { localStorage.setItem('pmis.locale', 'en'); localStorage.setItem('pmis.theme', 'light'); });
+  await page.addInitScript(() => { localStorage.setItem('sham.locale', 'en'); localStorage.setItem('sham.theme', 'light'); });
   await login(page, 'pm');
   await page.goto('/dashboard');
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();

@@ -158,7 +158,7 @@ export const documentHandlers = [
     if (b.pack !== undefined && (b.pack !== 'acceptance' || !b.site_id || Object.keys(b).some((k) => !['pack', 'site_id', 'include_superseded'].includes(k)))) return fields({ path: '/pack', code: 'pack_scope' });
     if (!b.site_id && !b.stage_code && !b.doc_code && !b.file_ids) return fields({ path: '/', code: 'scope_required' });
     const id = crypto.randomUUID();
-    jobs.set(id, { polls: 0, scope: b, name: `GSDN_Documents_${tripoliToday().replace(/-/g, '')}.zip` });
+    jobs.set(id, { polls: 0, scope: b, name: `PMIS_Documents_${tripoliToday().replace(/-/g, '')}.zip` });
     return HttpResponse.json({ id, kind: 'zip_export', status: 'queued', progress: 0, created_at: new Date().toISOString(), finished_at: null }, { status: 202 });
   }),
   http.get(`${B}/jobs/:id`, ({ params }) => {

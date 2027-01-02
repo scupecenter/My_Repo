@@ -1,7 +1,7 @@
 import { loadPref, savePref } from './localPref';
 
 /** Notes on Dashboard cards (N-088). Kept in this browser, one per card and per user; they are shown on the card's PDF. */
-export const CARD_NOTES_KEY = 'pmis.dash.card_notes';
+export const CARD_NOTES_KEY = 'sham.dash.card_notes';
 export const NOTE_MAX = 500;
 export interface CardNote { text: string; at: string }
 type Store = Record<string, Record<string, CardNote>>;

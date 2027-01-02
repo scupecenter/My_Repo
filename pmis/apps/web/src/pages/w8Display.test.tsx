@@ -35,7 +35,7 @@ describe('W8 Display menu', () => {
     // an admin sees the link to the defaults
     expect(within(panel).getByTestId('display-settings-link')).toHaveAttribute('href', '/admin/settings/screens/tables');
     // remembered: a new render of the same screen keeps them (the browser store is per user and per screen)
-    const saved = Object.keys(localStorage).find((k) => k.startsWith('pmis.table.sites.'));
+    const saved = Object.keys(localStorage).find((k) => k.startsWith('sham.table.sites.'));
     expect(JSON.parse(localStorage.getItem(saved!)!)).toMatchObject({ density: 'normal', display: { size: 'lg', align: 'center', wrap: true, zebra: false } });
     cleanup();
     renderApp(<Sites />, { route: '/sites?layout=list' });

@@ -1,7 +1,7 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useRiskCreateIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
@@ -248,14 +248,24 @@ export function IssueRiskSelect({ value, onChange, editable, invalid }: { value:
 }
 
 /** 0322: the issues that came from a risk, on the risk page. */
-export function RiskIssues({ entityId }: { entityId: string }) {
+export function RiskIssues({ entityId, materialized = false }: { entityId: string; materialized?: boolean }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const q = useRiskIssues(entityId);
+  const create = useRiskCreateIssues(entityId);
   const items = q.data ?? [];
   if (q.isError) return null;
   return (
     <section aria-labelledby="rs-risk-issues" data-testid="reg-section-risk-issues" className="space-y-2">
       <h3 id="rs-risk-issues" className="font-semibold">{t('p4c.risk_issues_title')}</h3>
+      {materialized && (
+        <div className="space-y-1">
+          <button type="button" className="btn" data-testid="reg-risk-create-issue" disabled={create.isPending}
+            onClick={() => create.mutate(undefined, { onSuccess: (r) => toast(t('p4c.risk_create_issue_done', { created: r.created.length, existing: r.existing.length })) })}>{t('p4c.risk_create_issue')}</button>
+          <p className="text-xs text-mute">{t('p4c.risk_create_issue_hint')}</p>
+          {create.isError && <p role="alert" className="text-sm text-late" data-testid="reg-risk-create-issue-error">{errText(create.error, t)}</p>}
+        </div>
+      )}
       {items.length === 0
         ? <p className="text-sm text-mute" data-testid="reg-risk-issues-empty">{t('p4c.risk_issues_none')}</p>
         : (

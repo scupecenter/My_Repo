@@ -240,7 +240,7 @@ describe('sign-in and security log', () => {
     const next = await api.call('get', `/security-log?limit=1&cursor=${page.body.page.next_cursor}`);
     expect(next.body.items[0].id).toBeLessThan(page.body.items[0].id);
     expect((await api.call('get', '/security-log?event=nonsense')).status).toBe(422);
-    // pmis_app cannot read the table directly
+    // sham_app cannot read the table directly
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await app2.connect();
     await expect(app2.query('SELECT * FROM security_log LIMIT 1')).rejects.toThrow(/permission denied/);
@@ -252,7 +252,7 @@ describe('sign-in and security log', () => {
     const u = await makeUser(db, { assigned: true });
     const uapi = new Api(app);
     await request(uapi, u.email, u.password);
-    const list = await api.call('get', '/admin/sessions', undefined, { 'X-PMIS-Live': '1' });
+    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Sham-Live': '1' });
     expect(list.status).toBe(200);
     const s = list.body.items.find((x: { user: { id: string } }) => x.user.id === u.id);
     expect(s).toBeTruthy();
@@ -276,7 +276,7 @@ describe('sign-in and security log', () => {
 async function request(a: Api, id: string, pw: string): Promise<void> {
   const r = await (await import('supertest')).default(a.app.getHttpServer()).post('/api/v1/auth/local/login').set('X-Forwarded-For', a.ip).set('User-Agent', UA_IPHONE).send({ identifier: id, password: pw });
   if (r.status !== 200) throw new Error(`login failed ${r.status}`);
-  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('pmis_session='))!.split(';')[0]!.slice('pmis_session='.length);
+  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sham_session='))!.split(';')[0]!.slice('sham_session='.length);
   a.csrf = r.body.csrf_token;
 }
 
@@ -477,7 +477,7 @@ describe('exports, System Log, deployments and the activity report', () => {
     const { api, admin } = await adminApi(app, db);
     const sys = await api.call('get', '/system-log?limit=5');
     expect(sys.status).toBe(200);
-    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'pmis-test')`);
+    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'sham-test')`);
     const dep = await api.call('get', '/admin/deployments');
     expect(dep.status).toBe(200);
     expect(dep.body.items[0]).toMatchObject({ version: '0.10.0', git_sha: 'abcdef1234567', migrations: ['0045_logs_core'], by: 'installer-test' });
@@ -500,7 +500,7 @@ describe('exports, System Log, deployments and the activity report', () => {
   });
 });
 
-describe('pmis_app writes no log', () => {
+describe('sham_app writes no log', () => {
   it('cannot insert, update or delete the Audit Log, the System Log or the security log, nor forge a chain entry', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await c.connect();

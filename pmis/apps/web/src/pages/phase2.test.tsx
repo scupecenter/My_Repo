@@ -13,7 +13,7 @@ import { Route, Routes } from 'react-router-dom';
 import type { TaskDetail } from '@/api/types';
 
 // These tests drive the list grid; the site page now opens on the Excel-like row by default (2026-11-08).
-beforeEach(() => localStorage.setItem('pmis.site.layout', '"list"'));
+beforeEach(() => localStorage.setItem('sham.site.layout', '"list"'));
 
 const SITE = siteIdOf(0), A1 = taskIdOf(0, 0), A2 = taskIdOf(0, 1);
 const siteRoute = (q = '') => ({ route: `/sites/${SITE}${q}` });
@@ -106,7 +106,7 @@ describe('Task grid', () => {
 
 describe('Site page: list by default, Timeline as the second option (W8 item 3)', () => {
   it('opens on the list, switches to the Timeline (the 2026-11-08 row), remembers it, and opens the drawer from a task column', async () => {
-    localStorage.removeItem('pmis.site.layout');
+    localStorage.removeItem('sham.site.layout');
     await signIn('reviewer');
     renderApp(<SiteAt />, siteRoute());
     expect(await screen.findByTestId(`grid-open-${A1}`)).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('Site page: list by default, Timeline as the second option (W8 item 3)'
     await userEvent.click(screen.getByTestId('site-layout-timeline'));
     const row = await screen.findByTestId('task-row');
     expect(row.querySelectorAll('[data-testid^="row-stage-"]').length).toBeGreaterThan(0);
-    expect(localStorage.getItem('pmis.site.layout')).toBe('"timeline"');
+    expect(localStorage.getItem('sham.site.layout')).toBe('"timeline"');
     await userEvent.click(within(row).getByTestId(`row-open-${A1}`));
     expect(await screen.findByTestId('task-drawer')).toBeInTheDocument();
   });

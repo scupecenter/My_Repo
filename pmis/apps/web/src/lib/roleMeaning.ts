@@ -1,7 +1,7 @@
 import { loadPref, savePref } from '@/lib/localPref';
 
 /** N-041: the short meaning of each role on the role list. One switch per browser, on by default (Settings, Screens, Records). */
-export const ROLE_MEANING_KEY = 'pmis.roleMeaning';
+export const ROLE_MEANING_KEY = 'sham.roleMeaning';
 export const roleMeaningOn = (): boolean => loadPref<boolean>(ROLE_MEANING_KEY, true) !== false;
 export const setRoleMeaning = (on: boolean): void => savePref(ROLE_MEANING_KEY, on);
 

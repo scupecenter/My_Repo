@@ -101,7 +101,7 @@ function view(): DataResetState {
   return {
     database: 'pmis', confirmation_phrase: PHRASE, no_backup_phrase: NO_BACKUP, settings: s.settings, system_admins_active: 2, single_admin: false, script_running: false, maintenance: false,
     backup: { ok: s.backupOk, max_age_hours: s.settings.backup_max_age_hours,
-      last_success: { system_log_id: 1, at: new Date(Date.now() - (s.backupOk ? 3 : 30) * 3_600_000).toISOString(), type: 'full', mode: 'full', repository: '1', stanza: 'gsdn-pmis' }, last_problem: null },
+      last_success: { system_log_id: 1, at: new Date(Date.now() - (s.backupOk ? 3 : 30) * 3_600_000).toISOString(), type: 'full', mode: 'full', repository: '1', stanza: 'sham' }, last_problem: null },
     plan: r && r.status === 'completed' ? { ...planOf(null), tables: [] } : planOf(null), everything: EVERYTHING,
     request: r, last_request: s.last,
     can: { request: !r, approve: r?.status === 'requested' && !mine, start: r?.status === 'approved' && (mine || r.approved_by?.id === me().id), cancel: !!r && ['requested', 'approved'].includes(r.status), retry_files: false },
@@ -230,7 +230,7 @@ export const dataResetHandlers = [
     const t0 = now();
     s.last = { ...r, status: 'completed', version: r.version + 3, run_by: me(), run_started_at: t0, db_committed_at: t0, finished_at: t0,
       backup: s.backupOk ? { system_log_id: 1, type: 'full' } : null,
-      quarantine_dir: '/var/lib/gsdn-pmis/files/.pre-reset-20261124-101500', result: { audit_id: 9001, sessions_ended: 7, deleted: { sites: 12 }, require_backup: r.require_backup ?? true },
+      quarantine_dir: '/var/lib/sham/files/.pre-reset-20261124-101500', result: { audit_id: 9001, sessions_ended: 7, deleted: { sites: 12 }, require_backup: r.require_backup ?? true },
       files: { total: 31, moved: 30, missing: 1, refused: 0, pending: 0, problems: [{ storage_key: 'docs/2026/11/synthetic-missing', outcome: 'missing', detail: null }] } };
     s.request = null;
     return json({ ...r, status: 'running', version: r.version + 1, run_by: me(), run_started_at: t0 }, 202);
@@ -252,7 +252,7 @@ export const dataResetHandlers = [
     const r = st().request, a = r?.archive?.archive;
     if (!r || r.id !== params.id || !a || a.status !== 'ready') return problem(404, 'not_found', 'Not found');
     a.downloads = (a.downloads ?? 0) + 1; a.first_downloaded_at ??= now();
-    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="GSDN_DataReset_Archive_20261127.zip"' } });
+    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="PMIS_DataReset_Archive_20261127.zip"' } });
   }),
   http.post(`${B}/settings/data-reset/requests/:id/retry-files`, () => admin() ?? problem(409, 'invalid_transition', 'Not possible now')),
   http.put(`${B}/settings/data-reset/settings`, async ({ request }) => {

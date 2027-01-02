@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Item 9: the group header of My Work shows the count and a status distribution bar; a segment filters, the Layout panel turns the bar off. EN and AR.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`group summary on My Work: bar, filter by segment, switch off in the Layout panel (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/my-work');
     const sum = page.getByTestId('my-work-summary-do_now');

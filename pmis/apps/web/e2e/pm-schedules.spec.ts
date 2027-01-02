@@ -5,7 +5,7 @@ import { login } from './helpers';
 // reason; the register shows it as due; "Create draft" creates one draft and moves the next due date on, so the panel goes away.
 for (const c of [{ locale: 'en', theme: 'light', title: 'Preventive maintenance' }, { locale: 'ar', theme: 'dark', title: 'الصيانة الوقائية' }] as const) {
   test(`pm schedules: add, see due on the register, create the draft (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/pm-schedules');
     await expect(page.getByTestId('page-pm-settings')).toBeVisible();

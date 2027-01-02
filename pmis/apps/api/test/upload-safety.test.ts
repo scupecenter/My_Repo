@@ -44,18 +44,18 @@ describe('xlsx guard (zip bomb)', () => {
     expect(guardXlsx('a.xlsx', zip([...base, bomb]))).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
   });
 
-  it('takes a larger budget from PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES (a large Master), and ignores a value that is not a positive number', () => {
+  it('takes a larger budget from SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES (a large Master), and ignores a value that is not a positive number', () => {
     // random bytes: an honest large part (it does not compress, so the ratio guard stays quiet and only the budget decides)
     const big = { name: 'xl/worksheets/sheet1.xml', data: randomBytes(MAX_UNCOMPRESSED_BYTES + 1024 * 1024), declared: MAX_UNCOMPRESSED_BYTES + 1024 * 1024 };
     const pkg = zip([...base, big]);
     try {
       expect(guardXlsx('a.xlsx', pkg)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
-      process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES = String(MAX_UNCOMPRESSED_BYTES * 2);
+      process.env.SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES = String(MAX_UNCOMPRESSED_BYTES * 2);
       expect(guardXlsx('a.xlsx', pkg)).toEqual({ ok: true });
-      process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES = 'lots';
+      process.env.SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES = 'lots';
       expect(maxUncompressedBytes()).toBe(MAX_UNCOMPRESSED_BYTES);
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES;
+      delete process.env.SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES;
     }
   });
 

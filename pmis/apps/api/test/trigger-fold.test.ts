@@ -36,9 +36,10 @@ describe('register_records trigger fold (1369)', () => {
     expect(await src('fa_after')).toContain('trip_advance_issued');
     const p4b = await trig('z_p4b_contractors_on_approved');
     expect(p4b[0]!.def).toMatch(/AFTER UPDATE OF state/);
-    expect(p4b[0]!.def).toContain(`'procurement'`);
-    expect(p4b[0]!.def).toContain(`'contractors'`);
-    expect(await src('p4b_contractors_on_approved')).toContain('Procurement approved: HLC execution data can be entered');
+    expect(p4b[0]!.def).toContain(`'approved'`);
+    // 4216: the HLC notice text moved into the generic ready-notice applier; the contractors host calls it for every other register.
+    expect(await src('p4b_contractors_on_approved')).toContain('reg_ready_notify_apply');
+    expect(await src('reg_ready_notify_apply')).toContain('Procurement approved: HLC execution data can be entered');
   });
 
   it('keeps the hosts as definer functions, with the owner they had', async () => {
@@ -47,6 +48,6 @@ describe('register_records trigger fold (1369)', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('reg_computed_apply', 'fa_after', 'p4b_contractors_on_approved')`,
     );
     expect(r.rows).toHaveLength(3);
-    for (const x of r.rows) expect(x).toMatchObject({ owner: 'pmis_definer', prosecdef: true });
+    for (const x of r.rows) expect(x).toMatchObject({ owner: 'sham_definer', prosecdef: true });
   });
 });
