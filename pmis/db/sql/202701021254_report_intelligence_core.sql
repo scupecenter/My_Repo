@@ -109,17 +109,19 @@ DECLARE
   roles text;
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                      'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                      'sham_identity_owner', 'sham_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
     RAISE EXCEPTION '10121: no application/owner role exists; refusing to create snapshot policies';
   END IF;
   EXECUTE 'DROP POLICY IF EXISTS rls_select ON public.report_intelligence_snapshots';
-  EXECUTE format('CREATE POLICY rls_select ON public.report_intelligence_snapshots FOR SELECT TO %s USING (true)', roles);
+  EXECUTE format('CREATE POLICY rls_select ON public.report_intelligence_snapshots FOR SELECT TO %s TO sham_app, pmis_app
+  USING (true)', roles);
   EXECUTE 'DROP POLICY IF EXISTS rls_seed_write ON public.report_intelligence_snapshots';
-  EXECUTE format('CREATE POLICY rls_seed_write ON public.report_intelligence_snapshots FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
+  EXECUTE format('CREATE POLICY rls_seed_write ON public.report_intelligence_snapshots FOR ALL TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
 END $$;
 
 -- 2. Settings key (guarded, OFF by default) ----------------------------------
@@ -772,7 +774,7 @@ DO $$
 DECLARE f text;
 BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_intelligence_snapshots TO sham_definer;
-  GRANT SELECT, UPDATE ON public.report_intelligence_snapshots TO pmis_reset_owner;
+  GRANT SELECT, UPDATE ON public.report_intelligence_snapshots TO sham_reset_owner;
   FOREACH f IN ARRAY ARRAY['reports_intelligence_json()', 'admin_set_reports_intelligence(jsonb,text,integer)',
     'report_intel_metric(text,text,date)', 'report_intel_site_ids(text,uuid)', 'report_intel_can_view(text,uuid)',
     'report_intel_evm_for_sites(uuid[],date,integer)', 'report_intel_monte_carlo(uuid)', 'report_intel_canonical_health(text,date)',
