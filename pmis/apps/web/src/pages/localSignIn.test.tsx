@@ -516,6 +516,21 @@ describe('hybrid mode list', () => {
       'GET /registers/procurement/:entity_id/lines', 'PUT /registers/procurement/:entity_id/lines', 'GET /warehouse/items/:id/serials',
       'GET /warehouse/bins', 'PUT /warehouse/bins/:itemId/:siteId', 'PUT /warehouse/reorder-max/:itemId',
       'GET /settings/warehouse-bins', 'PUT /settings/warehouse-bins',
+      
+      
+      
+      
+      
+      
+      
+
+
+      
+
+      'GET /warehouse/movements/:id/pick-list', 'PUT /warehouse/store-bins/:item/:store', 'POST /warehouse/stores',
+      'PUT /warehouse/stores/:id', 'GET /registers/procurement/:entity_id/lines', 'PUT /registers/procurement/:entity_id/lines',
+      'GET /warehouse/items/:id/serials', 'GET /warehouse/bins', 'PUT /warehouse/bins/:itemId/:siteId',
+      'PUT /warehouse/reorder-max/:itemId', 'GET /settings/warehouse-bins', 'PUT /settings/warehouse-bins',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

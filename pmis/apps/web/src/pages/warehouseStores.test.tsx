@@ -70,5 +70,29 @@ describe('Warehouse stores', () => {
     await waitFor(() => expect(screen.queryByTestId('wh-pick')).toBeNull());
     expect(writes).toBe(0);
   });
+
+  it('sets the bin of an item in the store of the document, with a reason, and shows the store bin first (1602)', async () => {
+    await signIn('pm');
+    const l = { item_id: '11111111-1111-4111-8111-111111111111', item_code: 'ANT-900', qty: 4 };
+    const dn = { id: 'c1', doc_no: 'DN-2026-0500', record_type: 'te_dn', kind: 'issue', status: 'pending', site_id: '22222222-2222-4222-8222-222222222222', site_code: 'TRP-001', register_record_id: 'e1', lines: [l], version: 1, doc_no_locked: false, reserved: true, created_at: '2026-10-20T08:00:00Z' };
+    let put: { url: string; body: unknown } | null = null;
+    server.use(
+      http.get(`${API_BASE}/warehouse/movements`, () => HttpResponse.json({ items: [dn], next_cursor: null })),
+      http.get(`${API_BASE}/warehouse/movements/c1/pick-list`, () => HttpResponse.json({ movement_id: 'c1', doc_no: 'DN-2026-0500', record_type: 'te_dn', kind: 'issue', status: 'pending', site_code: 'TRP-001', store_id: 's1', store_code: 'TRP-MAIN', bins_enabled: true,
+        lines: [{ item_id: l.item_id, item_code: 'ANT-900', description: 'Antenna', uom: null, qty: 4, bins: [{ site_code: 'TRP-MAIN', bin_location: 'S-09' }, { site_code: 'TRP-001', bin_location: 'A-01' }] }] })),
+      http.put(`${API_BASE}/warehouse/store-bins/:item/:store`, async ({ request }) => { put = { url: new URL(request.url).pathname, body: await request.json() }; return HttpResponse.json({ item_id: l.item_id, store_id: 's1', bin_location: 'S-10', version: 2 }); }),
+    );
+    renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-movements'));
+    await u.click(await screen.findByTestId('wh-mv-pick-open-DN-2026-0500'));
+    expect(await screen.findByTestId('wh-pick-line-ANT-900')).toHaveTextContent('S-09 (TRP-MAIN), A-01 (TRP-001)');
+    await u.type(screen.getByTestId('wh-pick-bin-ANT-900'), 'S-10');
+    expect(screen.getByTestId('wh-pick-bin-save-ANT-900')).toBeDisabled();
+    await u.type(screen.getByTestId('wh-pick-reason'), 'Shelf moved');
+    await u.click(screen.getByTestId('wh-pick-bin-save-ANT-900'));
+    await waitFor(() => expect(put).not.toBeNull());
+    expect(put).toMatchObject({ url: expect.stringContaining('/warehouse/store-bins/11111111-1111-4111-8111-111111111111/s1'), body: { bin_location: 'S-10', reason: 'Shelf moved' } });
+  });
 });
 
