@@ -120,7 +120,7 @@ BEGIN
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO sham_definer', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);

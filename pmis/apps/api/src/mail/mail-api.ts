@@ -292,4 +292,6 @@ export async function mailApiList(
       const cur = /^\d+$/.test(page.cursor ?? '') ? Number(page.cursor) : 0;
       next = String(cur + items.length);
     }
+  }
   return { provider: cfg.provider, items, next_cursor: next };
+}

@@ -35,7 +35,7 @@ DO $$
 BEGIN
   EXECUTE 'REVOKE ALL ON public.job_monitor_controls FROM PUBLIC';
   EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.job_monitor_controls TO sham_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.job_monitor_controls TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.job_monitor_controls TO sham_reset_owner';
   EXECUTE 'ALTER TABLE public.job_monitor_controls ENABLE ROW LEVEL SECURITY';
   EXECUTE 'ALTER TABLE public.job_monitor_controls FORCE ROW LEVEL SECURITY';
   EXECUTE 'DROP POLICY IF EXISTS rls_definer ON public.job_monitor_controls';

@@ -29,9 +29,11 @@ ALTER TABLE public.mail_delivery_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.mail_suppressions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mail_suppressions FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_none ON public.mail_delivery_events;
-CREATE POLICY rls_none ON public.mail_delivery_events USING (false);
+CREATE POLICY rls_none ON public.mail_delivery_events TO sham_app, pmis_app
+  USING (false);
 DROP POLICY IF EXISTS rls_none ON public.mail_suppressions;
-CREATE POLICY rls_none ON public.mail_suppressions USING (false);
+CREATE POLICY rls_none ON public.mail_suppressions TO sham_app, pmis_app
+  USING (false);
 
 CREATE OR REPLACE FUNCTION public.mail_provider_fingerprint(p_provider text,p_from text,p_domain text,p_api_base text,p_secret_sealed boolean)
 RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public AS $$
