@@ -9,12 +9,14 @@
 //     node code-integrity.mjs verify-update --descriptor update.json --public-key pmis/tools/install/integrity-public-key.pub
 //
 // Exit codes: 0 clean / signed, 1 tamper or unsigned update found, 2 usage or unreadable input.
-// The manifest format is sham-integrity-manifest/1, shared with apps/api/src/security/code-integrity.ts.
+// The manifest format is workspace-integrity-manifest/1, shared with apps/api/src/security/code-integrity.ts;
+// manifests signed with the legacy format string still verify, new manifests never carry it.
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
-const FORMAT = 'sham-integrity-manifest/1';
+const FORMAT = 'workspace-integrity-manifest/1';
+const LEGACY_FORMAT = 'sham-integrity-manifest/1';
 const EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.sql', '.sh', '.json', '.yml', '.yaml', '.css', '.html', '.prisma', '.toml', '.md']);
 const SKIP = new Set(['node_modules', '.git', 'dist', '.next', 'coverage', 'uploads', 'storage', '.turbo']);
 
@@ -91,7 +93,7 @@ if (cmd === 'keygen') {
   if (!existsSync(a.manifest)) { console.error('manifest_missing: no signed integrity manifest'); process.exit(1); }
   let manifest;
   try { manifest = JSON.parse(readFileSync(a.manifest, 'utf8')); } catch { fail('manifest is not readable JSON'); }
-  if (manifest.format !== FORMAT || !manifest.signature?.value) { console.error('unsigned_manifest: manifest carries no vendor signature'); process.exit(1); }
+  if ((manifest.format !== FORMAT && manifest.format !== LEGACY_FORMAT) || !manifest.signature?.value) { console.error('unsigned_manifest: manifest carries no vendor signature'); process.exit(1); }
   const pub = readFileSync(a['public-key'], 'utf8');
   let ok = false;
   try { ok = verify(null, Buffer.from(canonical(manifest)), createPublicKey(pub), Buffer.from(manifest.signature.value, 'base64')); } catch { ok = false; }

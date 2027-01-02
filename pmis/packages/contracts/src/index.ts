@@ -9,9 +9,13 @@
 
 export type Locale = 'en' | 'ar';
 export type Rag = 'green' | 'amber' | 'red' | 'grey';
+/** Platform contract (docs/reference/platform-contracts.md): RAG enum source; the SQL
+ * CHECK (9931), contract registry enum (9932) and API schema carry identical values. */
 export const RAG_VALUES: readonly Rag[] = ['green', 'amber', 'red', 'grey'];
 
 export type AttachmentStatus = 'quarantined' | 'ready' | 'rejected' | 'expired' | 'legal_hold';
+/** Platform contract (docs/reference/platform-contracts.md): attachment status machine
+ * values; the attachments CHECK (9934) carries identical values. */
 export const ATTACHMENT_STATUSES: readonly AttachmentStatus[] = [
   'quarantined',
   'ready',
@@ -21,6 +25,8 @@ export const ATTACHMENT_STATUSES: readonly AttachmentStatus[] = [
 ];
 
 export type SearchScopeKind = 'global' | 'list' | 'chat' | 'settings' | 'mobile';
+/** Platform contract (docs/reference/platform-contracts.md): search corpus scope kinds;
+ * the API engines schema enum carries identical values. */
 export const SEARCH_SCOPE_KINDS: readonly SearchScopeKind[] = [
   'global',
   'list',

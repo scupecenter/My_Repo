@@ -83,3 +83,55 @@ describe('encrypted offline store', () => {
     assert.deepEqual(backend.dump(), {});
   });
 });
+
+describe('generateDeviceKey / EncryptedOfflineStore platform contract', () => {
+  it('generates a fresh non-extractable AES-256-GCM key with encrypt/decrypt usages', async () => {
+    const key = await generateDeviceKey();
+    assert.equal(key.type, 'secret');
+    assert.equal(key.extractable, false);
+    assert.equal(key.algorithm.name, 'AES-GCM');
+    assert.equal((key.algorithm as AesKeyAlgorithm).length, 256);
+    assert.deepEqual([...key.usages].sort(), ['decrypt', 'encrypt']);
+    await assert.rejects(() => crypto.subtle.exportKey('raw', key));
+    const other = await generateDeviceKey();
+    assert.notEqual(other, key);
+  });
+
+  it('rejects an extractable or wrong-algorithm key instead of downgrading', async () => {
+    const extractable = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    const bad = new EncryptedOfflineStore(memoryBackend(), { key: async () => extractable }, () => settings());
+    await assert.rejects(() => bad.list(), /offline_key_invalid/);
+    const hmac = await crypto.subtle.generateKey(
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+    const wrongAlg = new EncryptedOfflineStore(
+      memoryBackend(), { key: async () => hmac as unknown as CryptoKey }, () => settings());
+    await assert.rejects(() => wrongAlg.list(), /offline_key_invalid/);
+  });
+
+  it('fails closed on a tampered sealed record', async () => {
+    const { backend, store: st } = await store();
+    await st.put({
+      id: 'a1', kind: 'note', groupId: 'g', label: 'n',
+      createdAt: new Date().toISOString(), state: 'waiting', tries: 0,
+    });
+    const raw = backend.dump()['cm.queue.a1']!;
+    const rec = JSON.parse(raw) as { enc: number; iv: string; ct: string };
+    rec.ct = (rec.ct.startsWith('A') ? 'B' : 'A') + rec.ct.slice(1);
+    await backend.set('cm.queue.a1', JSON.stringify(rec));
+    await assert.rejects(() => st.list(), /offline_decrypt_failed/);
+    await backend.set('cm.queue.a1', 'not-json');
+    await assert.rejects(() => st.list(), /offline_record_invalid/);
+  });
+
+  it('queue lists in created order and done removes only that action', async () => {
+    const { store: st } = await store();
+    const base = { kind: 'note', groupId: 'g', label: 'n', state: 'waiting' as const, tries: 0 };
+    await st.put({ ...base, id: 'a2', createdAt: '2027-01-02T00:02:00.000Z' });
+    await st.put({ ...base, id: 'a1', createdAt: '2027-01-02T00:01:00.000Z' });
+    assert.deepEqual((await st.list()).map((a) => a.id), ['a1', 'a2']);
+    const [first] = await st.list();
+    await st.put({ ...first!, state: 'done' });
+    assert.deepEqual((await st.list()).map((a) => a.id), ['a2']);
+  });
+});
