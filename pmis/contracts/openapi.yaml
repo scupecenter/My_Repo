@@ -13134,7 +13134,6 @@ paths:
       tags: [messages]
       operationId: markMessageRead
       summary: Stamp one message read by me
-      description: Stamp one message read by me
       x-db-path: msg_mark_message_read
       responses:
         '204': { description: 'Marked.' }
@@ -13202,7 +13201,7 @@ paths:
               additionalProperties: false
               required: [on]
               properties:
-                'on': { type: boolean }
+                on: { type: boolean }
       responses:
         '200':
           description: The thread with the pins in force.
