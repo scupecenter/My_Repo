@@ -1,5 +1,7 @@
 # Personal record templates (contract 0.15.621)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 A person can save a record as a template and start a new record from a template or from a previous record. Templates belong to the person who saved them.
 
 - **Where:** the record form of every register (`RegisterDrawer`). A new record shows "Start from" (My templates, Previous records). An existing record shows "Save as template".

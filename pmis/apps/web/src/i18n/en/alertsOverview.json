@@ -1,0 +1,11 @@
+{
+  "alertsOverview": {
+    "expiry": {},
+    "due": {},
+    "sla": {},
+    "rules": {},
+    "channels": {},
+    "quiet": {},
+    "jobs": {}
+  }
+}

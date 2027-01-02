@@ -1,0 +1,9 @@
+{
+  "emailchan": {},
+  "emailchan.api_base": "API base URL (optional)",
+  "emailchan.domain": "Sending domain (Mailgun)",
+  "emailchan.from_name": "Sender name",
+  "emailchan.provider": "Channel",
+  "emailchan.provider_api_key": "API key",
+  "emailchan.provider_smtp": "SMTP server"
+}

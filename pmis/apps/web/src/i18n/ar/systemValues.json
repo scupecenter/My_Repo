@@ -1,0 +1,20 @@
+{
+  "systemValues": {
+    "group_jira": "مزامنة issue tracker",
+    "group_jira_note": "FT-42: مرآة واردة لقضايا issue tracker. معطلة افتراضياً. الاتصال يأتي من بيئة الخادم؛ هنا تشغّل المزامنة وتضبطها فقط.",
+    "key_jira_enabled": "تشغيل مرآة issue tracker",
+    "hint_jira_enabled": "مغلق افتراضيًا. عند التشغيل تُنسخ قضايا مشروع issue tracker المهيأ إلى هذا النظام حسب الفترة أدناه.",
+    "key_jira_sync_interval_minutes": "فترة المزامنة (دقائق)",
+    "hint_jira_sync_interval_minutes": "من {{min}} إلى {{max}}. الافتراضي {{def}}.",
+    "key_jira_max_items_per_run": "أقصى قضايا في التشغيل",
+    "hint_jira_max_items_per_run": "من {{min}} إلى {{max}}. الافتراضي {{def}}.",
+    "group_erp": "مزامنة ERP",
+    "group_erp_note": "قيم مرآة ERP الواردة. مغلقة افتراضيًا؛ هنا تشغّل المزامنة وتضبطها فقط.",
+    "key_erp_enabled": "تشغيل مرآة ERP",
+    "hint_erp_enabled": "مغلق افتراضيًا.",
+    "key_erp_sync_interval_minutes": "فترة المزامنة (دقائق)",
+    "hint_erp_sync_interval_minutes": "من {{min}} إلى {{max}}. الافتراضي {{def}}.",
+    "key_erp_max_items_per_run": "أقصى عناصر في التشغيل",
+    "hint_erp_max_items_per_run": "من {{min}} إلى {{max}}. الافتراضي {{def}}."
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "fhs": {
+    "title": "Finance hub settings",
+    "widgets_title": "Cards of the page",
+    "widgets_note": "Which cards the Finance hub shows. A card is also hidden when its register is not open to the person.",
+    "widget_advances": "Advances summary",
+    "widget_invoices": "Invoices summary",
+    "widget_quick_links": "Quick links",
+    "widget_templates": "Templates",
+    "widget_outstanding": "Outstanding advances (money in the field)",
+    "thresholds_title": "Thresholds",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
+    "settle_warn_days": "Advance warning after (days)",
+    "aging_days": "Invoice aging bounds (days, 2 to 6)"
+  }
+}

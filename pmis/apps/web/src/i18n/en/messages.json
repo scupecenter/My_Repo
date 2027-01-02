@@ -1,0 +1,28 @@
+{
+  "messages": {
+    "new": "New message",
+    "unread": "Unread",
+    "unread_only": "Unread only",
+    "unread_count": "{{count}} unread",
+    "empty": "No messages yet. Start one with New message.",
+    "empty_unread": "No unread messages.",
+    "pick": "Pick a message on the left, or start a new one.",
+    "missing": "This message was not found.",
+    "back": "All messages",
+    "between": "Between",
+    "original": "Original message",
+    "reply": "Your reply",
+    "reply_placeholder": "Write a reply",
+    "send": "Send",
+    "replies": "Replies",
+    "replies_newest": "Replies, newest first ({{count}})",
+    "no_replies": "No replies yet.",
+    "to": "To",
+    "choose": "Choose a person",
+    "rel_manager": "your manager",
+    "rel_report": "reports to you",
+    "subject": "Subject",
+    "body": "Message",
+    "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager."
+  }
+}

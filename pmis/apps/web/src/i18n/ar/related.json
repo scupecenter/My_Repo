@@ -1,0 +1,35 @@
+{
+  "related": {
+    "impact_title": "أثر العلاقات والمشغلات",
+    "impact_depth": "العمق",
+    "impact_field": "الحقل المراد تتبعه",
+    "impact_value": "القيمة المقترحة",
+    "impact_summary": "{{paths}} مسارًا، {{triggers}} مشغل ربط، {{flows}} تدفق أتمتة",
+    "impact_truncated": "(محدود بالسقف)",
+    "impact_enabled": "مفعّل",
+    "impact_disabled": "معطّل",
+    "open": "المرتبطة",
+    "empty": "لا يوجد ما يرتبط بهذا السجل.",
+    "error": "تعذّر تحميل السجلات المرتبطة.",
+    "group": {
+      "task": "المهام",
+      "snag": "الملاحظات",
+      "document": "المستندات",
+      "warehouse_movement": "حركات المخزن"
+    },
+    "change_pending": "تغيير قيد الاعتماد",
+    "title": "السجلات المرتبطة",
+    "to": "يشير إلى:",
+    "from": "مذكور في:",
+    "register": {
+      "procurement": "المشتريات",
+      "warehouse": "المخزن",
+      "dismantle": "الفك",
+      "issues": "سجل المشكلات",
+      "quality": "الجودة",
+      "car_dispatcher": "مرسل السيارات",
+      "financial_advances": "السلف المالية",
+      "risks": "المخاطر"
+    }
+  }
+}

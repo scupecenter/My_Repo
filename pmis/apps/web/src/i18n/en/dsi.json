@@ -1,0 +1,14 @@
+{
+  "dsi": {
+    "title": "Document search index",
+    "note": "Global search finds words inside uploaded PDF and word-processor (DOCX) files, not only file names. The text is read in the background every few minutes from files that passed the virus scan, so a new upload becomes searchable shortly after. Old files are indexed the same way. Results respect your documents permission and regions. Images, spreadsheets and other formats are searched by name only.",
+    "indexed": "Indexed files",
+    "pending": "Waiting to be indexed",
+    "empty": "No text found",
+    "unsupported": "Name only (format not read)",
+    "too_large": "Too large (over 25 MB)",
+    "failed": "Could not be read (retried daily)",
+    "last": "Last indexed: {{at}}",
+    "never": "Nothing indexed yet."
+  }
+}

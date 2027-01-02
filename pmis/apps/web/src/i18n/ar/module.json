@@ -1,0 +1,14 @@
+{
+  "module": {
+    "sites": "المواقع",
+    "approvals": "الموافقات",
+    "my_work": "عملي",
+    "dashboard": "لوحة المتابعة",
+    "procurement": "المشتريات",
+    "warehouse": "المخزن",
+    "quality": "الجودة",
+    "issues": "سجل المشاكل",
+    "risks": "سجل المخاطر",
+    "reports": "التقارير"
+  }
+}

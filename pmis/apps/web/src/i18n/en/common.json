@@ -1,0 +1,26 @@
+{
+  "common": {
+    "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
+    "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
+    "pick_date": "Pick a date from the calendar",
+    "date_hint": "Date as YYYY-MM-DD",
+    "search": "Search",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "close": "Close",
+    "soon": "This screen comes in a later phase.",
+    "all": "All",
+    "edit": "Edit",
+    "reason": "Reason",
+    "reason_required": "Enter a reason of at least 3 characters.",
+    "remove": "Remove",
+    "save": "Save",
+    "saved": "Saved.",
+    "clear": "Clear",
+    "yes": "Yes",
+    "no": "No",
+    "soon_chip": "Soon",
+    "undo": "Undo",
+    "error": "Something went wrong. Try again."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "emailchan": {},
+  "emailchan.api_base": "رابط قاعدة API (اختياري)",
+  "emailchan.domain": "نطاق الإرسال (Mailgun)",
+  "emailchan.from_name": "اسم المرسل",
+  "emailchan.provider": "القناة",
+  "emailchan.provider_api_key": "مفتاح API",
+  "emailchan.provider_smtp": "خادم SMTP"
+}

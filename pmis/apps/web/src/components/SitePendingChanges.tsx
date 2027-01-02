@@ -10,7 +10,7 @@ import type { Page, RegisterRecord } from '@/api/types';
  */
 const OPEN = new Set(['entry', 'in_review', 'in_approval']);
 
-export function usePendingSiteChanges(siteId: string) {
+function usePendingSiteChanges(siteId: string) {
   return useQuery({
     queryKey: ['site-pending-changes', siteId],
     queryFn: () => api.get<Page<RegisterRecord>>('/registers/change_control/records', { query: { site_id: siteId, limit: 100 } }),

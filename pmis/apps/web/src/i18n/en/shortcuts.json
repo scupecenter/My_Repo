@@ -1,0 +1,23 @@
+{
+  "shortcuts": {
+    "dash_cards": "On the dashboard (when switched on in Settings): move between the cards",
+    "title": "Keyboard shortcuts",
+    "palette": "Search and go to a page",
+    "help": "Show this list",
+    "go_d": "Dashboard",
+    "go_s": "Sites",
+    "go_w": "My work",
+    "go_a": "Approvals",
+    "go_i": "Inbox",
+    "go_m": "Messages",
+    "go_l": "Workload",
+    "go_r": "Status updates",
+    "note": "Shortcuts only move and open; your permissions still apply on each page.",
+    "rows": "Next and previous row in a table",
+    "search_focus": "Focus the search box of the screen's list",
+    "row_keys": "On the focused row: Enter opens, X selects, E edits, Space peeks. N adds a new row",
+    "row_open": "Open the focused row",
+    "right_click": "Right-click",
+    "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
+  }
+}

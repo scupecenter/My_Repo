@@ -1,0 +1,16 @@
+{
+  "issueStopped": {
+    "title_zero": "No sites are stopped",
+    "title_two": "{{count}} sites are stopped",
+    "title_few": "{{count}} sites are stopped",
+    "title_many": "{{count}} sites are stopped",
+    "uplink_count_zero": "No sites wait for an uplink site",
+    "uplink_count_two": "{{count}} wait for an uplink site",
+    "uplink_count_few": "{{count}} wait for an uplink site",
+    "uplink_count_many": "{{count}} wait for an uplink site",
+    "more_zero": "There is nothing more.",
+    "more_two": "{{count}} more not shown.",
+    "more_few": "{{count}} more not shown.",
+    "more_many": "{{count}} more not shown."
+  }
+}

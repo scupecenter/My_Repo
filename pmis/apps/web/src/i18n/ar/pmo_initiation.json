@@ -1,0 +1,7 @@
+{
+  "pmo_initiation": {
+    "orchestration_title": "جاهزية سلسلة التأسيس",
+    "orchestration_ready": "حزمة PLC وخطط التأسيس وWBS وبوابات المراحل ولجنة التوجيه مؤسسة كلها.",
+    "orchestration_missing": "روابط التأسيس الناقصة: {{missing}}"
+  }
+}

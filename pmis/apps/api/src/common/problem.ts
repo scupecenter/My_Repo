@@ -3,6 +3,8 @@ import { HttpException } from '@nestjs/common';
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
+  | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
+  | 'delegate_forbidden' | 'guest_read_only' | 'external_forbidden' | 'last_admin' | 'not_found' | 'method_not_allowed' | 'already_claimed' | 'already_assigned'
   | 'module_forbidden' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
   | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
@@ -24,6 +26,12 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2200 (0.15.75): the Mail section switch
+  | 'mail_off'
+  | 'ask_model_unavailable' | 'service_unavailable'
+  // 12730: a contractors/vendors account called a route outside its portal workspace
+  | 'portal_only';
   | 'archive_required' | 'archive_expired' | 'cooloff_active';
 
 export interface FieldError {
@@ -43,6 +51,8 @@ const TITLES: Record<string, string> = {
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
   guest_read_only: 'A guest account can only view',
+  external_forbidden: 'An external gateway account may only use its assigned tasks and orders',
+  portal_only: 'A contractors/vendors account can only use its portal workspace',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
   already_assigned: 'Already assigned',
@@ -156,6 +166,7 @@ export const problems = {
   badRequest: (detail: string) => new ProblemException(400, 'validation_failed', { detail }),
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
+    detail: 'Workspace requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
     detail: 'GSDN Workspace requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>

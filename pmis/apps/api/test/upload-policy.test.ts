@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,7 +71,7 @@ describe('Settings, Imports: the upload policy setting', () => {
 type Cell = string | number | Date | null;
 async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -82,7 +82,7 @@ async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   masterRows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -94,17 +94,31 @@ async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const locks = async (siteId: string) => (await q<{ l: boolean }>(db, 'SELECT workflow_locks AS l FROM sites WHERE id = $1', [siteId]))[0]!.l;
+
+/** Another test file (custom-registers) adds a master column to the shared test DB, which bumps the TPL-MASTER version between building the file and the call.
+    The refusal is then outdated_version, not a defect: build the file again from the current columns and go once more (one retry only, so a real refusal still fails). */
+const outdated = (r: { status: number; body: any }) => r.status === 422 && r.body?.code === 'template_rejected' && r.body?.reason === 'outdated_version';
+async function uploadAndApply(admin: Actor, p: string, rows: Record<string, Cell>[]) {
+  let up: request.Response | undefined;
+  let res: { status: number; body: any } | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    up = await uploadMaster(admin.api, await masterFile(rows));
+    if (attempt === 0 && outdated(up)) continue;
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    res = await admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: `Apply under ${p}` }, { 'If-Match': `"${up.body.version}"` });
+    if (attempt === 0 && outdated(res)) continue;
+    break;
+  }
+  return res!;
+}
 
 describe('The Master import apply reads the upload policy', () => {
   const applyWith = async (admin: Actor, p: 'enforce' | 'accept_incomplete', code: string) => {
     await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.upload_policy'`, [JSON.stringify(p)]);
-    const file = await masterFile([{ A: 1, B: code, AO: day('2026-02-10') }]);
-    const up = await uploadMaster(admin.api, file);
-    expect(up.status, JSON.stringify(up.body)).toBe(201);
-    return admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: `Apply under ${p}` }, { 'If-Match': `"${up.body.version}"` });
+    return uploadAndApply(admin, p, [{ A: 1, B: code, AO: day('2026-02-10') }]);
   };
 
   it('enforce leaves the site locked; accept_incomplete opens it with an audit row', async () => {

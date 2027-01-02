@@ -1,0 +1,18 @@
+{
+  "comment": {
+    "reply": "Reply",
+    "reply_tip": "Answer this comment (one level of replies)",
+    "reply_label": "Your reply",
+    "about": "About: {{field}}",
+    "about_tip": "This comment is about this field of the record",
+    "about_field": "About a field",
+    "about_none": "The whole record",
+    "cell_actual_date": "Actual date",
+    "cell_due_date": "Due date",
+    "react": "Acknowledge",
+    "react_ack": "Acknowledged",
+    "resolve": "Mark resolved",
+    "resolved": "Resolved",
+    "reopen": "Reopen"
+  }
+}

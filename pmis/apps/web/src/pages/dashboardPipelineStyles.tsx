@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { PipelineNode } from "@/api/types";
+import { categoryToken } from "@/lib/siteMap";
+import "./dashboardPipelineFlow.css";
 
 /**
  * DB-M: the styles of the one Pipeline card. Rings (A) and Track (B) are the existing Pipeline component; List, Flow and Funnel are added here.
@@ -25,6 +27,7 @@ type Props = {
   onSelect?: (code: string) => void;
   stats?: (m: PipelineNode) => ReactNode;
   label?: (m: PipelineNode) => string;
+  lateShare?: (m: PipelineNode) => number | null;
 };
 
 const SIGN: Record<string, string> = { done: "✓", current: "●", late: "!", planned: "○", na: "–", locked: "○", awaiting_confirmation: "●" };
@@ -68,22 +71,29 @@ export function PipelineList({ nodes, onSelect, stats, label }: Props) {
   );
 }
 
-/** Flow: the milestones as linked steps in order, each with its state and figures. */
-export function PipelineFlow({ nodes, onSelect, stats, label }: Props) {
+/** Strictly over 20%, not a late-state shortcut. Missing counts never imply zero. */
+export function flowPulses(share: number | null | undefined): boolean {
+  return share != null && Number.isFinite(share) && share > 0.2;
+}
+
+/** Flow: stage-colour nodes and travelling connector dots, using the map colour vocabulary. */
+export function PipelineFlow({ nodes, onSelect, stats, label, lateShare }: Props) {
   const { t, i18n } = useTranslation();
   const ms = nodes.filter((n) => n.kind === "milestone");
   const rtl = i18n.language === "ar";
   return (
-    <div className="overflow-x-auto pb-1" data-testid="pipeline" data-variant="flow">
-      <ol className="flex min-w-[640px] items-stretch gap-1">
+    <div className="pipeline-flow overflow-x-auto p-3" data-testid="pipeline" data-variant="flow" dir={rtl ? "rtl" : "ltr"}>
+      <p className="mb-3 text-xs text-mute">{t("dash.pipeline.flow_hint")}</p>
+      <ol className="flex min-w-[640px] items-stretch gap-2">
         {ms.map((m, i) => {
           const name = rtl && m.name_ar ? m.name_ar : m.name_en;
           const p = Math.max(0, Math.min(1, m.progress ?? 0));
           return (
-            <li key={m.code} className="flex min-w-0 flex-1 items-stretch gap-1">
+            <li key={m.code} className="flex min-w-[160px] flex-1 items-stretch gap-2" style={{ "--flow-stage": `var(--${categoryToken(`ms:${m.code}`, [], ms.map((x) => ({ code: x.code })) as Parameters<typeof categoryToken>[2])})` } as CSSProperties}>
               <button
                 type="button"
-                className="min-w-0 flex-1 rounded-md border border-line p-2 text-start"
+                className="pipeline-flow-node min-w-0 flex-1 rounded-xl border p-3 text-start"
+                data-pulse={flowPulses(lateShare?.(m))}
                 data-testid={`pipe-node-${m.code}`}
                 data-state={m.state}
                 title={label ? label(m) : undefined}
@@ -98,9 +108,7 @@ export function PipelineFlow({ nodes, onSelect, stats, label }: Props) {
                 <div className="text-xs">{stats ? stats(m) : null}</div>
               </button>
               {i < ms.length - 1 && (
-                <span aria-hidden="true" className="self-center text-mute">
-                  {rtl ? "‹" : "›"}
-                </span>
+                <span aria-hidden="true" className="pipeline-flow-link self-center"><i /></span>
               )}
             </li>
           );

@@ -1,0 +1,30 @@
+{
+  "np": {
+    "title": "سياسة الإشعارات",
+    "enabled": "الإشعارات مفعّلة",
+    "enabled_note": "الأنواع الإلزامية تُرسل حتى عند الإيقاف.",
+    "timezone": "المنطقة الزمنية",
+    "digest_hour": "ساعة الملخص اليومي",
+    "work_days": "أيام العمل",
+    "follow_calendar": "اتبع تقويم العمل",
+    "thresholds": "الحدود",
+    "th_approval_remind_hours": "التذكير بعد (ساعات)",
+    "th_approval_escalate_days": "التصعيد بعد (أيام)",
+    "th_sla_warning_days_before_max": "تحذير SLA قبل الحد الأقصى (أيام)",
+    "th_rate_cap_per_hour": "الحد الأقصى في الساعة",
+    "th_retention_days": "مدة حفظ الإشعارات (أيام)",
+    "matrix": "النوع حسب الدور أو المجموعة",
+    "type": "النوع",
+    "ch_in_app": "داخل النظام",
+    "ch_email": "البريد",
+    "cat_approvals": "الاعتمادات",
+    "cat_tasks": "المهام",
+    "cat_sla": "SLA",
+    "cat_registers": "السجلات",
+    "cat_security": "الأمان",
+    "cat_system": "النظام",
+    "locked": "إلزامي: لا يمكن إيقافه",
+    "admins_only": "لمسؤولي النظام فقط",
+    "sensitive_note": "تغيير صف أمني أو نظامي أو الحد الأقصى في الساعة يحتاج تحققًا إضافيًا ومسؤول نظام بدون تفويض."
+  }
+}

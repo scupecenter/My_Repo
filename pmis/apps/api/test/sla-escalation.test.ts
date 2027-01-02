@@ -85,7 +85,8 @@ describe('sla_escalation_notify', () => {
     const row = (await db.query(`SELECT link, region_id, module_key, channel::text AS channel FROM notifications WHERE kind = 'sla_escalation' AND task_id = $1 AND user_id = $2`, [overdue, inScope.id])).rows[0];
     expect(row).toMatchObject({ link: `/sites/${site.id}`, region_id: REGION, module_key: 'sites', channel: 'in_app' });
     // safe to repeat: nothing new
-    await db.query('SELECT sla_escalation_notify()');
+    // the hourly step (jobs.service policyStep) calls it every hour: an immediate second run writes no notice at all, one notice per person and task
+    expect((await db.query('SELECT sla_escalation_notify() AS n')).rows[0].n).toBe(0);
     expect(await notified(overdue)).toEqual([inScope.id, allRegions.id].sort());
     // notify only: the task is untouched
     const after = (await db.query('SELECT state::text AS s, updated_at FROM task_instances WHERE id = $1', [overdue])).rows[0];

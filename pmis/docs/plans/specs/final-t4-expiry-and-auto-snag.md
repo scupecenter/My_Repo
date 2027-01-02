@@ -1,5 +1,7 @@
 # FINAL-T4: more alerts for new registers (decision 4, item 4)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Decision 4, item 4. Two parts. Part 1 is built here. Part 2 is a spec of options only and is not built.
 
 ## What was already covered

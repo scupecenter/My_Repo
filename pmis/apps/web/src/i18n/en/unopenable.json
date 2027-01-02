@@ -1,0 +1,7 @@
+{
+  "unopenable": {
+    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
+    "suggest": "profile \"{{name}}\" already has other rights here.",
+    "open": "Open profiles"
+  }
+}

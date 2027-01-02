@@ -1,0 +1,12 @@
+{
+  "dsc": {
+    "opt": {
+      "dash_number_format": {},
+      "dash_empty_state": {},
+      "dash_default_filter": {},
+      "dash_compare_all": {},
+      "dash_keyboard": {},
+      "dash_print": {}
+    }
+  }
+}

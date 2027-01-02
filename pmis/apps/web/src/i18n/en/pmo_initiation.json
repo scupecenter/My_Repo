@@ -1,0 +1,7 @@
+{
+  "pmo_initiation": {
+    "orchestration_title": "Founding chain readiness",
+    "orchestration_ready": "PLC package, initiation plans, WBS, stage gates and steering committee are all founded.",
+    "orchestration_missing": "Missing founding links: {{missing}}"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "np": {
+    "title": "Notification policy",
+    "enabled": "Notifications on",
+    "enabled_note": "Mandatory types are still sent when this is off.",
+    "timezone": "Time zone",
+    "digest_hour": "Daily digest hour",
+    "work_days": "Working days",
+    "follow_calendar": "Follow the work calendar",
+    "thresholds": "Thresholds",
+    "th_approval_remind_hours": "Reminder after (hours)",
+    "th_approval_escalate_days": "Escalate after (days)",
+    "th_sla_warning_days_before_max": "SLA warning before max (days)",
+    "th_rate_cap_per_hour": "Rate cap per hour",
+    "th_retention_days": "Keep notifications (days)",
+    "matrix": "Type by role or group",
+    "type": "Type",
+    "ch_in_app": "In-app",
+    "ch_email": "Email",
+    "cat_approvals": "Approvals",
+    "cat_tasks": "Tasks",
+    "cat_sla": "SLA",
+    "cat_registers": "Registers",
+    "cat_security": "Security",
+    "cat_system": "System",
+    "locked": "Mandatory: cannot be switched off",
+    "admins_only": "System Admins only",
+    "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation."
+  }
+}

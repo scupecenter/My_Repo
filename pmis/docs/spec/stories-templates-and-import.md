@@ -1,10 +1,12 @@
 # Stories: templates and import
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Sources:
-- CLAUDE.md, "Approved templates only" and data entry.
+- owner-answers-2026-11-04.md, "Approved templates only" and data entry.
 - BP §04: template, batch and duplicate check.
 - BP §17: Master import and column map.
-- CLAUDE.md "Rollout": the parallel-run comparison.
+- owner-answers-2026-11-04.md: the Master comparison.
 
 ## TI-01 Issue an approved template
 - **Given** a template defined on the Templates page (ID, name, version, scope)
@@ -63,11 +65,11 @@ Sources:
   **Then** registers are loaded first (RF & Design first, then the others), then the Master.
   **And** the values are tagged "migrated from Master".
   **And** violations go to a separate quality report (BP §17).
-- Acceptance: 100% of the milestone dates match the Master (CLAUDE.md "Rollout").
+- Acceptance: 100% of the milestone dates match the Master.
 
 ## TI-07b Create the sites of the Master that are not in Workspace (owner request 2026-11-25, Q350; migration 0155, contract 0.15.73)
 - **Given** a Master import run whose rows name Site IDs that Workspace does not hold (for example after a project data reset; the comparison lists them as "Not in Workspace", reason `site_not_in_pmis`)
-  **When** a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation`, applies the run with **"Create the sites that are not in Workspace from the Master"** (AR: «أنشئ المواقع غير الموجودة في النظام من الماستر»)
+  **When** a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation`, applies the run with **"Create the sites that are not in Workspace from the Master"** (the same label in Arabic)
   **Then** before anything is entered, each such Site ID (its first row in the file) becomes a row of one New sites batch of the run and is created by the path of an approved New sites row: the same validation (`site_new_clean`), the workflow version in force with every task, the scenario applicability, the cluster created in its region when new, and one `site_create` audit row (before empty, after the site) that names the Master run.
   **And** then the task columns and, with the historical load "registers" option, the register sheets are entered as before, the created sites included.
   **And** a Site ID that exists (active, cancelled, voided or deleted, or waiting in a site draft) is never touched: the row is skipped with the reason "This Site ID exists already".
@@ -90,14 +92,14 @@ Sources:
 | S RF Survey Date | `rf_survey_date` | left empty; an invalid or future date refuses the row |
 | X Project Phase, Y Delivery Batch | `project_phase`, `delivery_batch` | left empty |
 | Z Delivery Scenario | `delivery_scenario` (list DeliveryScenario) | **refused**: required, or not in the list |
-| AA Tower Erection, AB Site Adaption, AC GECOL Power, AD HLC Fiber, AE Full Scope, AF IP Router Only | the six scope flags (Yes, No / N/A, blank) | blank is N/A; another value refuses the row; a Hot or Cold Swap with a scope flag Yes is a scenario conflict |
+| AA Tower Erection, AB Site Adaption, AC Grid Power, AD Optical Fiber, AE Full Scope, AF IP Router Only | the six scope flags (Yes, No / N/A, blank) | blank is N/A; another value refuses the row; a Hot or Cold Swap with a scope flag Yes is a scenario conflict |
 | AG CW Delivery Model | `cw_delivery_model` | left empty |
 | FZ Overall Status | Cancelled only: the site is created, then cancelled (Q466) | any other status is not read (it follows the work) |
 
 Not read at creation: L Site Uplink, M:Q tower data (Tower Owner, Existing or New, RT or GF, Tower Type, Tower Height), R Configuration and T Acquisition Date. They are not fields of the New sites template; in the Master they are formulas over the RF & Design, As-Built and Acquisition sheets, and those registers feed them into the site when the sheets are loaded (the historical load "registers" option). A formula cell is read as the file shows it (its cached value). The Arabic name and the address are not in the Master.
 
-## TI-08 Master-format export for the parallel run
-- **Given** the parallel run
+## TI-08 Master-format export for the comparison
+- **Given** the Master comparison
   **When** Workspace exports a Master-format file
   **Then** it is compared automatically with the live Master.
   **And** the differences are listed per site and column.

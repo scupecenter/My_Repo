@@ -1,0 +1,17 @@
+{
+  "motion": {
+    "title": "Motion",
+    "note": "One motion system for the whole app: dialogs, messages, cards, progress bars, charts and the map. This choice is saved in this browser, like the theme and the language.",
+    "auto": "Automatic",
+    "auto_note": "Follow the operating system setting for reduced motion.",
+    "reduced": "Reduced",
+    "reduced_note": "No transitions or animations anywhere, including charts and the map.",
+    "preview": "Preview of a dialog opening",
+    "replay": "Replay",
+    "link_display": "Tables (Display) settings",
+    "celebrate_label": "Celebrate when a site reaches On-Air",
+    "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
+    "swipe_label": "Swipe on cards (phones and tablets)",
+    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
+  }
+}

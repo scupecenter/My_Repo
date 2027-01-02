@@ -13,10 +13,20 @@ import type { MailConfig } from '../config/config';
  * - Header values are checked for line breaks before anything is sent; the body is UTF-8 in base64, so a line never starts with a dot.
  */
 
+interface MailAttachment {
+  name: string;
+  contentType: string;
+  /** The exact file bytes, base64. */
+  contentBase64: string;
+}
+
 export interface OutgoingMail {
   to: string;
   subject: string;
   text: string;
+  /** Real MIME attachments (multipart/mixed); absent or empty keeps the plain text message. */
+  attachments?: MailAttachment[];
+  /** X-Workspace-Kind header (the outbox kind). */
   /** X-PMIS-Kind header (the outbox kind). */
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
@@ -63,6 +73,15 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
   for (const v of [m.to, m.subject, m.kind ?? '', cfg.fromHeader]) if (NO_BREAK.test(v)) throw new SmtpError('header value with a line break', null, true);
   const domain = cfg.fromAddress.split('@')[1] ?? 'localhost';
   const messageId = m.messageId ?? `${randomUUID()}@${domain}`;
+  const body = Buffer.from(m.text.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
+  const attachments = m.attachments ?? [];
+  for (const a of attachments) {
+    if (NO_BREAK.test(a.name) || NO_BREAK.test(a.contentType) || /["\\]/.test(a.name)) {
+      throw new SmtpError('attachment name or type with a line break or quote', null, true);
+    }
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(a.contentBase64) || a.contentBase64.length === 0) {
+      throw new SmtpError('attachment content is not base64', null, true);
+  }
   const wrap = (b: Buffer): string => b.toString('base64').replace(/.{1,76}/g, '$&\r\n');
   const body = wrap(Buffer.from(m.text.replace(/\r?\n/g, '\r\n'), 'utf8'));
   const a = m.attachment;
@@ -76,10 +95,36 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     `Date: ${date.toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${messageId}>`,
     'MIME-Version: 1.0',
-    ...(a ? [`Content-Type: multipart/mixed; boundary="${boundary}"`] : ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64']),
     'Auto-Submitted: auto-generated',
+    ...(m.kind ? [`X-Workspace-Kind: ${m.kind}`] : []),
+  ];
+  if (attachments.length === 0) {
+    headers.push('Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64');
+    return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
+  }
+  const boundary = `workspace-${randomUUID()}`;
+  headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
+  const parts = [
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    body,
+    ...(a ? [`Content-Type: multipart/mixed; boundary="${boundary}"`] : ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64']),
     ...(m.kind ? [`X-PMIS-Kind: ${m.kind}`] : []),
   ];
+  for (const a of attachments) {
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: ${a.contentType}; name="${a.name}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${a.name}"`,
+      '',
+      a.contentBase64.replace(/\s+/g, '').replace(/.{1,76}/g, '$&\r\n'),
+    );
+  }
+  parts.push(`--${boundary}--`, '');
+  return { data: `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`, messageId };
   if (a) {
     const parts = [
       `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', body.replace(/\r\n$/, ''),
@@ -87,7 +132,6 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
       `--${boundary}--`, '',
     ];
     return { data: `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`, messageId };
-  }
   return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
 }
 

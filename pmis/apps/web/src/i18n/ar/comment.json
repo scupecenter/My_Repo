@@ -1,0 +1,18 @@
+{
+  "comment": {
+    "reply": "رد",
+    "reply_tip": "الرد على هذا التعليق (مستوى واحد من الردود)",
+    "reply_label": "ردك",
+    "about": "بخصوص: {{field}}",
+    "about_tip": "هذا التعليق يخص هذا الحقل من السجل",
+    "about_field": "بخصوص حقل",
+    "about_none": "السجل كله",
+    "cell_actual_date": "التاريخ الفعلي",
+    "cell_due_date": "تاريخ الاستحقاق",
+    "react": "استلام",
+    "react_ack": "استلمت",
+    "resolve": "تعليم كمحلول",
+    "resolved": "تم الحل",
+    "reopen": "إعادة الفتح"
+  }
+}
