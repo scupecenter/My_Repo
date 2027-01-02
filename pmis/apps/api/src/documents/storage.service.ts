@@ -282,20 +282,6 @@ export class ProtectedStorage implements ObjectStorage {
     return this.scanner !== null;
   }
 
-  /** Retention decision for one attachment pattern (legal hold wins). */
-  attachmentRetentionDue(pattern: string, createdAt: Date, legalHold: boolean): boolean {
-    void attachmentPattern(pattern); // unknown pattern is refused, never purged
-    return retentionDue(pattern, createdAt, new Date(), legalHold);
-  }
-
-  /** Scans an upload, fail-closed: no scanner, an unreachable scanner, or a
-   * non-verdict refuses the upload; fail_open is no longer honoured. */
-  private async scanUpload(key: string, body: Buffer): Promise<'clean'> {
-    const refusal = scanRefusal({ scannerConfigured: this.scanner !== null, verdict: this.scanner ? 'clean' : null });
-    if (refusal || !this.scanner) {
-      await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key });
-      throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
-    }
   /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
   private async scanUpload(key: string, body: Buffer | Readable, size = Buffer.isBuffer(body) ? body.length : 0, knownSha?: string): Promise<'clean' | 'pending_rescan'> {
     if (!this.scanner) return 'clean';

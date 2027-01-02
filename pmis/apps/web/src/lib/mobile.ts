@@ -53,7 +53,6 @@ export async function takePhoto(): Promise<PhotoResult> {
   return { supported: true, dataUrl: photo.dataUrl };
 }
 
-type LocationResult =
 export type { NativePhotoResult };
 
 /**
@@ -79,7 +78,7 @@ export function takePhotoFile(): Promise<NativePhotoResult> {
   });
 }
 
-export type LocationResult =
+type LocationResult =
   | { supported: true; latitude: number; longitude: number; accuracy: number }
   | NotSupported;
 
