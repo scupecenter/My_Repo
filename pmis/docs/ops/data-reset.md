@@ -330,6 +330,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
 | function_dedup_report | KEEP | Trigger/function dedup evidence (migration 99999982): duplicate-to-canonical function mapping and rewritten caller counts. Migration evidence, no site data, never deleted by a reset. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
+| mail_attachments | KEEP | The stored file of a queued report mail; goes with its mail_outbox row (a log). |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
 | entity_locks | KEEP | Locks on whole entities (0565); kept like the presence rows: a lock on a removed target is ignored by the screen. |

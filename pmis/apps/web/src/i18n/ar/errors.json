@@ -70,6 +70,18 @@
     "unknown_register": "ليس سجلًا.",
     "unknown_site": "ليس موقعًا.",
     "unknown_metric": "ليست مهمة معلم.",
-    "unknown_region": "ليست منطقة."
+    "unknown_region": "ليست منطقة.",
+    "format_off": "صيغة الإرسال هذه معطّلة في الإعدادات.",
+    "attachment_too_large": "ملف PDF أكبر من الحد المحدد في الإعدادات.",
+    "pdf_unavailable": "محرك PDF غير مثبّت على الخادم.",
+    "not_a_pdf": "المرفق ليس ملف PDF.",
+    "upload_off": "هذا الخيار معطّل في الإعدادات.",
+    "attachments_off": "المرفقات معطّلة في الإعدادات.",
+    "type_not_allowed": "نوع الملف غير مسموح في الإعدادات.",
+    "executable_refused": "الملفات التنفيذية غير مسموحة.",
+    "content_mismatch": "محتوى الملف لا يطابق نوعه.",
+    "bad_file_name": "اسم الملف غير مسموح.",
+    "empty_file": "الملف فارغ.",
+    "feature_off": "هذه الميزة معطّلة في الإعدادات."
   }
 }
