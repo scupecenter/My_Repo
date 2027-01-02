@@ -103,7 +103,7 @@ function fakeSocketFactory() {
         });
         return true;
       }
-      end(): void { /* closed by the provider */ }
+      end(): void { this.removeAllListeners(); }
       destroy(e?: Error): void { if (e) this.emit('error', e); }
     }
     return FakeSocket;
@@ -252,7 +252,7 @@ describe('EWS provider (unit, fake https)', () => {
     const sendBody = mail.httpsRequests.at(-1)?.body ?? '';
     expect(sendBody).toContain('A &lt;B&gt; &amp; C');
     expect(sendBody).toContain('line &lt;one&gt;');
-    const auth = (mail.httpsRequests[0]?.opts.headers as Record<string, string>).Authorization;
+    const auth = (mail.httpsRequests[0]?.opts.headers as Record<string, string>).Authorization ?? '';
     expect(Buffer.from(auth.replace('Basic ', ''), 'base64').toString()).toBe('owner:ews-secret');
   });
 

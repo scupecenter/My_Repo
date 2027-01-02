@@ -95,7 +95,6 @@ export class FakeDb {
 }
 
 /** DbDoorService-shaped fake over a FakeDb. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fakeDoor(db: FakeDb): any {
   const rows = async (...args: unknown[]) => db.tx.$queryRaw(...args);
   const doorJ = async (sql: unknown) => {
@@ -119,7 +118,6 @@ export function fakeDoor(db: FakeDb): any {
 }
 
 /** DbCallService-shaped fake over a FakeDb. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fakeCallDoor(db: FakeDb): any {
   const rows = async (sql: unknown) => db.tx.$queryRaw(sql);
   return {
@@ -134,7 +132,6 @@ export function fakeCallDoor(db: FakeDb): any {
 }
 
 /** Minimal AppConfig-shaped fake; also installs the test context key. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fakeConfig(over: Record<string, unknown> = {}): any {
   setContextKey(parseContextKey(UNIT_CONTEXT_KEY)!);
   return {
@@ -150,7 +147,6 @@ export function fakeConfig(over: Record<string, unknown> = {}): any {
 }
 
 /** AccessService-shaped fake that records the gates it was asked for. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fakeAccess(over: Record<string, unknown> = {}): any {
   const gates: unknown[][] = [];
   return {
@@ -168,7 +164,6 @@ export function fakeAccess(over: Record<string, unknown> = {}): any {
 }
 
 /** A signed-in System Admin auth context, shaped like the real one. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const adminAuth: any = {
   user: { id: UNIT_UUID, email: 'admin@example.test' },
   state: { isAdmin: true, guest: false, externalGuest: false },
