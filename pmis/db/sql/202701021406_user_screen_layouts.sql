@@ -17,8 +17,10 @@ CREATE TABLE user_screen_layouts (
 
 ALTER TABLE user_screen_layouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_screen_layouts FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON user_screen_layouts FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
-CREATE POLICY rls_seed_write ON user_screen_layouts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON user_screen_layouts FOR SELECT TO sham_app, pmis_app
+  USING (app_is_seeding() OR user_id = app_actor());
+CREATE POLICY rls_seed_write ON user_screen_layouts FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- The caller's layouts: { "<screen>": { layout, updated_at }, ... }
 CREATE OR REPLACE FUNCTION layout_my_all() RETURNS jsonb
@@ -82,4 +84,4 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.user_screen_layouts TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.user_screen_layouts TO sham_reset_owner;
