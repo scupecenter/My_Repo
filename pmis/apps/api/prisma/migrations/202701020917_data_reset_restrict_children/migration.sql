@@ -56,9 +56,18 @@ BEGIN
   IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded gate-events anchor was not found'; END IF;
   def := replace(def, a, '''comment_reactions'',');
 
-  a := '''register_record_locks'', ''register_records'',';
-  IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the register_records delete-order anchor was not found'; END IF;
-  def := replace(def, a, '''register_record_locks'', ''register_level_voters'', ''register_records'',');
+  -- 9613 inserted the pmo finance tables between the locks and the records
+  -- in the stored delete order, so both neighbour forms are accepted and
+  -- the voters land immediately before register_records either way
+  -- (migrate-both-ways on the first head proved the short form is gone).
+  a := '''register_record_locks'', ''pmo_funding_disbursements'', ''pmo_funding_sources'', ''pmo_budget_cost_class'', ''pmo_ledger_entries'', ''register_records'',';
+  IF position(a IN def) > 0 THEN
+    def := replace(def, a, '''register_record_locks'', ''pmo_funding_disbursements'', ''pmo_funding_sources'', ''pmo_budget_cost_class'', ''pmo_ledger_entries'', ''register_level_voters'', ''register_records'',');
+  ELSE
+    a := '''register_record_locks'', ''register_records'',';
+    IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the register_records delete-order anchor was not found'; END IF;
+    def := replace(def, a, '''register_record_locks'', ''register_level_voters'', ''register_records'',');
+  END IF;
 
   a := '''import_batches'', ''sites'', ''clusters'',';
   IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the sites delete-order anchor was not found'; END IF;
