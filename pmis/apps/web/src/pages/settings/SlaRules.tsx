@@ -292,7 +292,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </h2>
         {draft && (
           <>
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-save" data-sui-save=""
               disabled={!dirty || localBad || save.isPending}
@@ -300,7 +300,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("common.save")}
             </button>
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-preview"
               disabled={dirty}
@@ -309,7 +309,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("slaSet.preview")}
             </button>
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="sla-publish"
               disabled={dirty}
@@ -561,7 +561,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 }
                               />
                               {draft && (
-                                <button
+                                <button type="button"
                                   className="btn"
                                   aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
@@ -603,7 +603,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                         })}
                       </ul>
                       {draft && (
-                        <button
+                        <button type="button"
                           className="btn mt-1"
                           data-testid={`sla-ovr-add-${r.task_code}`}
                           onClick={() =>
@@ -692,7 +692,7 @@ export function SlaRules() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t("slaSet.title")}</h2>
           {draft ? (
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-open-draft"
               onClick={() => setSel(draft.id)}
@@ -700,7 +700,7 @@ export function SlaRules() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="sla-create-draft"
               disabled={!active}
@@ -736,6 +736,65 @@ export function SlaRules() {
           onView: () => setSel(s.id),
         }))}
       />
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
+        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
+        <table className="w-full text-sm">
+          <thead className="text-mute">
+            <tr>
+              {["version", "effective", "who", "when", "why", "applied"].map(
+                (k) => (
+                  <th key={k} className="p-2 text-start">
+                    {t(`slaSet.vcol_${k}`)}
+                  </th>
+                ),
+              )}
+              <th />
+            </tr>
+          </thead>
+          <tbody data-testid="sla-versions">
+            {sets.map((s) => (
+              <tr
+                key={s.id}
+                className="border-t border-line"
+                data-testid={`sla-version-${s.version}`}
+              >
+                <td className="p-2">
+                  v{s.version}{" "}
+                  <span
+                    className={`chip ms-1 ${s.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
+                  >
+                    {t(`rules.status_${s.status}`)}
+                  </span>
+                  {s.is_active && (
+                    <span className="chip ms-1 bg-doneBg text-doneInk">
+                      {t("rules.current")}
+                    </span>
+                  )}
+                </td>
+                <td className="mono p-2 text-xs">{s.effective_from ?? "-"}</td>
+                <td className="p-2">{who(s)}</td>
+                <td className="mono p-2 text-xs">
+                  {(s.published_at ?? s.created_at).slice(0, 10)}
+                <td className="p-2 text-mute">{s.reason}</td>
+                  {s.apply_to_open_tasks === null
+                    ? "-"
+                    : s.apply_to_open_tasks
+                      ? t("slaSet.applied", {
+                          count: s.affected_open_tasks ?? 0,
+                        })
+                      : t("slaSet.not_applied")}
+                <td className="p-2 text-end">
+                  <button type="button"
+                    className="btn"
+                    data-testid={`sla-view-${s.version}`}
+                    onClick={() => setSel(s.id)}
+                    {t("slaSet.view")}
+                  </button>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       {open && (
         <FormDialog inline
           open

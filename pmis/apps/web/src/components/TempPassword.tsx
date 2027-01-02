@@ -44,11 +44,11 @@ export function TempPasswordDialog({ password, title, subject, onClose }: { pass
           <Dialog.Description className="text-mute">{subject ? t('tempPw.body_for', { name: subject }) : t('tempPw.body')}</Dialog.Description>
           <div className="flex items-center gap-2">
             <code className="mono flex-1 select-all break-all rounded-md border border-line bg-card2 p-3 text-lg" dir="ltr" data-testid="temp-password">{password}</code>
-            <button className="btn" data-testid="temp-password-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('tempPw.copied') : t('tempPw.copy')}</button>
+            <button type="button" className="btn" data-testid="temp-password-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('tempPw.copied') : t('tempPw.copy')}</button>
           </div>
           {failed && <p role="alert" className="text-sm text-lateInk">{t('tempPw.copy_failed')}</p>}
           <p role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="temp-password-warning"><TriangleAlert size={16} className="mt-0.5 shrink-0" />{t('tempPw.warning')}</p>
-          <div className="flex justify-end"><button className="btn btn-accent" data-testid="temp-password-done" onClick={onClose}>{t('tempPw.done')}</button></div>
+          <div className="flex justify-end"><button type="button" className="btn btn-accent" data-testid="temp-password-done" onClick={onClose}>{t('tempPw.done')}</button></div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

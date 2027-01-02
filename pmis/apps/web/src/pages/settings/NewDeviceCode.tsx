@@ -56,7 +56,7 @@ export function NewDeviceCode() {
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="newdevice-admins" checked={v.admins} onChange={(e) => setDraft({ ...v, admins: e.target.checked })} />{t('newdevice.include_admins')}</label>
         </div>
         <p className="text-xs text-mute">{t('newdevice.admins_note')}</p>
-        <button className="btn btn-accent" data-testid="newdevice-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('newdevice.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="newdevice-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('newdevice.save')}</button>
         {cur.updated_at && <p className="text-xs text-mute" data-testid="newdevice-updated">{t('newdevice.updated', { name: cur.updated_by?.display_name ?? '', when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') })}</p>}
       </div>
 
@@ -73,7 +73,7 @@ export function NewDeviceCode() {
               </>}
           <label className="block">{t('newdevice.bypass_minutes')}<input type="number" min={1} max={60} className="input ms-2 w-24" data-testid="newdevice-bypass-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>
         </div>
-        <button className="btn" data-testid="newdevice-bypass" disabled={!who || minutes < 1 || minutes > 60} onClick={() => setPending({ kind: 'bypass' })}>{t('newdevice.bypass_btn')}</button>
+        <button type="button" className="btn" data-testid="newdevice-bypass" disabled={!who || minutes < 1 || minutes > 60} onClick={() => setPending({ kind: 'bypass' })}>{t('newdevice.bypass_btn')}</button>
         {until && <p className="text-sm" role="status" data-testid="newdevice-bypass-until">{t('newdevice.bypass_until', { when: fmtDateTime(until, ar ? 'ar' : 'en') })}</p>}
       </div>
 

@@ -24,7 +24,7 @@ export function Pending({ session }: { session: Session }) {
         <h1 className="text-xl font-bold">{t('pending.title')}</h1>
         <p className="text-mute">{t('pending.body')}</p>
         <p>{session.user?.display_name} {session.user?.employee_id && <IdBadge employeeId={session.user.employee_id} />}</p>
-        <button className="btn" data-testid="pending-notify" disabled={sent || busy} onClick={notify}>{t('pending.notify')}</button>
+        <button type="button" className="btn" data-testid="pending-notify" disabled={sent || busy} onClick={notify}>{t('pending.notify')}</button>
         {sent && <p role="status" className="text-doneInk">{t('pending.sent')}</p>}
         {err && <p role="alert" data-testid="pending-notify-error" className="text-lateInk">{err}</p>}
       </div>

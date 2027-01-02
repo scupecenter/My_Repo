@@ -54,6 +54,7 @@ export function CompanyScoreSettings() {
       </div>
       {!ro && <button className="btn btn-accent" data-testid="cscore-save" data-sui-save="" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!f && !bad && !ro} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { ...body(), reason } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
+      {!ro && <button type="button" className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cscore-dialog" title={t('companyScore.settings_title')} busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}

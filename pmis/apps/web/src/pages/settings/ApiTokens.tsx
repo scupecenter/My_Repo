@@ -58,7 +58,7 @@ export function ApiTokens() {
             <label>{t('apitokens.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="tokens-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
             <label>{t('apitokens.max_per_user')}<input type="number" min={1} max={50} className="input ms-2 w-24" data-testid="tokens-per" value={v.per} onChange={(e) => setDraft({ ...v, per: Number(e.target.value) })} /></label>
           </div>
-          <button className="btn btn-accent" data-testid="tokens-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('apitokens.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="tokens-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('apitokens.save')}</button>
         </div>
       )}
 
@@ -75,7 +75,7 @@ export function ApiTokens() {
             <label key={s} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`tokens-scope-${s}`} disabled={!list.data.enabled} checked={scopes.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />{scopeLabel(s)}</label>
           ))}
         </fieldset>
-        <button className="btn btn-accent" data-testid="tokens-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('apitokens.create_btn')}</button>
+        <button type="button" className="btn btn-accent" data-testid="tokens-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('apitokens.create_btn')}</button>
       </div>
 
       {shown && (
@@ -83,7 +83,7 @@ export function ApiTokens() {
           <p className="font-semibold">{t('apitokens.secret_title', { name: shown.name })}</p>
           <p className="text-mute">{t('apitokens.secret_note')}</p>
           <code className="mt-1 inline-block select-all break-all" dir="ltr" data-testid="tokens-secret">{shown.secret}</code>
-          <div><button className="btn mt-2" data-testid="tokens-secret-done" onClick={() => setShown(null)}>{t('apitokens.secret_done')}</button></div>
+          <div><button type="button" className="btn mt-2" data-testid="tokens-secret-done" onClick={() => setShown(null)}>{t('apitokens.secret_done')}</button></div>
         </div>
       )}
 
@@ -101,7 +101,7 @@ export function ApiTokens() {
               <span className={`chip ${k.state === 'active' ? '' : 'bg-state-locked-bg text-state-locked-fg'}`} data-testid={`token-state-${k.id}`}>{t(`apitokens.state_${k.state}`)}</span>
               <span className="text-mute">{t('apitokens.until', { when: fmtDateTime(k.expires_at, ar ? 'ar' : 'en') })}</span>
               <span className="text-mute">{k.last_used_at ? t('apitokens.last_used', { when: fmtDateTime(k.last_used_at, ar ? 'ar' : 'en') }) : t('apitokens.never_used')}</span>
-              {k.state === 'active' && <button className="btn" data-testid={`token-revoke-${k.id}`} onClick={() => setPending({ kind: 'revoke', id: k.id })}>{t('apitokens.revoke')}</button>}
+              {k.state === 'active' && <button type="button" className="btn" data-testid={`token-revoke-${k.id}`} onClick={() => setPending({ kind: 'revoke', id: k.id })}>{t('apitokens.revoke')}</button>}
             </li>
           ))}
         </ul>

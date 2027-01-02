@@ -328,7 +328,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </span>
         {draft && (
           <>
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-save"
               disabled={!dirty || invalid || save.isPending}
@@ -336,7 +336,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("common.save")}
             </button>
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-preview"
               disabled={dirty}
@@ -345,7 +345,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("wtSet.preview")}
             </button>
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid={`weights-publish-${set.code}`}
               disabled={dirty}
@@ -493,7 +493,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { weight: num(e.target.value) })
                             }
                           />
-                          <button
+                          <button type="button"
                             className="btn"
                             aria-label={t("common.remove")}
                             data-testid={`weights-item-remove-${it.code}`}
@@ -530,7 +530,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       </>
                     )}
                     {draft && (
-                      <button
+                      <button type="button"
                         className="btn"
                         data-testid={`weights-item-add-${a.code}`}
                         onClick={() => addItem(ai)}
@@ -646,7 +646,7 @@ export function WeightSets() {
           </Select>
           <span className="me-auto" />
           {draft ? (
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-open-draft"
               onClick={() => openDraft(draft)}
@@ -654,7 +654,7 @@ export function WeightSets() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="weights-create-draft"
               onClick={() => {
@@ -691,6 +691,57 @@ export function WeightSets() {
           onView: () => setSel(w.id),
         }))}
       />
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
+        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
+        <table className="w-full text-sm">
+          <thead className="text-mute">
+            <tr>
+              {["version", "effective", "who", "when", "why"].map((k) => (
+                <th key={k} className="p-2 text-start">
+                  {t(`slaSet.vcol_${k}`)}
+                </th>
+              ))}
+              <th />
+            </tr>
+          </thead>
+          <tbody data-testid="weights-versions">
+            {sets.map((w) => (
+              <tr
+                key={w.id}
+                className="border-t border-line"
+                data-testid={`weights-version-${w.code}-${w.version}`}
+              >
+                <td className="p-2">
+                  v{w.version}{" "}
+                  <span
+                    className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
+                  >
+                    {t(`rules.status_${w.status}`)}
+                  </span>
+                  {w.is_active && (
+                    <span className="chip ms-1 bg-doneBg text-doneInk">
+                      {t("rules.current")}
+                    </span>
+                  )}
+                </td>
+                <td className="mono p-2 text-xs">
+                  {w.effective_from}
+                  {w.effective_to ? ` → ${w.effective_to}` : ""}
+                <td className="p-2">{w.changed_by?.display_name}</td>
+                  {(w.published_at ?? w.created_at ?? "").slice(0, 10)}
+                <td className="p-2 text-mute">{w.reason}</td>
+                <td className="p-2 text-end">
+                  <button type="button"
+                    className="btn"
+                    data-testid={`weights-view-${w.code}-${w.version}`}
+                    onClick={() => setSel(w.id)}
+                    {t("slaSet.view")}
+                  </button>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       {open && (
         <FormDialog inline
           open

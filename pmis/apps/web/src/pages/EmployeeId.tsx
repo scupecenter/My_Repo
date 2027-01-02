@@ -32,6 +32,8 @@ export function EmployeeId() {
         <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} aria-invalid={!!err} aria-describedby={err ? 'employee-id-error' : undefined} />
         {err && <p role="alert" id="employee-id-error" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
         <button type="submit" className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
+        <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
+        {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
       </form>
       </DraftRegion>
     </div>

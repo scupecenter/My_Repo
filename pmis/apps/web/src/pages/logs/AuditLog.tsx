@@ -70,7 +70,7 @@ function Detail({ r, onClose, region }: { r: AuditRow; onClose: () => void; regi
             {r.stepup_verified && <span className="chip bg-card2">{t('logs.stepup')}</span>}
           </Dialog.Description>
         </div>
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="audit-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
+        <Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('common.close')} data-testid="audit-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
         <section aria-label={t('logs.d_diff')}>
@@ -148,6 +148,8 @@ export function AuditLog() {
           {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
           {canExport && <button className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
           {admin && <button className="btn" data-testid="audit-export-archive" disabled={exportingArc} title={t('logs.export_archive_hint')} onClick={doExportArchive}><Download size={14} />{t('logs.export_archive')}</button>}
+          {admin && <button type="button" className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
+          {canExport && <button type="button" className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
         </>} />
       {tooLarge && <div className="mb-3"><IntegrityTooLarge log="audit" onClose={() => setTooLarge(false)} /></div>}
       {res && <div className="mb-3" data-testid="audit-integrity-result"><IntegrityCard r={res} /></div>}
