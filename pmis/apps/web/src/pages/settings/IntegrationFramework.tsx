@@ -224,8 +224,7 @@ export function IntegrationFramework() {
   });
   const act = useMutation({
     mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'smoke-gate' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
-      const door = action === 'smoke-gate' ? 'smoke' : action;
-      const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${door}`, { body: { reason: form.reason || 'settings action', ...(action === 'smoke-gate' ? { gate: true } : {}) } });
+      const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${{ test: 'test', smoke: 'smoke', 'smoke-gate': 'smoke', activation: 'activation', 'webhook/renew': 'webhook/renew', 'rotate-secret': 'rotate-secret', 'clear-secret': 'clear-secret', disable: 'disable', delete: 'delete', 'oauth/start': 'oauth/start', 'oauth/refresh': 'oauth/refresh' }[action]}`, { body: { reason: form.reason || 'settings action', ...(action === 'smoke-gate' ? { gate: true } : {}) } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
     },
