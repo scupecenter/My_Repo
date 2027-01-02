@@ -1290,7 +1290,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo-baseline/plc-tolerance/settings:
     get:
       tags: [settings]
@@ -5453,7 +5452,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AskFeatures' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
   /auth/login:
     get:
       tags: [auth]
@@ -5625,7 +5623,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -6251,7 +6248,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /settings/knowledge-base:
     get:
       tags: [settings]
@@ -6336,7 +6332,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -14271,7 +14266,6 @@ paths:
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
                 replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
-                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload).' }
       responses:
         '201':
           description: Stored.
@@ -14345,7 +14339,6 @@ paths:
               required: [file, site_id, region_id, date]
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
-                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, stored with the photo and drawn on the image.' }
                 site_id: { type: string, format: uuid }
                 region_id: { type: integer }
                 date: { type: string, format: date }
@@ -14415,7 +14408,6 @@ paths:
               required: [file, site_id, update_id]
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
-                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, stored with the photo and drawn on the image.' }
                 site_id: { type: string, format: uuid }
                 update_id: { type: string, format: uuid }
                 replaces_file_group_id: { type: string, format: uuid }
@@ -14583,7 +14575,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -15127,7 +15118,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -16414,7 +16404,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -16489,7 +16478,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -16801,9 +16789,6 @@ paths:
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [queued, retrying, sending, sent, dead, logged, suppressed] } }
         - { name: kind, in: query, schema: { type: string } }
-        - { name: register_key, in: query, schema: { type: string }, description: '0.15.4285: only mails about a record of this register.' }
-        - { name: record_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this record.' }
-        - { name: task_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this task.' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -18892,7 +18877,7 @@ paths:
       tags: [staff-registry]
       operationId: listStaffRegistry
       summary: List and search the staff registry (admin view, full rows)
-      description: Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+      description: Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
       parameters:
       - name: q
         in: query
@@ -18932,7 +18917,7 @@ paths:
       x-step-up: true
       summary: Add a staff member (admin or delegate)
       description: Employee ID must be 4 digits and unique across all rows. Duplicate ID, email or phone gives 409 `duplicate`.
-      x-db-path: people_create_staff
+      x-db-path: people_save_staff
       requestBody:
         required: true
         content:
@@ -19111,9 +19096,10 @@ paths:
       tags: [staff-registry]
       operationId: importStaffRegistry
       x-step-up: true
-      summary: Upload the TPL-STAFF template (preview, then apply)
-      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.'
-      x-db-path: people_import_staff
+      summary: Upload the TPL-STAFF template (creates an import batch)
+      description: Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -19123,14 +19109,24 @@ paths:
               required: [file]
               properties:
                 file: {type: string, format: binary}
-                mode: {type: string, enum: [preview, apply], default: preview}
-                reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '200':
-          description: The preview diff, or the applied batch with its counts.
+        '202':
+          description: Batch accepted; parsing runs as a job.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/StaffImportResult'}
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/ImportBatch'}
+                - type: object
+                  properties:
+                    parts:
+                      type: array
+                      description: 'TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows).'
+                      items: {$ref: '#/components/schemas/ImportBatch'}
+                    warnings:
+                      type: array
+                      description: 'TPL-MASTER only: what Sham PMIS ignored or skipped.'
+                      items: {$ref: '#/components/schemas/UploadWarning'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
@@ -19832,7 +19828,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -22641,7 +22636,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -31294,7 +31288,7 @@ paths:
       summary: Switch the site-complexity weighting on or off (reason, If-Match, audited)
       description: |
         0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
-        on `/enabled`; `out_of_range` on `/min_coefficient` (0.05 to 1) and `/max_coefficient` (1 to 20, 0.15.9371). One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+        on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
       x-db-path: admin_save_dash_site_complexity_weighting
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -36431,7 +36425,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -40239,7 +40232,20 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema: {$ref: '#/components/schemas/LibraryFormTemplateInput'}
+            schema:
+              type: object
+              required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
+              properties:
+                file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
+                reason: {type: string}
+                code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
+                name_en: {type: string, maxLength: 200}
+                name_ar: {type: string, maxLength: 200}
+                doc_code: {type: string, description: 'The Document Library type the form produces.'}
+                trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
+                numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
+                numbering_reset: {type: string, enum: [never, yearly], default: yearly}
+                bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
       responses:
         '201':
           description: The draft version.
@@ -42408,7 +42414,6 @@ paths:
                 device_lat: {type: number}
                 device_lon: {type: number}
                 in_app_camera: {type: boolean}
-                stamp: {type: string, description: 'MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image.'}
       responses:
         '201':
           description: Stored.
@@ -43143,26 +43148,16 @@ paths:
   /reports/library:
     get:
       tags: [reports]
-      operationId: listReportLibrary
-      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
-      description: |
-        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
-        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
-        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
-        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
-        from the caller's home pins. A report the caller may not read never appears, in any count or list.
-      parameters:
-      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.598)
+      description: 0.15.598. Groups and the reports whose register the caller can view in at least one region.
       responses:
         '200':
-          description: Folders, tags and reports.
+          description: The library.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportLibrary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/library/suggest:
     get:
       tags: [reports]
@@ -43727,7 +43722,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/KnowledgeLessons'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -44574,7 +44568,7 @@ paths:
       description: |
         0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
         One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-        from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
+        from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
         **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
         are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
         `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -45285,7 +45279,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -47846,7 +47839,6 @@ paths:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /pmo-business-cases/leakage-register:
     get:
       tags: [pmo]
@@ -50302,7 +50294,6 @@ paths:
       responses:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
-
   /pmo/plc-foundation/surface:
     get:
       tags: [pmo]
@@ -59111,7 +59102,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
-
   /gis/overview:
     get:
       tags: [gis]
@@ -60070,6 +60060,162 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {description: The PDF engine is not installed on the host.}
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.598)
+      description: 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.601)
+      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.601)
+      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.601)
+      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/reports:
+    get:
+      tags: [reports]
+      operationId: getReportsSettings
+      summary: Report Center settings (0.15.603)
+      description: 0.15.603. Any signed-in user reads it. The response carries an ETag.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsSettings
+      summary: Change the Report Center settings (0.15.603)
+      description: 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsSettingsInput'}
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
