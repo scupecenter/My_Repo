@@ -2109,7 +2109,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1953 blank-after: 1
+# arc20-order: 1953
   /reports/visibility/metrics/{key}/value:
     get:
       summary: One metric's value through the single engine
@@ -2436,3 +2436,65 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /reports/intelligence/settings:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligenceSettings
+      summary: Report intelligence settings (0.15.10121)
+      description: 0.15.10121. The intelligence-core settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportIntelligenceSettings
+      summary: Save report intelligence settings (0.15.10121)
+      description: 0.15.10121. Guarded update with a reason and If-Match, enforced in the database.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /reports/intelligence/compute:
+    post:
+      tags: [reports]
+      operationId: computeReportIntelligence
+      summary: Compute a report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. Computes and stores one snapshot for a scope (all, portfolio, project or site); the health score is read from the dashboard rollup, never recomputed.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /reports/intelligence/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligenceSnapshot
+      summary: Latest report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. The latest stored snapshot for a scope.
+      parameters:
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 80}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2684
+  /reports/intelligence/portfolio/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligencePortfolio
+      summary: Portfolio section of the report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. The portfolio section of the stored snapshot.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The portfolio section., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

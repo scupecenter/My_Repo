@@ -209,6 +209,7 @@ migrations are documented exceptions below, not renames.
 | 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
 | 9949 | offline_conflict_inbox | main |
 | 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
+| 10121 | report_intelligence_core | #3949 |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
@@ -630,3 +631,4 @@ historical exceptions so the gate can run on any tree.
 | 202612311240 | wave0_engine_steps | Wave 0 CORE-02: register alert_rules/notif_policy engine steps unconditionally and raise on unregistered engine; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311240_wave0_engine_steps.sql byte-identical |
 | 202612311241 | wave0_dom34_settings | Wave 0 DOM-34: perf settings on unified domain store, settings coverage doors and backend-door registry; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311241_wave0_dom34_settings.sql byte-identical |
 | 202612311242 | wave0_grants_rls | Wave 0 CORE-05/CORE-04: EXECUTE grants for API-called functions and actor read/write RLS policies for directly-read tables; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311242_wave0_grants_rls.sql byte-identical |
+| 9997 | report_intelligence_registry_guard | #3949 (registry declaration for reports.intelligence seeded by 10121; 10121 replays before 9639 in lexical order) |
