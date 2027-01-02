@@ -21,16 +21,14 @@ CREATE OR REPLACE FUNCTION report_contact_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$ SELECT '["company_score"]'::jsonb $$;
 
 -- the kind joins the mail catalogue (patched in place, idempotent, like 0364)
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  IF position('''report_company_contact''' IN def) = 0 THEN
-    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''report_company_contact''\\1]) WITH ORDINALITY');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: mail kind as a catalogue row (mail_kind_catalogue reads cat_enum_item).
+INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+SELECT 'mail_kind_catalogue', 'report_company_contact',
+       jsonb_build_object('kind', 'report_company_contact', 'recommended', false),
+       COALESCE((SELECT max(ord) FROM public.cat_enum_item
+                  WHERE catalogue = 'mail_kind_catalogue' AND key <> '__shape'), 0) + 1,
+       '202701021206_report_company_contacts'
+ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
 
 -- the recipient of this kind is always external for the policy check (patched in place, idempotent)
 DO $$
@@ -138,15 +136,15 @@ BEGIN
   RETURN jsonb_build_object('sent', n, 'results', out);
 END $$;
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
-GRANT SELECT ON public.company_contacts, public.external_parties, public.mail_outbox TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON settings TO sham_definer;
+GRANT SELECT ON public.company_contacts, public.external_parties, public.mail_outbox TO sham_definer;
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_contact_catalogue()', 'report_contacts_json()', 'admin_save_report_contacts(jsonb,text,integer)', 'report_contact_may_send()', 'report_contact_options(uuid)', 'report_contact_send(uuid,uuid[],text,text,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION report_contacts_json(), admin_save_report_contacts(jsonb, text, integer), report_contact_may_send(), report_contact_options(uuid), report_contact_send(uuid, uuid[], text, text, text) TO pmis_app;

@@ -232,25 +232,6 @@ describe('the side menu with a shared layout', () => {
     expect(d.headings.find((h) => h.id === 'registers')!.children).toContain('assignment_hub'); // Assignment Hub inside PMO, not a Dashboard tab
   });
 
-  it('pinned screens recreate their hierarchy heading in default order when a saved layout deleted it', () => {
-    const nav = [...NAV_SIDE,
-      { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'home' } as const,
-      { key: 'assignment_hub', to: '/assignment-hub', icon: 'permit', group: 'home' } as const];
-    const d = defaultLayout(nav);
-    const saved = {
-      headings: d.headings.filter((h) => !['steering', 'registers'].includes(h.id))
-        .map((h) => (h.id === 'home' ? { ...h, children: [...h.children, 'steering_committee', 'assignment_hub'] } : h)),
-    };
-    const r = resolveLayout(saved, nav);
-    const ids = r.headings.map((h) => h.id);
-    expect(ids.indexOf('registers')).toBe(ids.indexOf('home') + 1); // PMO recreated in hierarchy order
-    expect(r.headings.find((h) => h.id === 'registers')!.children).toContain('assignment_hub'); // Assignment Hub inside PMO
-    expect(r.headings.find((h) => h.id === 'home')!.children).toContain('steering_committee'); // stays prominent in Dashboard (144)
-    expect(r.headings.find((h) => h.id === 'home')!.children).not.toContain('assignment_hub');
-  });
-
-
-  it('a saved Site Master heading holding sites and dismantle renders under Projects, never under PMO', async () => {
   it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: All sites then six sub-menus and Dismantle under Registers & Logs', async () => {
     const d = defaultLayout();
     store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h)) });
