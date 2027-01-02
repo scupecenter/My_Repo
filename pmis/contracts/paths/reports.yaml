@@ -1,0 +1,2604 @@
+# arc20-order: 88
+  /reports/advanced/settings:
+    get:
+      tags: [reports]
+      operationId: getReportAdvancedSettings
+      summary: Advanced report settings (0.15.11710)
+      description: 0.15.11710. Calculated fields, comparison, packs, layout consistency and performance analytics settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportAdvancedSettings
+      summary: Save advanced report settings (0.15.11710)
+      description: 0.15.11710. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 89
+  /reports/ask-presence:
+    get:
+      tags: [reports]
+      operationId: getReportAskPresence
+      summary: Ask presence in Report Center, tables and reports (0.15.11720)
+      description: Visible only with the reports read permission and a membership scope, and never on an excluded surface. Wide screens get a fixed header (or navigation) entry with a contextual panel; mobile, Connect and field get a restricted bottom or navigation entry with a bottom panel. The answer carries placement, panel, entry, contextual, size and shortcut from the Ask settings.
+      parameters:
+      - {name: surface, in: query, required: false, schema: {type: string, maxLength: 60}}
+      - {name: form_factor, in: query, required: false, schema: {type: string, enum: [wide, mobile, connect, field]}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportAskPresence'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 90
+  /reports/board-pack/settings:
+    get:
+      tags: [reports]
+      operationId: getReportBoardPackSettings
+      summary: Board pack settings (0.15.11619)
+      description: Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportBoardPackSettings
+      summary: Save board pack settings (0.15.11619)
+      description: Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 91
+  /reports/cache/invalidate:
+    post:
+      tags: [reports]
+      operationId: invalidateReportCache
+      summary: Invalidate materialized report snapshots (0.15.11710)
+      description: 0.15.11710. Settings editors only, with a reason and audit. One report when report_key is given, otherwise all snapshots.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The removed count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 92
+  /reports/catalogue:
+    get:
+      tags: [reports]
+      operationId: getReportCatalogue
+      summary: Admin report catalogue entries (0.15.11010)
+      description: 0.15.11010. The admin-added catalogue entries over the same report_key. New entries are off by default (enabled false) and appear in the ready catalogue only once an admin enables them.
+      responses:
+        '200':
+          description: The catalogue entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ReportCatalogueEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: saveReportCatalogueEntry
+      summary: Add or change an admin report catalogue entry (0.15.11010)
+      description: 0.15.11010. Settings admin only. The key must not shadow a built-in report; enabled defaults to false. A reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportCatalogueEntryInput'}
+      responses:
+        '200':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportCatalogueEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 93
+  /reports/catalogue/{key}:
+    delete:
+      tags: [reports]
+      operationId: removeReportCatalogueEntry
+      summary: Remove an admin report catalogue entry (0.15.11010)
+      description: 0.15.11010. Settings admin only. The entry is hidden and disabled; a reason is required and the change is audited.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 94
+  /reports/custom:
+    get:
+      tags: [reports]
+      operationId: listCustomReports
+      summary: My and shared customized reports (0.15.11720)
+      description: My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveCustomReport
+      summary: Create a draft or edit a definition, as a new version (0.15.11720)
+      description: Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Definition., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 95
+  /reports/custom/ask-draft:
+    post:
+      tags: [reports]
+      operationId: askDraftCustomReport
+      summary: One Ask round over one report draft definition by reference and version (0.15.11720)
+      description: The first round creates one draft definition; later rounds send draft_id with expected_version and a columns/filters/grouping patch, and that same draft is saved as its next version and re-previewed, so table, chart and narrative move together. The question goes to the one shared Ask with the draft as context; while Ask is off there is no fallback engine. Nothing is published and no source data is written. Read previews, draft creates, edit_definition edits; publish and data permissions are separate.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The draft version moved since the last round.}
+# arc20-order: 96
+  /reports/custom/drill:
+    post:
+      tags: [reports]
+      operationId: drillCustomReport
+      summary: Drill down to the records composing a cited total or group (0.15.11720)
+      description: Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 97
+  /reports/custom/export:
+    post:
+      tags: [reports]
+      operationId: exportCustomReport
+      summary: Export with a citations appendix (0.15.11720)
+      description: Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 98
+  /reports/custom/plan:
+    post:
+      tags: [reports]
+      operationId: planCustomReport
+      summary: Visible query plan before execution (0.15.11720)
+      description: Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 99
+  /reports/custom/preview:
+    post:
+      tags: [reports]
+      operationId: previewCustomReport
+      summary: Preview a customized report with plan, citations and QC (0.15.11720)
+      description: Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportCustomPreview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 100
+  /reports/custom/settings:
+    get:
+      tags: [reports]
+      operationId: getReportCustomSettings
+      summary: Customized Reports settings (0.15.11720)
+      description: Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportCustomSettings
+      summary: Save Customized Reports settings (0.15.11720)
+      description: Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 101
+  /reports/custom/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeCustomReport
+      summary: Hide a customized report definition (0.15.11720)
+      description: Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 102
+  /reports/custom/{id}/diff:
+    get:
+      tags: [reports]
+      operationId: diffCustomReportVersions
+      summary: Diff two definition versions (0.15.11720)
+      description: Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: from, in: query, required: false, schema: {type: integer}}
+      - {name: to, in: query, required: false, schema: {type: integer}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 103
+  /reports/custom/{id}/publish:
+    post:
+      tags: [reports]
+      operationId: publishCustomReport
+      summary: Publish a report definition (not a data approval) (0.15.11720)
+      description: Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 104
+  /reports/custom/{id}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackCustomReport
+      summary: Roll back to a version as a new version (0.15.11720)
+      description: Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 105
+  /reports/custom/{id}/schedule:
+    put:
+      tags: [reports]
+      operationId: scheduleCustomReport
+      summary: Store a schedule definition for the existing schedule carriers (0.15.11720)
+      description: Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 106
+  /reports/custom/{id}/snapshot:
+    post:
+      tags: [reports]
+      operationId: snapshotCustomReport
+      summary: Freeze a snapshot with citations (0.15.11720)
+      description: Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 107
+  /reports/custom/{id}/versions:
+    get:
+      tags: [reports]
+      operationId: listCustomReportVersions
+      summary: Definition versions (0.15.11720)
+      description: Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 108
+  /reports/data-changes:
+    get:
+      tags: [reports]
+      operationId: listReportDataChanges
+      summary: Data-change proposals (0.15.11720)
+      description: Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: proposeReportDataChange
+      summary: Propose a data change with diff and QC, no execution (0.15.11720)
+      description: Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Proposal., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 109
+  /reports/data-changes/{id}/decide:
+    post:
+      tags: [reports]
+      operationId: decideReportDataChange
+      summary: Approve and execute, reject, or roll back a data change (0.15.11720)
+      description: Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 110
+  /reports/designs:
+    get:
+      tags: [reports]
+      operationId: listReportDesigns
+      summary: The saved designs of a report (0.15.10810)
+      description: 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
+      parameters:
+      - {name: report_key, in: query, required: false, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: saveReportDesign
+      summary: Save a report design (0.15.10810)
+      description: 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportDesignInput'}
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 111
+  /reports/designs/from-view:
+    post:
+      tags: [settings]
+      operationId: createReportDesignFromView
+      summary: Create a report design from a saved view in one click
+      description: |
+        0.15.10980 (migration 10980): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: report_design_from_view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 112
+  /reports/designs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportDesign
+      summary: Hide a saved report design (0.15.10810)
+      description: 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 113
+  /reports/packs:
+    get:
+      tags: [reports]
+      operationId: listReportPacks
+      summary: Custom report packs (0.15.11710)
+      description: 0.15.11710. The caller's own packs and the shared ones of other people. Section definitions only, no figures.
+      responses:
+        '200': {description: The packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportPack
+      summary: Save a custom report pack (0.15.11710)
+      description: 0.15.11710. Creates a pack or changes one of the caller's own. Off by default in the advanced settings.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The pack., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 114
+  /reports/packs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportPack
+      summary: Hide a custom report pack (0.15.11710)
+      description: 0.15.11710. Only the owner hides a pack; the row stays.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 115
+  /reports/packs/{id}/run:
+    post:
+      tags: [reports]
+      operationId: runReportPack
+      summary: Run a custom report pack (0.15.11710)
+      description: 0.15.11710. Every section in order, each report read under the caller's own access with its saved layout; a required section that cannot be read is named missing.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The pack run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 116
+  /reports/packs/versions:
+    get:
+      tags: [reports]
+      operationId: listReportPackVersions
+      summary: Scheduled PMO pack version register (0.15.10300)
+      description: 0.15.10300. The recorded versions of one scheduled PMO pack, newest first.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [reports]
+      operationId: recordReportPackVersion
+      summary: Record a scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. Records one issued pack version with its snapshot in the version register and archive.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The recorded version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 117
+  /reports/packs/versions/{packKey}/{version}:
+    get:
+      tags: [reports]
+      operationId: getReportPackVersion
+      summary: One scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. One recorded pack version with its preserved snapshot.
+      parameters:
+      - {name: packKey, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 118
+  /reports/packs/compare:
+    get:
+      tags: [reports]
+      operationId: compareReportPackVersions
+      summary: Compare two scheduled PMO pack versions (0.15.10300)
+      description: 0.15.10300. The numeric changes between two recorded versions of one pack, major changes flagged.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      - {name: a, in: query, required: true, schema: {type: integer, minimum: 1}}
+      - {name: b, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The comparison., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 119
+  /reports/packs/archive:
+    get:
+      tags: [reports]
+      operationId: listReportPackArchive
+      summary: Scheduled PMO pack archive (0.15.10300)
+      description: 0.15.10300. The archived pack versions the caller may read, filtered by scope, kind, date and search.
+      parameters:
+      - {name: scope, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: search, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200': {description: The archive page., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 120
+  /reports/packs/archive/{id}/download:
+    get:
+      tags: [reports]
+      operationId: downloadReportPackArchive
+      summary: Download an archived pack snapshot (0.15.10300)
+      description: 0.15.10300. The preserved snapshot of one archived pack version as a JSON download; the file in its original format is re-issued by re-sending the pack.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 121
+  /reports/packs/archive/{id}/resend:
+    post:
+      tags: [reports]
+      operationId: resendReportPackArchive
+      summary: Re-send an archived pack (0.15.10300)
+      description: 0.15.10300. Re-issues one archived pack version in its original format, with the caller's reason audited.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The re-send job., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 125
+  /reports/performance:
+    get:
+      tags: [reports]
+      operationId: getReportPerformance
+      summary: Report performance analytics (0.15.11710)
+      description: 0.15.11710. Settings editors only. Runs, duration, failures and slow/unused flags from counts-and-durations telemetry.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The analytics., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 126
+  /reports/pmi/assemble:
+    post:
+      tags: [reports]
+      operationId: assembleReportPmi
+      summary: Assemble an official PMI/PRINCE2 report from live data (0.15.12111)
+      description: Exception reports require tolerance and decision references; checkpoint/end-stage require a stage reference; sustainability is assembled from the one business case named by business_case_ref (ESG metrics with unit/source/factor and the ethics register aggregates computed server-side; manual metrics/counts are refused while sustainability_requires_business_case is on, declaration/supplier thresholds judged from the register). Initiation reflection carries the upcoming gate, committee decision refs and quorum (judged server-side) and benefit planned/actual with unit+source (deviation computed and flagged by threshold); acceptance carries criteria total/met and sign-off ref, handover the receiving owner and asset refs, benefits-realisation sourced planned/actual lines. The dedupe key identifies template+project+period+source versions; a duplicate is refused as complete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template_key, project_ref, period]
+              properties:
+                template_key: {type: string, maxLength: 60}
+                project_ref: {type: string, maxLength: 120}
+                period: {type: string, maxLength: 60}
+                stage_ref: {type: string, maxLength: 120}
+                tolerance_ref: {type: string, maxLength: 120}
+                decision_ref: {type: string, maxLength: 120}
+                region_id: {type: integer, minimum: 1, maximum: 99}
+                narratives: {type: object, additionalProperties: {type: string, maxLength: 8000}}
+                business_case_ref: {type: string, format: uuid, description: 'PMI-08 single source: the business case whose ESG metrics and ethics register are read server-side under the caller read permission; manual metrics/ethics counts are refused while sustainability_requires_business_case is on.'}
+                metrics: {type: array, items: {type: object, additionalProperties: true}}
+                ethics: {type: object, additionalProperties: true, description: 'Refused for sustainability while sustainability_requires_business_case is on (manual_sustainability_aggregates_refused).'}
+                initiation: {type: object, additionalProperties: true}
+                acceptance: {type: object, additionalProperties: true}
+                handover: {type: object, additionalProperties: true}
+                benefits: {type: array, items: {type: object, additionalProperties: true}}
+                governance: {type: object, additionalProperties: true}
+                issued_keys: {type: array, items: {type: string, maxLength: 300}}
+      responses:
+        '200':
+          description: Assembly with sections, lineage, missing required and problems. Sustainability carries metrics with unit/source/factor/classification/period and deviation against baseline/target, plus sustainability_summary (declaration rate and supplier coverage in percent, overdue/escalation-due, code version, by-category, declarations due list and acceptance/closure/benefits links from the same case).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  template_key: {type: string}
+                  complete: {type: boolean}
+                  problems: {type: array, items: {type: string}}
+                  missing_required: {type: array, items: {type: string}}
+                  metrics: {type: array, items: {type: object, additionalProperties: true}}
+                  sustainability_summary:
+                    type: [object, 'null']
+                    additionalProperties: true
+                    properties:
+                      source_ref: {type: string}
+                      declaration_rate: {type: [number, 'null'], description: 'Percent, same unit as the owning carrier.'}
+                      supplier_coverage: {type: [number, 'null'], description: 'Percent, same unit as the owning carrier.'}
+                      declarations_overdue: {type: integer}
+                      conflicts_undeclared: {type: integer}
+                      conflicts_escalated: {type: integer}
+                      conflicts_escalation_due: {type: integer}
+                      supplier_failed: {type: integer}
+                      escalation_required: {type: boolean}
+                      code_version: {type: [string, 'null']}
+                      by_category: {type: object, additionalProperties: {type: integer}}
+                      links: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 127
+  /reports/pmi/settings:
+    get:
+      tags: [reports]
+      operationId: getReportPmiSettings
+      summary: PMI/PRINCE2 reporting settings and official template catalogue (0.15.12111)
+      description: Off by default; no template is offered until enabled. Templates assemble from live ready-report runs, never a parallel source.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportPmiSettings
+      summary: Save PMI/PRINCE2 reporting settings (0.15.12111)
+      description: Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, templates_enabled, checkpoint_cadence, reason]
+              properties:
+                enabled: {type: boolean}
+                templates_enabled: {type: array, items: {type: string, maxLength: 60}}
+                checkpoint_cadence: {type: string, enum: [weekly, monthly, stage_gate]}
+                exception_requires_decision: {type: boolean}
+                sustainability_requires_factor_ref: {type: boolean}
+                sustainability_requires_business_case: {type: boolean, description: 'PMI-08: sustainability aggregates are read from the one business case; manual metrics/counts are refused. Default true.'}
+                declaration_min_rate_pct: {type: number, minimum: 0, maximum: 100}
+                supplier_min_coverage_pct: {type: number, minimum: 0, maximum: 100}
+                dedupe_window_hours: {type: integer, minimum: 1, maximum: 720}
+                notify_channels: {type: array, items: {type: string, maxLength: 40}}
+                ask_context_enabled: {type: boolean}
+                mobile_enabled: {type: boolean}
+                initiation_requires_quorum: {type: boolean}
+                benefit_deviation_threshold_pct: {type: number, minimum: 0, maximum: 1000}
+                acceptance_requires_signoff: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 128
+  /reports/quality:
+    get:
+      tags: [reports]
+      operationId: getReportQuality
+      summary: Per-run report quality history (0.15.11710)
+      description: 0.15.11710. Settings editors only. Average and worst quality score, alert runs and last alerts per report.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The quality history., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 129
+  /reports/ready:
+    get:
+      tags: [reports]
+      operationId: getReadyReports
+      summary: The ready reports the caller may run (0.15.10810)
+      description: 0.15.10810. Groups and the reports whose register the caller can view in at least one region. `GET /reports/library` is the folder-and-tag organisation of the library, not this catalogue.
+      responses:
+        '200':
+          description: The ready reports.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 130
+  /reports/ready/{key}/compare:
+    post:
+      tags: [reports]
+      operationId: compareReport
+      summary: Compare two runs of a ready report (0.15.11710)
+      description: 0.15.11710. Runs the report twice under the caller's own grants and answers added, removed and changed rows with totals and group deltas.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The comparison., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 131
+  /reports/ready/{key}/consistency-check:
+    post:
+      tags: [reports]
+      operationId: checkReportConsistency
+      summary: Cross-format consistency check (0.15.11710)
+      description: 0.15.11710. Runs the report once and proves screen, print, PDF, XLSX, CSV and schedule carry the same columns, totals, direction and numerals from one rendering model.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The consistency result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 132
+  /reports/ready/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.10810)
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 760
+  /reports/designer/settings:
+    get:
+      tags: [reports]
+      operationId: getReportDesignerSettings
+      summary: The report layout designer switch, roles and templates (10280)
+      description: C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+      responses:
+        '200':
+          description: The designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportDesignerSettings
+      summary: Switch the report layout designer on or off (reason, If-Match, audited)
+      description: C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+      x-db-path: admin_set_reports_designer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsDesignerSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 761
+  /reports/designer/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportLayoutDesign
+      summary: The layout of one report - shared default and the caller's own design (10280)
+      description: C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: The designs and the designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [reports]
+      operationId: saveReportLayoutDesign
+      summary: Save the layout of one report (10280)
+      description: C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportLayoutDesignInput'}
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [reports]
+      operationId: deleteReportLayoutDesign
+      summary: Delete the layout of one report (10280)
+      description: C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+        - { name: shared, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The designs after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 923
+  /reports/source-index/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report governance settings (0.15.11711)
+      description: 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report governance settings (0.15.11711)
+      description: 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 924
+  /reports/source-index/versions/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: listReportVersions
+      summary: Definition versions of a report (0.15.11711)
+      description: 0.15.11711. Every version with its status, the approved version and the full log.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: createReportVersion
+      summary: Create a draft definition version (0.15.11711)
+      description: 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 925
+  /reports/source-index/versions/{reportKey}/diff:
+    get:
+      tags: [reports]
+      operationId: diffReportVersions
+      summary: Diff two definition versions (0.15.11711)
+      description: 0.15.11711. Added, removed and changed definition keys between two versions.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      - {name: from, in: query, required: true, schema: {type: integer}}
+      - {name: to, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: The diff., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 926
+  /reports/source-index/versions/{reportKey}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackReportVersion
+      summary: Roll back to a definition version (0.15.11711)
+      description: 0.15.11711. Copies the old version into a new draft; it goes through approval again.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The new draft version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 927
+  /reports/source-index/version/{id}/submit:
+    post:
+      tags: [reports]
+      operationId: submitReportVersion
+      summary: Submit a definition version for review (0.15.11711)
+      description: 0.15.11711. Draft or rejected versions only.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 928
+  /reports/source-index/version/{id}/approve:
+    post:
+      tags: [reports]
+      operationId: approveReportVersion
+      summary: Approve a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 929
+  /reports/source-index/version/{id}/reject:
+    post:
+      tags: [reports]
+      operationId: rejectReportVersion
+      summary: Reject a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 930
+  /reports/source-index/quality-monitor:
+    get:
+      tags: [reports]
+      operationId: getReportQualityMonitor
+      summary: Source quality monitor (0.15.11711)
+      description: 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The monitor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 932
+  /reports/contractor-performance:
+    get:
+      tags: [registers]
+      operationId: getContractorPerformance
+      summary: Contractor performance (computed, read only)
+      description: |
+        0.15.89. Needs `contractors` view; rows come from tables the caller's regions let it read. A measure with fewer records than `thresholds.min_sample` is `none`
+        and never colours the contractor. Percent measures are amber at or above the amber threshold and red at or above the red one; the contract is amber when the days left
+        to the end of the nearest active contract are at or below the amber value and red at or below the red value. `level` is the worst of the known measures. Worst first.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorPerformanceReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 933
+  /reports/company-score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreRanking
+      summary: Company score ranking (computed on read)
+      description: |
+        K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+        adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
+        and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
+      responses:
+        '200':
+          description: The ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 936
+  /reports/company-score/freeze:
+    post:
+      tags: [registers]
+      operationId: freezeCompanyScore
+      summary: Freeze the score of every active company as one month
+      description: K7 (migration 1181). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
+      x-db-path: admin_company_score_freeze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period, reason]
+              properties:
+                period: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: 'Frozen: `period`, `written`, `skipped`.'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 937
+  /reports/company-score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistoryOfMonth
+      summary: The ranking as frozen for one month
+      description: K7 (migration 1181). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
+      parameters:
+      - {name: period, in: query, required: true, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
+      responses:
+        '200':
+          description: The frozen ranking.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 971
+  /reports/team-scope-mismatch:
+    get:
+      tags: [registers]
+      operationId: getTeamScopeMismatchReport
+      summary: Running Procurement orders that no longer match their team, contract or site (Q145)
+      description: |
+        0.12.9. Approved orders are never changed; this lists the running ones (order status not in `ContractorRules.closed_order_statuses`) that have a
+        problem today: `specialization_mismatch`, `team_inactive`, `party_inactive`, `no_active_contract`, `stop_work` (an active Stop Work on the site,
+        Permits & HSE) with severity `eligibility`, and `safety_cert_expired` with severity `info` (D145b: information only). Needs `procurement` view; the
+        rows are those of the caller's Procurement regions (B3). The daily job alerts Procurement once per order and `eligibility` problem.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamScopeMismatchReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 972
+  /reports/contractors-completeness:
+    get:
+      tags: [registers]
+      operationId: getContractorsCompletenessReport
+      summary: Contractors data to complete (Q142, Q110)
+      description: |
+        0.12.9. Active teams without a specialization (`no_specialization`), with an old text that is no catalogue specialization
+        (`unknown_specialization`), with a safety certificate expired or due within the lead days (`safety_cert_expired`, `safety_cert_due`; information
+        only); active parties to review (`type_review`: the Company Type was not a known type) or without an active contract today
+        (`no_active_contract`); contracts without a scope list (`scope_not_specified`: the company record's own contract) or past their end date while
+        active (`past_end_date`). Needs `contractors` view (the register is global).
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorsCompletenessReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 973
+  /reports/gecol-hlc-counts:
+    get:
+      tags: [registers]
+      operationId: getGecolHlcCounts
+      summary: Counts of the GECOL, HLC and Procurement records (read only, admin)
+      description: |
+        0.15.84. Read only. Counts the latest version of every GECOL, HLC and Procurement register record by state (Procurement also by `scope`),
+        the GECOL records with a PR number or a request date, the HLC records linked or not linked to a Procurement request, and the sites with the
+        GECOL (`scope_gecol_power`) or HLC (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GecolHlcCounts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1092
+  /reports/data-quality:
+    get:
+      tags:
+      - reports
+      operationId: getDataQualityReport
+      summary: The read-only Data quality report (0.15.538)
+      description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
+      parameters:
+      - name: check
+        in: query
+        schema:
+          type: string
+          enum:
+          - site_required_empty
+          - dates_out_of_order
+          - site_without_contractor
+          - orphan_ids
+          - missing_photos
+      - name: region_id
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataQualityReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 1093
+  /reports/data-quality/trend:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrend
+      summary: The daily trend series of one data quality check (C5-8)
+      description: Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendSeries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1094
+  /reports/data-quality/trend.csv:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrendCsv
+      summary: The daily trend series of one data quality check as CSV (C5-8)
+      description: Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1095
+  /reports/data-quality/alerts:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAlerts
+      summary: The threshold alerts of the Data quality board (C5-8)
+      description: A settings viewer only. The newest alerts first, with a count per severity.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1096
+  /reports/data-quality/snapshots/prune:
+    post:
+      tags: [reports]
+      operationId: pruneDataQualitySnapshots
+      summary: Roll old Data quality snapshots up weekly and delete what is past the retention (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Snapshots older than 90 days keep one row per check, scope and register per ISO week (the latest day); anything older than the retention is deleted.
+      x-step-up: true
+      x-db-path: data_quality_snapshot_prune
+      responses:
+        '200':
+          description: What the prune removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityPruneResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1097
+  /reports/data-quality/anomalies:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAnomalies
+      summary: The anomaly list of the Data quality board (C5-9)
+      description: A settings viewer only. The newest anomalies first, with a count per status.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: status, in: query, schema: {type: string, enum: [open, acknowledged, muted]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The anomalies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1098
+  /reports/data-quality/anomalies/{id}/acknowledge:
+    post:
+      tags: [reports]
+      operationId: acknowledgeDataQualityAnomaly
+      summary: Acknowledge one open anomaly (C5-9)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Idempotent and audited (`data_quality_anomaly_acknowledged`).
+      x-step-up: true
+      x-db-path: data_quality_anomaly_acknowledge
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The anomaly.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomaly'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1772
+  /reports/library:
+    get:
+      tags: [reports]
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.598)
+      description: 0.15.598. Groups and the reports whose register the caller can view in at least one region.
+      responses:
+        '200':
+          description: The library.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 1773
+  /reports/library/suggest:
+    get:
+      tags: [reports]
+      operationId: suggestReportTags
+      summary: Tag suggestions for one report (C1-1, migration 10260)
+      description: The tags already used on reports of the same screen, most used first. A report the caller may not read answers 404.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Suggested tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags: {type: array, items: {$ref: '#/components/schemas/ReportTagSuggestion'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1774
+  /reports/library/folders:
+    post:
+      tags: [reports]
+      operationId: saveReportFolder
+      summary: Create or rename / move a report folder (C1-1, migration 10260)
+      description: |
+        Managing folders needs the reports.manage_folders action (saved-view managers and System Admins).
+        A move that would create a cycle is refused; a rename applies everywhere the folder is shown. Reason
+        is required and the change is audited. If-Match on row_version for an existing folder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportFolderInput'}
+      responses:
+        '200':
+          description: The folder.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportFolder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1775
+  /reports/library/folders/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteReportFolder
+      summary: Delete a report folder (C1-1, migration 10260)
+      description: |
+        Managing folders needs the reports.manage_folders action. A folder that still holds reports or child
+        folders is refused (422 `not_empty`): move them first; a delete never orphans a report. Reason is
+        required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1776
+  /reports/library/tags:
+    post:
+      tags: [reports]
+      operationId: saveReportTag
+      summary: Create or rename a report tag (C1-1, migration 10260)
+      description: |
+        Managing tags needs the reports.manage_folders action. A rename applies to every report carrying the
+        tag, because reports link to the tag row, not to its name. Creating a tag that already exists returns
+        the existing tag. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTagInput'}
+      responses:
+        '200':
+          description: The tag.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1777
+  /reports/library/tags/merge:
+    post:
+      tags: [reports]
+      operationId: mergeReportTags
+      summary: Merge two report tags into one (C1-1, migration 10260)
+      description: |
+        Managing tags needs the reports.manage_folders action. Every report carrying the dropped tag carries
+        the kept tag instead, then the dropped tag is deleted. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTagMergeInput'}
+      responses:
+        '200':
+          description: The kept tag and how many links moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, merged_links, dropped_tag_id]
+                properties:
+                  id: {type: string, format: uuid}
+                  merged_links: {type: integer}
+                  dropped_tag_id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1778
+  /reports/library/tags/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteReportTag
+      summary: Delete a report tag (C1-1, migration 10260)
+      description: Managing tags needs the reports.manage_folders action. The links to reports go with the tag. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1779
+  /reports/library/assign-folder:
+    post:
+      tags: [reports]
+      operationId: assignReportFolder
+      summary: Put a report in a folder, or remove it from folders (C1-1, migration 10260)
+      description: The caller must read the report and either own it or manage the library. folder_id null removes the report from folders. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportAssignFolderInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report_id, folder_id]
+                properties:
+                  report_id: {type: string, format: uuid}
+                  folder_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1780
+  /reports/library/assign-tags:
+    post:
+      tags: [reports]
+      operationId: assignReportTags
+      summary: Set the tags of a report, replacing all of them (C1-1, migration 10260)
+      description: The caller must read the report and either own it or manage the library. At most 50 tags; unknown tag ids are refused. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportAssignTagsInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report_id, tag_ids]
+                properties:
+                  report_id: {type: string, format: uuid}
+                  tag_ids: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1781
+  /reports/templates:
+    get:
+      tags: [reports]
+      operationId: listReportTemplates
+      summary: The report templates the caller may use (C1-2, migration 10261)
+      description: Published templates of every scope, plus drafts and archived ones for template managers. Defaults first, then by name.
+      responses:
+        '200':
+          description: Templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: saveReportTemplate
+      summary: Create or edit a report template (C1-2, migration 10261)
+      description: |
+        Managing templates needs the reports.manage_templates action. Every edit is a new version, kept in
+        the version history; editing a template never changes the reports made from it. Reason is required
+        and the change is audited. If-Match on row_version for an existing template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1782
+  /reports/templates/default:
+    get:
+      tags: [reports]
+      operationId: getReportTemplateDefault
+      summary: The default template of a team or project scope (C1-2, migration 10261)
+      description: The default template of a team or project scope (C1-2, migration 10261)
+      parameters:
+      - {name: scope_type, in: query, required: true, schema: {type: string, enum: [team, project]}}
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200':
+          description: The default template, or null when the scope has none.
+          content:
+            application/json:
+              schema: {type: ['object', 'null'], allOf: [{$ref: '#/components/schemas/ReportTemplate'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [reports]
+      operationId: setReportTemplateDefault
+      summary: Set or clear the default template of a team or project scope (C1-2, migration 10261)
+      description: Managing templates needs the reports.manage_templates action. The default must be a published template of the same scope. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateDefaultInput'}
+      responses:
+        '200':
+          description: The default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scope_type, scope_key, template_id]
+                properties:
+                  scope_type: {type: string, enum: [team, project]}
+                  scope_key: {type: string}
+                  template_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1783
+  /reports/templates/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportTemplate
+      summary: One report template with its definition (C1-2, migration 10261)
+      description: A draft or archived template is visible to template managers only.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The template, or null when it does not exist.
+          content:
+            application/json:
+              schema: {type: ['object', 'null'], allOf: [{$ref: '#/components/schemas/ReportTemplate'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1784
+  /reports/templates/{id}/versions:
+    get:
+      tags: [reports]
+      operationId: listReportTemplateVersions
+      summary: The version history of a report template (C1-2, migration 10261)
+      description: The version history of a report template (C1-2, migration 10261)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplateVersion'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1785
+  /reports/templates/{id}/uses:
+    get:
+      tags: [reports]
+      operationId: listReportTemplateUses
+      summary: The reports created from a report template (C1-2, migration 10261)
+      description: Only the reports the caller may read are listed, with the version each was made from.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Uses.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplateUse'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1786
+  /reports/templates/{id}/publish:
+    post:
+      tags: [reports]
+      operationId: publishReportTemplate
+      summary: Publish a draft report template (C1-2, migration 10261)
+      description: Managing templates needs the reports.manage_templates action. Only a published template can be used. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1787
+  /reports/templates/{id}/archive:
+    post:
+      tags: [reports]
+      operationId: archiveReportTemplate
+      summary: Archive a report template (C1-2, migration 10261)
+      description: |
+        Managing templates needs the reports.manage_templates action. A template is never deleted: reports
+        created from it keep working, and its versions stay readable. Archiving also clears it as a scope
+        default. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1788
+  /reports/templates/{id}/instantiate:
+    post:
+      tags: [reports]
+      operationId: instantiateReportTemplate
+      summary: Create a report from a report template (C1-2, migration 10261)
+      description: |
+        The report is the caller's own saved view, built by sv_save from the template definition, so the
+        saved-view doors decide exactly what the caller may build — a template never widens what anyone
+        gets. The template's schedule and default recipients are returned so the caller can schedule it in
+        one more step. Reason is required and the use is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateInstantiateInput'}
+      responses:
+        '201':
+          description: The created report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplateInstantiateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1789
+  /reports/templates/{id}/reapply:
+    post:
+      tags: [reports]
+      operationId: reapplyReportTemplate
+      summary: Re-apply a template version onto a report (C1-2, migration 10261)
+      description: |
+        The report keeps its id and its history and gains a new view version from the template. Editing the
+        template itself never touches the reports made from it — only this explicit re-apply does. The caller
+        must own the report or manage templates. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateReapplyInput'}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplateInstantiateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1790
+  /reports/state-durations:
+    get:
+      tags: [insights]
+      operationId: getStateDurationsReport
+      summary: Median and P85 working days per state, per stage or register, per region (0.15.17, F1)
+      description: Completed stays only (a stay runs from one recorded approved transition to the next one of the same entity). Admin-override transitions are left out. For tasks needs `view` on `reports` and `sites`; for records needs `view` on `reports` and on the module of the register. Counts only the regions the caller may read.
+      parameters:
+      - {name: entity_type, in: query, required: true, schema: {type: string, enum: [task, register_record]}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StateDurationsReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1792
+  /reports/activity:
+    get:
+      tags: [audit]
+      operationId: getActivityReport
+      summary: Monthly activity report (per-user counts and the sensitive changes of the month; JSON, or the xlsx workbook)
+      description: |
+        Needs `view` on `reports` and the Audit Log reader rules (B4): the counts cover only the rows the caller may read. The month is a calendar month in the project time zone (setting `calc.timezone`, Africa/Tripoli). Per user: audit actions, field changes, approvals (actions containing `approve`), and, when the caller may read the security log, sign-ins and failed sign-ins (null otherwise). Sensitive changes: roles, assignments, groups, delegations, profiles, the matrix, settings, workflow versions and admin overrides (at most 2000). The read is audited (`report.activity_read`).
+        **xlsx (0.12.3, Q169):** `format=xlsx` answers a workbook with the sheets Summary, User Activity (employee ID, name, actions, field changes, approvals), Module Activity, Exports (the export and download rows of the month), Exceptions (admin overrides, self-approvals and the sensitive changes) and About (period, time zone, regions, scope, filters, generation time and person). Same reader rules; the security log is never part of it (export it separately from `/security-log/exports`). Exports and Exceptions list at most 5000 rows each. Text is never a formula. Audited as `report.activity_export` with the row count (the large-export rule applies).
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', examples: ['2026-11'] } }
+        - { name: format, in: query, description: '0.12.3. Another value is 422.', schema: { type: string, enum: [json, xlsx], default: json } }
+      responses:
+        '200':
+          description: Report (JSON), or the workbook when `format=xlsx`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActivityReport'}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1793
+  /reports/time-in-state:
+    get:
+      tags: [insights]
+      operationId: getTimeInStateReport
+      summary: Time in each level, per person or per team (0.4.10, X4)
+      description: Completed visits only, attributed to the person who handled them. Needs `view` on `reports` and `sites`; counts only tasks in the regions both grants cover (a System Admin sees all).
+      parameters:
+      - {name: group_by, in: query, schema: {type: string, enum: [holder, team], default: holder}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: stage_code, in: query, schema: {type: string}}
+      - {name: from, in: query, description: 'Visits that ended on or after this date.', schema: {type: string, format: date}}
+      - {name: to, in: query, description: 'Visits that ended on or before this date.', schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimeInStateReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1796
+  /reports/stage-times:
+    get:
+      tags: [insights]
+      operationId: getStageTimesReport
+      summary: The slowest stages across sites, ranked (0.15.482)
+      description: 0.15.482 (migration 0623). Needs `view` on `sites`, limited to the caller's regions. Per stage the finished stages (count, average, 85th percentile, worst), the open ones (count, average age) and the rank by the average of the finished ones, plus the 25 slowest site and stage pairs.
+      x-db-path: stage_times_report
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      responses:
+        '200':
+          description: The ranking.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageTimesReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1797
+  /reports/team-calendar:
+    get:
+      tags: [insights]
+      operationId: getTeamCalendar
+      summary: Open planned tasks with the person each is pinned to (N-087, read only)
+      description: 'N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller''s regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.'
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Planned open tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [task_id, site_id, site_code, name_en, date, late, holder]
+                      properties:
+                        task_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        name_en: {type: string}
+                        date: {type: string, format: date}
+                        late: {type: boolean}
+                        holder:
+                          oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1798
+  /reports/site-compare:
+    get:
+      tags: [insights]
+      operationId: getSiteCompare
+      summary: Two sites side by side (0.15.1494)
+      description: 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
+      x-db-path: site_compare
+      parameters:
+      - {name: a, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: b, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The comparison.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteCompare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1799
+  /reports/workload:
+    get:
+      tags: [insights]
+      operationId: getWorkload
+      summary: Open and late tasks per holder (0.4.10, X5)
+      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: stage_code, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Workload.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Workload'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1946
+  /reports/visibility:
+    get:
+      summary: The caller's report visibility
+      description: Returns the caller's portfolio memberships with per-portfolio depth, the live PMO type profile and the role depths.
+      operationId: getReportVisibility
+      tags: [reports]
+      responses:
+        '200':
+          description: Memberships with per-portfolio depth, the live type profile, the role depths.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVisibility'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1947
+  /reports/visibility/depth:
+    get:
+      summary: The depth profile of the live PMO type
+      description: Returns the live PMO type and its depth profile (drill depth, variances, audit and record drill).
+      operationId: getReportVisibilityDepth
+      tags: [reports]
+      responses:
+        '200':
+          description: The live PMO type and its depth (drill depth, variances, audit, record drill).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoTypeDepth'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1948
+  /reports/visibility/reconciliation:
+    get:
+      summary: The single-engine reconciliation registry
+      description: Lists every Report Center report with its one dictionary metric and reconciliation status.
+      operationId: getReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: Every Center report and its one dictionary metric, with its status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReconciliationItem'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1949
+  /reports/visibility/reconciliation/runs:
+    post:
+      summary: Run the single-engine reconciliation
+      description: Runs the single-engine reconciliation and reports ok, drift with the missing metrics, or deferred when the dictionary is absent.
+      operationId: runReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: ok, drift (with the missing metrics), or deferred when the dictionary is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResult'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 1950
+  /reports/visibility/reconciliation/register:
+    post:
+      summary: Register a Center report against one dictionary metric
+      description: Registers one Report Center report against one dictionary metric, with a reason, in the reconciliation registry.
+      operationId: registerReportReconciliation
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_view_id, metric_key, reason]
+              properties:
+                report_view_id:
+                  type: string
+                  format: uuid
+                metric_key:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The registry row.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1951
+  /reports/visibility/roles/{level}:
+    put:
+      summary: Set the depth of one role level
+      description: Sets the visibility depth of one role level, with a reason, through the guarded door.
+      operationId: setReportRoleDepth
+      tags: [reports]
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [executive, pmo, delivery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleDepth'
+      responses:
+        '200':
+          description: The updated role depth.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1952
+  /reports/visibility/members:
+    post:
+      summary: Seed or replace one portfolio membership
+      description: Seeds or replaces one portfolio membership for report visibility, with a reason.
+      operationId: setReportPortfolioMember
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolio_key, project_key, user_id, role_level, reason]
+              properties:
+                portfolio_key:
+                  type: string
+                project_key:
+                  type: string
+                user_id:
+                  type: string
+                  format: uuid
+                role_level:
+                  type: string
+                  enum: [executive, pmo, delivery]
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The membership.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1953
+  /reports/visibility/metrics/{key}/value:
+    get:
+      summary: One metric's value through the single engine
+      description: Returns the value of one PMO-09 dictionary metric through the single metric door.
+      operationId: getReportMetricValue
+      tags: [reports]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: region_id
+          in: query
+          schema:
+            type: integer
+        - name: as_of
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The dictionary's value for the metric, in the caller's own regions.
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: No such metric.
+# arc20-order: 2113
+  /reports/board-packs:
+    get:
+      tags:
+      - pmo
+      operationId: listBoardPacks
+      summary: Governance board packs and schedule
+      description: Governance board packs and schedule
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - pmo
+      operationId: renderBoardPack
+      summary: Render a governance board pack
+      description: Render a governance board pack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+# arc20-order: 2394
+  /reports/source-index:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndex
+      summary: "Read reports source index (index)"
+      description: "Read reports source index (index)."
+      parameters:
+      - {name: keys, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2395
+  /reports/source-index/certifications/expire-check:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsExpireCheck
+      summary: "Create or run reports source index certifications expire check (expireCheck)"
+      description: "Create or run reports source index certifications expire check (expireCheck)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2396
+  /reports/source-index/certifications/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexCertificationsByReportKey
+      summary: "Read reports source index certifications by reportKey (getCertification)"
+      description: "Read reports source index certifications by reportKey (getCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2397
+  /reports/source-index/certifications/{reportKey}/grant:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyGrant
+      summary: "Create or run reports source index certifications by reportKey grant (grantCertification)"
+      description: "Create or run reports source index certifications by reportKey grant (grantCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2398
+  /reports/source-index/certifications/{reportKey}/request:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyRequest
+      summary: "Create or run reports source index certifications by reportKey request (requestCertification)"
+      description: "Create or run reports source index certifications by reportKey request (requestCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2399
+  /reports/source-index/certifications/{reportKey}/revoke:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyRevoke
+      summary: "Create or run reports source index certifications by reportKey revoke (revokeCertification)"
+      description: "Create or run reports source index certifications by reportKey revoke (revokeCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2400
+  /reports/source-index/lineage/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexLineageByReportKey
+      summary: "Read reports source index lineage by reportKey (lineage)"
+      description: "Read reports source index lineage by reportKey (lineage)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2401
+  /reports/source-index/lineage/{reportKey}/snapshot:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexLineageByReportKeySnapshot
+      summary: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)"
+      description: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2402
+  /reports/source-index/settings:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexSettings
+      summary: "Read reports source index settings (getSettings)"
+      description: "Read reports source index settings (getSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [reports]
+      operationId: putReportsSourceIndexSettings
+      summary: "Save reports source index settings (setSettings)"
+      description: "Save reports source index settings (setSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2403
+  /reports/source-index/{sourceKey}/quality:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexBySourceKeyQuality
+      summary: "Create or run reports source index by sourceKey quality (setQuality)"
+      description: "Create or run reports source index by sourceKey quality (setQuality)."
+      parameters:
+      - {name: sourceKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2404
+  /reports/source-index/{sourceKey}/refresh:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexBySourceKeyRefresh
+      summary: "Create or run reports source index by sourceKey refresh (refresh)"
+      description: "Create or run reports source index by sourceKey refresh (refresh)."
+      parameters:
+      - {name: sourceKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2464
+  /reports/committee-policy:
+    get:
+      tags: [reports]
+      operationId: getCommitteePolicyReport
+      summary: Committee policy link report (0.15.10602)
+      description: 'The 11 policies of #3321 as data, each with its carrier, evidence, carrier state (on_main / open_pr / excluded) and owning records path, plus summary counts and the report settings. Downstream reader of the one steering decision reference: steering_decisions carries the latest 20 steering_decisions.decision_ref values (gated by show_steering_link) with a referral route into /steering-committee; no second committee, quorum or vote is created. Needs reports view.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2465
+  /reports/committee-policy/{key}:
+    patch:
+      tags: [reports]
+      operationId: patchCommitteePolicyLink
+      summary: Move one policy through the review workflow (0.15.10602)
+      description: 'Settings-edit right, reason, step-up and the report version (If-Match semantics in the body version); current / needs_review / superseded, audited as committee_policy_link_update, and a change notifies the System Admins when notify_on_change is on. The answer is the refreshed report.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [review_status, note, version, reason]
+              properties: {review_status: {type: string, enum: [current, needs_review, superseded]}, note: {type: string, minLength: 1, maxLength: 500}, version: {type: integer, minimum: 0}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.9859)
+      description: 0.15.9859. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2682
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.9859)
+      description: 0.15.9859. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2683
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2685
+  /reports/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: getReportPdf
+      summary: A ready report as an A4 PDF (0.15.599)
+      description: 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host.}
+# arc20-order: 2686
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.598)
+      description: 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.9859)
+      description: 0.15.9859. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /reports/{key}/send-contacts:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a text notice of a report to saved company contacts (0.15.9731)
+      description: 0.15.9731. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

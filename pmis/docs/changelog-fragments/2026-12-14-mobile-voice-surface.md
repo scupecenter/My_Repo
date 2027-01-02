@@ -1,0 +1,3 @@
+# Connect Mobile full surface + voice (MOB / AI-14)
+
+MOB-01, MOB-03, MOB-05, MOB-06, MOB-07, MOB-08, MOB-12, MOB-14, MOB-15, MOB-17 and AI-14.01-05, AI-14.07-10 completed in the existing mobile surface: typed operations with real decision logic over stored hierarchical settings (ai48.mobile), scoped records with links/events/audit and notification outbox, real permission-grid checks with server-derived scope, push-to-talk voice with recording indicator and editable transcript, read-aloud with rate/stop, bottom-sheet quick Ask, data-saver plan, session handoff. No request-body scope or permissions are trusted; voice writes need explicit confirmation and stay behind the normal approval gate; highly-sensitive voice is local-only.

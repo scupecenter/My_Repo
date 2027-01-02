@@ -7,7 +7,7 @@ import { api, API_BASE, ApiError } from '@/api/client';
 import { ExportDialog, ExportViewButton } from '@/components/ExportDialog';
 import { uid } from '@/mocks/ids';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Absence } from './Absence';
 import { Delegation } from './Delegation';
 import { UserDetailPage } from './UserDetail';
@@ -27,7 +27,7 @@ describe('assignment edit', () => {
     const before = screen.getByTestId(`assignment-level-${code}`).textContent;
     await u.click(screen.getByTestId(`assignment-select-${code}`));
     await u.click(screen.getByTestId('detail-edit'));
-    await u.selectOptions(screen.getByTestId('edit-level'), 'approve');
+    await pickSelect(u, screen.getByTestId('edit-level'), 'approve');
     // reason is mandatory
     await u.click(screen.getByTestId('edit-assignment-submit'));
     expect(await screen.findByTestId('edit-assignment-reason-error')).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('assignment edit', () => {
     server.use(http.post(`${API_BASE}/assignments/bulk-update`, () => HttpResponse.json({ type: 'x', title: 'No', status: 403, code: 'action_forbidden' }, { status: 403 })));
     await u.click(screen.getByTestId(`assignment-select-${code}`));
     await u.click(screen.getByTestId('detail-edit'));
-    await u.selectOptions(screen.getByTestId('edit-level'), 'view');
+    await pickSelect(u, screen.getByTestId('edit-level'), 'view');
     await type('edit-assignment-reason', 'Try again');
     await u.click(screen.getByTestId('edit-assignment-submit'));
     expect(await screen.findByTestId('edit-assignment-error')).toBeInTheDocument();
@@ -56,8 +56,8 @@ describe('assignment edit', () => {
     await u.click(screen.getByTestId('users-assign'));
     const dlg = await screen.findByTestId('assign-dialog');
     await u.click(within(dlg).getByTestId('assign-mode-role'));
-    await waitFor(() => expect(within(dlg).getByTestId('assign-role-select').querySelectorAll('option').length).toBeGreaterThan(3));
-    await u.selectOptions(within(dlg).getByTestId('assign-role-select'), (within(dlg).getByTestId('assign-role-select').querySelectorAll('option')[3] as HTMLOptionElement).value);
+    await waitFor(async () => expect((await readSelectOptions(u, within(dlg).getByTestId('assign-role-select'))).length).toBeGreaterThan(3));
+    await pickSelect(u, within(dlg).getByTestId('assign-role-select'), 3);
     await u.type(within(dlg).getByTestId('assign-people-search'), 'Demo');
     await u.click(await within(dlg).findByTestId('assign-people-opt-1211'));
     // Confirm stays off until a preview of the same selection has run.
@@ -238,7 +238,7 @@ describe('export', () => {
     }));
     renderApp(<ExportViewButton testid="ev" source="sites" filters={{ region_id: '1' }} columns={['site_code', 'site_name']} />);
     await u.click(screen.getByTestId('ev'));
-    await waitFor(() => expect(body.view).toEqual({ source: 'sites', filters: { region_id: '1' }, columns: ['site_code', 'site_name'] }));
+    await waitFor(() => expect(body.view).toEqual({ source: 'sites', filters: { region_id: '1' }, columns: ['site_code', 'site_name'], include_totals: true }));
     expect(body.parts).toBeUndefined();
     // and the dialog surfaces a 422
     server.use(http.post(`${API_BASE}/exports/master`, () => HttpResponse.json({ type: 'x', title: 'Bad', status: 422, code: 'validation_failed', errors: [{ path: '/as_of', code: 'future_date' }] }, { status: 422 })));

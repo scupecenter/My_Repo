@@ -1,5 +1,5 @@
-## 2026-12-05 (إضافة): تفعيل أول قاعدة سلسلة عند الاعتماد (G5، الهجرة 8040)
-**إضافة**
-- قاعدة سلسلة مفعّلة: عند الاعتماد النهائي لمشكلة (issues) يُفتح مسودة مخاطرة (risks) واحدة معبأة مسبقاً (بيان المخاطرة من السبب الجذري، وإجراء التخفيف من الإجراء التصحيحي) — مسودة واحدة لكل سجل مصدر وقاعدة، وكل فتح مُدقَّق، وقاعدة معطوبة لا توقف الاعتماد أبداً.
-**قرارات**
-- القاعدة المزروعة وحدها المفعّلة؛ القواعد الجديدة ما زالت تُشحن موقوفة افتراضياً. لم تُزرع سلاسل الجاهزية والفواتير والقبول لأنها تحتاج قرار المالك (هدف وحيد لكل موقع، وحقول غير مؤكدة، ولا سجل قبول مستقل)؛ تُضبط من الإعدادات.
+## 2026-12-05 (added): Activating the first chain rule on approval (G5, migration 8040)
+**Added**
+- An enabled chain rule: on final approval of an issue (issues) one pre-filled risk draft (risks) opens (the risk statement from the root cause, and the mitigation action from the corrective action) — one draft per source record and rule, every opening audited, and a broken rule never stops the approval.
+**Decisions**
+- The seeded rule alone is enabled; new rules still ship off by default. The readiness, invoices and acceptance chains were not seeded because they need an owner decision (a single target per site, unconfirmed fields, and no separate acceptance register); they are configured from Settings.

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { api, API_BASE, ApiError } from '@/api/client';
 import { mapItem, MAP_MILESTONES, STREAMS } from '@/mocks/sites';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from '@/pages/settings/Settings';
 import { risksOf } from '@/lib/weather';
 import { SiteMap } from './SiteMap';
@@ -100,7 +100,7 @@ describe('weather settings', () => {
     expect(screen.getByTestId('weather-save')).toBeDisabled();
     expect(screen.getByTestId('weather-provider-note')).toHaveTextContent(/non-commercial/i);
     await u.click(sw);
-    await u.selectOptions(screen.getByTestId('weather-provider'), 'met_no');
+    await pickSelect(u, screen.getByTestId('weather-provider'), 'met_no');
     expect(screen.getByTestId('weather-provider-note')).not.toHaveTextContent(/non-commercial/i);
     await u.clear(screen.getByTestId('weather-days'));
     await u.type(screen.getByTestId('weather-days'), '9');

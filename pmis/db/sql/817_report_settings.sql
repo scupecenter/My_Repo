@@ -1,5 +1,5 @@
 -- 0817: Report Center settings (step 5, contract 0.15.603). Additive: one settings key and two functions. No new table.
--- Mirror: apps/api/prisma/migrations/0817_report_settings/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021544_report_settings/migration.sql (kept byte-identical).
 --
 -- The short Settings > Reports screen. One setting `reports.config` (default = today's behaviour, so nothing changes until a System Admin edits it):
 --   * logo (bool): show the workspace logo (Settings > Identity, 0243) in the report header and the PDF. OFF by default. No new upload.

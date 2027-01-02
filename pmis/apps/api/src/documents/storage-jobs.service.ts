@@ -1,15 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
-
-export const PURGE_HOUR = 3;
-export const RESCAN_HOUR = 4;
 
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),
@@ -64,7 +61,18 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     const id = await this.runs.start('storage_purge');
     try {
       const r = await purgeExpiredExports(this.storage.meta, this.storage.store);
-      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done, r.failed > 0 ? `${r.failed} export(s) could not be purged` : null, { purged: r.done, failed: r.failed });
+      // ARC-06 step 4: key rewrap rides this existing nightly pass through
+      // storage_meta_rotation_batch (rewrapBatch), bounded per night, so
+      // envelopes under vault1/old env keys move to the active master key
+      // with no new queue and no human step. A locked vault simply leaves
+      // those rows for the next night (failed count, never data loss).
+      let rewrapped = 0; let rewrapFailed = 0;
+      for (let i = 0; i < 20; i++) {
+        const batch = await this.storage.store.rewrapBatch(500).catch(() => ({ rewrapped: 0, failed: 0 }));
+        rewrapped += batch.rewrapped; rewrapFailed += batch.failed;
+        if (batch.rewrapped === 0) break;
+      }
+      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done, r.failed > 0 ? `${r.failed} export(s) could not be purged` : null, { purged: r.done, failed: r.failed, rewrapped, rewrap_failed: rewrapFailed });
       return { purged: r.done, failed: r.failed };
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';

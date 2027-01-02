@@ -1,5 +1,5 @@
 -- 0815: Report Center, schedule a report to system users (step 4b, contract 0.15.602). Additive.
--- Mirror: apps/api/prisma/migrations/0815_report_schedules/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021543_report_schedules/migration.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
 -- rule as the scheduled exports: export_schedule_next, Africa/Tripoli time). It runs from the hourly API job as its owner (via = job, no session) through the normal send

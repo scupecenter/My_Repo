@@ -1,0 +1,11 @@
+{
+  "confirmations": {
+    "title": "Confirmations",
+    "note": "Whether confirmation dialogs appear, and how long a destructive action waits before it can be confirmed.",
+    "show_label": "Confirmation dialogs",
+    "show_hint": "Off skips the confirmation for bulk actions. Destructive actions still ask.",
+    "countdown_label": "Countdown before confirming",
+    "countdown_hint": "Destructive confirmations wait this many seconds before the confirm button works. 0 means no wait.",
+    "waiting": "You can confirm in {{n}} seconds."
+  }
+}
