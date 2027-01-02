@@ -9,6 +9,9 @@ import type { BiColumn, BiDatasetInfo, BiDatasetRead, BiDatasetSource, BiReadPar
 const DATASETS: BiDatasetInfo[] = [
   { key: 'pmo_metrics', group: 'pmo', title_en: 'PMO metrics', title_ar: 'مقاييس PMO' },
   { key: 'pmo_portfolio', group: 'pmo', title_en: 'PMO portfolio', title_ar: 'محفظة PMO' },
+  // The deletions companion of pmo_portfolio (1842 + 202701021315, docs/spec/bi-feed-sync.md): a deleted site
+  // leaves a tombstone row_key = site_id with the site's region; read through bi_tombstones_read under caller RLS.
+  { key: 'pmo_portfolio__deletes', group: 'pmo', title_en: 'PMO portfolio deletions', title_ar: 'محذوفات محفظة PMO' },
   { key: 'pmo_report_runs', group: 'pmo', title_en: 'PMO report runs', title_ar: 'تشغيلات تقارير PMO' },
 ];
 
@@ -35,6 +38,10 @@ const COLUMNS: Record<string, BiColumn[]> = {
     { code: 'progress_pct', label_en: 'Progress %', kind: 'number' },
     { code: 'planned_pct', label_en: 'Planned %', kind: 'number' },
     { code: 'measured', label_en: 'Measured', kind: 'number' },
+  ],
+  pmo_portfolio__deletes: [
+    { code: 'row_key', label_en: 'Deleted site id', kind: 'text' },
+    { code: 'deleted_at', label_en: 'Deleted at', kind: 'date' },
   ],
   pmo_report_runs: [
     { code: 'id', label_en: 'Run id', kind: 'text' },
@@ -97,6 +104,16 @@ export class PmoBiSource implements BiDatasetSource {
       return {
         as_of: pf.as_of, truncated: pf.truncated ?? pf.site_count > pf.sites.length, columns: COLUMNS.pmo_portfolio as BiColumn[],
         rows: pf.sites.map((s) => ({ site_id: s.site_id, site_code: s.site_code, site_name: s.site_name, site_name_ar: s.site_name_ar, region_id: s.region_id, project_phase: s.project_phase, progress_pct: s.progress_pct, planned_pct: s.planned_pct, measured: s.measured ? 1 : 0 })),
+      };
+    }
+    if (key === 'pmo_portfolio__deletes') {
+      // bi_tombstones_read is SECURITY INVOKER on purpose: the caller's region RLS decides which deletions show.
+      const rows = await this.db.tx.$queryRaw<{ row_key: string; deleted_at: Date }[]>(
+        Prisma.sql`SELECT row_key, deleted_at FROM bi_tombstones_read('pmo_portfolio'::text, ${params.since ?? null}::timestamptz)`);
+      const now = new Date().toISOString();
+      return {
+        as_of: now, truncated: false, columns: COLUMNS.pmo_portfolio__deletes as BiColumn[],
+        rows: rows.map((r) => ({ row_key: r.row_key, deleted_at: r.deleted_at instanceof Date ? r.deleted_at.toISOString() : String(r.deleted_at) })),
       };
     }
     if (key === 'pmo_report_runs') {

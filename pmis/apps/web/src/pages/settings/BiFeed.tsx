@@ -2,11 +2,12 @@ import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useSetBiFeedSetting, useSetBiOdataSetting } from '@/api/settings';
+import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useBiTombstonesList, useBiTombstonesSetting, useSetBiFeedSetting, useSetBiOdataSetting, useSetBiTombstonesSetting } from '@/api/settings';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { QueryFallback } from '@/components/States';
+import { Table } from '@/components/Table';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -26,11 +27,16 @@ export function BiFeed() {
   const ds = useBiDatasets(setting.data?.enabled ?? false);
   const odata = useBiOdataSetting();
   const setOdata = useSetBiOdataSetting();
+  const tomb = useBiTombstonesSetting();
+  const setTomb = useSetBiTombstonesSetting();
+  const tombList = useBiTombstonesList();
   const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; daily_calls: number; owners: UserPickerItem[] } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [odataDraft, setOdataDraft] = useState<string | null>(null);
   const [odataConfirm, setOdataConfirm] = useState(false);
-  if (!setting.data || !odata.data) return <QueryFallback queries={[setting, odata]} testid="bi-loading" />;
+  const [tombDraft, setTombDraft] = useState<{ enabled: boolean; retention_days: number } | null>(null);
+  const [tombConfirm, setTombConfirm] = useState(false);
+  if (!setting.data || !odata.data || !tomb.data) return <QueryFallback queries={[setting, odata, tomb]} testid="bi-loading" />;
   const cur = setting.data;
   const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, daily_calls: cur.daily_calls, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
   const sameOwners = (a: string[], b: string[]) => [...a].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',') === [...b].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',');
@@ -41,6 +47,10 @@ export function BiFeed() {
   const oDirty = !sameOwners(oItems, odata.data.datasets);
   const oValid = oItems.length <= 200 && new Set(oItems).size === oItems.length && oItems.every((x) => x.length <= 100);
   const oBody = (reason: string) => ({ version: odata.data.version, datasets: oItems, reason });
+  const tv = tombDraft ?? { enabled: tomb.data.enabled, retention_days: tomb.data.retention_days };
+  const tDirty = tv.enabled !== tomb.data.enabled || tv.retention_days !== tomb.data.retention_days;
+  const tValid = Number.isInteger(tv.retention_days) && tv.retention_days >= 0;
+  const tBody = (reason: string) => ({ version: tomb.data.version, enabled: tv.enabled, retention_days: tv.retention_days, reason });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-bi-feed">
@@ -96,6 +106,46 @@ export function BiFeed() {
         <button className="btn btn-accent" data-testid="bi-odata-save" disabled={!oDirty || !oValid || !odata.data.can_edit} onClick={() => setOdataConfirm(true)}>{t('bifeed.odata_save')}</button>
       </div>
 
+      <div className="space-y-3 border-t border-line pt-4" data-testid="bi-tombstones">
+        <h3 className="font-semibold">{t('bifeed.tombstones')}</h3>
+        <p className="text-sm text-mute">{t('bifeed.tombstones_note')}</p>
+        <label aria-label={t('bifeed.tombstones_enable')} className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="bi-tombstones-enabled" checked={tv.enabled} onChange={(e) => setTombDraft({ ...tv, enabled: e.target.checked })} />
+          <span><span className="font-semibold">{t('bifeed.tombstones_enable')}</span><span className="block text-xs text-mute">{t('bifeed.tombstones_enable_note')}</span></span>
+        </label>
+        <label className="block text-sm">{t('bifeed.tombstones_retention')}<input type="number" min={0} step={1} className="input ms-2 w-28" data-testid="bi-tombstones-retention" value={tv.retention_days} onChange={(e) => setTombDraft({ ...tv, retention_days: Number(e.target.value) })} /><span className="ms-2 text-xs text-mute">{t('bifeed.tombstones_retention_note')}</span></label>
+        <button className="btn btn-accent" data-testid="bi-tombstones-save" disabled={!tDirty || !tValid || !tomb.data.can_edit} onClick={() => setTombConfirm(true)}>{t('bifeed.tombstones_save')}</button>
+        <h4 className="font-semibold">{t('bifeed.tombstones_list')}</h4>
+        {tombList.isError && <p className="text-sm text-mute" data-testid="bi-tombstones-error">{t('bifeed.tombstones_error')}</p>}
+        {tombList.data && tombList.data.items.length === 0 && <p className="text-sm text-mute" data-testid="bi-tombstones-none">{t('bifeed.tombstones_none')}</p>}
+        {tombList.data && tombList.data.items.length > 0 && (
+          <>
+            <p className="text-sm text-mute" data-testid="bi-tombstones-total">{t('bifeed.tombstones_total', { count: tombList.data.total })}</p>
+            <Table className="w-full text-sm" data-testid="bi-tombstones-table" caption={t('bifeed.tombstones_list')}>
+              <thead><tr className="text-start text-xs text-mute"><th className="text-start">{t('bifeed.col_dataset')}</th><th className="text-start">{t('bifeed.col_row_key')}</th><th className="text-start">{t('bifeed.col_region')}</th><th className="text-start">{t('bifeed.col_deleted_at')}</th></tr></thead>
+              <tbody>
+                {tombList.data.items.map((r) => (
+                  <tr key={r.id} data-testid={`bi-tombstone-row-${r.id}`}>
+                    <td className="mono" dir="ltr">{r.dataset}</td>
+                    <td className="mono text-xs" dir="ltr">{r.row_key}</td>
+                    <td>{r.is_global ? t('bifeed.tombstones_global') : r.region_id}</td>
+                    <td dir="ltr">{r.deleted_at}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </>
+        )}
+        {tombList.data?.ai_advisory && (
+          <div className="space-y-1" data-testid="bi-tombstones-advisory">
+            <h4 className="font-semibold">{t('bifeed.tombstones_advisory')}</h4>
+            <ul className="list-disc ps-5 text-sm text-mute">
+              {tombList.data.ai_advisory.findings.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </div>
+        )}
+      </div>
+
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{t('bifeed.guide')}</h3>
         <p className="text-sm text-mute" data-testid="bi-guide-common">{t('bifeed.guide_common', { base: API_BASE })}</p>
@@ -112,6 +162,12 @@ export function BiFeed() {
         <FormDialog open onClose={() => setOdataConfirm(false)} testid="bi-odata-dialog" title={t('bifeed.odata')} busy={setOdata.isPending} error={setOdata.isError ? errText(setOdata.error as never, t) : null}
           onSubmit={(reason) => setOdata.mutate(oBody(reason), { onSuccess: () => { toast(t('settings.audited')); setOdataConfirm(false); setOdataDraft(null); } })}>
           <p className="text-sm text-mute">{t('bifeed.odata_confirm', { count: oItems.length })}</p>
+        </FormDialog>
+      )}
+      {tombConfirm && (
+        <FormDialog open onClose={() => setTombConfirm(false)} testid="bi-tombstones-dialog" title={t('bifeed.tombstones')} busy={setTomb.isPending} error={setTomb.isError ? errText(setTomb.error as never, t) : null}
+          onSubmit={(reason) => setTomb.mutate(tBody(reason), { onSuccess: () => { toast(t('settings.audited')); setTombConfirm(false); setTombDraft(null); } })}>
+          <p className="text-sm text-mute">{t('bifeed.tombstones_confirm', { state: t(tv.enabled ? 'bifeed.on' : 'bifeed.off_word'), days: tv.retention_days })}</p>
         </FormDialog>
       )}
       {confirm && (

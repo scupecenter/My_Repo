@@ -18,3 +18,9 @@ A read-only feed cannot show a row that is gone, so deletions live in a small ge
 - A dataset whose source has no deletion signal has no companion; its dictionary entry's `deletes` flag says false (docs/spec/bi-metric-dictionary.md).
 
 The tombstones are kept until the source's own housekeeping removes them; a deletion older than what is kept reaches a client only through a full read, which the dictionary entry's flag makes visible.
+
+## Production wiring (migration 202701021315)
+- The PMO source lists `pmo_portfolio__deletes` next to `pmo_portfolio` (columns `row_key` = the deleted site id the feed serves, `deleted_at`), so the dictionary entry of `pmo_portfolio` answers `deletes: true`; `pmo_metrics` and `pmo_report_runs` have no deletion signal and answer false. The companion pages, caps, filters and audits like every dataset, over JSON and OData alike, and takes `since` the same way.
+- A delete trigger on `sites` records the tombstone with the site's region while recording is enabled; it never raises into the deleting transaction. Other sources record through `bi_tombstone_record` as the signed `bi_feed` job.
+- Setting `integrations.bi_tombstones` = `{enabled: true, retention_days: 0}` (Settings > Data > BI feed, System Admin, reason, If-Match, step-up, audit `bi_tombstones_update`): recording is on by default so deletions are known before the feed is switched on; `retention_days` 0 keeps tombstones forever, a positive value lets the daily `bi_tombstones` job purge older rows (`bi_tombstones_purge`, signed job only).
+- `GET /settings/bi-tombstones/list` is the admin view (newest first, per-dataset counts, caller region RLS). Its `ai_advisory` appears only for a caller holding `ai.view` and is advisory only: `can_execute: false`, a human decides (HITL).

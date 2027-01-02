@@ -19,8 +19,8 @@ export interface BiDatasetSource {
   /**
    * All rows of one dataset under the caller's own rights and regions, or null for an unknown or hidden key. The feed pages and caps them.
    * With `since`, only the rows changed since that watermark (the source decides over its own updated_at; the answer's as_of is the next
-   * watermark). A source that can say what was deleted lists a companion dataset `<key>__deletes` (no tombstone table; it reads its own
-   * audit/outbox stream) - see docs/spec/bi-feed-sync.md.
+   * watermark). A source that can say what was deleted lists a companion dataset `<key>__deletes` reading the
+   * generic tombstone table (1842) through bi_tombstones_read under the caller's region RLS - see docs/spec/bi-feed-sync.md.
    */
   read(auth: AuthContext, key: string, params: BiReadParams): Promise<BiDatasetRead | null>;
   /** The OData columns of one dataset, or null for an unknown key. A source without it answers null. */
