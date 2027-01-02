@@ -1,0 +1,1 @@
+- M208: Incremental reading of the data feed: a "since" change stamp in ISO 8601 format on the JSON and OData endpoints, passed back in the watermark in the response and kept across nextLink, with a deletion story without a tombstone table (a companion __deletes set from the current audit flow). Documented in docs/spec/bi-feed-sync.md.

@@ -1,0 +1,10 @@
+{
+  "slotStatus": {
+    "missing": "ناقص",
+    "uploaded": "مرفوع",
+    "in_review": "قيد المراجعة",
+    "approved": "معتمد",
+    "rejected": "مرفوض",
+    "not_required": "غير مطلوب"
+  }
+}

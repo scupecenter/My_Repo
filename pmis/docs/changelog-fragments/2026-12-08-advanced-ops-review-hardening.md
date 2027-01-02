@@ -1,11 +1,7 @@
-## 2026-12-08: تقوية العمليات المتقدمة (الترحيل 9420)
-
-### أمان
-- `incident_capa_save` تقرأ صف التحقيق بقفل `FOR UPDATE` فلا يمكن أن يلتصق إجراء CAPA بتحقيق أُغلق أثناء الحفظ.
-- `document_review_stamp` تتطلب صلاحية التعديل على `sites.documents` في منطقة خانة الملف إضافة إلى صلاحية العرض، فلا يستطيع مستخدم العرض فقط وضع ختم. مدير النظام والمحررون العموميون دون تغيير.
-- `vendor_sla_assess` تقبل القيم المقاسة من العميل فقط لمقاييس القواعد النشطة للطرف، وكل قيمة رقم بين 0 و1000000؛ المقياس غير المعروف أو القيمة خارج النطاق مرفوضان. `late_tasks` يبقى محسوباً في الخادم.
-- لا جدول ولا منح ولا مفتاح صلاحية جديد.
-
 ## Advanced operations review hardening (migration 9420)
 
 - CAPA save locks the investigation row; document review stamp needs the sites.documents edit right (view alone is not enough); vendor SLA assess takes client measured values only for the party's active rule metrics, 0 to 1000000, late_tasks stays server-side. Tighten only, no grant or permission key.
+- `incident_capa_save` reads the investigation row with a `FOR UPDATE` lock, so a CAPA action cannot attach to an investigation that was closed during the save.
+- `document_review_stamp` requires the edit permission on `sites.documents` in the region of the file slot in addition to the view permission, so a view-only user cannot place a stamp. The System Admin and global editors are unchanged.
+- `vendor_sla_assess` accepts client-measured values only for the party's active rule metrics, and every value is a number between 0 and 1000000; an unknown metric or an out-of-range value is rejected. `late_tasks` stays computed on the server.
+- No new table, grant or permission key.
