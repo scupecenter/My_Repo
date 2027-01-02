@@ -68,7 +68,7 @@ The system covers the full telecom asset lifecycle:
 - **What-If scenarios**: save, compare, approve and apply a scenario.
 - **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle, and the unified interface surfaces.
 - **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout; Slack unification; Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun.
-- **Governance and coverage views**: Authority & Tolerance Matrix, PMO Command Center with proposal-only Copilot templates, Event Coverage Registry and Relationship & Trigger Impact View.
+- **Governance and coverage views**: Authority & Tolerance Matrix, PMO Command Center with proposal-only Assistant templates, Event Coverage Registry and Relationship & Trigger Impact View.
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.

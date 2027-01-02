@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { IntegrationFrameworkService } from '../integrations/framework/integration-framework.service';
 import { Auth } from '../common/decorators';
 import type { AuthContext } from '../common/auth.types';
@@ -24,6 +24,13 @@ export class IntegrationFrameworkController {
     return this.svc.save(body);
   }
 
+  @Get('public-url')
+  @Header('Cache-Control', 'no-store')
+  publicUrl() { return this.svc.publicUrl(); }
+
+  @Put('public-url')
+  setPublicUrl(@Body() body: unknown) { return this.svc.setPublicUrl(body); }
+
   @Get('templates')
   @Header('Cache-Control', 'no-store')
   templates() {
@@ -40,6 +47,13 @@ export class IntegrationFrameworkController {
   @HttpCode(200)
   expiryCheck(@Body() body: unknown) {
     return this.svc.expiryCheck(body);
+  }
+
+  @Post('itsm/:key/webhook')
+  @HttpCode(200)
+  itsmWebhook(@Param('key') key: string, @Body() body: unknown,
+    @Headers('x-signature') signature: string, @Headers('x-nonce') nonce: string) {
+    return this.svc.itsmWebhook(key, body, signature ?? '', nonce ?? '');
   }
 
   @Post(':key/apply-template')
@@ -85,6 +99,12 @@ export class IntegrationFrameworkController {
   @Header('Cache-Control', 'no-store')
   events(@Param('key') key: string) {
     return this.svc.events(key);
+  }
+
+  @Post(':key/acceptance')
+  @HttpCode(200)
+  acceptance(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.acceptanceRun(key, body);
   }
 
   @Post(':key/test')

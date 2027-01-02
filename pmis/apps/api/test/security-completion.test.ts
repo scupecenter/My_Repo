@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyProposal } from '../src/ai/ai-hitl-policy';
-import * as hitl from '../src/ai/ai-hitl-policy';
+import { classifyProposal } from '../src/common/ai-hitl-policy';
+import * as hitl from '../src/common/ai-hitl-policy';
 import { isSensitiveKey, redact, redactString } from '../src/common/redact';
 import {
   BUILD_LIMITS_DEFAULT, SlidingWindowLimiter, buildDoorOf, limitFor,

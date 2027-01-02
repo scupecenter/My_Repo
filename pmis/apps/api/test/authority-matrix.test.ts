@@ -24,8 +24,8 @@ describe("Authority & Tolerance Matrix (12705)", () => {
   });
   it("routes inside financial and time tolerance to PMO with named roles", () => {
     const a = resolveAuthority(enabled(), { kind: "change", amount: 1100, currency: "LYD", schedule_delta_days: 15 });
-    expect(a).toMatchObject({ route: "pmo", within_tolerance: true, approver_roles: ["pmo_manager"],
-      recommender_roles: ["project_manager"], notify_roles: ["sponsor"] });
+    expect(a).toMatchObject({ route: "pmo", within_tolerance: true, approver_roles: ["system:PMO_MANAGER"],
+      recommender_roles: ["project_manager"], notify_roles: ["committee:sponsor"] });
   });
   it("escalates over tolerance, currency mismatch and gates to steering", () => {
     expect(resolveAuthority(enabled(), { kind: "change", amount: 1101, currency: "LYD" }))

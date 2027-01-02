@@ -146,7 +146,7 @@ export const PROJECT_BOARD_ZERO_CODE_TEMPLATE = {
   settings: { "governance.project_board_enabled": true },
 } as const;
 
-/** PMO Copilot template: read / propose only, never approve or write. */
+/** PMO Assistant template: read / propose only, never approve or write. */
 export const PROJECT_BOARD_COPILOT_TEMPLATE = {
   key: "project_board_brief", mode: "prepare", proposal_only: true,
   prompt_en: "Prepare a Project Board brief from the linked steering submissions. Read and propose only; writing, approving, executing and sending are forbidden.",

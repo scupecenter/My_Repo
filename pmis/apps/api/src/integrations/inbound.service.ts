@@ -89,7 +89,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     unifiedScheduler.register('inbound_retry', RETRY_EVERY_MS, () => gated(this.db, "inbound_retry", () => this.retryDue()));
-    unifiedScheduler.register('inbound_pull', PULL_EVERY_MS, () => this.pullDue());
+    unifiedScheduler.register('inbound_pull', PULL_EVERY_MS, () => gated(this.db, 'inbound_pull', () => this.pullDue()));
   }
 
   async onModuleDestroy(): Promise<void> {
