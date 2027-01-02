@@ -18,6 +18,8 @@ export const APPEARANCE_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
+  show_confirmations: ['on', 'off'], // 1390: the short success toasts after an action (an error always shows)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 1390: seconds OK waits on a high-risk confirmation
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;
 
@@ -26,7 +28,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '5',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -65,6 +67,7 @@ export function paint(prefs: Appearance): void {
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
+    if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {

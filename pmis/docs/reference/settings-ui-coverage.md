@@ -67,3 +67,18 @@ ScopedSettings.tsx (the edit state holds the row typed into a FormDialog, which 
 its own typed input; nothing else is drafted on the page).
 
 All other Settings pages hold no local edit draft, so they need no registration.
+
+## Phase 5 — S2-3: label undo, banners, countdown confirm
+
+Shared components added by S2-3 (all live under `pmis/apps/web/src/`):
+
+| Piece | What it is |
+|---|---|
+| `components/InfoBanner.tsx` | The one notice banner (notice / warning tones, inline or card). Used on Profile (the admin-owned-fields note) and Reconciliation (the approve-directly warning), with the same text as before. |
+| `components/CountdownConfirm.tsx` | Confirmation with a countdown before OK becomes available (default 5 seconds, max 30). Reads `show_confirmations` / `confirm_countdown` from `lib/confirmPrefs.ts`. |
+| `components/SaveBar.tsx` | The presentational save bar (pending changes, Save with reason, Discard). Its wiring (`SettingsSaveBar`) lands in S2-4. |
+| `lib/controlChanges.ts` | The change recorder: records `PendingChange` items (from `SaveBar`) for the save bar and the stars. |
+| `lib/settingsStars.ts` | The sidebar Changed dots: which settings areas hold unsaved changes. |
+| `lib/confirmPrefs.ts` | Reads `savedAppearance().show_confirmations` / `confirm_countdown` with a browser fallback (`pmis.showConfirmations` / `pmis.confirmCountdown`, default 5, max 30). The server values arrive with S2-5 (`GET /settings/defaults`); until then the local fallback is the source of truth. |
+
+Label undo: ticking or unticking a label in `LabelPicker` toasts what happened with an Undo action that does the opposite change on the same record. Label undo is on Profile and Reconciliation only (the two pages that render `LabelPicker`); the Toast action slot already exists on main, so no Toast change was needed. `appearance.ts` gains `show_confirmations` / `confirm_countdown` (server preference keys, defaults `on` / `5`).
