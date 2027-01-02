@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
 import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, useTestSendExportSchedule, useTransferExportSchedule, type ExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
+import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
+import type { UserPickerItem } from '@/api/types';
 import { errText } from '@/components/FormDialog';
 import { QueryError, QueryFallback } from '@/components/States';
+import { PeoplePicker } from '@/components/PeoplePicker';
+import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Switch, Select } from '@/components/ui';
 import { ReportCalendarPanel } from './ReportCalendarPanel';
@@ -41,6 +45,7 @@ export function ExportSchedulesScreen() {
   const [transferReason, setTransferReason] = useState('');
   const [alertOn, setAlertOn] = useState(false);
   const [recipientsText, setRecipientsText] = useState('');
+  const [people, setPeople] = useState<UserPickerItem[]>([]);   // FT-16: who gets the dashboard link when the weekly pack is done
   const ar = i18n.language.startsWith('ar');
   if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" /></section>;
   const wd = (n: number) => t(`exportSchedules.weekday_${n}`);
@@ -50,10 +55,7 @@ export function ExportSchedulesScreen() {
   const partName = (k: string) => { const p = parts.data?.find((x) => x.key === k); return p ? (ar && p.label_ar ? p.label_ar : p.label_en) : k; };
   const submit = () => {
     if (!f) return;
-    const recipients = recipientsText.split(',').map((x) => x.trim()).filter(Boolean);
-    const body: ExportScheduleInput = { ...(f.id ? { id: f.id } : {}), name: f.name.trim(), cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true,
-      send_time: f.send_time ?? 8, kind: f.kind ?? 'report', recipients, deleted: f.deleted === true,
-      ...(alertOn && f.alert ? { alert: f.alert } : {}),
+    const body: ExportScheduleInput = { ...(f.id ? { id: f.id } : {}), name: f.name.trim(), cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true, mail_to: f.spec?.pack === 'weekly' ? people.map((p) => p.id) : [],
       ...(f.cadence === 'weekly' ? { weekday: f.weekday } : {}), ...(f.cadence === 'monthly' ? { day_of_month: f.day_of_month } : {}) };
     save.mutate(body, { onSuccess: () => { toast(t('exportSchedules.saved')); setF(null); } });
   };
@@ -119,6 +121,8 @@ export function ExportSchedulesScreen() {
                       <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { deleted: true }), { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
                     </>
                   )}
+                  <button type="button" className="btn" onClick={() => { setPeople(s.mail_to_people ?? []); setF({ ...EMPTY, ...s, spec: s.spec ?? {} }); }} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
+                  <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
                 </td>
               </tr>
             ))}
@@ -127,6 +131,7 @@ export function ExportSchedulesScreen() {
       )}
       {!f && <button type="button" className="btn" onClick={() => openForm(null)} data-testid="es-new">{t('exportSchedules.add')}</button>}
       <ReportCalendarPanel />
+      {!f && <button type="button" className="btn" onClick={() => { setPeople([]); setF({ ...EMPTY }); }} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
@@ -202,6 +207,16 @@ export function ExportSchedulesScreen() {
           <Switch label={t('exportSchedules.enabled')} checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />
           <Switch label={t('exportSchedules.mail')} checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />
           <Switch label={t('exportSchedules.unattended')} checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
+          {f.spec?.pack === 'weekly' && (
+            <div data-testid="es-mail-to">
+              <div className="font-semibold">{t('exportSchedules.mail_to')}</div>
+              <p className="text-mute">{t('exportSchedules.mail_to_hint')}</p>
+              <PeoplePicker id="es-mail-to-picker" value={people} onChange={(v) => setPeople(v.slice(0, 20))} />
+            </div>
+          )}
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">

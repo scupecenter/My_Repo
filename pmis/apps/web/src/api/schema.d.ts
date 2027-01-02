@@ -61837,18 +61837,8 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. Start it when due without the owner signed in (only while the system switch is ON). */
             unattended?: boolean;
-            /** @description 0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before. */
-            send_time?: number;
-            /** @description 0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only. */
-            recipients?: string[];
-            /**
-             * @description 0.15.9907. A register view or Master export, or one of the scheduled PMO packs.
-             * @enum {string}
-             */
-            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
-            /** @description 0.15.9907. Soft delete: listed with deleted true for restore, never runs. */
-            deleted?: boolean;
-            alert?: components["schemas"]["ExportScheduleAlert"];
+            /** @description FT-16 (8048). Up to 20 different active people who get a mail with a link to the live dashboard when the weekly pack is done. Needs spec.pack = weekly (422 otherwise). */
+            mail_to?: string[];
         };
         ExportSchedule: {
             /** Format: uuid */
@@ -61872,20 +61862,10 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. */
             unattended?: boolean;
-            /** @description 0.15.9907. The send hour, Libya time. */
-            send_time?: number;
-            /** @description 0.15.9907. */
-            recipients?: string[];
-            /**
-             * @description 0.15.9907.
-             * @enum {string}
-             */
-            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
-            /** @description 0.15.9907. Soft-deleted; listed for restore, never runs. */
-            deleted?: boolean;
-            /** @description 0.15.9907. 1 while a failed schedule waits for its one retry. */
-            retries?: number;
-            alert?: components["schemas"]["ExportScheduleAlert"];
+            /** @description FT-16 (8048). */
+            mail_to?: string[];
+            /** @description FT-16 (8048). The active people of mail_to, for display. */
+            mail_to_people?: components["schemas"]["UserPickerItem"][];
             created_at: string;
             last_started_at?: string | null;
             /** Format: uuid */

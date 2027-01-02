@@ -48,12 +48,18 @@ const itemSchema = z.object({
     cooldown_hours: z.number().int().min(1).max(720).optional(),
     channels: z.enum(['in_app', 'mail', 'both']).optional(),
   }).strict().optional(),
+  // FT-16 (8048): people who get a link to the live dashboard when the weekly pack is done (the weekly pack only, checked by the database)
+  mail_to: z.array(z.string().uuid()).max(20).optional(),
 }).strict();
 
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
+interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; mail_to?: string[] }
+interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; mail_to?: string[]; next_due_at: string }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
+/** What the export worker mails when a schedule is done: the owner when `mail` is on, and the `mail_to` people (weekly pack only, checked at save). Nothing when both are off. */
+const notifyOf = (s: { name: string; mail?: boolean; mail_to?: string[] }) => (s.mail || (s.mail_to?.length ?? 0) > 0 ? { name: s.name, owner: s.mail === true, to: s.mail_to ?? [] } : undefined);
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
 /**
@@ -177,6 +183,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
         const r = await this.exports.start(auth, body, key, onStarted, { name: s.name, scheduleId: s.id, mail: s.mail === true });
+        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, notifyOf(s));
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.markAttempt(s.id, String(r.id), null, false);
       } catch (e) {
@@ -268,6 +275,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
               // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
               const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
               const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, { name: s.name, scheduleId: s.id, mail: s.mail === true });
+              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, notifyOf(s));
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {

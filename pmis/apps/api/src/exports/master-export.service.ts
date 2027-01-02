@@ -255,7 +255,7 @@ export class MasterExportService extends ExportJobService {
 
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
-  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<Record<string, unknown>> {
+  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string; scheduleId?: string; mail?: boolean; owner?: boolean; to?: string[] }): Promise<Record<string, unknown>> {
     const body: Body = parse(bodySchema, raw ?? {});
     // EXCEL-07 (decision 335): an xlsx export is an Excel download, so its per-person rate comes
     // from the Excel settings (`download_rate_limit_per_minute`, Settings > Data > Imports >
@@ -411,11 +411,26 @@ export class MasterExportService extends ExportJobService {
   }
 
   // ------------------------------------------------------------------ the worker
-  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): void {
+  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean; owner?: boolean; to?: string[] }): void {
     this.scheduleWork(id, 'master export', () => this.work(id, auth, scope, notify));
   }
 
-  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
+  /** A transaction that carries the requester's verified context, exactly like a request (via = job). */
+  private inContext<T>(auth: AuthContext, fn: () => Promise<T>, timeout = 30_000): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session?.id });
+      return this.db.runIn(tx, fn);
+    }, { maxWait: 10_000, timeout });
+  }
+
+  /** Progress in its own short transaction, so the dialog sees it while the long read runs. */
+  private async progress(id: string, auth: AuthContext, value: number): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', ${Math.min(0.99, value)}::numeric, NULL, NULL, NULL, NULL)`);
+    }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
+  }
+
+  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean; owner?: boolean; to?: string[] }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
     const tmp = join(tmpdir(), `workspace-master-${id}.${pack ? 'zip' : 'xlsx'}`);
@@ -447,7 +462,6 @@ export class MasterExportService extends ExportJobService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
         await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
-        if (notify && notify.mail !== false) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
         // R1-3 (0900): the schedule alert slot is evaluated with the row count this run produced; a failing
         // evaluation never fails the export that already finished.
         if (notify?.scheduleId) {
@@ -457,12 +471,13 @@ export class MasterExportService extends ExportJobService {
             await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_schedule_alert`;
           } catch { await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_schedule_alert`; }
         }
+        if (notify && notify.mail !== false) await this.notifyOwner(auth, id, notify, true, rowCount, null);
       }, 600_000);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
+      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch((err: unknown) => { console.warn('[p1] master-export.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);
@@ -473,13 +488,21 @@ export class MasterExportService extends ExportJobService {
    * The mail of a scheduled export (0659): plain text, English and Arabic, no file attached and no data in it, only the schedule name, the outcome and the link to
    * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
    */
-  private async notifyOwner(auth: AuthContext, id: string, name: string, ok: boolean, rows: number, error: string | null): Promise<void> {
+  private async notifyOwner(auth: AuthContext, id: string, notify: { name: string; owner?: boolean; to?: string[] }, ok: boolean, rows: number, error: string | null): Promise<void> {
+    const name = notify.name;
     await this.db.tx.$executeRaw`SAVEPOINT sham_export_mail`;
     try {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
-      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `Workspace: export ready, ${nm}` : `Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      // owner !== false keeps the 0659 callers (a bare { name }) mailing the owner
+      if (notify.owner !== false) await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `Sham PMIS: export ready, ${nm}` : `Sham PMIS: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      // FT-16 (8048): the people of `mail_to` get a link to the live dashboard (their own sign-in and rights apply), once per run, only when the pack is done; no file, no figures
+      if (ok) {
+        const dEn = `The scheduled pack "${nm}" is ready. Open the dashboard: {{app_url}}/dashboard`;
+        const dAr = `الحزمة المجدولة "${nm}" جاهزة. افتح لوحة المتابعة: {{app_url}}/dashboard`;
+        for (const uid of new Set(notify.to ?? [])) await this.mail.sendToUser(uid, { kind: 'export_ready', subject: `Sham PMIS: pack ready, ${nm}`, text: `${dEn}\n\n${dAr}`, dedupKey: `export_ready:${id}:${uid}` });
+      }
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;

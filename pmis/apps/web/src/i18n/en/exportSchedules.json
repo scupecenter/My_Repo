@@ -145,6 +145,8 @@
     "cal_settings_reason": "Reason (at least 3 characters)",
     "cal_setting_calendar": "Calendar",
     "cal_setting_subs": "Subscriptions",
-    "cal_setting_digest": "Digest delivery"
+    "cal_setting_digest": "Digest delivery",
+    "mail_to": "Also mail these people when the weekly pack is done (up to 20)",
+    "mail_to_hint": "Each person gets a text mail with a link to the dashboard. They read it behind their own sign-in and rights; no file and no figures are in the mail. Nothing is sent when the list is empty."
   }
 }
