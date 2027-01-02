@@ -27,9 +27,11 @@ CREATE INDEX IF NOT EXISTS qr_signed_labels_status_idx ON qr_signed_labels (stat
 ALTER TABLE qr_signed_labels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE qr_signed_labels FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON qr_signed_labels;
-CREATE POLICY rls_select ON qr_signed_labels FOR SELECT USING (true);
+CREATE POLICY rls_select ON qr_signed_labels FOR SELECT TO sham_app, pmis_app
+  USING (true);
 DROP POLICY IF EXISTS rls_seed_write ON qr_signed_labels;
-CREATE POLICY rls_seed_write ON qr_signed_labels FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON qr_signed_labels FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION qr_signed_labels_supersede() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

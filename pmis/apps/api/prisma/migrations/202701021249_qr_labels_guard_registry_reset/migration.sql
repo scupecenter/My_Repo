@@ -38,6 +38,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- directly by the application roles; the definer doors below are the way in.
 DROP POLICY IF EXISTS rls_select ON public.qr_signed_labels;
 CREATE POLICY rls_select ON public.qr_signed_labels FOR SELECT
+  TO sham_app, pmis_app
   USING (public.app_actor_is_system_admin() OR issued_by = public.app_actor() OR revoked_by = public.app_actor());
 
 DO $$ BEGIN

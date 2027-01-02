@@ -124,10 +124,10 @@ BEGIN
 END $$;
 
 -- The reset owner reads and deletes the classified table (9974 pattern).
-GRANT SELECT, DELETE ON public.qr_signed_labels TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.qr_signed_labels TO sham_reset_owner;
 
 -- The reset owner reads and deletes the classified tables (10947 pattern).
-GRANT SELECT, DELETE ON public.site_sign_claims, public.site_sign_links, public.site_sign_lines, public.site_sign_receipts TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.site_sign_claims, public.site_sign_links, public.site_sign_lines, public.site_sign_receipts TO sham_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('warehouse_registry_reset_applied', 'workflow', NULL,

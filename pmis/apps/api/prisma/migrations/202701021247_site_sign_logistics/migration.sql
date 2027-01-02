@@ -160,14 +160,22 @@ BEGIN
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
 END $$;
-CREATE POLICY rls_select ON site_sign_receipts FOR SELECT USING (app_region_read(false, region_id));
-CREATE POLICY rls_seed_write ON site_sign_receipts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-CREATE POLICY rls_select ON site_sign_lines FOR SELECT USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
-CREATE POLICY rls_seed_write ON site_sign_lines FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-CREATE POLICY rls_select ON site_sign_claims FOR SELECT USING (app_region_read(false, region_id));
-CREATE POLICY rls_seed_write ON site_sign_claims FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-CREATE POLICY rls_select ON site_sign_links FOR SELECT USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
-CREATE POLICY rls_seed_write ON site_sign_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_receipts FOR SELECT TO sham_app, pmis_app
+  USING (app_region_read(false, region_id));
+CREATE POLICY rls_seed_write ON site_sign_receipts FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_lines FOR SELECT TO sham_app, pmis_app
+  USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
+CREATE POLICY rls_seed_write ON site_sign_lines FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_claims FOR SELECT TO sham_app, pmis_app
+  USING (app_region_read(false, region_id));
+CREATE POLICY rls_seed_write ON site_sign_claims FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_links FOR SELECT TO sham_app, pmis_app
+  USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
+CREATE POLICY rls_seed_write ON site_sign_links FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO sham_definer;
 GRANT USAGE, SELECT ON SEQUENCE site_sign_pod_seq, site_sign_claim_seq TO sham_definer;
