@@ -90,7 +90,7 @@ export class BiSettingsService {
     return rows[0]!.r;
   }
 
-  /** The tombstone wiring (migration 202701021315, table 1842): recording switch and retention (0 = keep forever). Same System Admin gate, reason, If-Match and step-up as the feed itself. */
+  /** The tombstone wiring (migration 202701021345, table 1842): recording switch and retention (0 = keep forever). Same System Admin gate, reason, If-Match and step-up as the feed itself. */
   async getTombstones(): Promise<BiTombstonesSettingDto> {
     const rows = await this.db.tx.$queryRaw<{ r: BiTombstonesSettingDto }[]>(Prisma.sql`SELECT bi_tombstones_state() AS r`);
     return rows[0]!.r;

@@ -74,7 +74,7 @@ export interface DailyJobResult {
   notificationsPurged?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
-  /** 202701021315: BI feed tombstones purged past the retention_days setting (0 keeps them forever) */
+  /** 202701021345: BI feed tombstones purged past the retention_days setting (0 keeps them forever) */
   biTombstonesPurged?: number;
   /** item 29: engine steps this run executed, in resolved priority order */
   engineDispatch?: string[];
@@ -1138,7 +1138,7 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 202701021315: the daily BI tombstone retention purge; retention_days 0 (the default) deletes nothing. */
+  /** 202701021345: the daily BI tombstone retention purge; retention_days 0 (the default) deletes nothing. */
   private async biTombstonePurge(): Promise<number> {
     if (!(await this.jobEnabled('bi_tombstones'))) return 0;
     const n = await this.runs.run('bi_tombstones', async (tx) =>

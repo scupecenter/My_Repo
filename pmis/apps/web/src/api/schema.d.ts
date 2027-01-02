@@ -58064,13 +58064,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The BI tombstone wiring setting (0.15.202701021315)
-         * @description 0.15.202701021315. System Admin only. Returns the deletion-recording switch (on by default), the retention in days (0 keeps tombstones forever) and the version (ETag). The tombstone table itself is migration 1842; docs/spec/bi-feed-sync.md.
+         * The BI tombstone wiring setting (0.15.202701021345)
+         * @description 0.15.202701021345. System Admin only. Returns the deletion-recording switch (on by default), the retention in days (0 keeps tombstones forever) and the version (ETag). The tombstone table itself is migration 1842; docs/spec/bi-feed-sync.md.
          */
         get: operations["getBiTombstonesSetting"];
         /**
-         * Change the BI tombstone wiring setting (0.15.202701021315)
-         * @description 0.15.202701021315. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_tombstones_update`). Retention 0 keeps tombstones forever; a positive value lets the daily bi_tombstones job purge older rows.
+         * Change the BI tombstone wiring setting (0.15.202701021345)
+         * @description 0.15.202701021345. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_tombstones_update`). Retention 0 keeps tombstones forever; a positive value lets the daily bi_tombstones job purge older rows.
          */
         put: operations["putBiTombstonesSetting"];
         post?: never;
@@ -58088,8 +58088,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The recorded BI tombstones (0.15.202701021315)
-         * @description 0.15.202701021315. System Admin only. One page of tombstones, newest first, with per-dataset counts, under the caller's region row security. `ai_advisory` is present only for a caller holding ai.view; it is advisory only (can_execute=false, a human decides).
+         * The recorded BI tombstones (0.15.202701021345)
+         * @description 0.15.202701021345. System Admin only. One page of tombstones, newest first, with per-dataset counts, under the caller's region row security. `ai_advisory` is present only for a caller holding ai.view; it is advisory only (can_execute=false, a human decides).
          */
         get: operations["getBiTombstonesList"];
         put?: never;

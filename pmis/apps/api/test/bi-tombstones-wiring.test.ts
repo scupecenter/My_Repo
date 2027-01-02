@@ -5,7 +5,7 @@ import { beginAs, startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Migration 202701021315: the tombstone wiring of 1842 in production. The setting
+ * Migration 202701021345: the tombstone wiring of 1842 in production. The setting
  * integrations.bi_tombstones (recording on by default, retention_days 0 keeps
  * forever) is changed only through its audited door; a deleted site leaves a
  * pmo_portfolio tombstone; the admin list reads it back; the purge door answers
@@ -25,7 +25,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("BI tombstone wiring (migration 202701021315)", () => {
+describe("BI tombstone wiring (migration 202701021345)", () => {
   it("GET returns recording on and retention 0; a write needs step-up, If-Match and a reason, and audits", async () => {
     const admin = await plainAdmin(app, db);
     const cur = await admin.api.call("get", "/settings/bi-tombstones");

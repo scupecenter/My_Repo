@@ -9,7 +9,7 @@ import type { BiColumn, BiDatasetInfo, BiDatasetRead, BiDatasetSource, BiReadPar
 const DATASETS: BiDatasetInfo[] = [
   { key: 'pmo_metrics', group: 'pmo', title_en: 'PMO metrics', title_ar: 'مقاييس PMO' },
   { key: 'pmo_portfolio', group: 'pmo', title_en: 'PMO portfolio', title_ar: 'محفظة PMO' },
-  // The deletions companion of pmo_portfolio (1842 + 202701021315, docs/spec/bi-feed-sync.md): a deleted site
+  // The deletions companion of pmo_portfolio (1842 + 202701021345, docs/spec/bi-feed-sync.md): a deleted site
   // leaves a tombstone row_key = site_id with the site's region; read through bi_tombstones_read under caller RLS.
   { key: 'pmo_portfolio__deletes', group: 'pmo', title_en: 'PMO portfolio deletions', title_ar: 'محذوفات محفظة PMO' },
   { key: 'pmo_report_runs', group: 'pmo', title_en: 'PMO report runs', title_ar: 'تشغيلات تقارير PMO' },

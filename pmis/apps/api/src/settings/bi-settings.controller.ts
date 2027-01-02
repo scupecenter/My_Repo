@@ -39,7 +39,7 @@ export class BiSettingsController {
     return r;
   }
 
-  /** The tombstone wiring (migration 202701021315, table 1842): recording switch, retention and the admin list, System Admin only. */
+  /** The tombstone wiring (migration 202701021345, table 1842): recording switch, retention and the admin list, System Admin only. */
   @Get('settings/bi-tombstones')
   async getTombstones(@Res({ passthrough: true }) res: Response): Promise<BiTombstonesSettingDto> {
     const r = await this.svc.getTombstones();

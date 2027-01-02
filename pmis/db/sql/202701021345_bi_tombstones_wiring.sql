@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 202701021315_bi_tombstones_wiring: wires the tombstone table of 1842 into production (docs/spec/bi-feed-sync.md).
--- Mirror: db/sql/202701021315_bi_tombstones_wiring.sql (kept identical to prisma/migrations/202701021315_bi_tombstones_wiring/migration.sql).
+-- 202701021345_bi_tombstones_wiring: wires the tombstone table of 1842 into production (docs/spec/bi-feed-sync.md).
+-- Mirror: db/sql/202701021345_bi_tombstones_wiring.sql (kept identical to prisma/migrations/202701021345_bi_tombstones_wiring/migration.sql).
 -- 1842 created bi_tombstones, bi_tombstone_record() (signed job bi_feed) and bi_tombstones_read() (caller RLS), but no
 -- source listed a <key>__deletes companion, nothing recorded a deletion, and there was no setting, admin view or
 -- housekeeping. This migration adds exactly that missing wiring, on the existing table only:
@@ -24,7 +24,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON bi_tombstones TO sham_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('integrations.bi_tombstones', '{"enabled": true, "retention_days": 0}'::jsonb,
-        'BI feed tombstones (202701021315): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.', now())
+        'BI feed tombstones (202701021345): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION bi_tombstones_cfg() RETURNS jsonb
@@ -60,7 +60,7 @@ BEGIN
   IF p_retention_days IS NULL OR p_retention_days < 0 THEN PERFORM public.wfe_err1('/retention_days', 'invalid', 'retention_days is 0 (keep forever) or a positive number of days.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('integrations.bi_tombstones', '{"enabled": true, "retention_days": 0}'::jsonb,
-          'BI feed tombstones (202701021315): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.', now())
+          'BI feed tombstones (202701021345): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'integrations.bi_tombstones' FOR UPDATE;
   cur := public.bi_tombstones_state();
@@ -168,7 +168,7 @@ VALUES ('bi_tombstones_applied', 'workflow', NULL,
           'read', jsonb_build_array('bi_tombstones_state', 'bi_tombstones_admin_list'),
           'write', jsonb_build_array('bi_tombstones_settings_save', 'bi_tombstone_site_deleted', 'bi_tombstones_purge'),
           'dataset', 'pmo_portfolio', 'job', 'bi_tombstones'),
-        'BI tombstones wiring (202701021315): companion recording on site delete, admin view, retention purge; recording on, kept forever by default.');
+        'BI tombstones wiring (202701021345): companion recording on site delete, admin view, retention purge; recording on, kept forever by default.');
 
 -- Declared in the central settings registry (9639, guarded by 99999981) so completeness stays empty:
 -- complete seed default, owner door, screen and consumers.
@@ -176,8 +176,8 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers, guarded) VALUES
   ('integrations.bi_tombstones', 'integrations', 'object', '{"enabled": true, "retention_days": 0}'::jsonb,
    'bi_tombstones_settings_save', '/settings/bi',
-   'BI feed tombstones (202701021315): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.',
-   'BI tombstones wiring (202701021315): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
+   'BI feed tombstones (202701021345): deletion recording for the feed companions; retention_days 0 keeps them forever. Changed only through bi_tombstones_settings_save.',
+   'BI tombstones wiring (202701021345): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
    '{"required_keys":["enabled","retention_days"]}'::jsonb,
    '{"control":"json","section":"bi","label_en":"BI feed tombstones","label_ar":"علامات حذف تغذية BI","order":110}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,

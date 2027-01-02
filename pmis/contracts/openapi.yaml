@@ -4,7 +4,7 @@ info:
   version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.202701021315 (2027-01-02, migration 202701021315, mirror `db/sql/202701021315_bi_tombstones_wiring.sql`): BI tombstone wiring completes 1842 in production: pmo_portfolio__deletes companion served by the PMO source through bi_tombstones_read under caller region RLS (JSON and OData), site-delete trigger records pmo_portfolio tombstones, setting integrations.bi_tombstones (recording on by default, retention_days 0 keeps forever) with GET/PUT /settings/bi-tombstones and GET /settings/bi-tombstones/list (System Admin, reason/If-Match/step-up on write, ai_advisory only with ai.view, can_execute=false, HITL), daily bi_tombstones retention purge job. Additive; the feed itself stays off by default.
+    - 0.15.202701021345 (2027-01-02, migration 202701021345, mirror `db/sql/202701021345_bi_tombstones_wiring.sql`): BI tombstone wiring completes 1842 in production: pmo_portfolio__deletes companion served by the PMO source through bi_tombstones_read under caller region RLS (JSON and OData), site-delete trigger records pmo_portfolio tombstones, setting integrations.bi_tombstones (recording on by default, retention_days 0 keeps forever) with GET/PUT /settings/bi-tombstones and GET /settings/bi-tombstones/list (System Admin, reason/If-Match/step-up on write, ai_advisory only with ai.view, can_execute=false, HITL), daily bi_tombstones retention purge job. Additive; the feed itself stays off by default.
     - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota. Additive: 16 trust paths/operations (including key rotation by key_version); no private key material and no client secret or hash is ever returned.
     - 0.15.202612310901 (2026-12-31, migration 202612310901, mirror `db/sql/202612310901_project_initiation_orchestration.sql`; renumbered from 999715 on the union with main b8159965, legacy 999997 byte-identical to main): project founding orchestration (Master decision 585, items 162-169). Creating a project by any door (direct PMO door included) or approving an initiation package founds in the same transaction, on existing tables only: the PLC initiation package (12083), the four initiation plan drafts risk/resource/quality/communications (12221-12224, drafts only), the root WBS package + first stage records, the bound stage gates (9795, no fabricated decision) and the Steering Committee shell (12083, forming, stored-policy snapshot). Idempotent re-runs create nothing twice; while the orchestration settings are enabled, activation requires the approved package + plans + WBS + steering chain (settings off by default: the existing activation contract is unchanged). Folded from duplicate #4451: pmo.project_orchestration settings (default OFF, can_execute hard false), readiness door naming missing links, stricter activation readiness while enabled, emit-once chain events, steering_committees formation with members carried, WBS dictionary guard. No new table, engine or committee. Additive.
@@ -76733,8 +76733,8 @@ paths:
     get:
       tags: [settings]
       operationId: getBiTombstonesSetting
-      summary: The BI tombstone wiring setting (0.15.202701021315)
-      description: 0.15.202701021315. System Admin only. Returns the deletion-recording switch (on by default), the retention in days (0 keeps tombstones forever) and the version (ETag). The tombstone table itself is migration 1842; docs/spec/bi-feed-sync.md.
+      summary: The BI tombstone wiring setting (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only. Returns the deletion-recording switch (on by default), the retention in days (0 keeps tombstones forever) and the version (ETag). The tombstone table itself is migration 1842; docs/spec/bi-feed-sync.md.
       responses:
         '200':
           description: The setting.
@@ -76746,8 +76746,8 @@ paths:
     put:
       tags: [settings]
       operationId: putBiTombstonesSetting
-      summary: Change the BI tombstone wiring setting (0.15.202701021315)
-      description: 0.15.202701021315. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_tombstones_update`). Retention 0 keeps tombstones forever; a positive value lets the daily bi_tombstones job purge older rows.
+      summary: Change the BI tombstone wiring setting (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_tombstones_update`). Retention 0 keeps tombstones forever; a positive value lets the daily bi_tombstones job purge older rows.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -76777,8 +76777,8 @@ paths:
     get:
       tags: [settings]
       operationId: getBiTombstonesList
-      summary: The recorded BI tombstones (0.15.202701021315)
-      description: 0.15.202701021315. System Admin only. One page of tombstones, newest first, with per-dataset counts, under the caller's region row security. `ai_advisory` is present only for a caller holding ai.view; it is advisory only (can_execute=false, a human decides).
+      summary: The recorded BI tombstones (0.15.202701021345)
+      description: 0.15.202701021345. System Admin only. One page of tombstones, newest first, with per-dataset counts, under the caller's region row security. `ai_advisory` is present only for a caller holding ai.view; it is advisory only (can_execute=false, a human decides).
       parameters:
       - {name: dataset, in: query, required: false, schema: {type: string, maxLength: 80}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}

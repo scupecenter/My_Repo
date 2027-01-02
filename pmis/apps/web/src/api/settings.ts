@@ -1472,7 +1472,7 @@ export const useSetBiOdataSetting = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };
-/** The tombstone wiring (migration 202701021315, table 1842): recording switch, retention (0 = keep forever) and the admin list. System Admin only, a reason and a fresh step-up to change. */
+/** The tombstone wiring (migration 202701021345, table 1842): recording switch, retention (0 = keep forever) and the admin list. System Admin only, a reason and a fresh step-up to change. */
 interface BiTombstonesSettingView { enabled: boolean; retention_days: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 interface BiTombstoneRow { id: number; dataset: string; row_key: string; is_global: boolean; region_id: number | null; deleted_at: string }
 interface BiTombstonesListView {
