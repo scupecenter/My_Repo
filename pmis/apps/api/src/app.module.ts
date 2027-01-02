@@ -373,6 +373,9 @@ import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
 import { PmoAllocationService } from './pmo-allocation/pmo-allocation.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportsService } from './reports/reports.service';
+import { ReportSchedulesService } from './reports/report-schedules.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
@@ -612,6 +615,8 @@ GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController,
+      CapacityController,
+      ReportsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -764,6 +769,10 @@ StartChecklistService,
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+LinkTriggersService, 
+GuestAccessService,
+      CapacityService, HealthChecks,
+      ReportsService, ReportSchedulesService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

@@ -436,6 +436,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| report_deliveries | KEEP | Report Center delivery log (8401): audit evidence of what was sent. |
+| report_delivery_recipients | KEEP | Recipients of each report delivery (8401): kept with report_deliveries. |
+| report_schedules | KEEP | Report Center schedules (8402): report configuration, never deleted. |
+| report_delivery_contacts | KEEP | Company-contact delivery log (8404): kept with report_deliveries. |
+| mail_attachments | KEEP | Stored mail files (8405): kept with the mail log (mail_outbox is KEEP). |
 | goals | KEEP | Goals (I-7, migration 4245): company configuration. |
 | goal_key_results | KEEP | Key results of the goals. |
 | goal_links | KEEP | Links of the goals. |
@@ -696,6 +701,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| report_schedules | KEEP | Report Center schedules (8402): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 | report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
 | report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
@@ -739,6 +745,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | client_error_alerts | KEEP | The deduplicated client error alerts and their acknowledgements (migration 9113). Operational evidence, never deleted. |
 | api_perf_samples | KEEP | Server-side API performance samples (migration 9612): safe labels only (method, route template, status class, timings, query counts). Operational evidence, purged by its own retention job. |
 | api_perf_alerts | KEEP | Aggregated API performance alerts and their acknowledgements (migration 9612): regression, N+1 and query-budget breaches. Operational evidence, never deleted while open. |
+| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404), with the address as it was when sent; part of the same evidence. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |

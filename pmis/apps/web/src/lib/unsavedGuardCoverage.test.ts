@@ -51,6 +51,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/KnowledgeBase.tsx': 'the edit flag opens the article editor, a FormDialog, which guards its own typed input',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'components/VoiceNotes.tsx': 'a recording is a take the person keeps or discards with its own buttons, and the transcript is an inline field with its own Save and Cancel',
+  'components/ReportSendDialog.tsx': 'the matched state is a format choice inside a FormDialog, which guards its own typed input',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
