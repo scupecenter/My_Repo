@@ -4,9 +4,9 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type MediaSettings = S['MediaSettings'];
-export type MediaSettingsInput = S['MediaSettingsInput'];
+type MediaSettingsInput = S['MediaSettingsInput'];
 export type MediaItem = S['MediaItem'];
-export type MediaFacets = {
+type MediaFacets = {
   document_types: { code: string; name_en: string; name_ar?: string | null; count: number }[];
   snag_types: { code: string; name_en: string; name_ar?: string | null }[];
   registers: string[];
