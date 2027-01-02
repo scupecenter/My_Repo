@@ -11397,6 +11397,11 @@
     "e2e_note": "Off: the server never fetches inside end-to-end encrypted threads (the owner privacy rule).",
     "confirm": "The change is audited with who, when and the reason."
   },
+  "lu": {
+    "updated": "Updated {{when}}",
+    "now": "just now",
+    "refresh": "Refresh the data on this page"
+  },
   "mail": {
     "ctx_task": "Task",
     "subtitle": "Outbound mail: security alerts to the System Admins and the notices that are sent by email.",
@@ -16433,6 +16438,15 @@
     "governance_optional": "Empty unless a governance decision exists",
     "governance_note": "When the governance engine has decided this demand, paste its decision id here; the decision is then recorded as a governance decision instead of a direct one."
   },
+  "pnote": {
+    "title": "Private note",
+    "tip": "A note only you can read. Nobody else sees it, whatever their role.",
+    "hint": "Only you can read this note. It stays with this record.",
+    "has": "Has a note",
+    "save": "Save note",
+    "saved": "Saved",
+    "failed": "Could not save the note"
+  },
   "portal": {
     "welcome": "Welcome, {{name}}",
     "intro": "A read-only view of the data shared with you on the Workspace.",
@@ -17780,6 +17794,9 @@
       "financial_advances": "Financial advances",
       "risks": "Risks"
     }
+  },
+  "reldue": {
+    "title": "Due"
   },
   "reportAdvanced": {
     "title": "Advanced: calculated fields, layout, comparison, packs",
@@ -23095,7 +23112,13 @@
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
     "ce_enabled": "Use the shared comment engine",
     "extra_health_chip": "Health score chip",
-    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
+    "extra_last_updated": "Last-updated note and refresh",
+    "extra_last_updated_hint": "Shows a note like Updated 3 min ago with a refresh button in the page header.",
+    "extra_relative_due": "Due dates in words",
+    "extra_relative_due_hint": "Shows the due date as tomorrow or 2 days ago, coloured, next to the exact date.",
+    "extra_private_notes": "Private notes on records",
+    "extra_private_notes_hint": "Shows a private note under a task or record drawer. Only you can read your notes, nobody else, whatever their role."
   },
   "unopenable": {
     "grant": "Grant View",

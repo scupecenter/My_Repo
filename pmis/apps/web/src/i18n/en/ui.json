@@ -218,6 +218,12 @@
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
     "ce_enabled": "Use the shared comment engine",
     "extra_health_chip": "Health score chip",
-    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
+    "extra_last_updated": "Last-updated note and refresh",
+    "extra_last_updated_hint": "Shows a note like Updated 3 min ago with a refresh button in the page header.",
+    "extra_relative_due": "Due dates in words",
+    "extra_relative_due_hint": "Shows the due date as tomorrow or 2 days ago, coloured, next to the exact date.",
+    "extra_private_notes": "Private notes on records",
+    "extra_private_notes_hint": "Shows a private note under a task or record drawer. Only you can read your notes, nobody else, whatever their role."
   }
 }

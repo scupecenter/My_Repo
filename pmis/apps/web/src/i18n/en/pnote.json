@@ -1,0 +1,11 @@
+{
+  "pnote": {
+    "title": "Private note",
+    "tip": "A note only you can read. Nobody else sees it, whatever their role.",
+    "hint": "Only you can read this note. It stays with this record.",
+    "has": "Has a note",
+    "save": "Save note",
+    "saved": "Saved",
+    "failed": "Could not save the note"
+  }
+}

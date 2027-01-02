@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -76728,6 +76727,47 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /me/private-notes/{entity_type}/{entity_id}:
+    parameters:
+    - {name: entity_type, in: path, required: true, schema: {type: string, enum: [task, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [me]
+      operationId: getPrivateNote
+      summary: My private note on a task or a record (0.15.1903)
+      description: 0.15.1903 (migration 1903). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [me]
+      operationId: putPrivateNote
+      summary: Save my private note on a task or a record (0.15.1903)
+      description: 0.15.1903 (migration 1903). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: The saved note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112392,12 @@ components:
         recipe:
           type: array
           items: {type: string}
+    PrivateNote:
+      type: object
+      required: [entity_type, entity_id, body, updated_at]
+      additionalProperties: false
+      properties:
+        entity_type: {type: string, enum: [task, register_record]}
+        entity_id: {type: string, format: uuid}
+        body: {type: string, maxLength: 4000}
+        updated_at: {type: [string, 'null'], format: date-time}
