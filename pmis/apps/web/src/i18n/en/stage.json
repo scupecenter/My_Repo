@@ -1,0 +1,24 @@
+{
+  "stage": {
+    "site_release": "Site Release",
+    "pre_cw": "PRE-CW",
+    "cw": "CW",
+    "site_rfi": "Site RFI",
+    "te_installation": "TE Installation",
+    "on_air": "On-Air",
+    "te_pac": "TE PAC",
+    "kpi_acceptance": "KPI Acceptance",
+    "hoto": "HOTO",
+    "final_closure": "Final Closure",
+    "MS1": "Site Release",
+    "MS2": "PRE-CW Completion",
+    "MS3": "CW Completion",
+    "MS4": "Site RFI",
+    "MS5": "TE Completion",
+    "MS6": "On-Air",
+    "MS7": "TE PAC",
+    "MS8": "KPI Acceptance",
+    "MS9": "HOTO",
+    "MS10": "Final Closure"
+  }
+}

@@ -1,9 +1,9 @@
-## 2026-12-01 (إضافة): قنوات تسليم الإشعارات: واتساب ورسائل SMS وتيليغرام (الهجرة 4038)
-**إضافة**
-- جدول جديد لقنوات التسليم (واتساب، رسائل SMS، تيليغرام، وقناة تجريبية). كل القنوات مُطفأة افتراضيًا وبلا مفتاح، ولا يُرسَل شيء ولا يُوضَع في الطابور ما دام المفتاح الرئيسي أو القناة مُطفأً.
-- لكل قناة في الإعدادات: التشغيل، والمُرسِل، وقوالب الرسائل، وعدد المحاولات، وفواصل الإعادة. يُحفظ مفتاح المزوّد مشفرًا بآلية التشفير الموجودة ولا يُعرض بعد الحفظ ولا يظهر في سجل التدقيق.
-- وجهات جديدة من الأنواع whatsapp وsms وtelegram وmock تُضاف إلى وجهات الإخراج الحالية. الوجهات على مستوى المؤسسة، دون أرقام شخصية.
-- الإرسال عبر واجهة موحّدة للمزوّدين. الإشعار يُؤجَّل في ساعات الهدوء أو التأجيل الخاصة بمستلمه، والأنواع الإلزامية لا تُؤجَّل. الفشل المؤقت يُعاد حسب الفواصل ثم يُعلَّم «ميّت»، والفشل الدائم يُعلَّم «ميّت» فورًا، ويمكن للمشرف إعادة رسالة ميتة إلى الطابور ، وهناك رسالة اختبار تمر عبر الطابور نفسه.
-- المحوّلات الحقيقية مكتوبة ومختبرة على طلبات وهمية فقط ولم تُجرَّب مع المزوّدين، وتفعيلها لا يحتاج شيفرة جديدة.
-**مفتوح**
-- شاشة الإعدادات لهذه القنوات في طلب لاحق.
+## 2026-12-01 (Added): Notification delivery channels: WhatsApp, SMS messages and Telegram (migration 4038)
+**Added**
+- A new table for delivery channels (WhatsApp, SMS messages, Telegram, and a test channel). All channels are off by default and have no key, and nothing is sent or queued while the master switch or the channel is off.
+- For each channel in Settings: enablement, the sender, message templates, the number of attempts, and retry intervals. The provider key is stored encrypted with the existing encryption mechanism and is not shown after saving nor appears in the audit log.
+- New destinations of the types whatsapp, sms, telegram and mock are added to the existing outbound destinations. Destinations are at organisation level, with no personal numbers.
+- Sending goes through a unified provider interface. A notification is deferred during its recipient's quiet hours or deferral, and mandatory types are not deferred. A temporary failure is retried according to the intervals and then marked "dead", a permanent failure is marked "dead" immediately, an admin can return a dead message to the queue, and there is a test message that passes through the same queue.
+- The real adapters are written and tested on fake requests only and have not been tried with the providers, and activating them needs no new code.
+**Open**
+- The settings screen for these channels in a later PR.

@@ -1,18 +1,18 @@
-# Connect Mobile: النواة الكاملة وسوق الإضافات
+# Connect Mobile: the complete core and the add-on marketplace
 
-تطبيق الجوال Connect Mobile مكتمل في طلب واحد: عقد الإعدادات الكامل
-(الاتصال صوتًا وصورة واجتماعات، خدمات الموظف من مهام واعتمادات وإشعارات
-وتقويم ووثائق وبحث، القنوات الخارجية مغلقة افتراضيًا، الاعتمادات عبر
-الإنترنت فقط، إشعارات الدفع تحمل معرفات فقط، ومفتاح إيقاف طارئ يحفظ
-البيانات والعمل المعلق)، وعقد المزامنة على قواعد طابور الميدان، والتسجيل
-في سوق الإضافات ببطاقتين: أندرويد APK/AAB وiOS IPA غير الموقّع،
-يُوزَّعان كملفين قابلين للتنزيل من سوق إضافات النظام فقط
-(ملف التثبيت والأيقونات وغلافا أندرويد وiOS) خلف مفتاح mobile.features
-المغلق افتراضيًا (ترحيل 9732، عقد 0.15.9732).
+The Connect Mobile app is complete in one pull request: the full settings contract
+(voice and video calling and meetings, employee services covering tasks, approvals, notifications,
+calendar, documents and search, external channels off by default, approvals online
+only, push notifications carrying identifiers only, and an emergency kill switch that preserves
+data and pending work), the sync contract built on the field-queue rules, and registration
+in the add-on marketplace with two cards: Android APK/AAB and the unsigned iOS IPA,
+distributed as two downloadable files from the system's add-on marketplace only
+(the installation file, the icons and the Android and iOS shells) behind the `mobile.features` switch,
+which is off by default (migration 9732, contract 0.15.9732).
 
-خادم الجوال مكتمل أيضًا: سجل رموز الأجهزة، ومرسِل APNs/FCM على وحدة
-الإشعارات المركزية بحمولات تحمل معرفات فقط مع مراعاة ساعات الهدوء،
-ومفاتيح المزود يدخلها المسؤول مختومة بـ AES-256-GCM ولا تُعرض أبدًا
-(مغلقة افتراضيًا في كل مفتاح)، ودفتر مزامنة العمل دون اتصال بمفاتيح
-عدم تكرار والاعتمادات عبر الإنترنت فقط، ومخزن دون اتصال مشفر
-AES-256-GCM بمفتاح جهاز في مخزن مفاتيح المنصة ودون أي نص صريح.
+The mobile server side is also complete: a device-token registry, an APNs/FCM sender on the central
+notifications unit with identifier-only payloads that respect quiet hours,
+provider keys entered by the admin sealed with AES-256-GCM and never displayed
+(off by default at every switch), an offline-work sync ledger with idempotency keys
+and online-only approvals, and an offline store encrypted with
+AES-256-GCM using a device key in the platform keystore, with no plaintext at all.

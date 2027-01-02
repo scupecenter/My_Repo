@@ -1,0 +1,12 @@
+{
+  "poRcpt": {
+    "settings_title": "Receipt check against the Procurement order",
+    "settings_note": "While this is on, a receipt that names a Procurement order is checked against the order lines: the receipt form shows what was ordered, received and still open, and receiving more than was ordered asks for a confirmation but does not block.",
+    "enabled": "Check receipts against the Procurement order",
+    "confirm_note": "Applies to every warehouse. Off by default.",
+    "check_title": "Check against the order",
+    "order_not_found": "The linked Procurement order is not in your reach.",
+    "no_lines": "The order has no lines yet.",
+    "over_warn": "This order is already fully received. A new receipt against it will be an over-receipt; it is recorded and shown, not blocked."
+  }
+}

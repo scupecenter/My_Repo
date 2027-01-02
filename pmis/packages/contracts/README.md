@@ -14,12 +14,16 @@ no label, validation or scoring copy of their own.
 
 ## Shared twins (`src/shared/`)
 
-Twelve pure shared modules (ask rules and bundle types, contract-lifecycle,
-report-calendar, meetings and wiki types, quality-CAPA rules, UI preference
-options, the CPM graph engine, link-url parsing, and the report library and
-template definitions) are mirrored here byte-identical from their API sources
-so the web app imports the shared package and never the API tree
-(C4-20261215-07). The API source stays canonical until the API build can
-import this package directly without changing the installed `dist/` layout;
-the architecture gate (`pmis/tools/quality/architecture/`) fails on any drift
-between a twin and its source, exactly like the SQL mirrors.
+Fifteen pure shared modules (ask rules and bundle types, automation-suite
+types, contract-lifecycle, report-calendar, meetings and wiki types,
+quality-CAPA rules, UI preference options, the CPM graph engine, link-url
+parsing, QR label rules, and the report library and template definitions,
+and the system identifier) live here as the single source, so the web app
+imports the shared package and never the API tree (C4-20261215-07). The API
+tree receives generated copies at install/build time
+(`pmis/tools/checks/sync-contracts-shared.mjs`, run by the api postinstall);
+those copies are gitignored, never edited and never committed, so a rule
+changed here is changed everywhere and the installed API `dist/` layout is
+unchanged. The architecture gate (`pmis/tools/quality/architecture/`) and
+the engines guard fail if a canonical module goes missing, a generated copy
+drifts, or a generated copy stops being gitignored.

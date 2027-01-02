@@ -5,7 +5,7 @@
 -- Mirror: db/sql/9977_pmo_regprocedure_forward_fix.sql (kept byte-identical).
 --
 -- NUMBER AND SEQUENCE. Renumbered from 12233: that number's keeper is
--- 12233_site_sign_logistics in #2506 (12234 #3811 and 12235 #4026 follow it),
+-- 202701021247_site_sign_logistics in #2506 (12234 #3811 and 12235 #4026 follow it),
 -- and a 12xxx number would in any case sort before 9670-9676 in the official
 -- lexicographic migration order, no-op on a fresh database, and let the
 -- historical migrations recreate the bug. 9977 continues the late-binding

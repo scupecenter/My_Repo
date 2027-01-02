@@ -10,6 +10,8 @@ export interface CustomChannelDefinition { key: string; label_en: string; label_
 export interface OutboundDestination {
   id: string;
   kind: OutboundKind;
+  /** 0.15.2785: signed, or slack / teams for a chat destination (worked out from the URL host). */
+  format: "signed" | "slack" | "teams";
   label: string;
   target: string;
   has_secret: boolean;
@@ -22,7 +24,7 @@ export interface OutboundDestination {
   queued: number;
   dead: number;
 }
-export interface OutboundOverview {
+interface OutboundOverview {
   enabled: boolean;
   locked: boolean;
   version: number;
@@ -67,12 +69,12 @@ export interface OutboundChannel {
   dead_24h: number;
   last_error: string | null;
 }
-export interface OutboundChannels {
+interface OutboundChannels {
   master_enabled: boolean;
   locked: boolean;
   channels: OutboundChannel[];
 }
-export interface OutboundChannelInput {
+interface OutboundChannelInput {
   reason: string;
   enabled: boolean;
   provider?: "default" | "custom";
@@ -85,8 +87,9 @@ export interface OutboundChannelInput {
   backoff_minutes: number[];
   version?: number;
 }
-export interface OutboundDestinationInput {
+interface OutboundDestinationInput {
   kind: OutboundKind;
+  format?: "signed" | "slack" | "teams";
   label: string;
   target: string;
   secret?: string;

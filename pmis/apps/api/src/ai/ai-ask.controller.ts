@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, HttpCode } from '@nestjs/common';
+import { ExternalCall } from '../common/decorators';
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { AiAskService } from "./ai-ask.service";
@@ -15,10 +16,11 @@ import type { AskAnswer, AskSession, AskSessionSummary } from "./ai-ask.service"
 export class AiAskController {
   constructor(private readonly svc: AiAskService) {}
 
+  @ExternalCall()
   @Post("ai/ask")
   @HttpCode(200)
-  async ask(@Body() body: unknown): Promise<AskAnswer> {
-    return this.svc.ask(body);
+  async ask(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AskAnswer> {
+    return this.svc.ask(auth, body);
   }
 
   @Post("ai/ask/convert")
@@ -76,6 +78,7 @@ export class AiAskController {
   }
 
   /** POST /ai/ask/connect-thread: delegated to the Ask module's answerConnectThread. */
+  @ExternalCall()
   @Post("ai/ask/connect-thread")
   @HttpCode(200)
   async connectThread(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {

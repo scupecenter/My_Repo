@@ -1,6 +1,6 @@
-## 2026-12-05 (إصلاح): توحيد أنواع وجهات الإشعارات بعد دمج وجهة «المحادثة»
-**إصلاح**
-- ترحيل 9668 يعيد أنواع قنوات الرسائل (واتساب والرسائل القصيرة وتيليغرام وقناة الاختبار) إلى قائمة أنواع الوجهات بعد أن حلّ ترحيل 5066 (وجهة «المحادثة» لسلاك ومايكروسوفت تيمز) محلّها بالقائمة (webhook وemail وchat) فقط.
-- القائمة الآن الاتحاد الكامل: webhook وemail وchat وwhatsapp وsms وtelegram وmock، في قيد قاعدة البيانات وفي دالة الحفظ `admin_save_outbound_destination` معًا.
-**ملاحظات**
-- لا جدول ولا صلاحية ولا دور ولا منح جديد؛ الدالة تحتفظ بمالكها ومنحها.
+## 2026-12-05 (Fixed): Unifying notification destination types after merging the "chat" destination
+**Fixed**
+- Migration 9668 returns the message channel types (WhatsApp, SMS, Telegram and the test channel) to the destination type list after migration 5066 (the "chat" destination for Slack and Microsoft Teams) replaced them with the list (webhook, email and chat) only.
+- The list is now the full union: webhook, email, chat, whatsapp, sms, telegram and mock, in both the database constraint and the save function `admin_save_outbound_destination`.
+**Notes**
+- No new table, permission, role or grant; the function keeps its owner and its grants.

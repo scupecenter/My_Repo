@@ -7,7 +7,7 @@ const MAX_LAT = 85.0511287798;
 
 export interface View { lat: number; lon: number; zoom: number }
 export interface Size { width: number; height: number }
-export interface TileRef { z: number; x: number; y: number; left: number; top: number }
+interface TileRef { z: number; x: number; y: number; left: number; top: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

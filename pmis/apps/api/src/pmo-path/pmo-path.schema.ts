@@ -282,6 +282,11 @@ export const plcProjectCopyPreviewSchema = z.object({
   }).strict()).max(256).optional(),
 }).strict();
 
+/** Approval of the PLC project copy (migration 12416): the preview body plus the approval reason. The Site Hub definition is never in the body: the server reads the live ui.features site_hub names, pins them into the copy and stores the pin; the approver is the signed-in actor, never a body field. */
+export const plcProjectCopyApproveSchema = plcProjectCopyPreviewSchema.extend({
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 /* PLC-079..PLC-105 trigger/automation plans (carrier #3916).
    Compute-only bodies: no scope, permission, tenant or user-right
    field is accepted, so none can be forged; the caller right is
@@ -569,4 +574,31 @@ export const plcTracePlanSchema = z.object({
   persist: z.boolean().optional(),
   project: z.string().trim().min(2).max(32).optional(),
   notifyRecipientId: uuidSchema.optional(),
+}).strict();
+
+/** Site Hub automation generation guard (decision 450, item 9662, slice 3). */
+export const siteHubAutomationPlanSchema = z.object({
+  /** When given, blockers are read live from the database guard. */
+  plan_id: uuidSchema.optional(),
+  action: z.enum(["open_list", "rename_list", "reorder_list", "source_write", "generation"]).optional(),
+  automationEnabled: z.boolean().optional(),
+  flowEnabled: z.boolean().optional(),
+  projectActivated: z.boolean().optional(),
+  siteOrWaveJoinedToPlan: z.boolean().optional(),
+  gatePassed: z.boolean().optional(),
+  packageClosedOrCancelled: z.boolean().optional(),
+  siteMoved: z.boolean().optional(),
+  siteMoveApproved: z.boolean().optional(),
+}).strict();
+
+export const siteHubSourceEventSchema = z.object({
+  action: z.enum(["open_list", "rename_list", "reorder_list", "source_write"]),
+  /** Required for source_write: the saved register record to re-emit. */
+  record_id: uuidSchema.optional(),
+  /**
+   * No event type is accepted (strict object: sending one is a 422).
+   * The type is derived server-side from the saved record and is not
+   * part of the dedupe key, so one saved write is one event and can
+   * never be issued as both 'created' and 'updated'.
+   */
 }).strict();

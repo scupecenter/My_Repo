@@ -83,8 +83,16 @@ describe('the options matrix (migration 9623)', () => {
     expect(def).toContain(`'in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'`);
     expect(def).toContain(`'sms', coalesce((row_ -> 'channels' ->> 'sms')::boolean, false)`);
     expect(def).toContain(`'chat', coalesce((row_ -> 'channels' ->> 'chat')::boolean, false)`);
-    const cat = (await db.query(`SELECT pg_get_functiondef('public.notif_catalogue()'::regprocedure) AS d`)).rows[0].d as string;
-    expect(cat).toContain(`'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false`);
+    // ARC-03: notif_catalogue() reads cat_enum_item; assert on the document.
+    const cat = (await db.query(`SELECT notif_catalogue() AS c`)).rows[0].c as {
+      default_channels?: Record<string, boolean>;
+    }[];
+    expect(cat.length).toBeGreaterThan(0);
+    for (const row of cat) {
+      for (const ch of ['sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
+        expect(row.default_channels?.[ch] ?? false, ch).toBe(false);
+      }
+    }
   });
 
   it('the catalogue rows expiry_radar and the digests exist with every extra channel off (12225)', async () => {
@@ -110,7 +118,7 @@ describe('the options matrix (migration 9623)', () => {
       expect(r.has_secret).toBe(false);
       const j = (await db.query(`SELECT notification_transport_json($1) AS j`, [r.channel])).rows[0].j as Record<string, unknown>;
       expect(j.effective_enabled).toBe(false);
-      expect(j.activation_gate).toBe('server_environment');
+      expect(j.activation_gate).toBe('settings'); // 99901 (P01): the gate is the stored settings row, no server environment
       expect(j).not.toHaveProperty('secret_enc');
     }
   });

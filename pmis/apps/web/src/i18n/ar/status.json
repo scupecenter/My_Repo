@@ -1,0 +1,9 @@
+{
+  "status": {
+    "not_started": "لم يبدأ",
+    "in_progress": "قيد التنفيذ",
+    "on_hold": "معلّق",
+    "completed": "مكتمل",
+    "cancelled": "ملغى"
+  }
+}

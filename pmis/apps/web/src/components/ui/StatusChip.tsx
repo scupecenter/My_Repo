@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from 'react';
 
 /** DS-4 stage 1: the one status chip. It wraps the existing `.chip` classes and the status colour tokens (wait, lock, late, open, done, plain). */
-type StatusTone = 'wait' | 'lock' | 'late' | 'open' | 'done' | 'plain';
+export type StatusTone = 'wait' | 'lock' | 'late' | 'open' | 'done' | 'plain';
 
 const TONE: Record<StatusTone, string> = {
   wait: 'bg-waitBg text-waitInk',

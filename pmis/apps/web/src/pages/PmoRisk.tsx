@@ -6,6 +6,9 @@ import { PmoRiskPortfolio } from "@/components/PmoRiskPortfolio";
 import { PmoPredictivePanel } from "@/components/PmoPredictivePanel";
 import { PlcRiskPanel } from "@/components/PlcRiskPanel";
 import type { PmoAggregation, PmoTrendItem } from "@/lib/pmoRisk";
+import { Select } from '@/components/ui/Select';
+import { useAddRiskResponse, useExposureSnapshot, useRiskAppetite, useRiskAppetiteCheck, useRiskResponses, useSaveRiskAppetite } from '@/api/pmoTail';
+import { useState } from 'react';
 
 // PMO-05 (0.15.9905): the cross-project risk page, reachable directly at
 // /pmo/risks. The menu entry that opens it belongs to PMO-01; until then
@@ -87,11 +90,11 @@ function AppetiteSettingsCard() {
         {num("max_single_risk_amount", t("pmoRisk.appetite_max_single"), st.max_single_risk_amount)}
         {num("max_critical_risks", t("pmoRisk.appetite_max_critical"), st.max_critical_risks, "1")}
         <label className={labelCls}>{t("pmoRisk.appetite_reserve_method")}
-          <select name="reserve_method" defaultValue={st.reserve_method} className={inputCls} data-testid="pmo-appetite-reserve-method">
+          <Select name="reserve_method" defaultValue={st.reserve_method} className={inputCls} data-testid="pmo-appetite-reserve-method">
             <option value="expected_monetary_value">{t("pmoRisk.appetite_method_emv")}</option>
             <option value="percent_of_basis">{t("pmoRisk.appetite_method_percent")}</option>
             <option value="allocated">{t("pmoRisk.appetite_method_allocated")}</option>
-          </select>
+          </Select>
         </label>
         {num("contingency_pct", t("pmoRisk.appetite_contingency_pct"), st.contingency_pct)}
         {num("management_reserve_pct", t("pmoRisk.appetite_management_pct"), st.management_reserve_pct)}
@@ -140,10 +143,34 @@ export function PmoRiskPage() {
         onOpenRisk={(recordId) => navigate(`/registers/risks/records/${recordId}`)}
       />
       <AppetiteSettingsCard />
+      <RiskTailPanel />
       <PlcRiskPanel />
       <PmoPredictivePanel />
     </div>
   );
 }
 
-export default PmoRiskPage;
+
+/** PMO-24: risk responses drawer, appetite/reserve entries, exposure snapshot. */
+function RiskTailPanel() {
+  const { t } = useTranslation();
+  const [riskId, setRiskId] = useState(''); const [title, setTitle] = useState('');
+  const responses = useRiskResponses(riskId); const add = useAddRiskResponse();
+  const appetite = useRiskAppetite(); const check = useRiskAppetiteCheck();
+  const saveAppetite = useSaveRiskAppetite(); const snapshot = useExposureSnapshot();
+  return <section className="card space-y-3 p-4" data-testid="risk-tail">
+    <h2 className="font-bold">{t('pmoTail.risk_escalations')}</h2>
+    <div className="flex flex-wrap gap-2">
+      <input className="input" data-testid="risk-id" value={riskId} onChange={(e) => setRiskId(e.target.value)} aria-label="risk id" />
+      <input className="input" data-testid="risk-response-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('pmoTail.add')} />
+      <button type="button" className="btn" data-testid="risk-response-add" disabled={!riskId || !title.trim()}
+        onClick={() => add.mutate({ riskId, body: { title, strategy: 'mitigate', status: 'open', reason: 'Risk response' } })}>{t('pmoTail.add')}</button>
+      <button type="button" className="btn" data-testid="exposure-snapshot"
+        onClick={() => snapshot.mutate({ reason: 'Exposure snapshot' })}>{t('pmoTail.preview')}</button>
+      <button type="button" className="btn" data-testid="appetite-save"
+        onClick={() => saveAppetite.mutate({ kind: 'appetite', body: { amount: 0, reason: 'Appetite entry' } })}>{t('pmoTail.save')}</button>
+    </div>
+    <ul className="space-y-1 text-sm">{(responses.data?.items ?? []).map((r) => <li key={String(r.id)}>{String(r.title ?? r.id)} · {String(r.status ?? '')} · {String(r.due_date ?? '')}</li>)}</ul>
+    <pre className="overflow-auto text-xs" data-testid="appetite-check">{JSON.stringify({ appetite: appetite.data ?? {}, check: check.data ?? {} }, null, 2)}</pre>
+  </section>;
+}

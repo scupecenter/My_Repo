@@ -1,0 +1,18 @@
+# arc20-order: 362
+  /csp-report:
+    post:
+      tags: [auth]
+      operationId: reportCspViolation
+      summary: Where browsers report Content-Security-Policy violations (SEC-3)
+      description: |
+        Public, because a browser sends the report without the session. Accepts the legacy `application/csp-report` body and the Reporting API list
+        (`application/reports+json`). Logs a short sanitised line and counts per directive in memory; changes nothing. 413 above 16 KB, 429 above 30 per minute per address.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/csp-report: { schema: { type: object, additionalProperties: true } }
+          application/reports+json: { schema: { type: array, items: { type: object, additionalProperties: true } } }
+      responses:
+        '204': { description: Received. }
+        '429': { $ref: '#/components/responses/TooManyRequests' }

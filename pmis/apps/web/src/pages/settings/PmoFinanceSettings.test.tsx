@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** PMO-07 (0.15.9613, migration 9613): the PMO finance settings screen. */
@@ -50,7 +50,7 @@ describe('PMO finance (Settings > Screens > Finance hub)', () => {
     server.use(http.get(`${API_BASE}/finance-hub/budget`, () => HttpResponse.json(budgetLine(null))));
     open();
     const sel = await screen.findByTestId(`pmf-class-site-${REF}`) as HTMLSelectElement;
-    await u.selectOptions(sel, 'capex');
+    await pickSelect(u, sel, 'capex');
     await u.type(await screen.findByTestId('pmf-dialog-reason'), 'Capital works');
     await u.click(screen.getByTestId('pmf-dialog-submit'));
     await waitFor(() => expect((screen.getByTestId(`pmf-class-site-${REF}`) as HTMLSelectElement).value).toBe('capex'));

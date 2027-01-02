@@ -1,6 +1,6 @@
-## 2026-12-07: قواعد الأتمتة I-1، المرحلة 1 (R-G8)
+## 2026-12-07: Automation rules I-1, phase 1 (R-G8)
 
-**إضافة**
-- شاشة جديدة في الإعدادات، التنبيهات، «الأتمتة» (للمدير فقط): قاعدة أتمتة واحدة = مُحفّز + شروط + إجراءات، دون برمجة. المُحفّزات المغلقة أربعة: تغيّر حالة سجل، وبلوغ حقل تاريخ موعده، وسجل بلا حركة، وتحديث أسبوعي مفقود. الشروط شجرة مرشح على السجل بصيغة طرق العرض المحفوظة، تُفحص عند الحفظ. الإجراءات بالترتيب: إشعار (مديرو النظام / وحدة / مجموعة / دور / حامل الكرة)، أو اقتراح نسخ حقل إلى سجل مرتبط، أو إنشاء مسودة صيانة وقائية من جدول. القواعد تبدأ متوقفة، وإطلاق واحد لكل سجل وفترة، ومعاينة جافة وسجل إطلاق لكل قاعدة.
-- القاعدة لا تكتب أبدًا على سجل معتمد مباشرة: أقوى إجراءاتها اقتراح أو مسودة إدخال يؤكدها شخص مخوّل. نوعا التنبيه المُعاد استخدامهما ومُحفّزات الربط تُعرض في الشاشة نفسها للقراءة فقط، وتُدار في شاشتيهما.
-- قاعدة البيانات: جدولا `automation_flows` و`automation_flow_fires` (هجرة 4297، مع مرآة مطابقة بايتًا بايت في `pmis/db/sql/4297_automation_flows.sql`)، والمهمة اليومية تشغّل القواعد المفعّلة بعد مُحفّزات الربط. العقد 0.15.4297 (المواصفة I-1، PR #3070).
+**Added**
+- A new screen in Settings > Alerts, "Automation" (admin only): one automation rule = trigger + conditions + actions, with no programming. The closed triggers are four: a register status change, a date field reaching its date, a record with no movement, and a missing weekly update. The conditions are a filter tree over the record in the saved-views format, checked at save time. The actions, in order: a notification (system admins / unit / group / role / ball holder), or a proposal to copy a field to a linked record, or creating a preventive-maintenance draft from a schedule. Rules start stopped, with one firing per record and period, a dry preview, and a firing log for each rule.
+- A rule never writes directly to an approved record: its strongest actions are a proposal or an entry draft that an authorized person confirms. The two reused alert types and the link triggers are shown read-only on the same screen and managed on their own screens.
+- Database: the `automation_flows` and `automation_flow_fires` tables (migration 4297, with a byte-for-byte matching mirror in `pmis/db/sql/4297_automation_flows.sql`), and the daily job runs the enabled rules after the link triggers. Contract 0.15.4297 (spec I-1, PR #3070).

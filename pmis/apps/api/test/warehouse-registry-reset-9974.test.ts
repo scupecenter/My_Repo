@@ -23,8 +23,8 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9974_warehouse_registry_reset', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9974_warehouse_registry_reset.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021251_warehouse_registry_reset', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021251_warehouse_registry_reset.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
   'warehouse.po_receipt_check': {

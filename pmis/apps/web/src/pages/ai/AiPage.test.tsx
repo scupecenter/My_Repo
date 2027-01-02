@@ -104,6 +104,40 @@ describe('AI screen', () => {
     expect(screen.getByTestId('ai-doc-answer-source-0')).toHaveTextContent('note.png');
   });
 
+  it('the doc tab accepts a PDF and cites file and page; PDF stays refused while doc_pdf is off', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.doc_reading = true;
+    aiConfig().features.doc_pdf = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-doc'));
+    const input = await screen.findByTestId('ai-doc-file');
+    expect(input.getAttribute('accept')).toContain('application/pdf');
+    await u.upload(input, new File([new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52])], 'scope.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByTestId('ai-doc-picked')).toHaveTextContent('scope.pdf');
+    await u.click(screen.getByTestId('ai-doc-run'));
+    expect(await screen.findByTestId('ai-doc-answer-source-0')).toHaveTextContent('scope.pdf, p.1');
+    expect(screen.getByTestId('ai-doc-answer-source-1')).toHaveTextContent('scope.pdf, p.2');
+  });
+
+  it('the doc tab refuses a file over 10 MB before any upload', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.doc_reading = true;
+    aiConfig().features.doc_pdf = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-doc'));
+    const big = new File(['x'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
+    await u.upload(await screen.findByTestId('ai-doc-file'), big);
+    expect(screen.queryByTestId('ai-doc-picked')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ai-doc-run')).toBeDisabled();
+  });
+
   it('feature switch off: the door refuses', async () => {
     const u = userEvent.setup();
     await signIn('pm');

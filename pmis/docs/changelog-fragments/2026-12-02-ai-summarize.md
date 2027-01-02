@@ -1,5 +1,5 @@
-## 2026-12-02 (إضافة): تبويب الملخص في شاشة الذكاء الاصطناعي
-**إضافة**
-- تبويب «ملخص» في شاشة الذكاء الاصطناعي: تختار موقعاً فيلخص النموذج حالة مهامه (الأعداد بحالتها والمتأخر وآخر المعتمد)، والإجابة تذكر مصادرها: الموقع والمهام التي بُنيت عليها.
-- نفس البوابة: الوضع والمفتاح والصلاحية والسقف اليومي والتدقيق؛ لا يعمل إلا والميزة مفعّلة من الإعدادات.
-- لا جدول جديد ولا صلاحية جديدة.
+## 2026-12-02 (Added): Summary tab on the AI screen
+**Added**
+- A "Summary" tab on the AI screen: you choose a site and the model summarises the state of its tasks (the counts by state, the late ones, and the last approved), and the answer names its sources: the site and the tasks it was built on.
+- The same gate: mode, switch, right, daily cap, and audit; it works only while the feature is enabled from Settings.
+- No new table and no new right.

@@ -23,10 +23,10 @@ import { startApp, superDb } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12522_qr_labels_guard_registry_reset', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12522_qr_labels_guard_registry_reset.sql'), 'utf8');
-const mig9974 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9974_warehouse_registry_reset', 'migration.sql'), 'utf8');
-const mirror9974 = readFileSync(join(root, 'db', 'sql', '9974_warehouse_registry_reset.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021249_qr_labels_guard_registry_reset', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021249_qr_labels_guard_registry_reset.sql'), 'utf8');
+const mig9974 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021251_warehouse_registry_reset', 'migration.sql'), 'utf8');
+const mirror9974 = readFileSync(join(root, 'db', 'sql', '202701021251_warehouse_registry_reset.sql'), 'utf8');
 const contract = readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8');
 const schema = readFileSync(join(root, 'apps', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
 const realApi = readFileSync(join(root, 'apps', 'web', 'src', 'mocks', 'realApi.ts'), 'utf8');
@@ -59,8 +59,8 @@ describe('qr labels guard (12522) with registry and reset in 9974', () => {
     // data-reset classification must live in 9974, which runs after both
     // and before 9979. 12522 itself touches neither, or a fresh database
     // would fail inside it.
-    const order = ['12521_signed_qr_labels', '12522_qr_labels_guard_registry_reset',
-      '9639_settings_registry', '9640_settings_engine', '9974_warehouse_registry_reset',
+    const order = ['202701021248_signed_qr_labels', '202701021249_qr_labels_guard_registry_reset',
+      '9639_settings_registry', '9640_settings_engine', '202701021251_warehouse_registry_reset',
       '9979_force_row_level_security'];
     expect([...order].sort()).toEqual(order);
     const executable12522 = mig.split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n');

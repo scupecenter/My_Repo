@@ -1,0 +1,20 @@
+{
+  "poLines": {
+    "title": "Order lines",
+    "empty": "No order lines yet. Add the items and quantities this order buys.",
+    "item": "Item",
+    "name": "Name",
+    "unit": "Unit",
+    "ordered": "Ordered",
+    "received": "Received",
+    "pending": "Pending",
+    "open": "Open",
+    "add_line": "Add a line",
+    "remove_line": "Remove the line",
+    "confirm_note": "The lines replace the current draft lines of this order. Only a draft order can be changed.",
+    "status_not_received": "Not received",
+    "status_partially_received": "Partially received",
+    "status_received": "Received",
+    "status_over_received": "Over-received"
+  }
+}
