@@ -90,3 +90,27 @@ describe('what if', () => {
   });
 });
 
+
+describe('stageFloats (GAP2-03)', () => {
+  const late = () => buildGantt([n('A', 'done', '2026-01-01', undefined, '2026-01-11'), n('B', 'planned', '2026-01-21', '2026-01-31'), n('C', 'planned', '2026-02-10', '2026-02-20')])!;
+  it('gives negative float to open stages when the plan runs past the baseline finish', async () => {
+    const { stageFloats } = await import('./gantt');
+    const f = stageFloats(late())!;
+    expect(f.A).toBeUndefined();
+    expect(f.B!.totalFloat).toBe(-10);
+    expect(f.C!.totalFloat).toBe(-10);
+    expect(f.C!.state).toBe('critical');
+  });
+  it('marks near critical and ok by the near_days setting, and shifts with the deadline offset', async () => {
+    const { stageFloats, CPM_DEFAULTS } = await import('./gantt');
+    const m = buildGantt([n('A', 'done', '2026-01-01', undefined, '2026-01-11'), n('B', 'planned', '2026-01-21', '2026-01-26'), n('C', 'planned', '2026-02-10', '2026-02-05')])!;
+    expect(stageFloats(m)!.C).toMatchObject({ totalFloat: 5, state: 'near' });
+    expect(stageFloats(m, { ...CPM_DEFAULTS, near_days: 2 })!.C!.state).toBe('ok');
+    expect(stageFloats(m, { ...CPM_DEFAULTS, deadline_offset_days: -5 })!.C).toMatchObject({ totalFloat: 0, state: 'critical' });
+  });
+  it('shows no float against the site own finish, and nothing when switched off', async () => {
+    const { stageFloats, CPM_DEFAULTS } = await import('./gantt');
+    expect(stageFloats(late(), { ...CPM_DEFAULTS, deadline: 'none' })!.C!.totalFloat).toBe(0);
+    expect(stageFloats(late(), { ...CPM_DEFAULTS, enabled: false })).toBeNull();
+  });
+});

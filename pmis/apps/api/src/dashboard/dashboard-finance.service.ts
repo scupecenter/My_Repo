@@ -1,12 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { parseIfMatch } from "../common/etag";
-import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { StepUpSettingService } from "./versioned-setting.service";
 
 const putBody = z
   .object({
@@ -32,31 +30,13 @@ export interface DashboardFinanceReadersDto {
  * settings edit, a reason, a step-up and If-Match; the database checks the right again, the version, and writes the audit row.
  */
 @Injectable()
-export class DashboardFinanceService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-  ) {}
-
-  private async one(sql: Prisma.Sql): Promise<DashboardFinanceReadersDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: DashboardFinanceReadersDto }[]>(sql);
-    return rows[0]!.r;
-  }
-
-  /** GET /settings/dashboard-finance-readers */
-  get(): Promise<DashboardFinanceReadersDto> {
-    return this.one(Prisma.sql`SELECT dashboard_finance_readers_state() AS r`);
-  }
-
-  /** PUT /settings/dashboard-finance-readers */
-  async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DashboardFinanceReadersDto> {
-    const b = parse(putBody, raw);
-    await this.access.requireAdmin("settings", "edit");
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    return this.one(
-      Prisma.sql`SELECT admin_set_dashboard_finance_readers(${b.enabled}::boolean, ${b.role_codes}::text[], ${b.reason}::text, ${etag}::int) AS r`,
-    );
+export class DashboardFinanceService extends StepUpSettingService<DashboardFinanceReadersDto, typeof putBody> {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+    super(db, access, stepUp, {
+      schema: putBody,
+      read: async (db) => (await db.tx.$queryRaw<{ r: DashboardFinanceReadersDto }[]>(Prisma.sql`SELECT dashboard_finance_readers_state() AS r`))[0]!.r,
+      save: async (db, b, etag) => (await db.tx.$queryRaw<{ r: DashboardFinanceReadersDto }[]>(
+        Prisma.sql`SELECT admin_set_dashboard_finance_readers(${b.enabled}::boolean, ${b.role_codes}::text[], ${b.reason}::text, ${etag}::int) AS r`))[0]!.r,
+    });
   }
 }

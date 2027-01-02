@@ -96,4 +96,25 @@ describe('Workflow Studio lists', () => {
     await u.click(screen.getByTestId('studio-show-lists'));
     expect(await screen.findByTestId('studio-unsaved-count')).toHaveTextContent('1 change waiting');
   }, 60_000);
+
+  it('C3-07: bulk edit: selects tasks, applies one change to all of them with one reason', async () => {
+    const u = userEvent.setup();
+    await open();
+    await screen.findByTestId('studio-lists');
+    expect(screen.queryByTestId('studio-bulk')).toBeNull();
+    await u.click(screen.getByTestId('studio-select-A1'));
+    await u.click(screen.getByTestId('studio-select-B2'));
+    expect(screen.getByTestId('studio-bulk-count')).toHaveTextContent('2 selected');
+    expect(screen.getByTestId('studio-bulk-apply')).toBeDisabled();           // nothing chosen to change yet
+    await u.selectOptions(screen.getByTestId('studio-bulk-counts'), 'no');
+    expect(screen.getByTestId('studio-bulk-apply')).toBeEnabled();
+    await u.click(screen.getByTestId('studio-bulk-apply'));
+    await reasonAndSave(u);
+    await waitFor(() => expect(screen.queryByTestId('studio-bulk')).toBeNull());
+    const vs = await api.get<{ items: { version: number; status: string }[] }>('/workflow/versions');
+    const draft = vs.items.find((v) => v.status === 'draft')!;
+    const v = await api.get<{ placements: { task_code: string; counts_toward_milestone: boolean }[] }>(`/workflow/versions/${draft.version}`);
+    const by = (c: string) => v.placements.find((x) => x.task_code === c)!.counts_toward_milestone;
+    expect([by('A1'), by('B2')]).toEqual([false, false]);
+  }, 60_000);
 });

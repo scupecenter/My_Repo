@@ -2,16 +2,16 @@ import { PDFParse } from 'pdf-parse';
 import mammoth from 'mammoth';
 
 /** Largest file the indexer reads (bytes) and the longest it waits for one file (ms). Beyond either the file is marked too_large or failed, never retried in a loop. */
-export const MAX_EXTRACT_BYTES = 25 * 1024 * 1024;
-export const EXTRACT_TIMEOUT_MS = 30_000;
+const MAX_EXTRACT_BYTES = 25 * 1024 * 1024;
+const EXTRACT_TIMEOUT_MS = 30_000;
 
-export type ExtractKind = 'pdf' | 'docx';
+type ExtractKind = 'pdf' | 'docx';
 export type ExtractResult = { status: 'done' | 'empty' | 'unsupported' | 'too_large' | 'failed'; text: string };
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** pdf and docx are indexed; everything else (images, spreadsheets, old .doc) is marked unsupported. */
-export function kindOf(name: string, mime: string): ExtractKind | null {
+function kindOf(name: string, mime: string): ExtractKind | null {
   const n = name.toLowerCase();
   if (mime === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
   if (mime === DOCX_MIME || n.endsWith('.docx')) return 'docx';

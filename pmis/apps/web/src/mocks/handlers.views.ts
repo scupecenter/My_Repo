@@ -93,7 +93,7 @@ const GROUPS: Record<string, { key: string; label_en: string; label_ar: string }
   fields: { key: 'fields', label_en: 'Register fields', label_ar: 'حقول السجل' },
 };
 const withGroup = (items: FF[], fallback: string) => items.map((f) => ({ ...f, group: GROUPS[f.group ?? GROUP_OF[f.key] ?? fallback] }));
-/** A site360 menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
+/** A site-master menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
 const MENU_FIELDS: FF[] = [
   { key: 'c:project_phase', label_en: 'Project Phase', label_ar: 'مرحلة المشروع', type: 'enum', options: ['Phase 1', 'Phase 2'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
   { key: 'c:cw_delivery_model', label_en: 'CW Delivery Model', label_ar: 'نموذج تسليم الأعمال المدنية', type: 'enum', options: ['outsourced', 'internal'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
@@ -161,7 +161,7 @@ const WH_MOVEMENT_FIELDS: FF[] = [
 
 const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGroup(WH_MOVEMENT_FIELDS, 'fields') : screen === 'audit-log' ? withGroup(AUDIT_FILTER_FIELDS, 'fields') : screen === 'security-log' ? withGroup(SECURITY_FILTER_FIELDS, 'fields') : screen === 'users' ? withGroup(USER_FIELDS, 'fields') : screen === 'assignments' ? withGroup(ASSIGNMENT_FIELDS, 'fields') : screen === 'library-archive' ? withGroup(ARCHIVE_FIELDS, 'fields') : screen === 'sites' || screen === 'sites-stream' ? withGroup(SITE_FIELDS, 'columns')
   : screen === 'dashboard' ? withGroup(SITE_FIELDS.filter((f) => f.key !== 'workflow_locks'), 'columns')
-  : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
+  : /^(site360|site-master)-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
   : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
 
 export const viewsHandlers = [

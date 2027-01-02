@@ -2,8 +2,10 @@
 
 The API does not set `Strict-Transport-Security`: nginx ends TLS in front of it, and the installer (`tools/install/install-ubuntu.sh`) writes the headers there.
 
-The HTTPS server sends `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`.
+The HTTPS server sends `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`.
 nginx drops server-level `add_header` lines inside a `location` that has its own `add_header`. So `/assets/`, `/mockServiceWorker.js`, `/sw.js` and `/manifest.webmanifest` (Field mode, 0411: both `no-cache`) and `/index.html` repeat the four headers (SEC-5, phase 1 security review). `/api/` sets none of its own and inherits them.
+
+A server whose subdomains cannot all serve HTTPS opts out once with `HSTS_INCLUDE_SUBDOMAINS=off` on the installer command line; the choice is kept in `install.conf`, so updates keep it.
 
 Check on a live server:
 
@@ -18,6 +20,6 @@ A fresh server enforces the policy by default (`Content-Security-Policy`), so an
 
 Violations, blocked or only reported, are posted to `POST /api/v1/csp-report`; the API logs a short line (`csp violation ... directive=... blocked=<origin> page=<path>`) the first time and every 100th time it sees the same one.
 
-    sudo journalctl -u gsdn-pmis-api | grep 'csp violation'
+    sudo journalctl -u sham-api | grep 'csp violation'
 
-When a real change needs a new source, diagnose with `CSP_MODE=report-only` first, then widen the policy line and turn enforce back on. The policy allows only this server's own scripts, styles (inline styles are needed by React), images (also `data:` and `blob:`), fonts, connections, and `blob:` frames for the PDF preview. Anything from another origin shows up as a violation: if one is added to the product later, the policy line in `install-ubuntu.sh` must be changed with it.
+When a real change needs a new source, diagnose with `CSP_MODE=report-only` first, then widen the policy line and turn enforce back on. The policy allows only this server's own scripts and style elements (`style-src-elem 'self'`); inline style attributes stay allowed (`style-src-attr 'unsafe-inline'`) because React sets dynamic widths and colours as style attributes, which a nonce or hash cannot cover. It also allows this server's own images (also `data:` and `blob:`), fonts, connections, and `blob:` frames for the PDF preview. Anything from another origin shows up as a violation: if one is added to the product later, the policy line in `install-ubuntu.sh` must be changed with it.

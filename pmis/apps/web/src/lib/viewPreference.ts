@@ -10,13 +10,13 @@ const keyOf = (screen: string) => `form.viewpref.${screen.replace(/[^A-Za-z0-9_.
 
 const TOUCH_AFTER_MS = 7 * 86_400_000;
 
-export const readViewPreference = async (screen: string): Promise<{ layout: string; version: number; saved_at: string } | null> => {
+const readViewPreference = async (screen: string): Promise<{ layout: string; version: number; saved_at: string } | null> => {
   const d = await getDraft(keyOf(screen));
   const layout = d && typeof d.payload?.layout === 'string' ? d.payload.layout : null;
   return d && layout !== null ? { layout, version: d.version, saved_at: d.saved_at } : null;
 };
 
-export const writeViewPreference = async (screen: string, layout: string): Promise<void> => {
+const writeViewPreference = async (screen: string, layout: string): Promise<void> => {
   if (!layout) { await discardDraft(keyOf(screen)).catch(() => undefined); return; }
   const cur = await getDraft(keyOf(screen)).catch(() => null);
   await saveDraft(keyOf(screen), { layout }, cur ? cur.version : null);

@@ -58,7 +58,7 @@ export function WeatherSettings() {
             <label key={n.key} className="block text-sm">
               <span className="font-semibold">{t(`weatherSettings.${n.key}`)}</span>
               <input type="number" dir="ltr" className="input mt-1 w-28" min={n.min} max={n.max} step={n.step} aria-invalid={v[n.key] < n.min || v[n.key] > n.max || undefined} data-testid={`weather-${n.key}`} value={Number.isFinite(v[n.key]) ? v[n.key] : ""}
-                onChange={(e) => setDraft({ ...v, [n.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                onChange={(e) => setDraft({ ...v, [n.key]: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               <span className="block text-xs text-mute">{t(`weatherSettings.${n.key}_hint`, { min: n.min, max: n.max })}</span>
               <FieldErr errs={errs} path={`/${n.key}`} />
             </label>

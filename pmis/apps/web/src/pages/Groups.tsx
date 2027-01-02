@@ -1,7 +1,7 @@
-import { Plus, UserMinus } from 'lucide-react';
+import { CalendarClock, Plus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAddMembers, useCreateGroup, useGroup, useGroups, useRemoveMember } from '@/api/admin';
+import { useAddMembers, useCreateGroup, useGroup, useGroups, useRemoveMember, useSetMemberEnd } from '@/api/admin';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -16,7 +16,9 @@ export function Groups() {
   const [open, setOpen] = useState<string | null>(null);
   const sel = open ?? groups.data?.[0]?.id ?? null;
   const g = useGroup(sel);
-  const create = useCreateGroup(), add = useAddMembers(sel ?? ''), rm = useRemoveMember(sel ?? '');
+  const create = useCreateGroup(), add = useAddMembers(sel ?? ''), rm = useRemoveMember(sel ?? ''), setEnd = useSetMemberEnd(sel ?? '');
+  const [endDlg, setEndDlg] = useState<null | { id: string; name: string }>(null);
+  const [endDate, setEndDate] = useState('');
   const [dlg, setDlg] = useState<null | 'new' | 'add' | { id: string; name: string }>(null);
   const [name, setName] = useState('');
   const [people, setPeople] = useState<UserPickerItem[]>([]);
@@ -43,7 +45,9 @@ export function Groups() {
                 <li key={m.user.id} className="flex items-center gap-2 py-2 text-sm" data-testid={`member-${m.user.employee_id}`}>
                   <span className="inline-flex items-baseline gap-1">{m.user.display_name}{m.user.employee_id && <IdBadge employeeId={m.user.employee_id} />}</span>
                   {m.status && <span className={`chip ${STATUS_TONE[m.status]}`}>{t(`userStatus.${m.status}`)}</span>}
+                  {m.ends_on && <span className="chip bg-card2 text-mute" data-testid={`member-ends-${m.user.employee_id}`}>{t('groups.ends_on')} {m.ends_on}</span>}
                   <span className="flex-1" />
+                  <button className="btn" data-testid={`member-end-${m.user.employee_id}`} onClick={() => { setEndDate(m.ends_on ?? ''); setEndDlg({ id: m.user.id, name: m.user.display_name }); }}><CalendarClock size={14} />{t('groups.set_end')}</button>
                   <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
                 </li>
               ))}
@@ -62,6 +66,13 @@ export function Groups() {
         <FormDialog open onClose={close} testid="members-dialog" title={t('groups.add_members')} disabled={!people.length} busy={add.isPending} error={add.isError ? errText(add.error, t) : null}
           onSubmit={(reason) => add.mutate({ user_ids: people.map((p) => p.id), reason }, { onSuccess: (r) => { toast(t('assign.result', { done: r.done.length, skipped: r.skipped.length })); close(); } })}>
           <PeoplePicker id="members-people" value={people} onChange={setPeople} />
+        </FormDialog>
+      )}
+      {endDlg && (
+        <FormDialog open onClose={() => setEndDlg(null)} testid="end-dialog" title={t('groups.set_end_title', { name: endDlg.name })} busy={setEnd.isPending} error={setEnd.isError ? errText(setEnd.error, t) : null}
+          onSubmit={(reason) => setEnd.mutate({ userId: endDlg.id, ends_on: endDate || null, reason }, { onSuccess: () => { toast(t('groups.end_saved')); setEndDlg(null); } })}>
+          <label className="block text-sm font-semibold">{t('groups.set_end')}<input type="date" className="input mt-1 font-normal" data-testid="end-date-input" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
+          <p className="mt-2 text-xs text-mute">{t('groups.end_hint')}</p>
         </FormDialog>
       )}
       {dlg && typeof dlg === 'object' && (

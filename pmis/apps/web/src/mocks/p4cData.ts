@@ -7,7 +7,7 @@ import type { MockRecord } from './registersData';
 type W = { path: string; code: string; message?: string; related_path?: string };
 
 /** Q151 setting as the mock keeps it (seed of migration 0063: off, the draft order of the owner answer). */
-export const GECOL_ORDER_SEED = {
+const GECOL_ORDER_SEED = {
   enabled: false,
   chains: [['request_date', 'survey_date', 'layout_received', 'layout_approved'], ['installation_finish', 'aat_acceptance_date', 'power_on_date']],
   billing_after: null as string | null,
@@ -17,7 +17,7 @@ export type GecolOrderCfg = typeof GECOL_ORDER_SEED;
 /** The mock store keeps the setting beside the other settings (a store saved before 0.12.11 starts from the seed). */
 export const gecolCfg = (): GecolOrderCfg => ((db().cfg as { gecolOrder?: GecolOrderCfg }).gecolOrder ??= { ...GECOL_ORDER_SEED, chains: GECOL_ORDER_SEED.chains.map((c) => [...c]) });
 
-export const cancelled = (r: MockRecord | undefined) => /^\s*cancel/i.test(String(r?.data.order_status ?? ''));
+const cancelled = (r: MockRecord | undefined) => /^\s*cancel/i.test(String(r?.data.order_status ?? ''));
 const versions = (all: MockRecord[], entity: string) => all.filter((x) => x.entity_id === entity).sort((a, b) => b.version_no - a.version_no);
 const currentOf = (all: MockRecord[], entity: string) => versions(all, entity).find((x) => x.state === 'approved');
 
@@ -36,7 +36,7 @@ export function hlcPrView(r: MockRecord, all: MockRecord[]): HlcPurchaseRequests
   const complete = items.length > 0 && dated.length === items.length;
   return {
     linked_explicitly: links.length > 0, complete, required: items.length, approved_by_hlc: dated.length,
-    hlc_approval_date: complete ? dated.map((i) => i.hlc_approval_date!).sort().pop()! : null,
+    hlc_approval_date: complete ? dated.map((i) => i.hlc_approval_date!).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop()! : null,
     items,
     candidates: ents.map((e) => { const l = latest(e); return { entity_id: e, record_id: l.id, pr_no: l.data.pr_no as string | undefined, pr_date: l.data.pr_date as string | undefined, state: l.state, cancelled: cancelled(currentOf(all, e)), linked: links.includes(e) }; }),
   };

@@ -10,7 +10,7 @@ const show = async (page: Page, col: string) => {
 };
 for (const locale of ['en', 'ar'] as const) {
   test(`list cell display (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); localStorage.removeItem('pmis.table.v1'); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); localStorage.removeItem('sham.table.v1'); }, locale);
     await login(page, 'pm');
     await page.getByTestId('nav-permits_hse').click();
     await expect(page.getByTestId('page-register-permits_hse')).toBeVisible();

@@ -110,7 +110,7 @@ const approveMovement = async (m: any): Promise<any> => {
 };
 const doc = (type: string, extra: Record<string, unknown> = {}) => ({
   record_type: type,
-  doc_no: `${type.toUpperCase()}-P7-${U}-${randomBytes(2).toString("hex")}`,
+  doc_no: `${type.toUpperCase()}-P7-${U}-${randomBytes(6).toString("hex")}`,
   doc_date: "2026-01-10",
   txn_status: "Approved",
   ...extra,

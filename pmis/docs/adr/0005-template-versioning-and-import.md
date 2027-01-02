@@ -14,7 +14,7 @@ Every upload must be a template the system issued, with its ID and version embed
    - `template_versions.version` is an integer, shown as "v3". The prototype's "v1.0" strings are display only.
    - Exactly one version per template is `is_current`.
 2. **The `_tpl` sheet.**
-   - It is generated with ExcelJS and is `veryHidden`.
+   - It is generated with the internal Excel engine and is `veryHidden`.
    - It holds these key/value cells: `template_id`, `version`, `header_checksum`, `issued_at`, `issued_by` (user id), and, for pre-filled copies, `scope` (site codes hash).
    - The workbook structure is protected and header cells are locked. Lists come from settings and appear as data validations.
 3. **Checksum.**
@@ -51,7 +51,7 @@ Every upload must be a template the system issued, with its ID and version embed
    - Batches already validated against an older version continue, because they were validated against it.
 8. **Master-format export (TI-08).** It uses the same column map in reverse: the 187 columns in their order, then the custom fields marked for Master export at their configured column (ADR 0009). The Master comparator compares only the columns that exist in the live Master.
 9. **Libraries.**
-   - ExcelJS for writing and reading `.xlsx`.
+   - The internal Excel engine for writing and reading `.xlsx`.
    - SheetJS (community build, run in a worker thread) for reading `.xlsb` Master files only.
    - Parsing runs in the BullMQ worker. The API stores the file in MinIO (`imports/` prefix, ADR 0008) and returns 202 with the batch id.
 

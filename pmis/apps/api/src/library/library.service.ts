@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -12,11 +12,11 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, type UserRefDto } from '../documents/task-view.service';
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
-export const ARCHIVE_SCREEN = 'library-archive';
+const ARCHIVE_SCREEN = 'library-archive';
 const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'] as const;
 const MAX_LIMIT = 200;
 
