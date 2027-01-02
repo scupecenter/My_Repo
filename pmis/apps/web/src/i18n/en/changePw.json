@@ -24,6 +24,8 @@
     "rule_contains_phone": "It must not contain your phone number.",
     "rule_common_password": "This password is too common. Choose another.",
     "rule_weak": "This password is too weak. Choose another.",
-    "weak": "This password is too weak. Choose another."
+    "weak": "This password is too weak. Choose another.",
+    "again": "Repeat the new password",
+    "mismatch": "The two passwords do not match."
   }
 }

@@ -698,12 +698,27 @@ export function SettingsRoutes() {
           <Route path="module" element={<MailModuleSettings />} />
           <Route path="shared" element={<MailSharedSettings />} />
         </Route>
+        <Route path="connect" element={<TabFrame tab="connect" />}>
+          <Route index element={<Navigate to="messaging" replace />} />
+          <Route path="messaging" element={<MessagingSettings />} />
+          <Route path="channels" element={<ChannelsSettings />} />
+          <Route path="meetings" element={<MeetingsSettings />} />
+        </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<><RowWhereUsed row="notifications-policy" /><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
+          <Route path="connect/reactions" element={<ReactionsSettings />} />
+          <Route path="connect/search" element={<ConnectSearchSettings />} />
+          <Route path="connect/pins" element={<ConnectPinsSettings />} />
+          <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
+          <Route path="connect/presence" element={<ConnectPresenceSettings />} />
+          <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
+          <Route path="connect/drafts" element={<ConnectDraftsSettings />} />
+          <Route path="connect/external" element={<ConnectExternalSettings />} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />
@@ -820,7 +835,6 @@ export function SettingsRoutes() {
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
                   <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
-          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
@@ -843,7 +857,6 @@ export function SettingsRoutes() {
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />
-          <Route path="support-centre" element={<SupportCentre />} />
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
@@ -856,9 +869,12 @@ export function SettingsRoutes() {
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="integrations" element={<ExternalIntegrations />} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
-        </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>
     </Routes>
   );
 }
+          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
+          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
+          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
+          <Route path="passkeys" element={<Passkeys />} />

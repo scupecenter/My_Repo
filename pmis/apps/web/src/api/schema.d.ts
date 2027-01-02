@@ -9946,10 +9946,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Stamp one message read by me
-         * @description Stamp one message read by me
-         */
+        /** Stamp one message read by me */
         post: operations["markMessageRead"];
         delete?: never;
         options?: never;

@@ -117,6 +117,7 @@ const EXACT: Record<string, string> = {
   "Ceremony output due": "t_ceremony_output_due",
   "Handover batch due": "t_handover_batch_due",
   "Service-class SLA breached": "t_service_class_sla_breached"
+  "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
@@ -129,6 +130,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
   [/^While you were away: (.+)$/, 'p_quiet_summary'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],

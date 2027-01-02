@@ -45,10 +45,18 @@ function sniffMessageFile(buffer: Buffer, fileName: string): ReturnType<typeof s
 }
 
 // Record links ride the message as snapshot chips: the label is the sender's own text, stored as sent; the live keys are optional.
+// M1 (8056): record chips of a message - a site, a register, or one record of a register.
+// A link may carry the human label instead of the id: the DB door (msg_links_write) resolves a site by its
+// label and a register by label/register_key, so the service accepts both shapes and passes them through.
 const linkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('site'), label: z.string().trim().min(1).max(120), site_id: z.guid().optional() }).strict(),
   z.object({ kind: z.literal('register'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40).optional() }).strict(),
   z.object({ kind: z.literal('record'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('site'), site_id: z.guid().optional(), label: z.string().trim().min(1).max(120).optional() }).strict()
+    .refine((x) => x.site_id || x.label, { message: 'A site link needs a site.' }),
+  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40).optional(), label: z.string().trim().min(1).max(40).optional() }).strict()
+    .refine((x) => x.register_key || x.label, { message: 'A register link needs a register.' }),
+  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120), label: z.string().trim().min(1).max(120).optional() }).strict(),
 ]);
 const extrasSchema = {
   mention_user_ids: z.array(z.guid()).max(20).optional(),
@@ -340,6 +348,10 @@ export class MessagesService extends FeatureSettingsService {
     if (rawCursor) {
       try { cursor = decodeCursor(rawCursor, 3); } catch { cursor = decodeCursor(rawCursor, 2); }
     }
+    const pinsOpen = await this.pinsOpen();
+    // The cursor gains the group flag while pins are on (3 parts); decodeCursor throws on a wrong arity, so the
+    // arity follows the switch instead of trying 3 then 2.
+    const cursor = decodeCursor(oneParam(q, 'cursor'), pinsOpen ? 3 : 2);
     const unreadOnly = boolParam(q, 'unread') === true;
     const me = auth.user.id;
     const unreadSql = Prisma.sql`EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid
@@ -352,6 +364,7 @@ export class MessagesService extends FeatureSettingsService {
       if (!flagOk || !TS_TEXT_RE.test(ts) || !uuidSchema.safeParse(id).success) throw problems.badRequest('The cursor is not valid.');
     }
     const pinsOpen = await this.pinsOpen();
+    if (cursor && !uuidSchema.safeParse(cursor[cursor.length - 1]).success) throw problems.badRequest('The cursor is not valid.');
     // 8077: the caller's own drafts mark their rows (one LEFT JOIN; the door's RLS already scopes the rows to the caller).
     const draftsOpen = await this.draftsOpen();
     // With pins on the list is two groups (pinned first, each group by latest activity), so the cursor gains the group flag.
@@ -476,7 +489,7 @@ export class MessagesService extends FeatureSettingsService {
       : [];
     // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
     // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
-    const cth = await this.channelThreadsFeatures().catch(() => null);
+    const cth = await this.channelThreadsFeatures().catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const cthOpen = cth?.enabled === true;
     const showMarks = cthOpen && cth?.show_reply_marks_in_flow === true && head.kind === 'channel' && !head.parent_channel_id;
     const panelCap = typeof cth?.max_thread_panel_messages === 'number' ? (cth.max_thread_panel_messages as number) : 200;
@@ -572,6 +585,13 @@ export class MessagesService extends FeatureSettingsService {
         throw mapDbError(e) ?? e;
       }
     }
+    // Reading a thread does not mark it read: the unread filter (GET /messages/threads?unread=true) must still
+    // list it until the explicit POST /messages/threads/:id/read stamps it (markRead, msg_mark_read).
+    // But opening it does mark the other's messages seen (read_by): stamp only the per-message receipts, never the
+    // thread cursor - msg_mark_message_read touches message_reads alone, msg_mark_read would also move last_read_at.
+    for (const m of [t.original, ...t.replies]) {
+      if (m.author.id !== auth.user.id) {
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mark_message_read(${m.id}::uuid)`);
     return t;
   }
 
@@ -711,12 +731,13 @@ export class MessagesService extends FeatureSettingsService {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const voice = sniffVoice(file.buffer);
     const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniffMessageFile(file.buffer, file.originalname);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname, { allowText: true });
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
-    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
+    for (const k of stale) await this.storage.store.remove(k).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -725,7 +746,7 @@ export class MessagesService extends FeatureSettingsService {
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw mapDbError(e) ?? e;
     }
   }
@@ -1063,7 +1084,7 @@ export class MessagesService extends FeatureSettingsService {
     if (!body) return;
     const urls = extractUrls(body);
     if (!urls.length) return;
-    void this.runLinkPreviewFetches(urls, auth.user.id).catch(() => undefined);
+    void this.runLinkPreviewFetches(urls, auth.user.id).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private async runLinkPreviewFetches(urls: string[], userId: string): Promise<void> {
@@ -1498,6 +1519,15 @@ export class MessagesService extends FeatureSettingsService {
   // The settings screens are admin-only (the mail-kinds screen of Q441 sets the pattern).
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin opens the messaging settings.' });
+  /** Settings > Messaging (8056): the settings screen is admin-only; every signed-in user reads /messages/features instead. */
+  async settingsState(auth: AuthContext): Promise<Record<string, unknown>> {
+    if (!auth.state.isAdmin) throw problems.forbidden();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 
   /** Settings > Messaging (8056). */
@@ -1552,6 +1582,7 @@ export class MessagesService extends FeatureSettingsService {
       throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
     const sn = sniffMessageFile(file.buffer, file.originalname);
+    const sn = sniff(file.buffer, file.originalname, { allowText: true });
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
@@ -1564,7 +1595,7 @@ export class MessagesService extends FeatureSettingsService {
         SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
       return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
   }
