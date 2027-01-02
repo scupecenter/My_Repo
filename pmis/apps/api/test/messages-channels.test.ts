@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // M2 (migration 2110, contract 0.15.2110): channels in Connect behind the channels.features switch - create, membership,
 // rename, archive, per-thread mute, the settings door. OFF by default. Stacked on M1 (2100).
@@ -10,8 +10,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CCHN as string });
+  db = await superDbFor('CCHN');
 });
 afterAll(async () => {
   await app.close();

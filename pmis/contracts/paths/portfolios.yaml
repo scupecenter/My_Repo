@@ -1,0 +1,179 @@
+# arc20-order: 1829
+  /portfolios:
+    get:
+      tags: [portfolios]
+      operationId: listPortfolios
+      summary: The portfolios (FT-02, 0.15.4253)
+      description: Every portfolio, with its site count and its latest status update. No progress here — the roll-up is computed on the detail. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PortfolioSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [portfolios]
+      operationId: createPortfolio
+      summary: Create a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only (403 `action_forbidden` otherwise). The owner must be an active user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioCreate' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1830
+  /portfolios/{portfolio_id}:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [portfolios]
+      operationId: getPortfolioGrid
+      summary: The roll-up grid of a portfolio (FT-02, 0.15.4253)
+      description: One row per member site in the caller's dashboard regions — rolled-up status, progress bar (progress % from the Project Status engine, group_by 'site'), planned %, SPI and its RAG colour from the saved progress-RAG thresholds, priority, owner, start/end dates from the site's tasks, and the open-task workload. The header carries the portfolio totals and the latest status update. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [portfolios]
+      operationId: updatePortfolio
+      summary: Rename a portfolio or change its owner (FT-02, 0.15.4253)
+      description: A dashboard editor only. If-Match carries the version last read (412 `precondition_failed` when stale).
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [portfolios]
+      operationId: deletePortfolio
+      summary: Delete a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. Its memberships and status updates go with it; the sites themselves are untouched.
+      responses:
+        '204': { description: 'Deleted.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1831
+  /portfolios/{portfolio_id}/sites:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [portfolios]
+      operationId: addPortfolioSite
+      summary: Add a site to a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. Adding a site that is already a member changes nothing. Priority and owner are judgements of this portfolio, not attributes of the site.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioAddSite' }
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1832
+  /portfolios/{portfolio_id}/sites/{site_id}:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [portfolios]
+      operationId: setPortfolioSite
+      summary: Change a member site's priority or owner in a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. A field not sent keeps its value; sending owner_id null clears the row owner (the portfolio owner is then shown).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioSetSite' }
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [portfolios]
+      operationId: removePortfolioSite
+      summary: Remove a site from a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. The site itself is untouched.
+      responses:
+        '204': { description: 'Removed.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1833
+  /portfolios/{portfolio_id}/status-updates:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [portfolios]
+      operationId: postPortfolioStatusUpdate
+      summary: Post a portfolio-level status update (FT-02, 0.15.4253)
+      description: A dashboard editor only. The update is for the current week (Sunday to Saturday); a new post for a week supersedes the earlier one, and updates are never removed. Health is on_track, at_risk or off_track.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioStatusPost' }
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

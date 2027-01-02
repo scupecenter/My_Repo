@@ -1,0 +1,25 @@
+# arc20-order: 825
+  /client-errors:
+    post:
+      tags: [system]
+      operationId: reportClientError
+      summary: Report a caught UI error to the System Log (rate-limited)
+      description: Report a caught UI error to the System Log (rate-limited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, maxLength: 2000 }
+                route: { type: string, maxLength: 500 }
+                stack: { type: string, maxLength: 8000 }
+                request_id: { type: string }
+      responses:
+        '202': { description: 'Logged.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ================================================================ v0.2 additions

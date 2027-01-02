@@ -133,7 +133,7 @@ function Compose({ onDone }: { onDone: () => void }) {
       <input className="input w-full" data-testid="mail-compose-to" placeholder={t('mailbox.to')} value={to} onChange={(e) => setTo(e.target.value)} required />
       <input className="input w-full" data-testid="mail-compose-subject" placeholder={t('mailbox.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} required />
       <textarea className="input h-32 w-full" data-testid="mail-compose-body" placeholder={t('mailbox.body')} value={text} onChange={(e) => setText(e.target.value)} required />
-      <button className="btn btn-accent" data-testid="mail-compose-send" disabled={send.isPending}>{t('mailbox.send')}</button>
+      <button type="submit" className="btn btn-accent" data-testid="mail-compose-send" disabled={send.isPending}>{t('mailbox.send')}</button>
     </form>
   );
 }
