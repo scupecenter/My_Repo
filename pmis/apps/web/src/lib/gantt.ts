@@ -4,8 +4,8 @@ import { computeCpm, type CpmTask } from './cpm';
 type Node = components['schemas']['PipelineNode'];
 
 export interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null }
-export interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
-export interface GanttCritical {
+interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
+interface GanttCritical {
   /** Codes of the stages that can still move the finish date: every dated stage without an actual date, from the first one to the last. */
   codes: string[];
   /** The finish date (day number): the date of the last dated stage. */
@@ -55,7 +55,7 @@ export function buildGantt(pipeline: Node[] | undefined, todayIso?: string): Gan
  * move the finish, and every dated stage still open can. The slip of a stage is its date minus its baseline; what it added is its slip minus the
  * slip of the dated stage before it. Display only: nothing is saved and no date changes.
  */
-export function criticalPath(rows: GanttRow[]): GanttCritical {
+function criticalPath(rows: GanttRow[]): GanttCritical {
   const dated = rows.filter((r) => rowDay(r) !== null);
   const last = dated[dated.length - 1];
   const codes = dated.filter((r) => r.actual === null).map((r) => r.code);

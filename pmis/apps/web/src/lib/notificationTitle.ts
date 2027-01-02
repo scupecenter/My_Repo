@@ -4,13 +4,21 @@
 import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
+  "Report quality alert": "t_report_quality_alert",
   "A new site was approved": "t_a_new_site_was_approved",
+  "A report source turned critical": "t_a_report_source_turned_critical",
+  "A report certification is expiring soon": "t_a_report_certification_is_expiring_soon",
   "Your structure proposal was rejected": "t_your_structure_proposal_was_rejected",
   "Your structure proposal was applied": "t_your_structure_proposal_was_applied",
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
+  "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
+  "Due date": "t_due_date",
+  "Overdue": "t_overdue",
+  "Overdue escalation": "t_overdue_escalation",
+  "Ethics escalation: ": "t_ethics_escalation",
   "Test notification": "t_test_notification",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
@@ -38,6 +46,10 @@ const EXACT: Record<string, string> = {
   "A task was returned": "t_a_task_was_returned",
   "Review the type of a contractor": "t_review_the_type_of_a_contractor",
   "A task was reassigned to you": "t_a_task_was_reassigned_to_you",
+  "WBS node assigned to you": "t_wbs_node_assigned",
+  "WBS responsibility assigned to you": "t_wbs_responsibility_assigned",
+  "Control account assigned to you": "t_control_account_assigned",
+  "WBS structure assigned to you": "t_wbs_structure_assigned",
   "A task of yours was reassigned": "t_a_task_of_yours_was_reassigned",
   "Set an L2 holder: a converted task is held": "t_set_an_l2_holder_a_converted_task_is_held",
   "Set an L2 holder: a converted record is held": "t_set_an_l2_holder_a_converted_record_is_held",
@@ -82,13 +94,28 @@ const EXACT: Record<string, string> = {
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
-  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
+  "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
+  "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
+  "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin",
+  "Allocation committed": "t_allocation_committed",
+  "Allocation released": "t_allocation_released",
+  "Allocation cancelled": "t_allocation_cancelled",
+  "Allocation resolved": "t_allocation_resolved",
+  "External channel": "t_external_channel",
+  "Your Permit to Work is": "t_your_permit_to_work_is",
+  "A Permit to Work is": "t_a_permit_to_work_is",
+  "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
+  "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
+  [/^While you were away: (.+)$/, 'p_quiet_summary'],
   [/^Reminder: (.+)$/, 'p_reminder'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
@@ -100,6 +127,11 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Demand (.+)$/, 'p_demand_assignment'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
+  [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

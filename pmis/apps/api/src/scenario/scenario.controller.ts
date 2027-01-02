@@ -38,6 +38,20 @@ export class ScenarioSettingsController {
     return r;
   }
 
+  @Get('sla-e2e-bounds')
+  async e2eBounds(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.scenario.e2eBounds(auth);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r.body;
+  }
+
+  @Put('sla-e2e-bounds')
+  async putE2eBounds(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.scenario.putE2eBounds(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r.body;
+  }
+
   @Get('sla-master-columns')
   masterColumns(@Auth() auth: AuthContext) {
     return this.scenario.masterColumns(auth);
@@ -70,6 +84,11 @@ export class SiteApplicabilityController {
   @HttpCode(200)
   revoke(@Auth() auth: AuthContext, @Param('id') id: string, @Param('exceptionId') ex: string, @Body() body: unknown) {
     return this.scenario.revokeException(auth, id, ex, body);
+  }
+
+  @Get('sla-e2e')
+  e2e(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.scenario.siteE2e(auth, id);
   }
 
   @Get('gate-events')

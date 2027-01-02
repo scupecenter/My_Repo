@@ -6,8 +6,6 @@ import { usePollMs, useUiFeatures } from './uiFeatures';
 /** Contract 0.15.311 (migration 0400): the Data hub landing page. */
 export type DataHubSummary = components['schemas']['DataHubSummary'];
 export type DataHubBatch = components['schemas']['DataHubBatch'];
-export type DataHubTemplateChange = components['schemas']['DataHubTemplateChange'];
-export type DataHubDownload = components['schemas']['DataHubDownload'];
 export type UiDataHub = components['schemas']['UiDataHub'];
 export type HubView = 'cards' | 'rows' | 'table' | 'compact';
 export type HubScreen = keyof UiDataHub['default_view'];

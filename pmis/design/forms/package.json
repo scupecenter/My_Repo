@@ -1,6 +1,7 @@
 {
   "name": "sham-cw-forms",
   "private": true,
+  "description": "Auto-fill templates and sample renderer for the Sham EPM CW forms",
   "description": "Auto-fill templates and sample renderer for the Sham PMIS CW forms",
   "scripts": {
     "build:templates": "python3 -I build/make_templates.py",

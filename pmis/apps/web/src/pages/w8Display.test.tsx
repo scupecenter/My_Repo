@@ -98,7 +98,7 @@ describe('W8 Settings > Display', () => {
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/table-display')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/display' });
     expect(await screen.findByTestId('page-display-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-section-screens-tables')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-screens-tables')).toHaveClass('sui-tab-link active');
     await u.click(screen.getByTestId('display-default-size-lg'));
     await u.click(screen.getByTestId('display-default-zebra'));
     expect(screen.getByTestId('display-preview')).toHaveAttribute('data-tsize', 'lg');

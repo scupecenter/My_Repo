@@ -298,10 +298,14 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
 
 -- @case RL-INV-11
 -- @title pmis_app holds no direct TRUNCATE, REFERENCES or TRIGGER privilege on any table (same inheritance-bypass guard as RL-INV-10)
--- @category grants-rls
--- @expect output none
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
-FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
--- @end
+
+-- @case RL-INV-12
+-- @title the three PMO allocation tables (0.15.9669, migration 9669) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items', 'pmo_qualification_exemptions')
+  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
+
+

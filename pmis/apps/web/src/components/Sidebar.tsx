@@ -23,7 +23,7 @@ const RECENT_MAX = 5;
 const loadList = (key: string): string[] => { const v = loadPref<unknown>(key, []); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
 /** What the Site Register URL selects: a stream (`?stream=`), a work view (`?view=`) or everything. */
-export function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
+function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
   if (!pathname.startsWith('/sites')) return { stream: '', view: '', section: '' };
   const p = new URLSearchParams(search);
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
@@ -36,10 +36,10 @@ function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const sel = siteSelection(loc.pathname, loc.search);
   const item = (testid: string, to: string, on: boolean, text: string) => (
     <Link key={testid} to={to} onClick={onNavigate} data-testid={testid} aria-current={on ? 'page' : undefined}
-      className={`block rounded-md px-2 py-1.5 text-sm ${on ? 'bg-sideOn font-semibold text-accentText' : 'text-mute hover:bg-hover'}`}>{text}</Link>
+      className={`primer-nav-sub-link block text-sm ${on ? '' : 'text-mute'}`}>{text}</Link>
   );
   return (
-    <div className="ms-6 border-s border-line ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
+    <div className="primer-nav-submenu ms-6 ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
       {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, i18n.language === 'ar' ? m.ar : m.en))}
     </div>
   );
@@ -59,12 +59,12 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
     setPos(rtl ? { top: r.top, right: window.innerWidth - r.left } : { top: r.top, left: r.right });
   };
   return (
-    <div ref={ref} onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
+    <div ref={ref} role="presentation" onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPos(null); }}
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}
       {enabled && pos && (
-        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 shadow-lg" style={pos} data-testid={testid}>
+        <div className="primer-nav-flyout fixed z-50 min-w-48" style={pos} data-testid={testid}>
           {panel ? panel(() => { setPos(null); onNavigate?.(); }) : <SiteSubmenus onNavigate={() => { setPos(null); onNavigate?.(); }} />}
         </div>
       )}
@@ -131,7 +131,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const togglePin = (k: string) => saveFavs(favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]);
   const move = (k: string, d: -1 | 1) => { const i = favs.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= favs.length) return; const n = [...favs]; [n[i], n[j]] = [n[j], n[i]]; saveFavs(n); };
 
-  const linkCls = (isActive: boolean) => `flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-sm ${isActive ? 'border-s-[length:var(--sideMarkW)] border-sideMark bg-sideOn font-semibold text-sideActive' : 'hover:bg-hover'}`;
+  const linkCls = (isActive: boolean) => `primer-nav-link flex min-w-0 flex-1 items-center gap-3 text-sm ${isActive ? 'primer-nav-link-active' : ''}`;
   const inner = (n: NavItem, badge: boolean) => {
     const Icon = ICONS[n.icon];
     return (
@@ -153,9 +153,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const row = (n: NavItem, opts: { testid: string; extra?: ReactNode; active?: boolean; plain?: boolean }) => (
     <div key={opts.testid} className="group flex items-center">
       {opts.plain
-        ? <Link to={n.to} onClick={onNavigate} data-testid={opts.testid} aria-current={opts.active ? 'page' : undefined} className={linkCls(!!opts.active)}>{inner(n, true)}</Link>
+        ? <Link to={n.to} onClick={onNavigate} data-testid={opts.testid} data-compact={compact || undefined} aria-current={opts.active ? 'page' : undefined} className={linkCls(!!opts.active)}>{inner(n, true)}</Link>
         : (
-          <NavLink to={n.to} onClick={onNavigate} data-testid={opts.testid} {...(compact ? { title: label(n), 'aria-label': label(n) } : {})}
+          <NavLink to={n.to} onClick={onNavigate} data-testid={opts.testid} data-compact={compact || undefined} {...(compact ? { title: label(n), 'aria-label': label(n) } : {})}
             className={({ isActive }) => linkCls(opts.active ?? (isActive || n.key === activeKey))}>{inner(n, opts.testid === `nav-${n.key}`)}</NavLink>
         )}
       {opts.extra}
@@ -163,7 +163,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   );
   const pin = (n: NavItem) => !compact && (
     <button type="button" data-testid={`nav-pin-${n.key}`} aria-pressed={favs.includes(n.key)} aria-label={t(favs.includes(n.key) ? 'nav.unpin' : 'nav.pin')} title={t(favs.includes(n.key) ? 'nav.unpin' : 'nav.pin')}
-      onClick={() => togglePin(n.key)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">
+      onClick={() => togglePin(n.key)} className="primer-nav-action p-1">
       <Star size={14} strokeWidth={1.75} aria-hidden className={favs.includes(n.key) ? 'fill-current text-accentText' : ''} />
     </button>
   );
@@ -187,7 +187,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           active: loc.pathname.startsWith('/sites') && !subOn, plain: true,
           extra: (
             <>
-              <button type="button" data-testid="nav-sites-toggle" aria-expanded={sitesOpen} aria-label={`${t(sitesOpen ? 'nav.collapse' : 'nav.expand')}: ${label(n)}`} onClick={toggleSites} className="rounded-md p-1 text-faint hover:bg-hover">
+              <button type="button" data-testid="nav-sites-toggle" aria-expanded={sitesOpen} aria-label={`${t(sitesOpen ? 'nav.collapse' : 'nav.expand')}: ${label(n)}`} onClick={toggleSites} className="primer-nav-action p-1">
                 <ChevronRight size={14} aria-hidden className={`${sitesOpen ? 'rotate-90 rtl:-rotate-90' : 'rtl:rotate-180'}`} />
               </button>
               {pin(n)}
@@ -220,14 +220,14 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
                 <div role="group" aria-label={headingName(h, i18n.language)} className="min-w-48">
                   {visible.map((k) => { const n = byKey(k)!; const Icon = ICONS[n.icon]; return (
                     <Link key={k} to={n.to} onClick={close} data-testid={`nav-flyout-${h.id}-${k}`} aria-current={k === activeKey ? 'page' : undefined}
-                      className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${k === activeKey ? 'bg-sideOn font-semibold text-accentText' : 'text-mute hover:bg-hover'}`}><Icon {...ICON_PROPS} size={16} className="shrink-0" />{label(n)}</Link>
+                      className="primer-nav-sub-link flex items-center gap-2 text-sm"><Icon {...ICON_PROPS} size={16} className="shrink-0" />{label(n)}</Link>
                   ); })}
                   {visible.includes('sites') && <SiteSubmenus onNavigate={close} />}
                 </div>
               )}>
-            <div className={`flex w-full items-center gap-1 rounded-md px-1 text-xs font-semibold hover:bg-hover ${hasActive ? 'text-accentText' : 'text-mute'}`}>
+            <div data-active={hasActive || undefined} className="primer-nav-group-heading flex w-full items-center gap-1 px-1">
               {/* the arrow opens and closes the list; the name opens the group's own page (like the Site Master row) */}
-              <button type="button" data-testid={`nav-group-toggle-${h.id}`} aria-expanded={open} aria-label={`${t(open ? 'nav.collapse' : 'nav.expand')}: ${headingName(h, i18n.language)}`} onClick={() => toggleGroup(h.id)} className="rounded-md p-1">
+              <button type="button" data-testid={`nav-group-toggle-${h.id}`} aria-expanded={open} aria-label={`${t(open ? 'nav.collapse' : 'nav.expand')}: ${headingName(h, i18n.language)}`} onClick={() => toggleGroup(h.id)} className="primer-nav-action p-1">
                 <span className="sr-only">{headingName(h, i18n.language)}</span>
                 <ChevronRight size={14} aria-hidden className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-90 rtl:-rotate-90' : 'rtl:rotate-180'}`} />
               </button>
@@ -250,10 +250,10 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!compact && (
-        <div className="flex items-center gap-1 px-3 pb-2">
-          <input type="search" className="input min-w-0 flex-1 py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-          <button type="button" data-testid="nav-collapse-all" title={t('nav.collapse_all_hint')} aria-label={t('nav.collapse_all')} onClick={() => setAllGroups(false)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsDownUp size={16} aria-hidden /></button>
-          <button type="button" data-testid="nav-expand-all" title={t('nav.expand_all_hint')} aria-label={t('nav.expand_all')} onClick={() => setAllGroups(true)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsUpDown size={16} aria-hidden /></button>
+        <div className="primer-nav-search-row flex items-center gap-1 px-3">
+          <input type="search" className="input primer-nav-search min-w-0 flex-1 py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="button" data-testid="nav-collapse-all" title={t('nav.collapse_all_hint')} aria-label={t('nav.collapse_all')} onClick={() => setAllGroups(false)} className="primer-nav-action p-1.5"><ChevronsDownUp size={16} aria-hidden /></button>
+          <button type="button" data-testid="nav-expand-all" title={t('nav.expand_all_hint')} aria-label={t('nav.expand_all')} onClick={() => setAllGroups(true)} className="primer-nav-action p-1.5"><ChevronsUpDown size={16} aria-hidden /></button>
         </div>
       )}
       <nav aria-label={t('nav.sidebar_label')} className="flex-1 overflow-y-auto px-2">
@@ -266,23 +266,23 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           <>
             {byKey('dashboard') && <div className="mb-2 border-b border-line pb-2" data-testid="nav-first">{row(byKey('dashboard')!, { testid: 'nav-dashboard' })}</div>}
             {!compact && favItems.length > 0 && (
-              <div className="mb-3" data-testid="nav-favourites">
-                <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.favourites')}</div>
+              <div className="primer-nav-section" data-testid="nav-favourites">
+                <div className="primer-nav-section-title">{t('nav.favourites')}</div>
                 {favItems.map((n, i) => row(n, {
                   testid: `nav-fav-${n.key}`,
                   extra: (
                     <span className="flex">
-                      <button type="button" data-testid={`fav-up-${n.key}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(n)}`} onClick={() => move(n.key, -1)} className="rounded-md p-1 text-faint hover:bg-hover disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
-                      <button type="button" data-testid={`fav-down-${n.key}`} disabled={i === favItems.length - 1} aria-label={`${t('nav.move_down')}: ${label(n)}`} onClick={() => move(n.key, 1)} className="rounded-md p-1 text-faint hover:bg-hover disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
-                      <button type="button" data-testid={`fav-remove-${n.key}`} aria-label={`${t('nav.unpin')}: ${label(n)}`} onClick={() => togglePin(n.key)} className="rounded-md p-1 text-faint hover:bg-hover"><X size={14} aria-hidden /></button>
+                      <button type="button" data-testid={`fav-up-${n.key}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(n)}`} onClick={() => move(n.key, -1)} className="primer-nav-action p-1"><ChevronUp size={14} aria-hidden /></button>
+                      <button type="button" data-testid={`fav-down-${n.key}`} disabled={i === favItems.length - 1} aria-label={`${t('nav.move_down')}: ${label(n)}`} onClick={() => move(n.key, 1)} className="primer-nav-action p-1"><ChevronDown size={14} aria-hidden /></button>
+                      <button type="button" data-testid={`fav-remove-${n.key}`} aria-label={`${t('nav.unpin')}: ${label(n)}`} onClick={() => togglePin(n.key)} className="primer-nav-action p-1"><X size={14} aria-hidden /></button>
                     </span>
                   ),
                 }))}
               </div>
             )}
             {!compact && recentItems.length > 0 && (
-              <div className="mb-3" data-testid="nav-recent">
-                <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.recent')}</div>
+              <div className="primer-nav-section" data-testid="nav-recent">
+                <div className="primer-nav-section-title">{t('nav.recent')}</div>
                 {recentItems.map((n) => row(n, { testid: `nav-recent-${n.key}`, active: false }))}
               </div>
             )}
@@ -291,6 +291,13 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           </>
         )}
       </nav>
+      {!compact && (
+        <div className="px-3 pt-2">
+          <Link to="/profile#sidebar" className="btn btn-sm w-full justify-center" data-testid="nav-edit-mine" onClick={onNavigate}>
+            <Pencil size={14} aria-hidden />{t('nav_side.my_menu')}
+          </Link>
+        </div>
+      )}
       {!compact && navQ.data?.can_edit && (
         <div className="px-3 pt-2">
           <button type="button" className="btn btn-sm w-full justify-center" data-testid="nav-edit" onClick={() => { setQ(''); setEditing(true); }}>
@@ -303,7 +310,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
 }
 
 /** Keyboard-accessible vertical splitter (WAI-ARIA window splitter). The sidebar sits at the inline start, so RTL inverts the arrow direction. */
-export function SidebarSplitter({ width, onChange, asideRef }: { width: number; onChange: (w: number) => void; asideRef: RefObject<HTMLElement> }) {
+export function SidebarSplitter({ width, onChange, asideRef }: { width: number; onChange: (w: number) => void; asideRef: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation();
   const clamp = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
   const rtl = () => document.dir === 'rtl';

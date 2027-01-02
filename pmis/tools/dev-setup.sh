@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Sham EPM: developer / cloud-session setup.
 # Sham PMIS: developer / cloud-session setup.
 # Starts PostgreSQL 16 with the CI test password, installs npm dependencies,
 # and installs the pre-commit security scan tools. Test-only values, same as

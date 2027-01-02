@@ -8,7 +8,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { UserStateService } from '../auth/user-state.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ErrorCode, FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -17,8 +17,8 @@ import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
 import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
-import { limit } from '../ops/ops-limits';
+import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
+import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
 const MAX_COPY_ROWS = 1000;
@@ -79,7 +79,7 @@ interface Scope { allRegions: boolean; regions: number[]; allModules: boolean; m
 interface Held extends Scope { id: string; userId: string; roleId: string; from: Date; to: Date | null }
 
 /** Two scopes overlap when they share at least one region and at least one module ("all" shares everything). */
-export function scopesOverlap(a: Scope, b: Scope): boolean {
+function scopesOverlap(a: Scope, b: Scope): boolean {
   const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
   const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
   return regions && modules;
@@ -583,7 +583,7 @@ export class AssignmentsService {
   }
 
   /**
-   * A person created in Sham PMIS or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
+   * A person created in Sham EPM or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
    * the status becomes `active` through idm_set_user_status (it needs users.edit, which a System Admin holds). Someone who
    * may assign but not edit users leaves the status as it is; the person is then still "pending" and an admin finishes it.
    */

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { actor, makeSite, makeTask, Site } from "./wf-helpers";
 import type { Actor } from "./wf-helpers";
+import { regRow } from './legacy-rows';
 
 /**
  * The unified filter (contract 0.15.45): value lists of the enum fields, the screens `site-master-<menu>` and `dashboard`, the Master columns `m:<ord>`, the `filter`
@@ -375,10 +376,7 @@ describe("a hidden field stays hidden", () => {
         [name],
       )
     ).rows[0].id as string;
-    await db.query(
-      `INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id) VALUES ($1, 1, 'CW', 'issued', $2)`,
-      [s.id, party],
-    );
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'issued', party_id: party });
     const mod = (
       await db.query(
         `SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`,

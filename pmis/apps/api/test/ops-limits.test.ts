@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/ops/ops-limits';
+import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';

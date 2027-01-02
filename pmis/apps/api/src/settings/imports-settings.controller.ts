@@ -54,6 +54,21 @@ export class ImportsSettingsController {
     return r;
   }
 
+  /** Excel security (10910): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
+  @Get('imports/excel-security')
+  async getExcelSecurity(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getExcelSecurity();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('imports/excel-security')
+  async putExcelSecurity(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putExcelSecurity(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Post('imports/match/test')
   @HttpCode(200)
   testMatch(@Body() body: unknown) {

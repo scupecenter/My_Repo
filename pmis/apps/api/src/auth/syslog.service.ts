@@ -1,3 +1,5 @@
+/** The system-log writer is owned in common (the problem filter writes through it) so common never imports from auth; re-exported here so existing imports and the provider token are unchanged. */
+export * from '../db/syslog.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';

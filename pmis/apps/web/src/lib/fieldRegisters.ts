@@ -4,7 +4,7 @@ import type { RegisterDefinition, RegisterField } from '@/api/types';
 const OFFLINE_TYPES = new Set(['text', 'number', 'date', 'yes_no', 'list']);
 
 /** A field is offered offline when it is writable, of a simple type, and (for a list) its options came with the definition. */
-export const offlineField = (f: RegisterField): boolean => !f.read_only && !f.locked && OFFLINE_TYPES.has(f.type) && (f.type !== 'list' || (f.options?.length ?? 0) > 0);
+const offlineField = (f: RegisterField): boolean => !f.read_only && !f.locked && OFFLINE_TYPES.has(f.type) && (f.type !== 'list' || (f.options?.length ?? 0) > 0);
 
 /** The fields shown for offline entry. */
 export const entryFields = (def: RegisterDefinition): RegisterField[] => def.fields.filter(offlineField);

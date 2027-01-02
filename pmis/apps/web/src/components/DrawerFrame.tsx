@@ -16,7 +16,7 @@ import { loadPref, savePref } from "@/lib/localPref";
 import { copyText, useExtra } from "@/lib/uiExtras";
 import { Tip } from "./Tip";
 
-export const DRAWER_MIN = 360;
+const DRAWER_MIN = 360;
 type Size = { w: number; full: boolean };
 const clampW = (w: number) =>
   Math.round(

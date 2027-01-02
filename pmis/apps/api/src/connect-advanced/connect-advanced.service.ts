@@ -1,0 +1,296 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { StepUpService } from '../auth/step-up.service';
+import type { AuthContext } from '../auth/auth.types';
+import { mapDbError } from '../common/db-errors';
+import { parseIfMatch } from '../common/etag';
+import { parse, uuidSchema } from '../common/zod';
+import { DbService } from '../db/db.service';
+
+/** 8082: the genuinely-new Connect points (moderation, eDiscovery consuming legal hold, DLP, meeting
+ * artifacts/action items, project channels, context, analytics, edit history, E2E boundary) behind the
+ * guarded connect.features.advanced setting. Master and every sub-switch OFF by default; all rules live
+ * in the database doors, this service only validates shapes and maps errors. */
+
+const settingsBody = z.object({ reason: z.string().trim().min(3).max(500), value: z.record(z.string(), z.unknown()) }).strict();
+const reportBody = z.object({ category: z.string().trim().min(1).max(60), details: z.string().max(2000).optional() }).strict();
+const resolveBody = z.object({ action: z.enum(['hide', 'restore', 'dismiss', 'warn', 'remove', 'suspend']), note: z.string().max(2000).optional() }).strict();
+const exportBody = z.object({ scope: z.record(z.string(), z.unknown()).optional(), reason: z.string().max(2000).optional() }).strict();
+const artifactBody = z.object({
+  kind: z.enum(['recording', 'transcript', 'notes', 'summary', 'decisions']), body: z.string().max(100000).optional(),
+  storage_key: z.string().max(500).nullish(), language: z.string().max(20).optional(),
+  consent: z.record(z.string(), z.unknown()).optional(),
+}).strict();
+const actionBody = z.object({
+  title: z.string().trim().min(1).max(500), owner_id: uuidSchema.nullish(),
+  due_at: z.string().datetime({ offset: true }).nullish(), artifact_id: uuidSchema.nullish(),
+}).strict();
+const actionUpdateBody = z.object({
+  status: z.enum(['open', 'in_progress', 'done', 'cancelled']).optional(), task_id: uuidSchema.nullish(),
+  owner_id: uuidSchema.nullish(), due_at: z.string().datetime({ offset: true }).nullish(),
+}).strict();
+const ensureBody = z.object({ site_id: uuidSchema, member_ids: z.array(uuidSchema).max(500).optional() }).strict();
+const contextBody = z.object({
+  context_kind: z.enum(['site', 'register', 'record', 'meeting', 'task', 'report']), site_id: uuidSchema.nullish(),
+  register_key: z.string().max(200).nullish(), entity_id: z.string().max(200).nullish(),
+  meeting_id: uuidSchema.nullish(), task_id: uuidSchema.nullish(), label: z.string().max(200).optional(),
+  deep_link: z.string().max(500).optional(),
+}).strict();
+const keyBody = z.object({
+  device_id: z.string().trim().min(1).max(200), fingerprint: z.string().trim().min(16).max(200),
+  algorithm: z.string().trim().min(1).max(60).optional(),
+}).strict();
+
+const appealBody = z.object({ reason: z.string().trim().min(3).max(2000) }).strict();
+const appealDecideBody = z.object({ decision: z.enum(['upheld', 'overturned']), note: z.string().max(2000).optional() }).strict();
+const transcriptBody = z.object({
+  language: z.string().max(20).optional(), consent: z.record(z.string(), z.unknown()).optional(),
+  segments: z.array(z.object({
+    speaker: z.string().trim().min(1).max(200), start_s: z.number().min(0),
+    end_s: z.number().min(0).optional(), text: z.string().trim().min(1).max(5000),
+  }).strict()).min(1).max(2000),
+}).strict();
+const redactBody = z.object({ terms: z.array(z.string().trim().min(1).max(200)).min(1).max(100) }).strict();
+const summaryBody = z.object({ artifact_id: uuidSchema }).strict();
+const extractBody = z.object({ artifact_id: uuidSchema }).strict();
+const confirmBody = z.object({
+  title: z.string().trim().min(1).max(500).optional(), owner_id: uuidSchema.nullish(),
+  due_at: z.string().datetime({ offset: true }).nullish(), task_id: uuidSchema.nullish(),
+}).strict();
+const lifecycleBody = z.object({
+  site_id: uuidSchema, action: z.enum(['sync_members', 'rename', 'archive', 'reopen']),
+  member_ids: z.array(uuidSchema).max(500).nullish(), name: z.string().trim().min(1).max(200).nullish(),
+}).strict();
+const contextOpenBody = z.object({
+  context_kind: z.enum(['site', 'register', 'record', 'meeting', 'task', 'report']),
+  subject: z.string().trim().min(1).max(200), member_ids: z.array(uuidSchema).max(500).optional(),
+  site_id: uuidSchema.nullish(), register_key: z.string().max(200).nullish(),
+  entity_id: z.string().max(200).nullish(), meeting_id: uuidSchema.nullish(), task_id: uuidSchema.nullish(),
+  label: z.string().max(200).optional(), deep_link: z.string().max(500).optional(),
+  body: z.string().max(5000).optional(),
+}).strict();
+
+const encryptionBody = z.object({ mode: z.enum(['standard', 'e2e']) }).strict();
+
+@Injectable()
+export class ConnectAdvancedService {
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+
+  private async door(sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(sql);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+  private id(raw: string): string { return parse(uuidSchema, raw); }
+
+  features(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_advanced() AS r`);
+  }
+  settingsState(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_advanced_state() AS r`);
+  }
+  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(settingsBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.door(Prisma.sql`SELECT admin_set_connect_advanced(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+  }
+  report(messageId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(reportBody, raw);
+    return this.door(Prisma.sql`SELECT msg_report(${this.id(messageId)}::uuid, ${b.category}::text, ${b.details ?? ''}::text) AS r`);
+  }
+  reports(status: string | undefined): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT msg_reports_list(${status ?? 'open'}::text, 100) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  resolve(reportId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(resolveBody, raw);
+    return this.door(Prisma.sql`SELECT msg_report_resolve(${this.id(reportId)}::uuid, ${b.action}::text, ${b.note ?? ''}::text) AS r`);
+  }
+  ediscoveryExport(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(exportBody, raw);
+    return this.door(Prisma.sql`SELECT connect_ediscovery_export(${JSON.stringify(b.scope ?? {})}::jsonb, ${b.reason ?? ''}::text) AS r`);
+  }
+  dlpScan(messageId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_dlp_scan(${this.id(messageId)}::uuid) AS r`);
+  }
+  artifactAdd(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(artifactBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid, ${b.kind}::text,
+      ${b.body ?? ''}::text, ${b.storage_key ?? null}::text, ${b.language ?? ''}::text,
+      ${JSON.stringify(b.consent ?? {})}::jsonb) AS r`);
+  }
+  artifacts(meetingId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT meeting_artifacts_list(${this.id(meetingId)}::uuid) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  actionAdd(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(actionBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_action_add(${this.id(meetingId)}::uuid, ${b.title}::text,
+      ${b.owner_id ?? null}::uuid, ${b.due_at ?? null}::timestamptz, ${b.artifact_id ?? null}::uuid) AS r`);
+  }
+  actions(meetingId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT meeting_actions_list(${this.id(meetingId)}::uuid) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  actionUpdate(actionId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(actionUpdateBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_action_update(${this.id(actionId)}::uuid, ${b.status ?? null}::text,
+      ${b.task_id ?? null}::uuid, ${b.owner_id ?? null}::uuid, ${b.due_at ?? null}::timestamptz) AS r`);
+  }
+  projectChannelEnsure(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(ensureBody, raw);
+    return this.door(Prisma.sql`SELECT connect_project_channel_ensure(${b.site_id}::uuid,
+      ${JSON.stringify(b.member_ids ?? [])}::jsonb) AS r`);
+  }
+  contextAttach(threadId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(contextBody, raw);
+    return this.door(Prisma.sql`SELECT connect_context_attach(${this.id(threadId)}::uuid, ${b.context_kind}::text,
+      ${b.site_id ?? null}::uuid, ${b.register_key ?? null}::text, ${b.entity_id ?? null}::text,
+      ${b.meeting_id ?? null}::uuid, ${b.task_id ?? null}::uuid, ${b.label ?? ''}::text,
+      ${b.deep_link ?? ''}::text) AS r`);
+  }
+  contextList(threadId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_context_list(${this.id(threadId)}::uuid) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  analytics(threadId: string, days: string | undefined): Promise<Record<string, unknown>> {
+    const d = days === undefined ? 30 : Number.parseInt(days, 10);
+    return this.door(Prisma.sql`SELECT connect_channel_analytics(${this.id(threadId)}::uuid, ${Number.isFinite(d) ? d : 30}::int) AS r`);
+  }
+  editHistory(messageId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT msg_edit_history(${this.id(messageId)}::uuid) AS r`);
+  }
+  e2eKeyRegister(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(keyBody, raw);
+    return this.door(Prisma.sql`SELECT connect_e2e_key_register(${b.device_id}::text, ${b.fingerprint}::text,
+      ${b.algorithm ?? 'x25519'}::text) AS r`);
+  }
+  e2eKeys(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_e2e_keys_list() AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  e2eKeyRevoke(keyId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_e2e_key_revoke(${this.id(keyId)}::uuid) AS r`);
+  }
+  encryptionSet(threadId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(encryptionBody, raw);
+    return this.door(Prisma.sql`SELECT connect_thread_encryption_set(${this.id(threadId)}::uuid, ${b.mode}::text) AS r`);
+  }
+  boundary(threadId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_e2e_boundary(${this.id(threadId)}::uuid) AS r`);
+  }
+
+  // 8083 completion (Master 8414-8421)
+  reportThread(threadId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(reportBody, raw);
+    return this.door(Prisma.sql`SELECT msg_report_thread(${this.id(threadId)}::uuid, ${b.category}::text, ${b.details ?? ''}::text) AS r`);
+  }
+  appeal(reportId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(appealBody, raw);
+    return this.door(Prisma.sql`SELECT msg_report_appeal(${this.id(reportId)}::uuid, ${b.reason}::text) AS r`);
+  }
+  appealDecide(reportId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(appealDecideBody, raw);
+    return this.door(Prisma.sql`SELECT msg_appeal_decide(${this.id(reportId)}::uuid, ${b.decision}::text, ${b.note ?? ''}::text) AS r`);
+  }
+  repeatOffenders(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT msg_repeat_offenders(50) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  ediscoverySearch(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(exportBody, raw);
+    return this.door(Prisma.sql`SELECT connect_ediscovery_search(${JSON.stringify(b.scope ?? {})}::jsonb) AS r`);
+  }
+  transcriptAdd(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(transcriptBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_transcript_add(${this.id(meetingId)}::uuid,
+      ${b.language ?? ''}::text, ${JSON.stringify(b.consent ?? {})}::jsonb,
+      ${JSON.stringify(b.segments)}::jsonb) AS r`);
+  }
+  artifactSearch(q: string | undefined): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT meeting_artifact_search(${q ?? ''}::text, 50) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  artifactRedact(artifactId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(redactBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_artifact_redact(${this.id(artifactId)}::uuid, ${JSON.stringify(b.terms)}::jsonb) AS r`);
+  }
+  artifactSweep(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT meeting_artifacts_retention_sweep() AS r`);
+  }
+  /** Summary/decisions from a transcript or notes artifact. The AI engine and its one AiInterface
+   * live in their own carriers and are not on this branch, so — like the Ask bridge — the surface
+   * stores a labelled extractive summary now and reports ai_written:false until that carrier merges;
+   * the artifact shape and settings gate are the final ones. */
+  async meetingSummary(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(summaryBody, raw);
+    const list = await this.artifacts(meetingId);
+    const items = list.items as { id: string; kind: string; body: string }[];
+    const src = items.find((x) => x.id === b.artifact_id);
+    if (!src) return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
+      'summary'::text, ''::text, NULL::text, ''::text, '{}'::jsonb) AS r`)
+      .then(() => ({ written: false, reason: 'unknown_artifact' }));
+    const lines = src.body.split('\n').map((l) => l.trim()).filter(Boolean);
+    const decisions = lines.filter((l) => /(decision|decided|agreed|قرار|تقرر|اتفقنا)/i.test(l));
+    const actions = lines.filter((l) => /(action|todo|task|follow[- ]?up|إجراء|مهمة)/i.test(l));
+    const summary = [...lines.slice(0, 3), ...decisions, ...actions]
+      .filter((l, i, arr) => arr.indexOf(l) === i).join('\n').slice(0, 20000) || src.body.slice(0, 20000);
+    const meta = JSON.stringify({ source: 'extractive', ai_written: false, artifact_id: b.artifact_id });
+    const stored = await this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
+      'summary'::text, ${summary}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
+    let decisionsId: unknown = null;
+    if (decisions.length > 0) {
+      const d = await this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
+        'decisions'::text, ${decisions.join('\n').slice(0, 20000)}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
+      decisionsId = d.id;
+    }
+    return { ...stored, decisions_id: decisionsId, ai_written: false, reason: 'ai_engine_not_merged' };
+  }
+  actionsExtract(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(extractBody, raw);
+    return this.door(Prisma.sql`SELECT meeting_actions_extract(${this.id(meetingId)}::uuid, ${b.artifact_id}::uuid) AS r`);
+  }
+  actionConfirm(actionId: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(confirmBody, raw ?? {});
+    return this.door(Prisma.sql`SELECT meeting_action_confirm(${this.id(actionId)}::uuid,
+      ${b.title ?? null}::text, ${b.owner_id ?? null}::uuid, ${b.due_at ?? null}::timestamptz,
+      ${b.task_id ?? null}::uuid) AS r`);
+  }
+  actionReject(actionId: string): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT meeting_action_reject(${this.id(actionId)}::uuid) AS r`);
+  }
+  projectChannelLifecycle(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(lifecycleBody, raw);
+    return this.door(Prisma.sql`SELECT connect_project_channel_lifecycle(${b.site_id}::uuid, ${b.action}::text,
+      ${b.member_ids ? JSON.stringify(b.member_ids) : null}::jsonb, ${b.name ?? null}::text) AS r`);
+  }
+  contextOpen(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(contextOpenBody, raw);
+    return this.door(Prisma.sql`SELECT connect_context_open(${b.context_kind}::text, ${b.subject}::text,
+      ${JSON.stringify(b.member_ids ?? [])}::jsonb, ${b.site_id ?? null}::uuid,
+      ${b.register_key ?? null}::text, ${b.entity_id ?? null}::text, ${b.meeting_id ?? null}::uuid,
+      ${b.task_id ?? null}::uuid, ${b.label ?? ''}::text, ${b.deep_link ?? ''}::text,
+      ${b.body ?? ''}::text) AS r`);
+  }
+  contextThreads(q: Record<string, string | undefined>): Promise<Record<string, unknown>> {
+    const kind = q.context_kind ?? q.kind ?? 'site';
+    const uuidOrNull = (v: string | undefined) => (v ? this.id(v) : null);
+    return this.door(Prisma.sql`SELECT connect_context_threads(${kind}::text,
+      ${uuidOrNull(q.site_id)}::uuid, ${q.register_key ?? null}::text, ${q.entity_id ?? null}::text,
+      ${uuidOrNull(q.meeting_id)}::uuid, ${uuidOrNull(q.task_id)}::uuid) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  analyticsOverview(days: string | undefined): Promise<Record<string, unknown>> {
+    const d = days === undefined ? 30 : Number.parseInt(days, 10);
+    return this.door(Prisma.sql`SELECT connect_channel_analytics_overview(${Number.isFinite(d) ? d : 30}::int) AS r`)
+      .then((r) => ({ items: r as unknown as unknown[] }));
+  }
+  editHistorySweep(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT msg_edit_history_sweep() AS r`);
+  }
+}

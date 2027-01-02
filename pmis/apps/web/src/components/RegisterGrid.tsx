@@ -26,7 +26,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   const { t } = useTranslation();
   const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} tabIndex={0} aria-label={t('viewMode.grid')}>
+    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} role="region" tabIndex={0} aria-label={t('viewMode.grid')}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
         <thead className="sticky top-0 z-10 bg-card">
@@ -38,7 +38,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
           </tr>
         </thead>
         <tbody>
-          {vr.padTop > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
+          {vr.padTop > 0 && <tr role="presentation" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
           {rows.slice(vr.start, vr.end).map((r, i) => { const idx = vr.start + i; return (
             <tr key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
               onClick={() => onOpen(r.id)}
@@ -57,7 +57,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
               })}
             </tr>
           ); })}
-          {vr.padBottom > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
+          {vr.padBottom > 0 && <tr role="presentation" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
         </tbody>
       </table>
     </div>
