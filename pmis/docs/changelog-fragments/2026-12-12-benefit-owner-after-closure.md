@@ -1,0 +1,1 @@
+- Benefit owner after closure (9929, off by default): named owner, handover date and acceptance, and post-closure review horizon on the benefits register.

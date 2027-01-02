@@ -10,7 +10,7 @@ import type { FilterCondition, FilterField, FilterOperator, FilterSubGroup, Filt
  * empty, not empty. A field is its key or its label (EN or AR), quoted when it has spaces. Values: "text", number, true/false,
  * 2026-12-31, today, today+7, today-3, or the label of an enum option. Two levels at most, like the builder.
  */
-export type QueryResult = { tree: FilterTree; error?: undefined } | { tree?: undefined; error: { code: QueryErrorCode; at: number; detail?: string } };
+type QueryResult = { tree: FilterTree; error?: undefined } | { tree?: undefined; error: { code: QueryErrorCode; at: number; detail?: string } };
 export type QueryErrorCode = 'empty' | 'unexpected' | 'unknown_field' | 'bad_operator' | 'bad_value' | 'too_deep' | 'unclosed';
 
 type Tok = { t: 'word' | 'str' | 'sym'; v: string; at: number };
@@ -197,7 +197,7 @@ const val = (v: FilterValue | undefined): string => {
   return String(v);
 };
 const SYM: Partial<Record<FilterOperator, string>> = { is: '=', eq: '=', is_not: '!=', ne: '!=', lt: '<', lte: '<=', gt: '>', gte: '>=', contains: 'contains', not_contains: 'not contains', before: 'before', after: 'after', empty: 'empty', not_empty: 'not empty' };
-export function formatCondition(c: FilterCondition): string {
+function formatCondition(c: FilterCondition): string {
   const f = q(c.field), o = c.operator;
   if (o === 'empty' || o === 'not_empty') return `${f} ${SYM[o]}`;
   if (o === 'in' || o === 'not_in') return `${f} ${o === 'in' ? 'in' : 'not in'} (${(Array.isArray(c.value) ? c.value : []).map((x) => val(x as FilterValue)).join(', ')})`;

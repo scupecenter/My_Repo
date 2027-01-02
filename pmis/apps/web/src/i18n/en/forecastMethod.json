@@ -1,0 +1,9 @@
+{
+  "forecastMethod": {
+    "title": "Forecast method",
+    "note": "How the progress curve forecast takes the weekly pace from the saved weekly snapshots: the mean weekly gain of the last weeks (default), or the slope of a straight line fitted through the actual points of the same weeks, which is steadier when one week jumped. The forecast date and the dashed forecast line are drawn when the card opens, so nothing stored is recomputed or rewritten.",
+    "method": "Method",
+    "mean": "Mean weekly gain",
+    "linear": "Fitted straight line"
+  }
+}

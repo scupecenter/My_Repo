@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { ExternalCall } from '../common/decorators';
 import { MailboxService } from './mailbox.service';
 
 /**
@@ -35,6 +36,7 @@ export class MailboxController {
     return this.svc.disconnect();
   }
 
+  @ExternalCall()
   @Post('sync')
   @HttpCode(200)
   sync() {
@@ -57,6 +59,7 @@ export class MailboxController {
     return this.svc.markRead(id, body);
   }
 
+  @ExternalCall()
   @Post('send')
   @HttpCode(200)
   send(@Body() body: unknown) {

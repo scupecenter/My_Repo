@@ -1,4 +1,4 @@
 ## Dashboard fits a phone screen
 
-### تعديل
-- بطاقات لوحة المعلومات (مصفوفة المخاطر والقرارات وجودة البيانات والنقل) تناسب عرض الشاشة عند 390 بكسل دون تمرير أفقي للصفحة، والجداول العريضة تتمرر داخل بطاقتها.
+### Change
+- Dashboard cards (risk matrix, decisions, data quality and transport) fit the screen width at 390 pixels with no horizontal page scrolling, and wide tables scroll inside their card.

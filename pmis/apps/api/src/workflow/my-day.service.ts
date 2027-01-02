@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from './task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 
 export interface MyDayDto {
   /** The strip is on (ui.features section my_day, Settings > Screens > Interface). */

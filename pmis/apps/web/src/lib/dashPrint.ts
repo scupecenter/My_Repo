@@ -1,5 +1,5 @@
 /** DB-P15 (migration 1076): the filter written on a printed dashboard or card, and the CSV of one card. Both read what is on the screen, so they follow the filter by construction. */
-export interface FilterPart { label: string; value: string }
+interface FilterPart { label: string; value: string }
 
 /** "Label: value · Label: value", empty parts left out. */
 export const filterSummary = (parts: FilterPart[]): string =>

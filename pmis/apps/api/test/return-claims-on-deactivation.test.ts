@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { OPS_LIMIT_DEFAULTS } from '../src/ops/ops-limits';
+import { OPS_LIMIT_DEFAULTS } from '../src/common/ops-limits';
 import { makeUser, startApp, superDb } from './helpers';
 import { Actor, makeSite, plainAdmin, taskDef } from './wf-helpers';
 

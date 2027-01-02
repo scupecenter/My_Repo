@@ -5,6 +5,7 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { entryFields, entryProblems, entrySupported } from '@/lib/fieldRegisters';
 import { fieldLabel, FieldInput } from './RegisterFields';
 import { Tip } from './Tip';
+import { Select } from '@/components/ui/Select';
 
 export type EntryDraft = { registerKey: string; registerLabel: string; data: Record<string, unknown>; recordId?: string; baseVersion?: number };
 
@@ -43,10 +44,10 @@ export function FieldRegistersPanel({ siteId, keys, defs, entries, onQueue, load
       {siteId && defs && usable.length === 0 && <p className="text-sm text-mute" data-testid="field-reg-none">{t('field.reg_none')}</p>}
       {siteId && usable.length > 0 && (
         <>
-          <select className="input" aria-label={t('field.reg_pick')} data-testid="field-reg-kind" value={key} onChange={(e) => { setKey(e.target.value); reset(); if (e.target.value) loadEntries(e.target.value); }}>
+          <Select className="input" aria-label={t('field.reg_pick')} data-testid="field-reg-kind" value={key} onChange={(e) => { setKey(e.target.value); reset(); if (e.target.value) loadEntries(e.target.value); }}>
             <option value="">{t('field.reg_pick')}</option>
             {usable.map((d) => <option key={d.register_key} value={d.register_key}>{name(d)}</option>)}
-          </select>
+          </Select>
           {def && (
             <div className="space-y-3" data-testid="field-reg-body">
               {edit && <p className="text-sm text-mute" data-testid="field-reg-editing">{t('field.reg_editing')}</p>}
@@ -56,7 +57,7 @@ export function FieldRegistersPanel({ siteId, keys, defs, entries, onQueue, load
                   <div key={f.code}>
                     <span className="block text-xs font-semibold text-mute">{fieldLabel(f, i18n.language)}{f.required ? ' *' : ''}</span>
                     <FieldInput field={f} value={data[f.code]} onChange={(v) => setData({ ...data, [f.code]: v })} invalid={err} />
-                    {err && <p role="alert" className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
+                    {err && <p role="alert" id={`reg-field-${f.code}-error`} className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
                   </div>
                 );
               })}
