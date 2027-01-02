@@ -1,2 +1,2 @@
-## جدول تقويم العمل في صفحة التقويم
-صفحة «التقويم» تحت الإعدادات ثم SLA تعرض الآن جدول تقويم العمل للسنة المعروضة: أيام كل شهر، أيام العطلة الأسبوعية، العطل التي تقع في أيام العمل، وأيام العمل، مع صف المجموع. يُحسب في المتصفح من أيام العطلة الأسبوعية وتواريخ العطل التي تقرأها الصفحة أصلاً، والعطلة التي تصادف يوم عطلة أسبوعية تُحسب مرة واحدة. للعرض فقط؛ كل التعديلات تبقى في مكانها. لا جداول ولا صلاحيات جديدة.
+## Work calendar table on the calendar page
+The "Calendar" page under Settings then SLA now shows the work calendar table for the displayed year: days of each month, weekend days, holidays falling on working days, and working days, with a totals row. It is computed in the browser from the weekend days and holiday dates the page already reads, and a holiday coinciding with a weekend day is counted once. Display only; all edits stay where they are. No new tables or permissions.

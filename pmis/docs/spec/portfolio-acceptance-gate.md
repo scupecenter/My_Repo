@@ -21,7 +21,7 @@ the full combined test passes on that `main`.
 ## Actual main today
 
 `main` @ `b677a8cdd286`: 12 checks, 10 success, 2 failure
-(Secrets (gitleaks); Connect Mobile iOS unsigned build). Of the PMO
+(Secrets (gitleaks); Connect Mobile iOS build). Of the PMO
 carriers only #2488 (projects + `portfolio_rollup()`) is merged.
 #3913 is open, mergeable, `blocked`, exact-head CI in progress at
 verification time (8 success, 1 neutral, API + Web in progress).

@@ -1,0 +1,14 @@
+{
+  "accrev": {
+    "title": "Access review",
+    "note": "Pick a part of the workspace and see everyone who can use it, with what they can do. System Admin only. It reports; it changes nothing.",
+    "module": "Part of the workspace",
+    "pick_module": "Choose a part",
+    "empty": "Nobody can use this part.",
+    "col_user": "Person",
+    "col_admin": "System Admin",
+    "col_actions": "Can",
+    "yes": "Yes",
+    "no": "No"
+  }
+}

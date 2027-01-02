@@ -20,6 +20,7 @@ export function MaterialsFlowTab() {
       {f.rows.length > 0 && (
         <div className="overflow-x-auto" role="region" aria-label={t('wh.tab_flow')} tabIndex={0}>
           <table className="w-full text-sm" data-testid="wh-flow-table">
+            <caption className="sr-only">{t('wh.title')}</caption>
             <thead><tr className="text-start text-xs text-mute">
               <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.flow_boq')}</th><th className="text-end">{t('wh.flow_ordered')}</th><th className="text-end">{t('wh.flow_received')}</th>
               <th className="text-end">{t('wh.flow_issued')}</th><th className="text-end">{t('wh.flow_returned')}</th><th className="text-end">{t('wh.flow_on_site')}</th><th className="text-end">{t('wh.flow_installed')}</th>

@@ -3,7 +3,7 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 /** Item 8: the kinds of value a template or a copy keeps. Dates, people, parties, files, rows and sites are left out: they go stale or belong to the old record. */
 const COPY_TYPES = new Set(['text', 'number', 'list', 'multi_list', 'yes_no']);
 
-export type TemplateData = Record<string, string | number | boolean | string[] | null>;
+type TemplateData = Record<string, string | number | boolean | string[] | null>;
 
 /** The values of `data` that may be copied: plain values of fields the caller may edit (not read-only, not locked). */
 export function copyableData(def: Pick<RegisterDefinition, 'fields'>, data: Record<string, unknown>): TemplateData {

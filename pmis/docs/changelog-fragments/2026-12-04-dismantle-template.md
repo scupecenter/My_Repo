@@ -1,7 +1,7 @@
-## قالب Dismantle المعتمد
+## Approved Dismantle template
 
-### تحسين
-- إضافة اختبار يتحقق من أن قالب Dismantle المعتمد (TPL-DISMANTLE) يُصدر بمعرّفه من سجل Dismantle.
-- تصحيح سطر قديم في خطة Dismantle كان يذكر أن القالب غير مبني.
-### أمان
-- لا تغيير في الشيفرة أو الصلاحيات.
+### Improvement
+- Added a test verifying that the approved Dismantle template (TPL-DISMANTLE) is issued with its identifier from the Dismantle register.
+- Corrected an old line in the Dismantle plan that said the template was not built.
+### Security
+- No change to code or permissions.

@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { StepUpSettingService } from "./versioned-setting.service";
 
 const putBody = z
@@ -28,12 +28,11 @@ export interface DashboardTargetPolicyDto {
  */
 @Injectable()
 export class DashboardTargetPolicyService extends StepUpSettingService<DashboardTargetPolicyDto, typeof putBody> {
-  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+  constructor(db: DbCallService, access: AccessService, stepUp: StepUpService) {
     super(db, access, stepUp, {
       schema: putBody,
-      read: async (db) => (await db.tx.$queryRaw<{ r: DashboardTargetPolicyDto }[]>(Prisma.sql`SELECT dashboard_target_policy_state() AS r`))[0]!.r,
-      save: async (db, b, etag) => (await db.tx.$queryRaw<{ r: DashboardTargetPolicyDto }[]>(
-        Prisma.sql`SELECT admin_set_dashboard_target_policy(${b.manual_override}::boolean, ${b.reason}::text, ${etag}::int) AS r`))[0]!.r,
+      read: async (db) => await db.result<DashboardTargetPolicyDto>(Prisma.sql`SELECT dashboard_target_policy_state() AS r`),
+      save: async (db, b, etag) => await db.result<DashboardTargetPolicyDto>(Prisma.sql`SELECT admin_set_dashboard_target_policy(${b.manual_override}::boolean, ${b.reason}::text, ${etag}::int) AS r`),
     });
   }
 }

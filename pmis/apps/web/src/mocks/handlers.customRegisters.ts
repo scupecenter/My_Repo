@@ -10,6 +10,8 @@ import { guard, problem } from './handlers';
  * (the mock counts the columns the test sets with `setCustomRegisterColumns`).
  */
 const R: CustomRegister[] = [];
+/** The registers of the mock world (the marketplace catalogue reads them). */
+export const customRegistersList = (): readonly CustomRegister[] => R;
 const PLAN: Record<string, [number, number]> = {};
 const MAX = 20;
 const isAdmin = () => viewer()?.key === 'pm';

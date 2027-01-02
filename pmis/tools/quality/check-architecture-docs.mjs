@@ -6,7 +6,10 @@
 //      api-folders.json (the C4 component inventory), or the inventory lists
 //      a folder that no longer exists. A new folder is described in the same
 //      pull request that adds it.
-//   3. Two .ts/.tsx files under pmis/apps/api/src or pmis/apps/web/src are
+//   3. The ARCHITECTURE.md section 4 module table drifts from the
+//      api-folders.json inventory (a module missing, listed twice, or not
+//      in the inventory; the stated tracked-folder count must match too).
+//   4. Two .ts/.tsx files under pmis/apps/api/src or pmis/apps/web/src are
 //      byte-for-byte identical (200 bytes or more; small re-export shims are
 //      exempt by size). Measured 2026-12-15: 0 identical groups on main and
 //      on this carrier; the union-only copies (common/exif.ts in its rename
@@ -14,7 +17,7 @@
 //      duplicates because this gate is zero-baseline. Never raise it.
 // Run from the repository root: node pmis/tools/quality/check-architecture-docs.mjs
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,15 +52,41 @@ for (const f of inventory) {
 }
 console.log(`api folders: ${folders.length} described`);
 
-// 3. Zero byte-identical TypeScript duplicates.
+// 3. ARCHITECTURE.md section 4 lists exactly the inventoried modules.
+const arch = readFileSync(join(root, "ARCHITECTURE.md"), "utf8");
+const section4 = arch.split("## 4. Modules of the API")[1]?.split("\n## 5.")[0] ?? "";
+const listed = [...section4.matchAll(/^\| [^|]+ \| (.+) \|$/gm)]
+  .flatMap((m) => [...m[1].matchAll(/`([^`]+)`/g)].map((x) => x[1]));
+const listedSet = new Set(listed);
+if (listed.length !== listedSet.size) fail(`ARCHITECTURE.md section 4 lists a module twice (${listed.length} entries, ${listedSet.size} unique)`);
+for (const f of inventory) {
+  if (!listedSet.has(f)) fail(`ARCHITECTURE.md section 4 does not list module: ${f}`);
+}
+for (const f of listedSet) {
+  if (!inventory.includes(f)) fail(`ARCHITECTURE.md section 4 lists a non-module: ${f}`);
+}
+const stated = section4.match(/every one of the (\d+) tracked module folders/);
+if (!stated || Number(stated[1]) !== inventory.length) {
+  fail(`ARCHITECTURE.md section 4 tracked-folder count ${stated?.[1] ?? "missing"} != inventory ${inventory.length}`);
+}
+console.log(`architecture modules listed: ${listed.length}`);
+
+// 4. Zero byte-identical TypeScript duplicates.
 const byHash = new Map();
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (/\.(ts|tsx)$/.test(e.name) && statSync(p).size >= 200) {
-      const hash = createHash("sha256").update(readFileSync(p)).digest("hex");
-      byHash.set(hash, [...(byHash.get(hash) ?? []), relative(root, p)]);
+    else if (/\.(ts|tsx)$/.test(e.name) && e.isFile()) {
+      // One descriptor: fstat and read the same open file, never stat-then-read by path.
+      const fd = openSync(p, "r");
+      try {
+        if (fstatSync(fd).size < 200) continue;
+        const hash = createHash("sha256").update(readFileSync(fd)).digest("hex");
+        byHash.set(hash, [...(byHash.get(hash) ?? []), relative(root, p)]);
+      } finally {
+        closeSync(fd);
+      }
     }
   }
 };
