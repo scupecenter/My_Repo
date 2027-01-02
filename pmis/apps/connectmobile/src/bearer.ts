@@ -61,5 +61,3 @@ export function bearerWriteAllowed(
   return { ok: true, audit: BEARER_AUDIT.write };
 }
 
-/** A bearer token never satisfies a step-up (ADR 0002 item 8: the step-up rules are the same as the web session). */
-export const bearerSatisfiesStepUp = (): false => false;

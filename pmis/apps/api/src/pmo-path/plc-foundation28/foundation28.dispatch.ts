@@ -13,6 +13,7 @@ import {
   type PlcGateOption, type PlcStageState, type PlcTemplateState,
 } from '../plc-foundation-rules';
 import { PLC_TELECOM_TEMPLATE, createPlcDraftCopy, plcFingerprint } from '../plc-core';
+import { conditionalPassErrors } from '../../../../../packages/contracts/src/shared/quality-capa.rules';
 
 /**
  * PLC foundation28 persisted completion on carrier #3916
@@ -493,6 +494,11 @@ export function plc28Decide(kind: string, body: Body, settings: Record<string, u
           throw new Error(`a conditional-pass follow-up is due within the stored ${maxDays} days (PLC-022)`);
         }
       }
+      const conditionErrors = conditionalPassErrors(conditions.map((c) => ({
+        key: c.text, owner_id: c.ownerId || null, due_date: c.dueAt || null,
+        closure_evidence: c.closureEvidence || null, closed: c.closed,
+      })));
+      if (conditionErrors.length) throw new Error(conditionErrors.join(', '));
       const r = conditionalPassFollowUps(conditions);
       return { decision: 'conditional-pass-follow-ups-created', ...r,
         openConditionsHiddenFromIndicators: false, openConditionsHiddenFromNextGate: false };

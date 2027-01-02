@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import { buildFolderTree, type LibraryReport } from '@/reports/report-library';
+import { buildFolderTree, filterLibraryReports, type LibraryReport } from '@/reports/report-library';
 
 /** C1-1 (migration 10260): report library organisation — folders and tags. */
 export interface LibraryTag {
@@ -19,7 +19,7 @@ export const useReportLibrary = (q?: { folder_id?: string; tag_id?: string; sear
         .get<{ folders: Parameters<typeof buildFolderTree>[0]; tags: LibraryTag[]; reports: LibraryReport[] }>('/reports/library', {
           query: { folder_id: q?.folder_id, tag_id: q?.tag_id, q: q?.search },
         })
-        .then((r) => ({ folders: buildFolderTree(r.folders), tags: r.tags, reports: r.reports })),
+        .then((r) => ({ folders: buildFolderTree(r.folders), tags: r.tags, reports: filterLibraryReports(r.reports, q?.search ?? '') })),
   });
   return query;
 };

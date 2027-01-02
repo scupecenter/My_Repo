@@ -3,11 +3,21 @@ import { test } from 'node:test';
 import {
   MOBILE_PERF_DEFAULTS, MobileRequestCoordinator, classifyConnection, debounce,
   effectiveDebounceMs, imageLoading, measureRequest, perfReport, pickImageWidth,
-  resolveMobilePerfSettings, simulateSlowRequest, simulatedLatencyMs, skeletonHeightPx,
+  resolveMobilePerfSettings, simulatedLatencyMs, skeletonHeightPx,
 } from './perf.js';
 import { syncActions, type ConnectMobileAction, type SyncStore } from './sync.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const simulateSlowRequest = <T,>(profile: 'slow3g' | 'slow4g', payloadKb: number, value: T, signal?: AbortSignal, scale = 0.01): Promise<T> => {
+  const wait = Math.max(1, Math.round(simulatedLatencyMs(profile, payloadKb) * scale));
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => { const e = new Error('aborted'); e.name = 'AbortError'; reject(e); };
+    if (signal?.aborted) { abort(); return; }
+    const handle = setTimeout(() => resolve(value), wait);
+    signal?.addEventListener('abort', () => { clearTimeout(handle); abort(); }, { once: true });
+  });
+};
 
 test('perf settings: unsafe input resolves to safe defaults, ranges clamp', () => {
   const s = resolveMobilePerfSettings({ searchDebounceMs: -5, skeletonRows: 999, imageWidths: [640, 160, 160, 0], photoQuality: 10 });

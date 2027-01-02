@@ -44,7 +44,7 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
   const items = templates.data ?? [];
 
   const applyTemplate = (tpl: TemplateDto) => {
-    instantiate.mutate({ id: tpl.id, reason: why() }, {
+    instantiate.mutate({ id: tpl.id, name: tpl.name, definition: tpl.definition, reason: why() }, {
       onSuccess: (r) => { ok(t('reports.templates.instantiated')); onInstantiated?.(r.report); },
       onError: fail,
     });

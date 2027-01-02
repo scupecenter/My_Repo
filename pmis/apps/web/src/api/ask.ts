@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { AskMessage, AskQuestionResult, AskShareResult, AskThreadSummary, ConnectAsk, ConnectAskState } from './types';
 import type { components } from './schema';
-import { INITIATION_TOPICS, initiationAskSettings, type InitiationAskSettings } from '../../../../packages/contracts/src/shared/plc-draft-ask.rules';
+import { INITIATION_ASK_FORBIDDEN, INITIATION_TOPICS, PLC_ASK_DEFAULTS, PLC_ASK_FORBIDDEN, initiationAskSettings, plcApplyPlan, plcAskSettings, plcAskSurface, plcInputProblems, plcScopeAllowed, type InitiationAskSettings, type PlcAskSettings, type PlcAskSurface, type PlcDraftContext, type PlcHunkDecision, type PlcProposal } from '../../../../packages/contracts/src/shared/plc-draft-ask.rules';
 import type { AskContext as AskBundleContext, AskState, AskTurn, BundleChart, BundleTable, Clarification, QueryPlan, QuickAction } from '../../../../packages/contracts/src/shared/ask-bundle';
 
 /** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. The top-bar button and panel, the conversation
@@ -41,8 +41,19 @@ export const useAskMessages = (threadId: string | null) =>
 /** Queue a question; a missing thread_id opens a new conversation (8080). */
 export function useAskQuestion() {
   const qc = useQueryClient();
-  return useMutation<AskQuestionResult, ApiError, { thread_id?: string | null; question: string }>({
-    mutationFn: (b) => api.post('/connect/ask/questions', { body: b }),
+  return useMutation<AskQuestionResult, ApiError, { thread_id?: string | null; question: string; plc_draft?: PlcDraftAskInput }>({
+    mutationFn: ({ plc_draft, ...b }) => {
+      if (plc_draft) {
+        const plan = plcDraftAskPlan(plc_draft);
+        if (!plan.ok) {
+          throw new ApiError(422, {
+            type: 'about:blank', status: 422, code: 'validation_failed',
+            title: 'PLC draft Ask refused', detail: plan.problems.join(', '),
+          });
+        }
+      }
+      return api.post('/connect/ask/questions', { body: b });
+    },
     onSettled: (_d, _e, v) => {
       void qc.invalidateQueries({ queryKey: ['ask-threads'] });
       void qc.invalidateQueries({ queryKey: ['ask-messages', v.thread_id ?? null] });
@@ -143,6 +154,45 @@ export { INITIATION_TOPICS };
 export type { InitiationAskSettings };
 /** One owner (jscpd wave 3): the API rules normalize; the web only aliases. */
 export const normalizeInitiationAsk = (raw: Partial<InitiationAskSettings> | undefined): InitiationAskSettings => initiationAskSettings(raw);
+
+export interface PlcDraftAskInput {
+  settings?: unknown;
+  surface: PlcAskSurface;
+  mode: 'text' | 'voice' | 'image' | 'document';
+  edited_before_send?: boolean;
+  extraction?: { location: string; confidence: number } | null;
+  embedded_instruction?: boolean;
+  requested_action?: string;
+  scope: { tenant_id: string; project_id: string; plc_version_id: string; wbs_id?: string | null; sensitive_fields: string[] };
+  user: { tenant_id: string; member: boolean; project_ids: string[]; plc_version_ids: string[]; wbs_ids: string[]; sensitive_fields: string[]; revoked?: boolean };
+  proposals: PlcProposal[];
+  decisions: PlcHunkDecision[];
+  ctx: PlcDraftContext;
+  actor_permissions: string[];
+  acknowledged: boolean;
+  dependency_ok: Record<string, boolean>;
+}
+
+/** PLC draft Ask guard used before a question/apply request leaves the web client. */
+export function plcDraftAskPlan(input: PlcDraftAskInput) {
+  const cfg: PlcAskSettings = input.settings === undefined ? PLC_ASK_DEFAULTS : plcAskSettings(input.settings);
+  const surface = plcAskSurface(cfg, input.surface);
+  const problems = plcInputProblems(input);
+  if (!surface.visible) problems.push('plc_ask_surface_hidden');
+  if (!plcScopeAllowed(input.scope, input.user)) problems.push('plc_ask_scope_refused');
+  if (input.requested_action && (PLC_ASK_FORBIDDEN as readonly string[]).includes(input.requested_action)) {
+    problems.push(`plc_ask_forbidden:${input.requested_action}`);
+  }
+  if (input.requested_action && (INITIATION_ASK_FORBIDDEN as readonly string[]).includes(input.requested_action)) {
+    problems.push(`initiation_ask_forbidden:${input.requested_action}`);
+  }
+  const apply = plcApplyPlan({
+    cfg, proposals: input.proposals, decisions: input.decisions, ctx: input.ctx,
+    now: new Date(), actor_permissions: input.actor_permissions,
+    acknowledged: input.acknowledged, dependency_ok: input.dependency_ok,
+  });
+  return { cfg, surface, problems: [...new Set([...problems, ...apply.problems])], apply, ok: problems.length === 0 && apply.ok };
+}
 
 /** The visible context envelope (QAL-03): grants nothing; the server re-checks scope. One owner in the API bundle; the web adds the seed question. */
 export interface AskContext extends AskBundleContext { question?: string }

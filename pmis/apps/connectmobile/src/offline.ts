@@ -59,10 +59,6 @@ export function syncAllowedOn(settings: ConnectMobileSettings, network: 'wifi' |
   return true;
 }
 
-/** Kill-switch rule: the switch stops sync and sign-in but the briefcase and the queue are preserved. */
-export function onKillSwitch(state: BriefcaseState): BriefcaseState {
-  return { ...state };
-}
 
 /** One side of a sync conflict: the version identity and when that side last changed. */
 export interface OfflineConflictSide {

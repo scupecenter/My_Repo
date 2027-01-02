@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import { sortTemplates, type TemplateDefinition, type TemplateDto } from '@/reports/report-template';
+import { sortTemplates, templateViewBody, type TemplateDefinition, type TemplateDto } from '@/reports/report-template';
 
 /** C1-2 (migration 10261): report definition templates. */
 export type { TemplateDefinition, TemplateDto };
@@ -54,8 +54,12 @@ export const usePublishTemplate = () =>
 export const useArchiveTemplate = () =>
   useTemplatesMutation((body: { id: string; reason: string }) => api.post(`/reports/templates/${body.id}/archive`, { body: { reason: body.reason } }));
 export const useInstantiateTemplate = () =>
-  useMutation<{ report: { id: string; name: string }; template_id: string; template_version: number; schedule: TemplateDefinition['schedule'] | null; default_recipients: string[] | null; default_format: string | null }, ApiError, { id: string; name?: string; reason: string }>({
-    mutationFn: (body) => api.post(`/reports/templates/${body.id}/instantiate`, { body: { name: body.name, reason: body.reason } }),
+  useMutation<{ report: { id: string; name: string }; template_id: string; template_version: number; schedule: TemplateDefinition['schedule'] | null; default_recipients: string[] | null; default_format: string | null; view_body: Record<string, unknown> | null }, ApiError, { id: string; name?: string; reason: string; definition?: TemplateDefinition }>({
+    mutationFn: async (body) => {
+      const r = await api.post<{ report: { id: string; name: string }; template_id: string; template_version: number; schedule: TemplateDefinition['schedule'] | null; default_recipients: string[] | null; default_format: string | null }>(
+        `/reports/templates/${body.id}/instantiate`, { body: { name: body.name, reason: body.reason } });
+      return { ...r, view_body: body.definition ? templateViewBody(body.definition, body.name ?? r.report.name) : null };
+    },
   });
 export const useReapplyTemplate = () =>
   useTemplatesMutation((body: { id: string; version: number; report_id: string; reason: string }) => api.post(`/reports/templates/${body.id}/reapply`, { body }));

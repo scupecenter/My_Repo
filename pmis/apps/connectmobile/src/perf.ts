@@ -283,17 +283,3 @@ export function simulatedLatencyMs(profile: keyof typeof SLOW_NETWORK_PROFILES, 
   return Math.round(p.rttMs + (payloadKb * 8) / (p.downlinkMbps * 1000) * 1000);
 }
 
-export function simulateSlowRequest<T>(
-  profile: keyof typeof SLOW_NETWORK_PROFILES,
-  payloadKb: number,
-  value: T,
-  signal?: AbortSignal,
-  scale = 0.01,
-): Promise<T> {
-  const wait = Math.max(1, Math.round(simulatedLatencyMs(profile, payloadKb) * scale));
-  return new Promise<T>((resolve, reject) => {
-    if (signal?.aborted) { reject(abortError()); return; }
-    const handle = setTimeout(() => resolve(value), wait);
-    signal?.addEventListener('abort', () => { clearTimeout(handle); reject(abortError()); }, { once: true });
-  });
-}
