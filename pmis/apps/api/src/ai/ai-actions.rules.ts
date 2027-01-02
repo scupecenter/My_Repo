@@ -140,23 +140,29 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
       value: z.string().trim().min(1).max(500),
     }).strict()).max(50).optional(),
   }).strict(),
-  // Proposal-only (hard): data_gaps review. The AI may summarise the weekly
-  // data-completeness gaps a person may already read (ai.view +
-  // ai_read.data_gaps scope, row security decides the rows) and propose
-  // what to complete first. It can never execute, write a site/task, send
-  // a notification or change a rule: a human settles the proposal (HITL).
-  // site_ids is capped per proposal (scope cap); there is no cap on the
-  // number of users, sites or regions in the system.
+  // Proposal-only (hard): data_gaps review over the complete engine (ten
+  // domains, seven rule types). The AI may summarise gaps a person may
+  // already read (explicit ai.view + ai_read.data_gaps scope at the
+  // service door, row security decides the rows) and propose what to
+  // complete first. It can never execute, write a site/task, send a
+  // notification or change a rule: a human settles the proposal (HITL).
+  // No ceiling on sites, findings or deterministic inputs in a proposal:
+  // there is no cap on the number of users, sites or regions.
   "data_gaps.review": z.object({
-    region_id: uuid.optional(),
+    region_id: z.number().int().min(1).optional(),
     title: shortText,
     summary: longText,
-    gap_kinds: z.array(z.enum(["delivery_scenario_missing", "actual_date_missing"])).min(1).max(2),
-    site_ids: z.array(uuid).max(50).optional(),
+    gap_kinds: z.array(z.enum(["delivery_scenario_missing", "actual_date_missing"])).min(1).optional(),
+    domains: z.array(z.enum(["sites", "task_instances", "register_records", "register_links",
+      "document_slots", "document_files", "site_gate_state", "approvals", "users", "assignments"])).min(1).optional(),
+    rule_types: z.array(z.enum(["required_missing", "stale", "inconsistent", "orphan_link",
+      "expired", "unassigned", "overdue"])).min(1).optional(),
+    finding_ids: z.array(uuid).optional(),
+    site_ids: z.array(uuid).optional(),
     deterministic_inputs: z.array(z.object({
       source: shortText,
       value: z.string().trim().min(1).max(500),
-    }).strict()).max(50).optional(),
+    }).strict()).optional(),
   }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,

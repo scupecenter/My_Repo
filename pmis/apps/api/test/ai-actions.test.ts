@@ -434,12 +434,21 @@ describe('data_gaps.review: optional advisory AI layer over the deterministic en
     expect(mig).toContain('ai_read.data_gaps');
   });
 
-  it('typed payload: gap kinds closed, per-proposal site cap only, execution fields refused', () => {
+  it('typed payload: ten domains and seven rule types, no site/finding/input ceiling, execution fields refused', () => {
+    const many = Array.from({ length: 6000 }, (_v, i) =>
+      `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
     expect(parseAiActionPayload('data_gaps.review', {
+      region_id: 7,
       title: 'Gaps', summary: 'Complete delivery scenarios first.',
       gap_kinds: ['delivery_scenario_missing'],
-      deterministic_inputs: [{ source: 'data_gaps', value: 'count=3' }],
-    })).toMatchObject({ gap_kinds: ['delivery_scenario_missing'] });
+      domains: ['sites', 'task_instances', 'register_records', 'register_links', 'document_slots',
+        'document_files', 'site_gate_state', 'approvals', 'users', 'assignments'],
+      rule_types: ['required_missing', 'stale', 'inconsistent', 'orphan_link', 'expired', 'unassigned', 'overdue'],
+      finding_ids: many, site_ids: many,
+      deterministic_inputs: Array.from({ length: 500 }, (_v, i) => ({ source: 'data_gaps', value: `count=${i}` })),
+    })).toMatchObject({ region_id: 7, gap_kinds: ['delivery_scenario_missing'] });
+    const svc = read('ai/ai-actions.service.ts');
+    expect(svc).toContain('Data gaps review proposals need the explicit ai.view permission');
     expect(() => parseAiActionPayload('data_gaps.review', {
       title: 'x', summary: 'y', gap_kinds: ['delivery_scenario_missing'], status: 'approved',
     })).toThrow();

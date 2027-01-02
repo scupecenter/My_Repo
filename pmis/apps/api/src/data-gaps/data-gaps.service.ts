@@ -141,8 +141,7 @@ export class DataGapsService extends SettingsDoorService {
     const { reason, trigger, ...scope } = this.parseBody(dataGapScanBody, raw);
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
-    void reason;
-    return this.one(Prisma.sql`SELECT data_gap_scan_request(${trigger ?? 'manual'}::text, ${JSON.stringify(scope)}::jsonb) AS r`);
+    return this.one(Prisma.sql`SELECT data_gap_scan_request(${trigger ?? 'manual'}::text, ${JSON.stringify(scope)}::jsonb, ${reason}::text) AS r`);
   }
 
   summary(): Promise<Record<string, unknown>> {

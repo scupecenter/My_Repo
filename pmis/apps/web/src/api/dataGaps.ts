@@ -51,9 +51,9 @@ export const useDataGapFindingAct = () => {
     },
   });
 };
-export const useDataGapScans = () => useQuery({
-  queryKey: ['data-gaps-scans'],
-  queryFn: () => api.get<DataGapPage<DataGapScan>>('/settings/data-gaps/scans', { query: { limit: 20 } }),
+export const useDataGapScans = (cursor?: string) => useQuery({
+  queryKey: ['data-gaps-scans', cursor],
+  queryFn: () => api.get<DataGapPage<DataGapScan>>('/settings/data-gaps/scans', { query: { limit: 20, ...(cursor ? { cursor } : {}) } }),
 });
 export const useRequestDataGapScan = () => {
   const qc = useQueryClient();

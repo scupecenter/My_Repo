@@ -928,7 +928,10 @@
     "cfg_scan_interval_hours": "Scan interval (hours)",
     "cfg_default_sla_hours": "Default SLA (hours)",
     "cfg_waiver_max_days": "Waiver ceiling (days)",
-    "cfg_snooze_max_days": "Snooze ceiling (days)"
+    "cfg_snooze_max_days": "Snooze ceiling (days)",
+      "cfg_default_assignee_id": "Default assignee user id",
+      "title_ar": "Title (Arabic)",
+      "min_age_days": "Minimum age (days)"
   },
   "alertRules": {
     "title": "Alert rules",

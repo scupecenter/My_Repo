@@ -12,7 +12,8 @@
 --              start of alert_rules_run(), authored by the internal System actor (system_user_id()), so it needs no human admin.
 --
 -- The kind list of the table, alert_rule_params_errs() and alert_rules_run() are accumulating objects: each is patched in place and idempotently (the stored
--- text is extended at anchors), so kinds added by other migrations stay. No table, no reset-plan change, no grant of any kind (the definer rights it uses already exist, see the end of the file).
+-- text is extended at anchors), so kinds added by other migrations stay. Sections 1-7 add no table; section 8 adds the complete engine tables with
+-- their data-reset classification and narrow definer rights (see the end of the file).
 
 -- 1. the closed kind list of the table
 DO $$
@@ -403,7 +404,7 @@ BEGIN
     out := out || jsonb_build_object('default_assignee_id', 'null'::jsonb);
   ELSIF jsonb_typeof(p -> 'default_assignee_id') = 'string'
         AND (p ->> 'default_assignee_id') ~ '^[0-9a-fA-F-]{36}$'
-        AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = (p ->> 'default_assignee_id')::uuid AND u.deleted_at IS NULL) THEN
+        AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = (p ->> 'default_assignee_id')::uuid AND u.deleted_at IS NULL AND u.status = 'active') THEN
     out := out || jsonb_build_object('default_assignee_id', p -> 'default_assignee_id');
   ELSIF p_strict THEN PERFORM public.wfe_err1('/default_assignee_id', 'invalid', 'default_assignee_id is an existing user or null.');
   ELSE out := out || jsonb_build_object('default_assignee_id', 'null'::jsonb); END IF;
@@ -446,6 +447,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE s public.settings%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.data_gap_can_view() THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'data_gaps.engine';
   RETURN public.data_gaps_cfg() || jsonb_build_object(
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
@@ -725,8 +729,8 @@ BEGIN
              jsonb_build_object('gate_code', g.gate_code, 'is_open', g.is_open, 'status', g.status),
              extract(epoch FROM now() - g.since) / 86400
         FROM public.site_gate_state g JOIN public.sites s ON s.id = g.site_id
-       WHERE (g.is_open AND lower(coalesce(g.status, '')) IN ('closed','blocked','failed'))
-          OR (NOT g.is_open AND lower(coalesce(g.status, '')) IN ('open','passed','approved'))
+       WHERE ((g.is_open AND lower(coalesce(g.status, '')) IN ('closed','blocked','failed'))
+          OR (NOT g.is_open AND lower(coalesce(g.status, '')) IN ('open','passed','approved')))
          AND (p_entity_id IS NULL OR g.site_id::text || ':' || g.gate_code = p_entity_id)
       UNION ALL
       SELECT 'overdue', 'since', 'site_gate', g.site_id::text || ':' || g.gate_code, g.site_id, s.region_id, NULL::uuid,
@@ -788,8 +792,8 @@ BEGIN
              '/settings/users?user=' || u.id::text, jsonb_build_object('status', u.status, 'deleted_at', u.deleted_at),
              extract(epoch FROM now() - u.updated_at) / 86400
         FROM public.users u
-       WHERE (u.deleted_at IS NOT NULL AND u.status = 'active')
-          OR (u.manager_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users m WHERE m.id = u.manager_id AND m.deleted_at IS NULL))
+       WHERE ((u.deleted_at IS NOT NULL AND u.status = 'active')
+          OR (u.manager_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users m WHERE m.id = u.manager_id AND m.deleted_at IS NULL)))
          AND (p_entity_id IS NULL OR u.id::text = p_entity_id)
       UNION ALL
       SELECT 'stale', 'last_login_at', 'user', u.id::text, NULL::uuid, NULL::integer, u.manager_id,
@@ -976,9 +980,8 @@ BEGIN
     RETURN jsonb_build_object('status', 'off', 'opened', 0, 'seen', 0, 'resolved', 0, 'reopened', 0);
   END IF;
   PERFORM public.data_gap_seed_rules();
-  SELECT coalesce(array_agg(x), public.data_gaps_domains()) INTO domains
-    FROM jsonb_array_elements_text(coalesce(p_scope -> 'domains', cfg -> 'domains')) x
-   WHERE x = ANY (public.data_gaps_domains());
+  domains := ARRAY(SELECT x FROM jsonb_array_elements_text(coalesce(p_scope -> 'domains', cfg -> 'domains')) x
+                    WHERE x = ANY (public.data_gaps_domains()));
   IF scan_id IS NULL THEN
     INSERT INTO public.data_gap_scans (trigger_kind, status, scope, requested_by, started_at)
     VALUES (p_trigger, 'running', coalesce(p_scope, '{}'::jsonb), coalesce(p_requested_by, public.app_actor()), now())
@@ -1096,13 +1099,15 @@ END $$;
 --     outbox row (done / retry with backoff / dead). The automation drain
 --     reaches the same consumer through the dispatch patch below, so no
 --     parallel queue exists.
-CREATE OR REPLACE FUNCTION public.data_gap_scan_request(p_trigger text, p_scope jsonb DEFAULT '{}'::jsonb)
+CREATE OR REPLACE FUNCTION public.data_gap_scan_request(p_trigger text, p_scope jsonb DEFAULT '{}'::jsonb,
+  p_reason text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.data_gaps_cfg(); scan_id uuid; ev uuid; occ text := nullif(p_scope ->> 'occurrence', '');
 BEGIN
   IF p_trigger NOT IN ('scheduled','event','manual','rescan') THEN
     RAISE EXCEPTION 'data_gap_scan_request: unknown trigger %', p_trigger USING ERRCODE = 'raise_exception';
   END IF;
+  IF p_trigger IN ('manual','rescan') THEN PERFORM public.calc_require_reason(p_reason); END IF;
   IF occ IS NOT NULL THEN
     SELECT nullif(subject ->> 'scan_id', '')::uuid INTO scan_id FROM public.automation_event_outbox
      WHERE dedupe_key = 'automation:data_gaps.scan_requested:' || occ;
@@ -1117,6 +1122,9 @@ BEGIN
     jsonb_build_object('subject_id', scan_id::text, 'scan_id', scan_id::text, 'trigger', p_trigger,
                        'scope', coalesce(p_scope, '{}'::jsonb)),
     coalesce(occ, 'data-gap-scan:' || scan_id::text), NULL, 5, 'data_gaps');
+  PERFORM public.data_gap_audit('data_gap_scan_requested', 'data_gap_scan', scan_id::text, NULL,
+    jsonb_build_object('trigger', p_trigger, 'scope', coalesce(p_scope, '{}'::jsonb)),
+    coalesce(nullif(btrim(p_reason), ''), p_trigger || ' scan request'));
   RETURN jsonb_build_object('scan_id', scan_id, 'status', 'queued', 'event_id', ev,
                             'engine_enabled', coalesce((cfg ->> 'enabled')::boolean, true));
 END $$;
@@ -1313,11 +1321,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.data_gap_finding_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE f public.data_gap_findings%ROWTYPE; actor uuid := public.app_actor();
+DECLARE f public.data_gap_findings%ROWTYPE; actor uuid := public.app_actor(); regs int[];
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO f FROM public.data_gap_findings WHERE id = p_id;
-  IF f.id IS NULL OR NOT (public.data_gap_can_view() OR f.assignee_id = actor) THEN
+  regs := CASE WHEN public.app_actor_is_admin('settings', 'view') THEN NULL
+               ELSE public.wf_actor_regions('data_gaps', 'view') END;
+  IF f.id IS NULL OR NOT ((public.data_gap_can_view()
+        AND (regs IS NULL OR f.region_id IS NULL OR f.region_id = ANY (regs))) OR f.assignee_id = actor) THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'no_data_found';
   END IF;
   RETURN public.data_gap_finding_json(f) || jsonb_build_object('events',
@@ -1336,8 +1347,11 @@ BEGIN
   SELECT * INTO f FROM public.data_gap_findings WHERE id = p_id FOR UPDATE;
   IF f.id IS NULL THEN RAISE EXCEPTION 'not_found' USING ERRCODE = 'no_data_found'; END IF;
   IF NOT (f.assignee_id = actor
-          OR public.app_has_permission(actor, 'data_gaps', 'edit')
-          OR public.app_actor_is_admin('settings', 'edit')) THEN
+          OR public.app_actor_is_admin('settings', 'edit')
+          OR (public.app_has_permission(actor, 'data_gaps', 'edit')
+              AND (public.wf_actor_regions('data_gaps', 'edit') IS NULL
+                   OR f.region_id IS NULL
+                   OR f.region_id = ANY (public.wf_actor_regions('data_gaps', 'edit'))))) THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_version IS NOT NULL AND p_version <> f.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -1377,15 +1391,18 @@ BEGIN
                                                              (cfg ->> 'default_sla_hours')::int, 72)),
            version = version + 1, updated_at = now() WHERE id = f.id;
   ELSIF p_action = 'assign' THEN
+    IF f.status IN ('resolved','waived') THEN PERFORM public.wf_err('invalid_transition'); END IF;
     IF nullif(p_body ->> 'assignee_id', '') IS NULL
-       OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (p_body ->> 'assignee_id')::uuid AND u.deleted_at IS NULL) THEN
+       OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (p_body ->> 'assignee_id')::uuid AND u.deleted_at IS NULL AND u.status = 'active') THEN
       PERFORM public.wfe_err1('/assignee_id', 'invalid', 'assignee_id is an existing user.');
     END IF;
     UPDATE public.data_gap_findings SET assignee_id = (p_body ->> 'assignee_id')::uuid,
            version = version + 1, updated_at = now() WHERE id = f.id;
-    PERFORM public.notify('data_gap_assigned', 'data_gap_finding', f.id,
-      ARRAY[(p_body ->> 'assignee_id')::uuid], 'Data gap assigned to you',
-      f.domain || ' / ' || f.rule_type, '/settings/data/data-gaps?finding=' || f.id::text);
+    IF coalesce((cfg ->> 'notify_assignee')::boolean, true) THEN
+      PERFORM public.notify('data_gap_assigned', 'data_gap_finding', f.id,
+        ARRAY[(p_body ->> 'assignee_id')::uuid], 'Data gap assigned to you',
+        f.domain || ' / ' || f.rule_type, '/settings/data/data-gaps?finding=' || f.id::text);
+    END IF;
   ELSE
     PERFORM public.wfe_err1('/action', 'invalid', 'action is acknowledge, snooze, waive, resolve, reopen or assign.');
   END IF;
@@ -1407,6 +1424,9 @@ CREATE OR REPLACE FUNCTION public.data_gap_rules_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.data_gap_can_view() THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.domain, r.code) FROM public.data_gap_rules r), '[]'::jsonb),
     'domains', to_jsonb(public.data_gaps_domains()),
@@ -1463,6 +1483,9 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_cata
 DECLARE lim int := coalesce(p_limit, 50); rows jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.data_gap_can_view() THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF lim < 1 THEN PERFORM public.wfe_err1('/limit', 'invalid', 'limit is a whole number of at least 1, with no upper cap.'); END IF;
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.queued_at DESC, x.id DESC), '[]'::jsonb) INTO rows FROM (
     SELECT s.* FROM public.data_gap_scans s
@@ -1541,7 +1564,7 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'data_gaps_state()', 'admin_set_data_gaps(jsonb,text,integer)',
-    'data_gap_scan_request(text,jsonb)', 'data_gap_consume_events(integer)', 'data_gap_tick()',
+    'data_gap_scan_request(text,jsonb,text)', 'data_gap_consume_events(integer)', 'data_gap_tick()',
     'data_gap_findings_list(jsonb,timestamptz,uuid,integer)', 'data_gap_finding_get(uuid)',
     'data_gap_finding_act(uuid,text,jsonb,text,integer)', 'data_gap_rules_list()',
     'admin_save_data_gap_rule(uuid,jsonb,text,integer)',

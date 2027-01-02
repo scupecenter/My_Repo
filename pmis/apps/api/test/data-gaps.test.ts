@@ -131,7 +131,7 @@ describe('data gaps engine (202701021245)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const req = (await db.query(
-      `SELECT data_gap_scan_request('manual', '{"domains":["users"]}'::jsonb) AS j`)).rows[0].j;
+      `SELECT data_gap_scan_request('manual', '{"domains":["users"]}'::jsonb, 'async scan test') AS j`)).rows[0].j;
     expect(req.status).toBe('queued');
     const outbox = (await db.query(
       `SELECT count(*)::int AS n FROM automation_event_outbox
@@ -157,6 +157,17 @@ describe('data gaps engine (202701021245)', () => {
     const rules = await admin.api.call('get', '/settings/data-gaps/rules');
     expect(rules.status).toBe(200);
     expect(rules.body.items.length).toBeGreaterThanOrEqual(40);
+  });
+
+  it('an empty domain selection scans nothing, never every domain', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const scan = (await db.query(
+      `SELECT data_gap_scan_run('manual', '{"domains":[]}'::jsonb, $1::uuid) AS j`, [adminId])).rows[0].j;
+    expect(scan.status).toBe('done');
+    expect(scan.seen).toBe(0);
+    expect(scan.domains).toEqual([]);
+    await db.query('ROLLBACK');
   });
 
   it('escapes CSV cells against formula injection', () => {

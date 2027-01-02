@@ -86,6 +86,9 @@
     "cfg_scan_interval_hours": "فاصل الفحص (ساعات)",
     "cfg_default_sla_hours": "المهلة الافتراضية (ساعات)",
     "cfg_waiver_max_days": "سقف الإعفاء (أيام)",
-    "cfg_snooze_max_days": "سقف التأجيل (أيام)"
+    "cfg_snooze_max_days": "سقف التأجيل (أيام)",
+    "cfg_default_assignee_id": "معرّف المسؤول الافتراضي",
+    "title_ar": "العنوان (العربية)",
+    "min_age_days": "الحد الأدنى للعمر (أيام)"
   }
 }

@@ -27,7 +27,8 @@ export function DataGaps() {
   const settings = useDataGapsSettings();
   const rules = useDataGapRules();
   const summary = useDataGapSummary();
-  const scans = useDataGapScans();
+  const [scanCursor, setScanCursor] = useState<string | undefined>(undefined);
+  const scans = useDataGapScans(scanCursor);
   const [status, setStatus] = useState('');
   const [domain, setDomain] = useState('');
   const [ruleType, setRuleType] = useState('');
@@ -138,7 +139,7 @@ export function DataGaps() {
           <tbody>
             {findings.data.items.map((f) => (
               <tr key={f.id} data-testid={`dg-row-${f.id}`}>
-                <td>{f.rule_title_en ?? f.rule_code}</td>
+                <td>{(i18n.language.startsWith('ar') ? f.rule_title_ar : f.rule_title_en) ?? f.rule_title_en ?? f.rule_code}</td>
                 <td>{t(`dataGaps.domain_${f.domain}`)}</td>
                 <td>{f.deep_link ? <Link to={f.deep_link}>{f.entity_type}: {f.entity_id}</Link> : `${f.entity_type}: ${f.entity_id}`}</td>
                 <td>{f.field_code ?? '—'}</td>
@@ -208,6 +209,17 @@ export function DataGaps() {
             </Select>
             <input className="input" aria-label={t('dataGaps.title_en')} value={ruleDraft.title_en ?? ''} required
               onChange={(e) => setRuleDraft({ ...ruleDraft, title_en: e.target.value })} />
+            <input className="input" aria-label={t('dataGaps.field')} value={ruleDraft.field_code ?? ''} placeholder={t('dataGaps.field')}
+              onChange={(e) => setRuleDraft({ ...ruleDraft, field_code: e.target.value || null })} />
+            <input className="input" aria-label={t('dataGaps.title_ar')} value={ruleDraft.title_ar ?? ''} placeholder={t('dataGaps.title_ar')}
+              onChange={(e) => setRuleDraft({ ...ruleDraft, title_ar: e.target.value || null })} />
+            <Select aria-label={t('dataGaps.severity')} value={ruleDraft.severity ?? 'medium'}
+              onChange={(e) => setRuleDraft({ ...ruleDraft, severity: e.target.value })}>
+              {DATA_GAP_SEVERITIES.map((s) => <option key={s} value={s}>{t(`dataGaps.severity_${s}`)}</option>)}
+            </Select>
+            <input className="input w-32" type="number" min={0} aria-label={t('dataGaps.min_age_days')}
+              value={Number((ruleDraft.params as { min_age_days?: number } | undefined)?.min_age_days ?? 0)}
+              onChange={(e) => setRuleDraft({ ...ruleDraft, params: { ...(ruleDraft.params ?? {}), min_age_days: Number(e.target.value) } })} />
             <input className="input" type="number" min={1} aria-label={t('dataGaps.sla_hours')} value={ruleDraft.sla_hours ?? 72}
               onChange={(e) => setRuleDraft({ ...ruleDraft, sla_hours: Number(e.target.value) })} />
             <label className="flex items-center gap-1 text-sm">
@@ -233,6 +245,10 @@ export function DataGaps() {
               <input className="input w-32" type="number" min={1} value={num(k)}
                 onChange={(e) => setCfg(k, Number(e.target.value))} /></label>
           ))}
+          <label className="flex items-center gap-2 text-sm">{t('dataGaps.cfg_default_assignee_id')}
+            <input className="input w-80" aria-label={t('dataGaps.cfg_default_assignee_id')}
+              value={(cfg.default_assignee_id as string | null) ?? ''}
+              onChange={(e) => setCfg('default_assignee_id', e.target.value || null)} /></label>
           <div className="flex flex-wrap gap-2">
             {DATA_GAP_DOMAINS.map((d) => (
               <label key={d} className="flex items-center gap-1 text-sm">
@@ -274,6 +290,10 @@ export function DataGaps() {
             ))}
           </tbody>
         </Table>
+        {scans.data?.has_more && scans.data.next_cursor && (
+          <button type="button" className="btn" data-testid="dg-scans-next"
+            onClick={() => setScanCursor(scans.data?.next_cursor ?? undefined)}>{t('dataGaps.next')}</button>
+        )}
       </details>
     </section>
   );
