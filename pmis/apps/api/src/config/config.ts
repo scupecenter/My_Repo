@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
 import { parseMasterKeys, type MasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
-import { readEnvWithFallback } from '../common/infra-env';
+import { INFRA_ENV_SNAPSHOT, readEnvWithFallback } from '../common/infra-env';
 import type { TrustAnchors } from '../common/trust-anchors';
 import { readFileSync } from 'node:fs';
 import { assertTrustBundleForBoot, parseTrustBundle, type TrustBundle } from '../common/release-trust';
@@ -320,7 +320,7 @@ function jiraFrom(_v: z.infer<typeof schema>): JiraConfig {
 
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+export function loadConfig(env: NodeJS.ProcessEnv = INFRA_ENV_SNAPSHOT): AppConfig {
   const resolved = { ...env };
   if (resolved.SHAM_CONTEXT_KEY === undefined || resolved.SHAM_CONTEXT_KEY === '') {
     const old = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
