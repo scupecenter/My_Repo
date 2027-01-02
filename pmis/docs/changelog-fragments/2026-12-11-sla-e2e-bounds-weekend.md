@@ -1,0 +1,2 @@
+## 2026-12-11 (SlaE2eBoundsWeekend): The open-age expectation in the E2E bounds test from the calendar engine
+**Fixed.** The `sla-e2e-bounds` test fixed the open age at 20 and 10 working days, so it failed on Fridays and Saturdays (the weekend) because the start day is not counted and the current day adds no working day (rules.md §3). The expectation is now computed from the same `cal_workdays_between` that `sla_e2e_b` uses, so the test passes on every day of the week. Test only; no change to behaviour, data or contract.

@@ -1,6 +1,6 @@
 # Earned Value on the site budget lines (0.15.594)
 
-Status (checked against main 2026-12-04): built, code found: progress, EV, CPI and EAC in `apps/api/src/finance-hub/finance-budget.service.ts`, test `apps/web/src/pages/financeHub.test.tsx`. The progress source changed later (see the line "Superseded later" below).
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Earned Value on the budget lines of the Finance hub Budget card (#668). A site line also shows progress (the approved share of the milestone-counting tasks of the site, the same rule as the site map), earned value (planned x progress), CPI (earned / actual cost, red below 1.00) and EAC (planned / CPI, red above the planned amount); VAC in the API. Contractor lines have no progress, so they show dashes. Contract 0.15.594. No migration, no new endpoint, no table, no grant, no permission change.
 

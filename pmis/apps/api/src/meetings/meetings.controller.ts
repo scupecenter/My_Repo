@@ -91,4 +91,11 @@ export class MeetingsController {
     await this.meetings.setPresence(auth, body);
   }
 
+  /** 8072: the presence heartbeat (tab activity + ~30s while visible). */
+  @Post('me/presence/touch')
+  @HttpCode(204)
+  async touchPresence(@Auth() auth: AuthContext): Promise<void> {
+    await this.meetings.touchPresence(auth);
+  }
+
 }

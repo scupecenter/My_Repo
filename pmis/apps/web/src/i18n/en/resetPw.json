@@ -1,0 +1,10 @@
+{
+  "resetPw": {
+    "open": "Reset password",
+    "title": "Reset password for {{name}}",
+    "submit": "Reset password",
+    "note": "The user gets a new temporary password, is signed out everywhere, and must change it at the next sign-in. Your password is asked once.",
+    "done_title": "Password reset",
+    "self": "Use Change password for your own account."
+  }
+}

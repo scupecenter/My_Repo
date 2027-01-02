@@ -1,7 +1,7 @@
 // TOTP for the mock server (RFC 6238: SHA-1, 6 digits, 30 s, one step either side). Mock only: the real server does this in apps/api.
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-export function b32encode(bytes: Uint8Array): string {
+function b32encode(bytes: Uint8Array): string {
   let bits = 0, value = 0, out = '';
   for (const b of bytes) {
     value = (value << 8) | b; bits += 8;
@@ -11,7 +11,7 @@ export function b32encode(bytes: Uint8Array): string {
   return out;
 }
 
-export function b32decode(s: string): Uint8Array {
+function b32decode(s: string): Uint8Array {
   let bits = 0, value = 0;
   const out: number[] = [];
   for (const ch of s.replace(/[\s=-]/g, '').toUpperCase()) {

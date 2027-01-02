@@ -235,22 +235,20 @@ BEGIN
     RAISE EXCEPTION 'a message links at most % records', (f ->> 'max_record_links') USING ERRCODE = 'check_violation'; END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_links) LOOP
     n := n + 1;
+    -- the label is the chip: a snapshot the sender wrote, stored as sent (never a server-side join, so nothing leaks through it)
+    lbl := btrim(coalesce(e ->> 'label', ''));
+    IF lbl = '' THEN RAISE EXCEPTION 'a message link needs a label' USING ERRCODE = 'check_violation'; END IF;
     CASE e ->> 'kind'
       WHEN 'site' THEN
-        sid := (e ->> 'site_id')::uuid;
-        SELECT site_code INTO lbl FROM public.sites WHERE id = sid;
-        IF lbl IS NULL THEN RAISE EXCEPTION 'unknown site for a message link' USING ERRCODE = 'check_violation'; END IF;
+        sid := nullif(e ->> 'site_id', '')::uuid;
         INSERT INTO public.message_links (message_id, position, link_kind, site_id, label) VALUES (p_message, n, 'site', sid, lbl);
       WHEN 'register' THEN
-        rkey := e ->> 'register_key';
-        IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE key = rkey) THEN
-          RAISE EXCEPTION 'unknown register for a message link' USING ERRCODE = 'check_violation'; END IF;
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, rkey);
+        rkey := nullif(e ->> 'register_key', '');
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, lbl);
       WHEN 'record' THEN
-        rkey := e ->> 'register_key'; eid := e ->> 'entity_id';
-        IF rkey IS NULL OR eid IS NULL OR NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid) THEN
-          RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, eid);
+        rkey := nullif(e ->> 'register_key', ''); eid := nullif(e ->> 'entity_id', '');
+        IF rkey IS NULL OR eid IS NULL THEN RAISE EXCEPTION 'a record link names its register and record' USING ERRCODE = 'check_violation'; END IF;
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, lbl);
       ELSE
         RAISE EXCEPTION 'unknown message link kind' USING ERRCODE = 'check_violation';
     END CASE;
@@ -265,10 +263,9 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
-     <> array_length(p_ids, 1) THEN
-    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT x.thread_id FROM public.messages x WHERE x.id = p_message) WHERE id = ANY (p_ids);
+  -- A reply skips a file that is not claimable (already sent or not mine); the start doors refuse it up front.
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT x.thread_id FROM public.messages x WHERE x.id = p_message)
+  WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL;
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
@@ -284,6 +281,9 @@ BEGIN
      OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
     RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_threads (subject, created_by) VALUES (btrim(p_subject), a) RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   INSERT INTO public.messages (thread_id, author_id, body, is_original) VALUES (tid, a, p_body, true) RETURNING id INTO mid;
@@ -331,19 +331,20 @@ BEGIN
   IF m.id IS NULL OR NOT public.msg_is_participant(m.thread_id) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF m.author_id <> a THEN RAISE EXCEPTION 'only the author edits a message' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be edited' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be edited' USING ERRCODE = 'check_violation'; END IF;
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'edit_window_minutes')::int) THEN
-    RAISE EXCEPTION 'the edit window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the edit window has closed' USING ERRCODE = 'check_violation'; END IF;
   IF p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND (f ->> 'max_body_length')::int THEN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
+  -- no GROUP BY: the aggregate must return one row even when the message has no versions yet (a GROUP BY over an empty set returns none)
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
+  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id;
   UPDATE public.messages SET body = p_body, edited_at = clock_timestamp() WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_edited', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
 END $$;
 
--- Delete: the author, inside the window. The row stays as a tombstone; the text leaves the messages table.
+-- Delete: the author, inside the window. The row stays as a tombstone; the text stays in the record (the doors that read blank it; message_versions keeps the history).
 CREATE OR REPLACE FUNCTION msg_delete(p_message uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); f jsonb := public.messaging_features(); m public.messages%ROWTYPE;
@@ -357,10 +358,11 @@ BEGIN
   IF m.author_id <> a THEN RAISE EXCEPTION 'only the author deletes a message' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF m.deleted_at IS NOT NULL THEN RETURN; END IF;
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'delete_window_minutes')::int) THEN
-    RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'check_violation'; END IF;
+  -- no GROUP BY: the aggregate must return one row even when the message has no versions yet
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  UPDATE public.messages SET body = '', deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
+  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id;
+  UPDATE public.messages SET deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_deleted', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
 END $$;
@@ -376,7 +378,7 @@ BEGIN
   SELECT * INTO m FROM public.messages WHERE id = p_message;
   IF m.id IS NULL OR NOT public.msg_is_participant(m.thread_id) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be forwarded' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be forwarded' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_can_start(a, p_to) THEN
     RAISE EXCEPTION 'you cannot message this person' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT t.id INTO tid FROM public.message_threads t
@@ -389,7 +391,8 @@ BEGIN
     SELECT 'Fwd: ' || left(t2.subject, 190), a FROM public.message_threads t2 WHERE t2.id = m.thread_id RETURNING id INTO tid;
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
-  INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
+  -- The forwarded copy is the original message of the new thread.
+  INSERT INTO public.messages (thread_id, author_id, body, forwarded_from, is_original) VALUES (tid, a, m.body, m.id, true) RETURNING id INTO mid;
   INSERT INTO public.message_attachments (message_id, thread_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   SELECT mid, tid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
@@ -435,7 +438,7 @@ BEGIN
   SELECT * INTO r FROM public.message_attachments WHERE id = p_attachment;
   IF r.id IS NULL OR r.message_id IS NULL
      OR NOT EXISTS (SELECT 1 FROM public.messages m WHERE m.id = r.message_id AND public.msg_is_participant(m.thread_id)) THEN
-    RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The attachment does not exist or is not visible to you.')); END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_attachment_download', 'message_attachment', r.id::text,
     jsonb_build_object('message_id', r.message_id, 'original_name', r.original_name, 'size_bytes', r.size_bytes, 'sha256', r.sha256), a);
