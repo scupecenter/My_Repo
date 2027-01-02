@@ -8,8 +8,8 @@ import { useState } from 'react';
  * read with the body, and sends If-Match on save). The sites editor already reads the ETag the server sets and sends it
  * back; every other editor wires the same two functions.
  */
-export type VersionConflict = { current: string; status: 412 };
-export type VersionedTransport<T> = {
+type VersionConflict = { current: string; status: 412 };
+type VersionedTransport<T> = {
   load: () => Promise<{ data: T; etag: string | null }>;
   save: (body: unknown, etag: string | null) => Promise<{ data: T; etag: string | null }>;
 };
