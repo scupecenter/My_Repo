@@ -1,0 +1,1 @@
+- Allocation settings: complete bilingual settings screen added in its own carrier (Settings > screens > pmo-allocation), off by default, admin chooses/activates/adds data only.

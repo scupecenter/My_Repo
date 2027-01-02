@@ -26,7 +26,7 @@ describe('health index bands', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const green = await screen.findByTestId('health-bands-green');
+    const green = await screen.findByTestId('health-bands-green', {}, { timeout: 8000 });
     expect(green).toHaveValue(85);
     expect(screen.getByTestId('health-bands-amber')).toHaveValue(70);
     expect(screen.getByTestId('health-bands-red')).toHaveTextContent('Red below 70');

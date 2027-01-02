@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { GO_KEYS, goTarget, isTyping } from '@/lib/shortcuts';
@@ -10,7 +10,12 @@ export function ShortcutsHelp() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const seq = useRef<string | null>(null);
-  useEffect(() => {
+  // Layout effect, not passive: the shell is revealed from a Suspense boundary together with the
+  // page, and a passive effect can still be pending when the revealed page is already visible, so
+  // a "?" pressed in that window was lost and the list never opened (2026-12-23 #4321 Web unit:
+  // quickTour waited the full async timeout for shortcuts-tour). Registering in the commit phase
+  // makes the shortcut live exactly when the shell becomes visible.
+  useLayoutEffect(() => {
     let timer: number | undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return;
@@ -32,6 +37,7 @@ export function ShortcutsHelp() {
           <Dialog.Title className="mb-2 text-lg font-semibold">{t('shortcuts.title')}</Dialog.Title>
           <ul className="space-y-1 text-sm">
             <li><kbd className="chip">Ctrl K</kbd> {t('shortcuts.palette')}</li>
+            <li><kbd className="chip">Ctrl Shift K</kbd> {t('shortcuts.ask')}</li>
             <li><kbd className="chip">?</kbd> {t('shortcuts.help')}</li>
             <li data-testid="shortcut-jk"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.rows')}</li>
             <li data-testid="shortcut-dash-cards"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.dash_cards')}</li>
@@ -43,7 +49,7 @@ export function ShortcutsHelp() {
               <li key={k} data-testid={`shortcut-${k}`}><kbd className="chip">g {k}</kbd> {t(`shortcuts.go_${k}`)} <span className="text-mute" dir="ltr">{to}</span></li>
             ))}
           </ul>
-          <button className="btn mt-3" data-testid="shortcuts-tour" onClick={() => { setOpen(false); window.dispatchEvent(new Event('gsdn:tour')); }}>{t('tour.start')}</button>
+          <button className="btn mt-3" data-testid="shortcuts-tour" onClick={() => { setOpen(false); window.dispatchEvent(new Event('sham:tour')); }}>{t('tour.start')}</button>
           <p className="mt-2 text-xs text-mute">{t('shortcuts.note')}</p>
         </Dialog.Content>
       </Dialog.Portal>

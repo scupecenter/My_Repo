@@ -32,7 +32,7 @@ export function MockM365() {
     } catch { setErr(true); }
   };
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <div className="card w-[min(440px,100%)] space-y-3 p-6" data-testid="mock-m365">
         <h1 className="text-xl font-bold">{t('mock.title')}</h1>
         {hint && <p className="text-sm text-mute" data-testid="mock-hint">{t('mock.hint')}: <span dir="ltr">{hint}</span></p>}
@@ -51,7 +51,7 @@ export function MockStepUp() {
   const [params] = useSearchParams();
   const verify = async () => { await api.post('/__mock/step-up'); window.location.assign(params.get('return_to') ?? '/step-up-done'); };
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <div className="card w-[min(380px,100%)] space-y-3 p-6">
         <h1 className="text-xl font-bold">{t('mock.stepTitle')}</h1>
         <p className="text-mute">{t('mock.stepBody')}</p>
@@ -64,7 +64,7 @@ export function MockStepUp() {
 export function StepUpDone() {
   const { t } = useTranslation();
   useEffect(() => {
-    window.opener?.postMessage({ type: 'pmis-step-up-ok' }, window.location.origin);
+    window.opener?.postMessage({ type: 'sham-step-up-ok' }, window.location.origin);
     window.close();
   }, []);
   return <p className="p-6" data-testid="stepup-done">{t('mock.done')}</p>;

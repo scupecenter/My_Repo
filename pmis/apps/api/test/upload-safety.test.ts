@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { guardXlsx, MAX_UNCOMPRESSED_BYTES, maxUncompressedBytes } from '../src/templates/xlsx-guard';
+import { guardXlsx, MAX_UNCOMPRESSED_BYTES, maxUncompressedBytes } from '../src/imports/xlsx-guard';
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 
 /** A minimal zip (deflate) whose declared sizes can be forged, to test the guard without a real workbook. */
 function zip(entries: { name: string; data: Buffer; declared?: number }[]): Buffer {
@@ -44,18 +45,20 @@ describe('xlsx guard (zip bomb)', () => {
     expect(guardXlsx('a.xlsx', zip([...base, bomb]))).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
   });
 
-  it('takes a larger budget from PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES (a large Master), and ignores a value that is not a positive number', () => {
-    // random bytes: an honest large part (it does not compress, so the ratio guard stays quiet and only the budget decides)
-    const big = { name: 'xl/worksheets/sheet1.xml', data: randomBytes(MAX_UNCOMPRESSED_BYTES + 1024 * 1024), declared: MAX_UNCOMPRESSED_BYTES + 1024 * 1024 };
+  it('takes a larger budget from the Excel security settings (a large Master), not from the environment', () => {
+    // random hex text: an honest large UTF-8 part (it barely compresses, so the ratio guard stays quiet and only the budget decides)
+    const big = { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(randomBytes(Math.ceil((MAX_UNCOMPRESSED_BYTES + 1024 * 1024) / 2)).toString('hex'), 'utf8'), declared: MAX_UNCOMPRESSED_BYTES + 1024 * 1024 };
     const pkg = zip([...base, big]);
     try {
       expect(guardXlsx('a.xlsx', pkg)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
-      process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES = String(MAX_UNCOMPRESSED_BYTES * 2);
+      process.env.SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES = String(MAX_UNCOMPRESSED_BYTES * 2);
+      expect(guardXlsx('a.xlsx', pkg)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+      applyExcelSecuritySettings({ max_file_bytes: 50 * 1024 * 1024, max_uncompressed_bytes: MAX_UNCOMPRESSED_BYTES * 2 });
+      expect(maxUncompressedBytes()).toBe(MAX_UNCOMPRESSED_BYTES * 2);
       expect(guardXlsx('a.xlsx', pkg)).toEqual({ ok: true });
-      process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES = 'lots';
-      expect(maxUncompressedBytes()).toBe(MAX_UNCOMPRESSED_BYTES);
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES;
+      delete process.env.SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES;
+      resetExcelSecuritySettings();
     }
   });
 

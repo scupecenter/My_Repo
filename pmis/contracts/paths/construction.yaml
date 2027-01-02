@@ -1,0 +1,114 @@
+# arc20-order: 2001
+  /construction:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getConstructionPack
+      summary: The construction pack records (0.15.9927)
+      description: |
+        0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The pack.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2002
+  /construction/deadlines:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getConstructionDeadlines
+      summary: Construction deadlines and LTIFR (0.15.9927)
+      description: |
+        0.15.9927. Counts of overdue EOT and claim notices and responses, overdue recovery and HSE actions and final accounts due, and the LTIFR against the configured target. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The deadlines picture.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionDeadlines'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2003
+  /construction/settings:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getConstructionPackSettings
+      summary: The construction pack settings (0.15.9927)
+      description: |
+        0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+      responses:
+        '200':
+          description: The settings state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionPackSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [contract-lifecycle]
+      operationId: setConstructionPackSettings
+      summary: Save the construction pack settings (reason, audited) (0.15.9927)
+      description: |
+        0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
+      x-db-path: admin_set_construction_pack_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConstructionPackSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionPackSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2004
+  /construction/{kind}:
+    post:
+      tags: [contract-lifecycle]
+      operationId: saveConstructionRecord
+      summary: Save one construction record by code (0.15.9927)
+      description: |
+        0.15.9927. Needs `admin.settings` edit and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind; saving an existing code updates that record and moves its version. Notice and response deadlines default from the settings; a final account cannot be agreed, certified, paid or closed without a handover checklist while `require_handover_checklist` is on.
+      x-db-path: construction_pack_save
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [delay_recovery, claim, eot_notice, hse_event, final_account]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConstructionRecordInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2371
+  /construction/assess:
+    post:
+      tags: [contract-lifecycle]
+      operationId: postConstructionAssess
+      summary: "Create or run construction assess (constructionAssess)"
+      description: "Create or run construction assess (constructionAssess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -1,4 +1,4 @@
-## رابط «انتقل إلى الموقع» في لوحة الموقع
+## "Navigate to the site" link on the site panel
 
-**إضافة**
-- رابط على لوحة هوية الموقع يفتح تطبيق الخرائط في الهاتف عند الموقع، ويختفي إن لم تتوفر الإحداثيات (N-094). مع وثيقة تكاملات لـ N-087 وN-063 وN-064.
+**Added**
+- A link on the site identity panel that opens the phone's maps app at the site, and disappears if the coordinates are unavailable (N-094). With an integrations document for N-087, N-063 and N-064.

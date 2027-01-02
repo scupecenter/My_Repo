@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** GR-4 (contract 0.15.1366): the default warranty months by contractor and scope, in Settings > Registers > Contractors. */
@@ -22,9 +22,7 @@ describe('default warranty months', () => {
     expect(screen.getByTestId('wdm-invalid')).toBeInTheDocument();
     expect(screen.getByTestId('wdm-save')).toBeDisabled();
     const sel = screen.getByTestId('wdm-scope-0');
-    const first = Array.from(sel.querySelectorAll('option')).find((o) => o.value !== '');
-    expect(first).toBeTruthy();
-    await u.selectOptions(sel, first!.value);
+    await pickSelect(u, sel, { firstNonEmpty: true });
     await u.clear(screen.getByTestId('wdm-months-0'));
     await u.type(screen.getByTestId('wdm-months-0'), '24');
     await u.click(screen.getByTestId('wdm-save'));
