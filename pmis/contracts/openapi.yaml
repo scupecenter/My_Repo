@@ -1307,7 +1307,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5853,7 +5852,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6393,7 +6391,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7545,7 +7542,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7619,7 +7615,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -24928,7 +24923,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -26250,7 +26244,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -28459,6 +28452,53 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs:
+    get:
+      tags: [reports]
+      operationId: listReportDesigns
+      summary: Saved report designs (0.15.609)
+      description: 0.15.609. The caller's own designs and the shared ones of other people, for one report (`report_key`) or all. A design holds options only, never figures.
+      parameters:
+      - {name: report_key, in: query, required: false, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: saveReportDesign
+      summary: Create or change a saved report design (0.15.609)
+      description: 0.15.609. With `id` it changes one of the caller's own designs (404 for anyone else's). At most 30 per person. `shared` makes it visible, read only, to every signed-in user; opening a shared design never widens what its reader sees, because a run reads under the reader's own access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportDesignInput'}
+      responses:
+        '200':
+          description: The saved design.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportDesign
+      summary: Remove (hide) a saved report design (0.15.609)
+      description: 0.15.609. Owner only. The row stays, hidden, and is no longer shared.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:

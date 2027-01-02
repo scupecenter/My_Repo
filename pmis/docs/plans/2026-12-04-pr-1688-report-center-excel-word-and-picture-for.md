@@ -9,7 +9,7 @@ Extracted from the diff against `feat/report-drilldown-v2`. It adds no scope. Sp
 4. Land through the final review only, in stacked order where the base is another branch (`feat/report-drilldown-v2`).
 
 ## Rollback
-Revert the PR. The migration 1631_report_deliveries.sql, 1632_report_schedules.sql, 1633_report_settings.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021753_report_deliveries.sql, 202701021754_report_schedules.sql, 202701021755_report_settings.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
