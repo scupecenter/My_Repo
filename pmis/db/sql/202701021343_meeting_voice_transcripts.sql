@@ -31,19 +31,21 @@ DO $$
 DECLARE roles text;
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                      'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                      'sham_identity_owner', 'sham_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
     RAISE EXCEPTION 'no application/owner role exists; refusing to create RLS policies without a TO clause';
   END IF;
-  EXECUTE format('CREATE POLICY rls_select ON public.connect_meeting_voice_transcripts FOR SELECT TO %s USING (public.app_is_seeding() OR public.meeting_is_participant(meeting_id))', roles);
-  EXECUTE format('CREATE POLICY rls_seed_write ON public.connect_meeting_voice_transcripts FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
+  EXECUTE format('CREATE POLICY rls_select ON public.connect_meeting_voice_transcripts FOR SELECT TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding() OR public.meeting_is_participant(meeting_id))', roles);
+  EXECUTE format('CREATE POLICY rls_seed_write ON public.connect_meeting_voice_transcripts FOR ALL TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
 END $$;
 -- The SECURITY DEFINER doors write this table as sham_definer; FORCE RLS would
 -- otherwise refuse every door write (the seed policy only opens for the migrator).
-CREATE POLICY rls_definer ON public.connect_meeting_voice_transcripts TO sham_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+CREATE POLICY rls_definer ON public.connect_meeting_voice_transcripts TO sham_definer, sham_identity_owner, sham_reset_owner USING (true) WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION public.meeting_voice_transcript_record(
   p_meeting uuid, p_body text, p_language text, p_translated text,
@@ -77,6 +79,7 @@ CREATE OR REPLACE FUNCTION public.meeting_voice_transcript_list(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE items jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('meeting_voice_transcript_list');
   IF NOT public.meeting_is_participant(p_meeting) THEN
     PERFORM public.wf_err('action_forbidden',
       jsonb_build_object('detail', 'Only a meeting participant reads its transcript.'));
@@ -114,8 +117,8 @@ END $$;
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.connect_meeting_voice_transcripts TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.connect_meeting_voice_transcripts TO sham_reset_owner;
   END IF;
 END $$;
 

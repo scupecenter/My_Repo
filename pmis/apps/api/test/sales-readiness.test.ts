@@ -439,8 +439,8 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("license completion (9981): signed is the activation, verify first, expiry switch, setup step", () => {
-    const sql = mig("202701021342_license_completion");
-    expect(sql).toBe(mirror("202701021342_license_completion"));
+    const sql = mig("99810_license_completion");
+    expect(sql).toBe(mirror("99810_license_completion"));
     expect(sql).toContain("signed_license_required");
     expect(sql).toContain("license_expiry_job_set(boolean,text)");
     expect(sql).toContain("license_expiry_job_update");
@@ -696,10 +696,8 @@ describe("sales readiness audit fixes (live database)", () => {
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }
     // Revoke, restore, signed-license import, the entitlements save and the
-    // licence-evaluation start (999601) keep theirs: eight step-up doors.
-    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(8);
-    for (const fn of ["importSignedLicense", "saveEntitlements", "startLicenseEvaluation"]) {
     // license verify door keep theirs: eight step-up doors in the service.
+    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(8);
     for (const fn of ["importSignedLicense", "saveEntitlements"]) {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
