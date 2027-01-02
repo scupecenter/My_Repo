@@ -172,3 +172,27 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.ai_read_scopes() TO pmis_app;
   END IF;
 END $$;
+
+-- 7. data_gaps.review joins the proposal-only hard list at the DB layer too:
+-- suggest_only ceiling, citations required, confirm/auto/execute refused,
+-- can_execute=false hard, HITL mandatory. The deterministic data_gaps engine
+-- above never depends on this layer: with AI off, alert_rules_run is unchanged.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at)
+VALUES
+  ('ai.actions.modes.data_gaps.review', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
+   'Data gaps review: proposal-only hard, can_execute=false; suggest_only is the ceiling, citations required, ai.view + ai_read.data_gaps scope gate every read.', '202701021245 data_gaps alert defaults', now())
+ON CONFLICT (key) DO NOTHING;
+DO $$
+DECLARE f record; def text;
+BEGIN
+  FOR f IN SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.prokind = 'f'
+              AND pg_get_functiondef(p.oid) LIKE '%change_control.governance_memo%'
+              AND pg_get_functiondef(p.oid) NOT LIKE '%data_gaps.review%' LOOP
+    def := pg_get_functiondef(f.oid);
+    def := replace(def, '''change_control.governance_memo'')', '''change_control.governance_memo'', ''data_gaps.review'')');
+    def := replace(def, '''change_control.governance_memo'',', '''change_control.governance_memo'', ''data_gaps.review'',');
+    EXECUTE def;
+  END LOOP;
+END $$;
