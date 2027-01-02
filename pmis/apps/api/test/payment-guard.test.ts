@@ -110,6 +110,20 @@ async function createInvoice(amount: number, extra: Record<string, unknown> = {}
     { site_id: siteId, data: invoice(`PG-${uniq()}`, amount, state, extra) });
 }
 
+let milestoneCodeCache: string | null = null;
+/** A milestone/stage code that exists in a published workflow version right
+ * now: the ambient seed code depends on which other suites ran before this
+ * file in the shared test database, so the fixture reads it live. */
+async function milestoneCode(): Promise<string> {
+  if (milestoneCodeCache) return milestoneCodeCache;
+  const r = await db.query(
+    `SELECT s.code FROM stage_definitions s
+       JOIN workflow_definitions w ON w.id = s.workflow_id AND w.status = 'published'
+      WHERE s.is_active ORDER BY w.version DESC, s.seq LIMIT 1`);
+  milestoneCodeCache = r.rows[0].code as string;
+  return milestoneCodeCache;
+}
+
 async function requestException(entityId: string, amount: number, currency = 'LYD', who: Actor = requester) {
   return who.api.call('post', '/finance-hub/payment-guard/exceptions', {
     invoice_entity_id: entityId, amount, currency,
@@ -437,7 +451,7 @@ describe('payment guard exceptions (SEC-VIDEO14-P4)', () => {
     await mkBoq(po, 10, 100);
     await mkReceipt(po, 10);
     const created = await createInvoice(800, {
-      procurement_record_id: po, milestone_code: 'M1', payment_milestone_pct: 50,
+      procurement_record_id: po, milestone_code: await milestoneCode(), payment_milestone_pct: 50,
     });
     expect(created.status).toBe(201);
     expect((await patch(requester.api, 'invoices', created.body.id, created.body.version,
@@ -462,15 +476,15 @@ describe('payment guard WBS (SEC-VIDEO14-P4)', () => {
     await mkBoq(po, 10, 100);
     await mkReceipt(po, 10);
     const ipc = await mkRec('invoices', invoice(`PG-IPC-${uniq()}`, 500, 'Approved', {
-      procurement_record_id: po, milestone_code: 'M1', payment_milestone_pct: 50,
+      procurement_record_id: po, milestone_code: await milestoneCode(), payment_milestone_pct: 50,
     }));
     const node = await db.query(
       `INSERT INTO pmo_wbs_nodes (site_id, code, name, duration_days, status, created_by, updated_by,
          payment_milestone, milestone_code, payment_amount, payment_currency, payment_status,
          po_record_id, ipc_record_id, payment_approved_by, payment_approved_at)
        VALUES ($1, $2, 'Payment guard milestone', 10, 'active', $3, $3,
-         true, 'M1', 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
-      [siteId, `PG${uniq().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`, requester.user.id, po, ipc.entityId]);
+         true, $6, 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
+      [siteId, `PG${uniq().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`, requester.user.id, po, ipc.entityId, await milestoneCode()]);
     const nodeId = node.rows[0].id as string;
     await expect(db.query(
       `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`, [nodeId]))
@@ -491,7 +505,7 @@ describe('payment guard WBS (SEC-VIDEO14-P4)', () => {
     await mkBoq(po, 10, 100);
     await mkReceipt(po, 10);
     const ipc = await mkRec('invoices', invoice(`PG-IPC2-${uniq()}`, 1000, 'Approved', {
-      procurement_record_id: po, milestone_code: 'M1', payment_milestone_pct: 50,
+      procurement_record_id: po, milestone_code: await milestoneCode(), payment_milestone_pct: 50,
     }));
     const mkNode = async (): Promise<string> => {
       const node = await db.query(
@@ -499,9 +513,9 @@ describe('payment guard WBS (SEC-VIDEO14-P4)', () => {
            payment_milestone, milestone_code, payment_amount, payment_currency, payment_status,
            po_record_id, ipc_record_id, payment_approved_by, payment_approved_at)
          VALUES ($1, $2, 'Payment guard milestone', 10, 'active', $3, $3,
-           true, 'M1', 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
+           true, $6, 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
         [siteId, `PG${uniq().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`,
-         requester.user.id, po, ipc.entityId]);
+         requester.user.id, po, ipc.entityId, await milestoneCode()]);
       return node.rows[0].id as string;
     };
     const first = await mkNode();

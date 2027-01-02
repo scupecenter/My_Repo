@@ -96,10 +96,13 @@ export class FinanceControlsService {
     // through the reg_* doors), so this API check never stamps. The saved
     // record handed back by the register read may omit derived stamp fields,
     // so the continuous-Paid recognition reads the raw latest row.
-    const rawStamp = rec.entity_id ? (await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT data FROM public.register_records
-       WHERE register_key = 'invoices' AND entity_id::text = ${String(rec.entity_id)}
-       ORDER BY version_no DESC LIMIT 1`))[0]?.data : undefined;
+    const stampVis = rec.entity_id ? await regionVisibility(this.access, 'invoices', 'r') : null;
+    const rawStamp = rec.entity_id && stampVis !== null
+      ? (await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT r.data FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND ${stampVis}
+         AND r.entity_id::text = ${String(rec.entity_id)}
+       ORDER BY r.version_no DESC LIMIT 1`))[0]?.data : undefined;
     const stampData = rawStamp ?? data;
     if (invState === 'Paid' && stampData.payment_guard_status === 'exception'
         && stampData.payment_guard_stamp_exception_status === 'used'
