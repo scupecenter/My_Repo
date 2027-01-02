@@ -266,6 +266,7 @@
       tags: [auth]
       operationId: logout
       summary: End the session
+      description: End the session
       responses:
         '204': { description: 'Signed out.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -695,73 +696,3 @@
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   # ------------------------------------------------------------------ departments, manager (0.4.0)
-# arc20-order: 2681
-  /auth/login:
-    get:
-      tags: [auth]
-      operationId: authLogin
-      summary: Start the Entra ID sign-in (redirect), optionally from an identifier
-      description: |
-        With `identifier` (email, 4-digit employee ID or E.164 phone) the API resolves it in the staff registry and keeps the
-        resolved registry email **server-side only**, in the OIDC `state`/session record. The registry email never appears in
-        the redirect: `login_hint` is sent to Entra only when the caller typed an email themselves (they already know it), and
-        that value is passed as typed, whether or not it matches. An employee ID or phone never becomes a `login_hint`, so an
-        unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
-        matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
-        resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-        Sham never stores passwords; local sign-in is deferred.
-      security: []
-      parameters:
-        - name: identifier
-          in: query
-          description: 'Email, 4-digit employee ID, or phone in E.164 (`+2189...`). Anything else is treated as no match.'
-          schema: { type: string, maxLength: 254 }
-        - name: return_to
-          in: query
-          description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_\\-?=&.~%]*$' }
-      responses:
-        '302':
-          description: Redirect to the Entra authorize endpoint.
-          headers:
-            Location: { schema: { type: string, format: uri } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-# arc20-order: 2682
-  /auth/step-up:
-    get:
-      tags: [auth]
-      operationId: startStepUp
-      summary: Start a step-up re-authentication (redirect)
-      description: Redirects to Entra with `prompt=login` and `max_age=0` (break-glass sessions get a TOTP page instead).
-      security:
-        - cookieAuth: []
-      parameters:
-        - name: return_to
-          in: query
-          required: true
-          description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_\\-?=&.~%]*$' }
-      responses:
-        '302':
-          description: Redirect to Entra.
-          headers:
-            Location: { schema: { type: string, format: uri } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 2683
-  /auth/step-up/callback:
-    get:
-      tags: [auth]
-      operationId: stepUpCallback
-      summary: Step-up redirect URI (server side)
-      security:
-        - cookieAuth: []
-      parameters:
-        - { name: code, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-      responses:
-        '302':
-          description: Step-up recorded (`stepup_at`), redirect to `return_to`.
-          headers:
-            Location: { schema: { type: string } }
-        '401': { $ref: '#/components/responses/Unauthorized' }

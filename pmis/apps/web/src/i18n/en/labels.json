@@ -1,5 +1,7 @@
 {
   "labels": {
+    "added": "Label \"{{name}}\" added",
+    "removed": "Label \"{{name}}\" removed",
     "button": "Labels",
     "personal": "Your own coloured labels. Only you see them; they change nobody's access.",
     "hide": "Hide",
@@ -15,6 +17,9 @@
     "rename": "Rename",
     "task_item": "Task",
     "document_item": "Document slot",
+    "snag_item": "QC snag",
+    "issue_item": "Issue",
+    "warehouse_item": "Warehouse item",
     "empty_label": "No records yet.",
     "more": "Showing the first {{count}} of each kind.",
     "c_red": "Red",

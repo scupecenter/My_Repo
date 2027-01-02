@@ -6,6 +6,7 @@
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",
     "tab_all": "All",
+    "tab_requests": "Requests",
     "count_of": "{{shown}} of {{total}} records",
     "tab_review": "Review",
     "tab_approve": "Approve",

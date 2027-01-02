@@ -155,6 +155,11 @@
         in: query
         schema: {$ref: '#/components/schemas/RegionId'}
       - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: ref_date
+        in: query
+        required: false
+        description: '0.15.1800 (DB-P10b step 3): the day the sections `invoices_due`, `warehouse_pending`, `stale_open`, `changes_meetings` and `finance` are rebuilt for, `YYYY-MM-DD` (422 `validation_failed` otherwise). A day that is today or later changes nothing. Each register record takes its latest approved version approved on or before that day and ages are counted against the day. No snapshot table. Limits: a record hard-deleted or moved to another region after the day is not rebuilt; plan and budget values are not versioned; the split of pending warehouse movements by state is not rebuilt (total and ages only); a change request rejected or applied after the day still counts only while it is requested or approved today.'
+        schema: {type: string, format: date}
       responses:
         '200':
           description: The sections.
@@ -170,6 +175,7 @@
       tags: [dashboard]
       operationId: listDashboardShareLinks
       summary: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
+      description: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
       responses:
         '200':
           description: The links.
@@ -185,6 +191,7 @@
       tags: [dashboard]
       operationId: createDashboardShareLink
       summary: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
+      description: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
       requestBody:
         required: true
         content:
@@ -195,8 +202,19 @@
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
                 reason: { type: string }
+                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
+                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
+                target_id: { type: string, description: '999686 report key or report-pack id.' }
+                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
+                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
+                sensitive: { type: boolean }
+                max_views: { type: integer, minimum: 1 }
+                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
+                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -219,6 +237,7 @@
       tags: [dashboard]
       operationId: revokeDashboardShareLink
       summary: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
+      description: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -241,6 +260,7 @@
       tags: [dashboard]
       operationId: resolveDashboardShare
       summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      description: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }
       responses:

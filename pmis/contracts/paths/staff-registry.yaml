@@ -155,6 +155,7 @@
       operationId: reactivateStaffMember
       x-step-up: true
       summary: Reactivate a row
+      description: Reactivate a row
       x-db-path: people_set_staff_status
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}

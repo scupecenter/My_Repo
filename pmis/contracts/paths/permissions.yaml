@@ -38,6 +38,7 @@
       tags: [permissions]
       operationId: getPermissionCatalogue
       summary: Modules, screens, actions and delegable rights (for the grid editor)
+      description: Modules, screens, actions and delegable rights (for the grid editor)
       responses:
         '200':
           description: Catalogue.

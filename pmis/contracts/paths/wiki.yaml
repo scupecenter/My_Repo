@@ -4,6 +4,7 @@
       tags: [wiki]
       operationId: listWikiPages
       summary: The wiki pages, by team (0.15.8066)
+      description: The wiki pages, by team (0.15.8066)
       parameters:
         - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
         - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
@@ -45,6 +46,7 @@
       tags: [wiki]
       operationId: listStaleWikiPages
       summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      description: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
       responses:
         '200':
           description: Due and overdue pages, soonest first.
@@ -63,6 +65,7 @@
       tags: [wiki]
       operationId: getWikiPage
       summary: One wiki page (0.15.4250)
+      description: One wiki page (0.15.4250)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -105,6 +108,7 @@
       tags: [wiki]
       operationId: verifyWikiPage
       summary: Stamp a wiki page verified (0.15.4250)
+      description: Stamp a wiki page verified (0.15.4250)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:

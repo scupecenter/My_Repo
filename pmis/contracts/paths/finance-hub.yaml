@@ -49,7 +49,7 @@
       operationId: getFinanceBudget
       summary: Planned versus actual cost per site and per contractor (0.15.673)
       description: |
-        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
       responses:
         '200':
           description: The report.

@@ -4,6 +4,7 @@
       tags: [workflow]
       operationId: listWorkflowVersions
       summary: Workflow definition versions with site counts
+      description: Workflow definition versions with site counts
       responses:
         '200':
           description: Versions.
@@ -19,6 +20,7 @@
       tags: [workflow]
       operationId: createWorkflowDraft
       summary: Create a draft (copy of a published version) for structural changes
+      description: Create a draft (copy of a published version) for structural changes
       requestBody:
         required: true
         content:
@@ -48,6 +50,7 @@
       tags: [workflow]
       operationId: getWorkflowVersion
       summary: Full definition of a version (milestones, gates, task placements)
+      description: Full definition of a version (milestones, gates, task placements)
       responses:
         '200':
           description: Version.
@@ -339,6 +342,7 @@
       tags: [workflow]
       operationId: updateMilestoneLight
       summary: Light change to a milestone (names, custom fields, counts in Project Status); applies at once
+      description: Light change to a milestone (names, custom fields, counts in Project Status); applies at once
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
@@ -379,6 +383,7 @@
       tags: [workflow]
       operationId: updateGateLight
       summary: Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
+      description: Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
@@ -1004,6 +1009,7 @@
       tags: [workflow]
       operationId: previewSiteMigration
       summary: Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
+      description: Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
       requestBody:
@@ -1061,6 +1067,7 @@
       tags: [workflow]
       operationId: listSiteMigrations
       summary: Site migration log
+      description: Site migration log
       parameters:
         - { name: site_id, in: query, schema: { type: string, format: uuid } }
         - { name: to_version, in: query, schema: { type: integer } }
@@ -1085,6 +1092,7 @@
       tags: [workflow]
       operationId: revertSiteMigration
       summary: Move a site back to its previous version (only if nothing was approved since)
+      description: Move a site back to its previous version (only if nothing was approved since)
       x-step-up: true
       x-db-path: admin_wf_revert_migration
       parameters:

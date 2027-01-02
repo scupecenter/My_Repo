@@ -4,6 +4,7 @@
       tags: [departments]
       operationId: listDepartments
       summary: Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
+      description: Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
       parameters:
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
       responses:

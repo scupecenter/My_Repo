@@ -222,6 +222,7 @@
       tags: [daily-plan]
       operationId: getDailyPlanTriage
       summary: Claim and triage state of a plan day (0.15.410)
+      description: Claim and triage state of a plan day (0.15.410)
       x-db-path: dp_plan_triage_get
       parameters:
       - {name: date, in: path, required: true, schema: {type: string, format: date}}

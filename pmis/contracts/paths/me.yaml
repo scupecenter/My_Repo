@@ -4,7 +4,7 @@
       tags: [notifications]
       operationId: getMyNotificationPrefs
       summary: The caller's notification choices, do-not-disturb and snooze
-      description: 0.15.531. Lists every notification type of the catalogue with the caller's bell and e-mail choice (default on; a mandatory type is always on). The ETag is the version.
+      description: 0.15.531, widened 0.15.9651. Lists every notification type of the catalogue with the caller's choice for every channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined custom_*; default on; a mandatory type is always on). The ETag is the version.
       responses:
         '200':
           description: The choices.
@@ -30,14 +30,20 @@
               additionalProperties: false
               properties:
                 digest_frequency: { type: string, enum: [default, daily, weekly, off] }
+                digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652 personal digest hour; null = organisation policy.' }
+                digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652 personal weekly digest weekday; null = organisation policy.' }
                 types:
                   type: object
+                  description: 'Per type code, the caller''s choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused.'
                   additionalProperties:
                     type: object
-                    additionalProperties: false
-                    properties:
-                      in_app: { type: boolean }
-                      email: { type: boolean }
+                    propertyNames: { pattern: '^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$' }
+                    additionalProperties: { type: boolean }
+                channel_optout:
+                  type: array
+                  maxItems: 4
+                  items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
+                  description: Channels the person does not want on their own phone (0.15.4039).
                 dnd:
                   type: object
                   additionalProperties: false
@@ -337,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312
+# arc20-order: 312 blank-after: 1
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -419,6 +425,7 @@
       tags: [me]
       operationId: getMe
       summary: My profile, assignments and effective permissions (drives navigation)
+      description: My profile, assignments and effective permissions (drives navigation)
       responses:
         '200':
           description: Me.
@@ -1103,6 +1110,7 @@
       tags: [notifications]
       operationId: listMyFollows
       summary: What I follow, limited to what I can still read (0.4.10, X2)
+      description: What I follow, limited to what I can still read (0.4.10, X2)
       responses:
         '200':
           description: Follows, newest first.
@@ -1120,6 +1128,7 @@
       tags: [saved-views]
       operationId: listMyDrafts
       summary: My server-side drafts, newest first, without their content (0.12.12, Q115)
+      description: My server-side drafts, newest first, without their content (0.12.12, Q115)
       responses:
         '200':
           description: Drafts that are not expired.
@@ -1190,6 +1199,7 @@
       tags: [saved-views]
       operationId: discardMyDraft
       summary: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
+      description: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
       responses:
         '204': {description: Discarded (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -1580,53 +1590,4 @@
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2689
-  /me/notification-preferences:
-    get:
-      tags: [notifications]
-      operationId: getNotificationPreferences
-      summary: My channel preferences per kind
-      responses:
-        '200':
-          description: Preferences.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/NotificationPreference'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [notifications]
-      operationId: setNotificationPreferences
-      summary: Replace my preferences
-      description: Last write wins (personal setting, no ETag). A `locked` kind cannot be switched off (422 `validation_failed`).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [items]
-              properties:
-                items:
-                  type: array
-                  items: {$ref: '#/components/schemas/NotificationPreference'}
-      responses:
-        '200':
-          description: Saved.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/NotificationPreference'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}

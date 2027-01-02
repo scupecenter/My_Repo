@@ -4,6 +4,7 @@
       tags: [approvals]
       operationId: listApprovals
       summary: Approvals inbox (items where I can act at review or approve level)
+      description: Approvals inbox (items where I can act at review or approve level)
       parameters:
         - { name: tab, in: query, schema: { type: string, enum: [all, review, approve], default: all } }
         - name: region_id

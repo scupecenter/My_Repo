@@ -126,7 +126,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '410': { $ref: '#/components/responses/Gone' }
-# arc20-order: 725
+# arc20-order: 725 blank-after: 1
   /audit-log/exports:
     post:
       tags: [audit]
@@ -169,6 +169,7 @@
       tags: [audit]
       operationId: downloadAuditLogExport
       summary: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+      description: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
       parameters:
         - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -215,7 +216,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 728
+# arc20-order: 728 blank-after: 1
   /audit-log/field-history:
     get:
       tags: [audit]

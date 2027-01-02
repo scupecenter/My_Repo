@@ -44,6 +44,7 @@
       tags: [absences]
       operationId: createAbsence
       summary: Record an absence (informational; nothing moves automatically)
+      description: Record an absence (informational; nothing moves automatically)
       x-db-path: ops_save_absence
       requestBody:
         required: true
@@ -82,6 +83,7 @@
       tags: [absences]
       operationId: getAbsence
       summary: One absence
+      description: One absence
       responses:
         '200':
           description: Absence.
@@ -97,6 +99,7 @@
       tags: [absences]
       operationId: updateAbsence
       summary: Change dates, kind or note
+      description: Change dates, kind or note
       x-db-path: ops_save_absence
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}

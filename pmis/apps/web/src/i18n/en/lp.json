@@ -1,3 +1,18 @@
 {
-  "lp": {}
+  "lp": {
+    "loading": "Loading the preview…",
+    "hide_for_everyone": "Remove for everyone",
+    "hidden_for_everyone": "Preview removed for everyone",
+    "menu": "Preview options",
+    "dismiss": "Dismiss for me",
+    "hide_images": "Hide images",
+    "show_images": "Show images",
+    "no_access": "You have no access to this link",
+    "kind_thread": "Thread",
+    "kind_register_record": "Register record",
+    "kind_dashboard": "Dashboard",
+    "kind_shared_dashboard": "Shared dashboard",
+    "suppress": "No preview for this link",
+    "staged_restore": "Show the crossed-out previews ({{count}})"
+  }
 }

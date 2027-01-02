@@ -19,6 +19,13 @@
     "text_title": "Notice title (admins)",
     "text_body": "Notice text (admins)",
     "text_granted": "Notice to the requester: granted",
-    "text_declined": "Notice to the requester: declined"
+    "text_declined": "Notice to the requester: declined",
+    "one_click_title": "One-click grant",
+    "one_click_note": "When on, an admin grants View on the requested module to a profile in one click, and the request is marked granted. Off by default; changing it needs a reason and is audited.",
+    "one_click_edit": "Change",
+    "one_click_enabled": "Allow one-click grant",
+    "one_click_notify": "Tell the requester when granted",
+    "one_click_on": "One-click grant is on.",
+    "one_click_off": "One-click grant is off."
   }
 }

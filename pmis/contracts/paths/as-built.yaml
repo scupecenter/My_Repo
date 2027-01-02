@@ -4,6 +4,7 @@
       tags: [as-built]
       operationId: listAsBuiltItems
       summary: The As-Built item list (CW quantities and TE items)
+      description: The As-Built item list (CW quantities and TE items)
       parameters:
       - name: section
         in: query
@@ -60,6 +61,7 @@
       tags: [as-built]
       operationId: getAsBuiltItem
       summary: One item
+      description: One item
       responses:
         '200':
           description: Item.

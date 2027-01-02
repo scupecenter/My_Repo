@@ -348,6 +348,7 @@
       tags: [users]
       operationId: getUser
       summary: One user with assignments and groups
+      description: One user with assignments and groups
       responses:
         '200':
           description: User.
@@ -704,6 +705,7 @@
       tags: [assignments]
       operationId: listUserAssignments
       summary: Assignment rows of one person (by-person view)
+      description: Assignment rows of one person (by-person view)
       parameters:
         - { name: include_ended, in: query, schema: { type: boolean, default: false } }
       responses:
@@ -797,8 +799,8 @@
     put:
       tags: [mfa-exemption]
       operationId: setMfaExemption
-      summary: Exempt a user from Sham PMIS MFA requirement
-      description: Removes only Sham PMIS `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
+      summary: Exempt a user from Workspace MFA requirement
+      description: Removes only Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
         The user is emailed and sees an "MFA exempt" badge on Users & Roles.
       x-step-up: true
       x-db-path: idm_set_mfa_exempt
@@ -832,6 +834,7 @@
       tags: [mfa-exemption]
       operationId: revokeMfaExemption
       summary: Clear the exemption
+      description: Clear the exemption
       x-step-up: true
       x-db-path: idm_set_mfa_exempt
       requestBody:

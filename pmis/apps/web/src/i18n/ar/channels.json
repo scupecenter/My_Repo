@@ -1,3 +1,22 @@
 {
-  "channels": {}
+  "channels": {
+    "new": "قناة جديدة",
+    "create": "إنشاء القناة",
+    "new_hint": "اختر شخصين على الأقل؛ تنضم تلقائيًا.",
+    "members": "الأعضاء",
+    "members_count": "عضو {{count}}",
+    "members_count_other": "{{count}} أعضاء",
+    "badge": "قناة",
+    "archived": "مؤرشفة",
+    "archived_note": "هذه القناة مؤرشفة وللقراءة فقط.",
+    "creator": "المنشئ",
+    "add": "إضافة عضو",
+    "remove": "إزالة",
+    "rename": "إعادة تسمية",
+    "archive": "أرشفة",
+    "unarchive": "إرجاع",
+    "leave": "مغادرة",
+    "mute": "كتم",
+    "unmute": "مكتومة"
+  }
 }

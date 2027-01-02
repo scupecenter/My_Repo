@@ -144,6 +144,7 @@
       tags: [documents]
       operationId: downloadZipExport
       summary: Download a finished zip (audited before streaming)
+      description: Download a finished zip (audited before streaming)
       parameters:
         - name: export_id
           in: path

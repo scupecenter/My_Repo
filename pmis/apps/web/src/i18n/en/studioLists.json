@@ -14,6 +14,7 @@
     "order": "Order",
     "code": "Code",
     "weight": "Weight %",
+    "ms_weight": "Weight",
     "tasks_n": "Tasks",
     "after_ms": "After milestone",
     "no_rule": "This task has no SLA rule or does not count in the weight: use the form (pen) to set it.",

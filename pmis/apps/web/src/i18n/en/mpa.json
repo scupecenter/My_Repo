@@ -59,6 +59,8 @@
     "scan": "Security scan",
     "compat_min": "Lowest contract version",
     "compat_max": "Highest contract version",
-    "changelog": "What changed"
+    "changelog": "What changed",
+    "download_url": "Download link (https, required for the mobile app cards)",
+    "changelog_ar": "What changed (Arabic)"
   }
 }

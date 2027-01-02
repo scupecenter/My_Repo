@@ -4,6 +4,7 @@
       tags: [delegations]
       operationId: listDelegations
       summary: Delegations (timeline)
+      description: Delegations (timeline)
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [active, scheduled, expired, revoked, all], default: active } }
         - $ref: '#/components/parameters/Limit'
@@ -25,6 +26,7 @@
       tags: [delegations]
       operationId: createDelegation
       summary: Delegate full or partial admin rights (System Admin only, never by a delegate)
+      description: Delegate full or partial admin rights (System Admin only, never by a delegate)
       x-step-up: true
       x-db-path: idm_delegate
       requestBody:
@@ -47,6 +49,7 @@
       tags: [delegations]
       operationId: revokeDelegation
       summary: Revoke a delegation
+      description: Revoke a delegation
       x-step-up: true
       x-db-path: idm_revoke_delegation
       parameters:

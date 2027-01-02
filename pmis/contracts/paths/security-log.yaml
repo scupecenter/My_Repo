@@ -87,6 +87,7 @@
       tags: [security]
       operationId: downloadSecurityLogExport
       summary: Download a finished security log export (CSV; only the person who started it; audited)
+      description: Download a finished security log export (CSV; only the person who started it; audited)
       parameters:
         - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:

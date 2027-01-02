@@ -26,6 +26,7 @@
       tags: [lists]
       operationId: createListCatalogue
       summary: Add a list (System Admin or a delegate of fields edit for all regions)
+      description: Add a list (System Admin or a delegate of fields edit for all regions)
       x-db-path: admin_save_list_catalogue
       requestBody:
         required: true
@@ -52,6 +53,7 @@
       tags: [lists]
       operationId: getListCatalogue
       summary: One list with its values and the fields that use it
+      description: One list with its values and the fields that use it
       responses:
         '200':
           description: List.

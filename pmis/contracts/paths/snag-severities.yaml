@@ -4,6 +4,7 @@
       tags: [qc]
       operationId: listSnagSeverities
       summary: The severity catalogue of QC snags (Q233)
+      description: The severity catalogue of QC snags (Q233)
       responses:
         '200':
           description: Severities in display order.

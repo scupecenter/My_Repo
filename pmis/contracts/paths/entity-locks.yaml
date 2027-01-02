@@ -4,6 +4,7 @@
       tags: [warehouse]
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
+      description: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
       - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
       responses:
@@ -79,6 +80,7 @@
       tags: [warehouse]
       operationId: unlockEntityColumn
       summary: Unlock a column (0.15.408)
+      description: Unlock a column (0.15.408)
       x-step-up: true
       x-db-path: ent_column_lock_set
       requestBody:
@@ -140,6 +142,7 @@
       tags: [warehouse]
       operationId: unlockEntity
       summary: Unlock one item, movement, plan or plan row (0.15.408)
+      description: Unlock one item, movement, plan or plan row (0.15.408)
       x-step-up: true
       x-db-path: ent_lock_set
       requestBody:

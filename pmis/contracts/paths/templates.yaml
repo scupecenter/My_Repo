@@ -4,6 +4,7 @@
       tags: [templates]
       operationId: listTemplates
       summary: Approved templates the caller may download or use
+      description: Approved templates the caller may download or use
       responses:
         '200':
           description: Templates.

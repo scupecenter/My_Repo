@@ -1,3 +1,32 @@
 {
-  "mset": {}
+  "mset": {
+    "title": "Messaging",
+    "note": "Open 1:1 messaging (M1). OFF until a System Admin turns it on; while off, messaging follows the direct-manager rule. Every change asks a reason and a step-up and is audited.",
+    "enabled": "Messaging on",
+    "enabled_note": "Off hides the whole feature: no new threads, replies, attachments or links; existing threads read as before.",
+    "read": "Read receipts",
+    "read_note": "Show who saw a message, and when.",
+    "attachments": "Attachments",
+    "att_count": "At most per message",
+    "att_max_mb": "Largest file (MB)",
+    "att_types": "Allowed file types",
+    "att_types_note": "File endings, comma-separated (for example pdf, png, xlsx). Every file is scanned before it can be opened.",
+    "links": "Record links",
+    "links_enabled": "Allow links to a site, a register or a record",
+    "links_max": "At most per message",
+    "editing": "Edit, delete, forward",
+    "edit_enabled": "The sender can edit a sent message",
+    "edit_window": "Edit for up to (minutes)",
+    "del_enabled": "The sender can delete a sent message",
+    "del_window": "Delete for up to (minutes)",
+    "fwd": "Forwarding",
+    "fwd_note": "Forward a message to another person; the forward names the first sender.",
+    "composing": "Writing",
+    "body_max": "Longest message (characters)",
+    "recipient_display": "Recipient picker display",
+    "recipient_display_note": "What the picker shows next to a name so the right person is found.",
+    "rd_emp": "Company ID (employee number)",
+    "rd_email": "Email address",
+    "confirm": "Save the messaging settings? The change applies at once and is audited with your reason."
+  }
 }

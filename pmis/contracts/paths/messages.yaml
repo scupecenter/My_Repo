@@ -149,6 +149,7 @@
       tags: [messages]
       operationId: listMessageThreads
       summary: My threads, most recent activity first
+      description: My threads, most recent activity first
       parameters:
         - { name: unread, in: query, schema: { type: boolean } }
         - $ref: '#/components/parameters/Limit'
@@ -185,6 +186,9 @@
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: Created.
@@ -245,6 +249,7 @@
       tags: [messages]
       operationId: replyToMessageThread
       summary: Reply in a thread (participants only)
+      description: Reply in a thread (participants only)
       x-db-path: msg_reply
       requestBody:
         required: true
@@ -256,6 +261,9 @@
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: The thread with the new reply first among the replies.
@@ -273,13 +281,12 @@
       tags: [messages]
       operationId: markMessageThreadRead
       summary: Mark a thread read for me
+      description: Mark a thread read for me
       x-db-path: msg_mark_read
       responses:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-
-  # ------------------------------------------------------------------ announcements (0.4.0)
 # arc20-order: 395
   /messages/threads/{thread_id}/pin:
     parameters:

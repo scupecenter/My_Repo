@@ -1,3 +1,24 @@
 {
-  "clientErrors": {}
+  "clientErrors": {
+    "title": "أخطاء العميل",
+    "note": "المستقبِل وحد التنبيه والحصص والاحتفاظ وإشعار المشرفين. القنوات تتبع سياسة الإشعارات المركزية.",
+    "enabled": "المستقبِل مفعّل",
+    "notify": "إشعار المشرفين عند التنبيه",
+    "alert_threshold": "حد التنبيه (تقارير)",
+    "alert_window_minutes": "نافذة التنبيه (دقائق)",
+    "daily_quota": "الحصة اليومية لكل مستخدم",
+    "per_user_per_minute": "لكل مستخدم في الدقيقة",
+    "per_ip_per_minute": "لكل عنوان في الدقيقة",
+    "retention_days": "أيام الاحتفاظ (فارغ = وراثة سجل النظام)",
+    "retention_inherit": "وراثة",
+    "alerts": "التنبيهات",
+    "ack": "إقرار",
+    "saved": "تم الحفظ",
+    "confirm": "السبب مطلوب والتغيير مُدقَّق.",
+    "escalation_enabled": "تصعيد التنبيهات المفتوحة إلى المديرين",
+    "escalation_after_minutes": "التصعيد بعد (دقائق)",
+    "escalation_repeat_minutes": "تكرار التصعيد كل (دقائق)",
+    "escalation_max_repeats": "الحد الأقصى للتصعيدات",
+    "escalated": "صُعّد {{count}} مرة"
+  }
 }

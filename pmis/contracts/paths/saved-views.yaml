@@ -202,6 +202,7 @@
       tags: [saved-views]
       operationId: deactivateSavedView
       summary: Deactivate a view; it is never deleted (0.12.12)
+      description: Deactivate a view; it is never deleted (0.12.12)
       parameters:
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -232,6 +233,7 @@
       tags: [saved-views]
       operationId: restoreSavedView
       summary: Restore a deactivated view (0.12.12)
+      description: Restore a deactivated view (0.12.12)
       parameters:
       - $ref: '#/components/parameters/IfMatch'
       requestBody:

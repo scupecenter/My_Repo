@@ -4,6 +4,7 @@
       tags: [regions]
       operationId: listRegions
       summary: The 7 regions (with the caller's visibility flag)
+      description: The 7 regions (with the caller's visibility flag)
       responses:
         '200':
           description: Regions.

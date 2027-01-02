@@ -1,5 +1,7 @@
 {
   "logs": {
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
+    "export_archive": "Export archive",
     "empty": "Nothing to show.",
     "load_more": "Load more",
     "views": "Saved views",

@@ -926,6 +926,7 @@
       tags: [system]
       operationId: retryMail
       summary: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+      description: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
       parameters:
         - { name: mail_id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1005,6 +1006,7 @@
       tags: [system]
       operationId: getLogIntegrityRun
       summary: One integrity check run (progress and result)
+      description: One integrity check run (progress and result)
       parameters:
         - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -1022,6 +1024,7 @@
       tags: [security]
       operationId: ackSecurityAlert
       summary: Acknowledge an open alert with a note (System Admins only; audited)
+      description: Acknowledge an open alert with a note (System Admins only; audited)
       parameters:
         - { name: alert_id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

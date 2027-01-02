@@ -1016,7 +1016,7 @@
       operationId: getContractorPerformance
       summary: Contractor performance (computed, read only)
       description: |
-        0.15.89. Needs `contractors` view; rows come from tables the caller's regions let it read. A measure with fewer records than `thresholds.min_sample` is `insufficient`
+        0.15.89. Needs `contractors` view; rows come from tables the caller's regions let it read. A measure with fewer records than `thresholds.min_sample` is `none`
         and never colours the contractor. Percent measures are amber at or above the amber threshold and red at or above the red one; the contract is amber when the days left
         to the end of the nearest active contract are at or below the amber value and red at or below the red value. `level` is the worst of the known measures. Worst first.
       responses:
@@ -1144,22 +1144,39 @@
 # arc20-order: 1092
   /reports/data-quality:
     get:
-      tags: [reports]
+      tags:
+      - reports
       operationId: getDataQualityReport
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
       parameters:
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
-      - {name: region_id, in: query, schema: {type: integer}}
+      - name: check
+        in: query
+        schema:
+          type: string
+          enum:
+          - site_required_empty
+          - dates_out_of_order
+          - site_without_contractor
+          - orphan_ids
+          - missing_photos
+      - name: region_id
+        in: query
+        schema:
+          type: integer
       responses:
         '200':
           description: The report.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/DataQualityReport'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
+              schema:
+                $ref: '#/components/schemas/DataQualityReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
 # arc20-order: 1093
   /reports/data-quality/trend:
     get:
@@ -2092,7 +2109,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1953
+# arc20-order: 1953 blank-after: 1
   /reports/visibility/metrics/{key}/value:
     get:
       summary: One metric's value through the single engine

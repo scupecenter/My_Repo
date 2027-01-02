@@ -4,6 +4,7 @@
       tags: [templates]
       operationId: listImportHeaderAliases
       summary: The column names a register import also accepts (DI-15)
+      description: The column names a register import also accepts (DI-15)
       parameters:
       - {name: register, in: query, schema: {type: string, maxLength: 60}}
       responses:

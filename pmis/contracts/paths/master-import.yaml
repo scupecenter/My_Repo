@@ -30,7 +30,7 @@
       description: |
         Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
         The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham PMIS holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
         Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
         **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
       x-db-path: mi_stage_run, mi_stage_start (0.15.3, a big file)
@@ -71,6 +71,7 @@
       tags: [templates]
       operationId: getMasterImportRun
       summary: One run with its structure check and summary
+      description: One run with its structure check and summary
       responses:
         '200':
           description: Run.
@@ -119,6 +120,7 @@
       tags: [templates]
       operationId: listMasterImportDiffs
       summary: 'The comparison report: differences and exceptions of a run (Q211)'
+      description: 'The comparison report: differences and exceptions of a run (Q211)'
       parameters:
       - {name: kind, in: query, schema: {type: string, enum: [diff, missing_in_pmis, missing_in_master, exception]}}
       - {name: reason, in: query, schema: {type: string}}
@@ -173,6 +175,7 @@
       tags: [templates]
       operationId: downloadMasterImportFile
       summary: The original file of a run, as uploaded (audited)
+      description: The original file of a run, as uploaded (audited)
       responses:
         '200':
           description: The xlsx file.
@@ -198,7 +201,7 @@
         **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
         **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
         **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
       x-step-up: true
       x-db-path: mi_apply_run
       parameters:

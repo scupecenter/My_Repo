@@ -1,3 +1,33 @@
 {
-  "approvalEngineSet": {}
+  "approvalEngineSet": {
+    "title": "Approval engine settings",
+    "note": "One state and approval engine: switch, named stages per area and their rules, in one clear place.",
+    "off_by_default": "Off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "enabled": "Enable the approval engine",
+    "areas": "Areas",
+    "stages": "Stages",
+    "no_stages": "No stages yet. Add the first stage below.",
+    "area": "Area",
+    "seq": "Order",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "rule": "Rule",
+    "rule_any_one": "Any one approver",
+    "rule_all_members": "All members",
+    "rule_quorum": "Quorum",
+    "is_active": "Active",
+    "remove": "Remove",
+    "add_stage": "Add stage",
+    "escalate_workdays": "Escalate after (working days)",
+    "escalate_workdays_note": "A waiting approval notifies its holder once per day after this many working days (1-365).",
+    "register_key": "Register key (optional)",
+    "register_key_note": "Empty = every register",
+    "sod_title": "Separation of duties",
+    "sod_note": "The person who created or submitted a record cannot review or approve it. Covers the listed registers, workflow tasks and site-creation drafts.",
+    "sod_enabled": "Turn on separation of duties",
+    "sod_registers": "Covered scopes (comma-separated)",
+    "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
+    "sod_apply_admins": "Apply to System Admins too",
+    "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  }
 }

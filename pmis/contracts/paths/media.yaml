@@ -322,6 +322,7 @@
       tags: [media]
       operationId: getMediaFacets
       summary: The filter values of the gallery for the caller (0.15.292)
+      description: The filter values of the gallery for the caller (0.15.292)
       responses:
         '200':
           description: Document types with images in scope, active snag types, register keys.

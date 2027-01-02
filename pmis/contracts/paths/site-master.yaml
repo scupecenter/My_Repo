@@ -74,6 +74,7 @@
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - { name: menu, in: path, required: true, description: 'The Site Master menu.', schema: { type: string, enum: [master, design_acq, sow, cw, te, hoto, dismantle, om] } }
+        - { name: project_id, in: query, required: false, description: 'Project perspective: one project the caller is authorized for (portfolio membership, pmo_member_project_ids; a System Admin any). Rows, total, filtered, search (pasted codes answer not found outside the scope), sort and cells are fenced to that project inside the base condition, before counting; unassigned sites (project_id IS NULL) never appear. Absent is the authorized general (PMO) perspective: every authorized project plus unassigned sites, still inside the sites view regions and each register/region permission; omitting it never means every project. A project outside membership answers 404 like a project that does not exist; a malformed value 422.', schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/SiteSearch'
         - { name: site_code, in: query, required: false, description: 'Site IDs, comma-separated (multi Site ID search, exact match).', schema: { type: string, maxLength: 4000 } }
         - { name: region_id, in: query, required: false, description: 'Region numbers 1 to 7, comma-separated.', schema: { type: string, maxLength: 40 } }
@@ -102,6 +103,7 @@
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 # arc20-order: 1299
   /site-master/sites/{site_id}/sources:
@@ -121,6 +123,7 @@
       parameters:
         - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: menu, in: query, required: false, description: 'Limit the cells to the columns of one Site Master menu.', schema: { $ref: '#/components/schemas/SiteMasterMenu' } }
+        - { name: project_id, in: query, required: false, description: 'The same project perspective as the rows: the site must be inside the authorized scope (that project, or the authorized general perspective when absent), else the same 404 as a site that does not exist. Context only, never trusted.', schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The cells of the site.

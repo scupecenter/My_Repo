@@ -4,6 +4,7 @@
       tags: [groups]
       operationId: listGroups
       summary: Groups with member counts and matrix usage
+      description: Groups with member counts and matrix usage
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - $ref: '#/components/parameters/Limit'
@@ -63,6 +64,7 @@
       tags: [groups]
       operationId: getGroup
       summary: One group with members
+      description: One group with members
       responses:
         '200':
           description: Group.
@@ -162,8 +164,6 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-
-  # ------------------------------------------------------------------ delegations
     patch:
       tags: [groups]
       operationId: setGroupMemberEnd

@@ -1,3 +1,6 @@
 {
-  "mfa_banner": {}
+  "mfa_banner": {
+    "title": "Two-factor is off for your administrator account.",
+    "cta": "Turn it on in My Profile"
+  }
 }

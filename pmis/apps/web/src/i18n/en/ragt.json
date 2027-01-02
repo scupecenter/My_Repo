@@ -1,3 +1,21 @@
 {
-  "ragt": {}
+  "ragt": {
+    "title": "RAG thresholds",
+    "note": "One home of every red/amber/green threshold of the app, grouped by where the colour shows. A new context colours only after it is turned on and saved, so nothing changes on deploy; carried contexts keep their historic numbers; the suggested numbers are not stored until you save. The order check follows the direction of the row. Own save, reason and audit row.",
+    "enabled": "Colour this context",
+    "green": "Green edge",
+    "amber": "Amber edge",
+    "suggest": "Suggested: {{green}} / {{amber}}",
+    "range": "Numbers from {{min}} to {{max}}.",
+    "order": "The green edge must be on the better side of the amber edge.",
+    "dir_higher": "higher is better",
+    "dir_lower": "lower is better",
+    "group_kpi": "Dashboard KPIs",
+    "group_progress": "Progress figures",
+    "group_contractors": "Contractor performance",
+    "group_risk": "Risk matrix",
+    "group_site": "Site health",
+    "group_milestone": "Milestones",
+    "group_warehouse": "Warehouse"
+  }
 }

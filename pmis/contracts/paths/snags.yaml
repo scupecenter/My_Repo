@@ -6,6 +6,7 @@
       tags: [qc]
       operationId: getSnag
       summary: One snag with photos
+      description: One snag with photos
       responses:
         '200':
           description: Snag.
@@ -21,6 +22,7 @@
       tags: [qc]
       operationId: updateSnag
       summary: Edit title or description
+      description: Edit title or description
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -92,6 +94,7 @@
       tags: [qc]
       operationId: withdrawSnagPhoto
       summary: Withdraw a photo of the fix before submission (it stays on record)
+      description: Withdraw a photo of the fix before submission (it stays on record)
       x-db-path: qc_withdraw_photo
       responses:
         '200':

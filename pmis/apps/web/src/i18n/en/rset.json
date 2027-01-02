@@ -1,3 +1,16 @@
 {
-  "rset": {}
+  "rset": {
+    "title": "Reactions",
+    "note": "Emoji reactions on Connect messages. Off by default: while off, nobody can react and no reaction shows. Changes are audited with your reason.",
+    "enabled": "Reactions on",
+    "enabled_note": "People react to a message from its bubble; the author is told in-app.",
+    "emojis": "The emoji set",
+    "allowed_emojis": "Allowed emojis",
+    "allowed_emojis_note": "Separated by spaces, at most 40. The picker of a message shows exactly these.",
+    "limits": "Limits and notifications",
+    "max_reactors": "Most reacting people per message",
+    "notify": "Tell the author",
+    "notify_note": "The message's author gets an in-app notification, unless they muted the thread.",
+    "confirm": "Save the reactions settings? The change applies at once and is audited with your reason."
+  }
 }

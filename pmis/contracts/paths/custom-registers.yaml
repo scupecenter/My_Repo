@@ -61,6 +61,7 @@
       tags: [registers]
       operationId: getCustomRegister
       summary: One custom register
+      description: One custom register
       x-db-path: register_definitions (is_custom)
       responses:
         '200':

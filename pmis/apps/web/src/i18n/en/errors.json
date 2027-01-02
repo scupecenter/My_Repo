@@ -1,5 +1,9 @@
 {
   "errors": {
+    "outside_radius": "Out of range: you are outside the allowed distance from the site.",
+    "accuracy_too_low": "The GPS reading is not accurate enough. Move to open sky and try again.",
+    "site_without_coordinates": "The site has no coordinates yet. Ask an admin to set its position.",
+    "outside_plan": "You can clock in only on a day inside the plan of your open task at this site.",
     "cancelled": "Not saved.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
@@ -11,6 +15,8 @@
     "precondition_failed": "Someone changed this. It was reloaded; check and try again.",
     "forbidden": "You are not allowed to do this.",
     "retry": "Retry",
+    "legal_hold": "This is under a legal hold. It cannot be withdrawn, moved or voided until the hold is released.",
+    "restricted_document": "This document is restricted. Only its uploader, the people holding its task and people with view access to document types can open it.",
     "export_expired": "The file expired. Start a new export.",
     "self_beneficiary": "You cannot do this for yourself.",
     "last_admin": "At least one active admin must remain.",

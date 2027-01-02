@@ -4,6 +4,7 @@
       tags: [record-templates]
       operationId: listRecordTemplates
       summary: The caller's own templates of one register (0.15.621)
+      description: The caller's own templates of one register (0.15.621)
       parameters:
         - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
       responses:
@@ -22,6 +23,7 @@
       tags: [record-templates]
       operationId: saveRecordTemplate
       summary: Save field values as a template (0.15.621)
+      description: Save field values as a template (0.15.621)
       requestBody:
         required: true
         content:

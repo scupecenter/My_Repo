@@ -4,6 +4,7 @@
       tags: [permissions]
       operationId: listPermissionProfiles
       summary: Named permission profiles
+      description: Named permission profiles
       parameters:
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
       responses:
@@ -22,6 +23,7 @@
       tags: [permissions]
       operationId: createPermissionProfile
       summary: Create a profile with its grid and field rules
+      description: Create a profile with its grid and field rules
       x-step-up: true
       x-db-path: idm_save_profile
       requestBody:
@@ -73,6 +75,7 @@
       tags: [permissions]
       operationId: getPermissionProfile
       summary: One profile
+      description: One profile
       responses:
         '200':
           description: Profile.

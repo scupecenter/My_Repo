@@ -6,6 +6,7 @@
       tags: [tasks]
       operationId: getTask
       summary: Task detail (drawer)
+      description: Task detail (drawer)
       responses:
         '200':
           description: Task.
@@ -50,6 +51,7 @@
       tags: [tasks]
       operationId: startTask
       summary: Move a Pending task to Ongoing with a start date
+      description: Move a Pending task to Ongoing with a start date
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -61,6 +63,7 @@
               properties:
                 actual_start: { type: string, format: date, description: 'Default today (TE MOS date for D6).' }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -91,6 +94,7 @@
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -106,6 +110,7 @@
       tags: [tasks]
       operationId: reviewTask
       summary: Pass a review level (levels 2..N-1)
+      description: Pass a review level (levels 2..N-1). Separation of duties — the latest submitter reviewing their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-step-up: conditional (only when self-skip reaches final approval)
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -118,6 +123,7 @@
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -132,7 +138,7 @@
       tags: [tasks]
       operationId: approveTask
       summary: Final approval (level N)
-      description: Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing.
+      description: Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing. Separation of duties — the latest submitter approving their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -145,6 +151,7 @@
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -184,6 +191,7 @@
       tags: [tasks]
       operationId: claimTask
       summary: Claim a group-assigned level (any one member)
+      description: Claim a group-assigned level (any one member)
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -201,6 +209,7 @@
       tags: [tasks]
       operationId: releaseTask
       summary: Release my claim back to the group
+      description: Release my claim back to the group
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -218,6 +227,7 @@
       tags: [tasks]
       operationId: getTaskHistory
       summary: Workflow steps (timeline), including auto-skips and overrides
+      description: Workflow steps (timeline), including auto-skips and overrides
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/Limit'
@@ -243,6 +253,7 @@
       tags: [tasks]
       operationId: listTaskComments
       summary: Comment thread
+      description: Comment thread
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -316,7 +327,7 @@
       operationId: addTaskSlot
       summary: Add a slot to the task (one more candidate, or a conditional document that applies)
       description: |
-        For a document type placed on the task: a document that is `conditional` and whose rule Sham PMIS cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+        For a document type placed on the task: a document that is `conditional` and whose rule Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
         (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -465,6 +476,7 @@
       tags: [tasks]
       operationId: createOverride
       summary: Admin override on a task (reason and step-up)
+      description: Admin override on a task (reason and step-up)
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -754,7 +766,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1843
+# arc20-order: 1843 blank-after: 1
   /tasks/{task_id}/delay-periods/{period_id}/void:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}

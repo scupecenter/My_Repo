@@ -1,5 +1,7 @@
 {
   "bifeed": {
+    "daily_calls": "Daily call budget per owner",
+    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "title": "BI feed",
     "note": "The BI feed lets a BI tool (Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio, Excel) read the report library as paged JSON, under a named owner account, with a personal API token that carries only the scope reports:bi_read. Off by default. Every read is audited, and the feed writes nothing.",
     "enable": "Switch the BI feed on",

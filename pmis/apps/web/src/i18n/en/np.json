@@ -23,6 +23,13 @@
     "type": "Type",
     "ch_in_app": "In-app",
     "ch_email": "Email",
+    "ch_sms": "SMS",
+    "ch_whatsapp": "WhatsApp",
+    "ch_telegram": "Telegram",
+    "ch_web_push": "Web push",
+    "ch_webhook": "Webhook",
+    "ch_chat": "Chat (Slack/Teams)",
+    "record": "Notifies about",
     "cat_approvals": "Approvals",
     "cat_tasks": "Tasks",
     "cat_sla": "SLA",
@@ -31,6 +38,8 @@
     "cat_system": "System",
     "locked": "Mandatory: cannot be switched off",
     "admins_only": "System Admins only",
-    "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation."
+    "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation.",
+    "matrix_channels_note": "SMS, WhatsApp and Telegram are set on Settings > Alerts > Outbound (channels card); email on Settings > Alerts > Mail; web push on Settings > Alerts > Web push. Every channel is off by default.",
+    "matrix_chat_note": "Chat means a Slack or Microsoft Teams incoming webhook only — not WhatsApp, SMS or Telegram."
   }
 }

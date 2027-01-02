@@ -49,7 +49,7 @@
       summary: Name the HLC purchase requests an HLC record covers (Q150)
       description: |
         0.12.11. The L1 holder of the HLC record, while it is in entry, names the Procurement records of scope HLC (of the same site) that the execution covers.
-        The list replaces the previous one; an empty list means every submitted HLC request of the site is required. An approved version keeps its list
+        The list replaces the previous one; an empty list means every submitted fiber request of the site is required. An approved version keeps its list
         (history); a new version starts with the same list. C3 closes when every required request has an approved version with an HLC approval date.
         Field errors: `not_hlc_pr`, `too_many`.
       x-db-path: hlc_set_pr_links
@@ -85,10 +85,10 @@
     post:
       tags: [registers]
       operationId: migrateLegacyHlcRequests
-      summary: Move the legacy HLC requests into Procurement drafts (Q139, one-time)
+      summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
       description: |
         0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-        reason and a recent step-up. Each legacy HLC request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope HLC with
+        reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
         only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
         instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
       x-db-path: hlc_legacy_to_drafts
@@ -234,6 +234,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 # arc20-order: 1253
   /registers/issues/order-options:
     get:
@@ -1024,6 +1025,7 @@
       tags: [registers]
       operationId: getRegisterColumns
       summary: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+      description: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
       x-db-path: reg_fields_admin_json (calc_require_admin fields)
       responses:
         '200':
@@ -1101,6 +1103,7 @@
       tags: [registers]
       operationId: deleteRegisterColumn
       summary: Delete a column (hard when no record ever held a value, otherwise deactivate)
+      description: Delete a column (hard when no record ever held a value, otherwise deactivate)
       x-step-up: true
       x-db-path: admin_reg_field_delete
       parameters:
@@ -1142,6 +1145,7 @@
       tags: [registers]
       operationId: getRegisterColumnImpact
       summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+      description: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
       x-db-path: admin_reg_field_impact
       parameters:
         - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
@@ -1280,6 +1284,7 @@
       tags: [registers]
       operationId: reorderRegisterColumns
       summary: Set the order of columns (the list is the new order)
+      description: Set the order of columns (the list is the new order)
       x-db-path: admin_reg_fields_order
       requestBody:
         required: true
@@ -1313,6 +1318,7 @@
       tags: [registers]
       operationId: createRegisterSection
       summary: Add a section to a register form
+      description: Add a section to a register form
       x-db-path: admin_reg_section_save
       requestBody:
         required: true
@@ -1351,6 +1357,7 @@
       tags: [registers]
       operationId: updateRegisterSection
       summary: Rename or reorder a section (its columns follow a rename)
+      description: Rename or reorder a section (its columns follow a rename)
       x-db-path: admin_reg_section_save
       parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
@@ -1387,6 +1394,7 @@
       tags: [registers]
       operationId: deleteRegisterSection
       summary: Delete a section (only when it holds no column; 409 `section_not_empty`)
+      description: Delete a section (only when it holds no column; 409 `section_not_empty`)
       x-db-path: admin_reg_section_delete
       requestBody:
         required: true
@@ -1419,6 +1427,7 @@
       tags: [registers]
       operationId: renameRegister
       summary: Rename a register (English and Arabic)
+      description: Rename a register (English and Arabic)
       x-db-path: admin_reg_definition_rename
       parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
@@ -1529,6 +1538,8 @@
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - $ref: '#/components/parameters/RegisterPerspective'
+      - $ref: '#/components/parameters/RegisterProject'
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -1553,6 +1564,7 @@
       tags: [registers]
       operationId: createRegisterRecord
       summary: Create a record (state `entry`)
+      description: Create a record (state `entry`)
       x-db-path: reg_save_record
       requestBody:
         required: true
@@ -1627,6 +1639,7 @@
       tags: [registers]
       operationId: getRegisterRecord
       summary: One record
+      description: One record
       responses:
         '200':
           description: Record.
@@ -1642,6 +1655,7 @@
       tags: [registers]
       operationId: updateRegisterRecord
       summary: Edit while in `entry`
+      description: Edit while in `entry`
       x-db-path: reg_save_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -1674,7 +1688,7 @@
       tags: [registers]
       operationId: submitRegisterRecord
       summary: Submit for review (Entry holder)
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up. Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-db-path: reg_transition_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -1964,6 +1978,7 @@
       tags: [registers]
       operationId: voidRegisterRecord
       summary: Void a record (never hard-deleted)
+      description: Void a record (never hard-deleted)
       x-step-up: true
       x-db-path: reg_void_record
       parameters:
@@ -2456,6 +2471,7 @@
       tags: [registers]
       operationId: releaseRegisterRecord
       summary: Release my claim back to the group
+      description: Release my claim back to the group
       x-db-path: reg_release_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -2482,6 +2498,7 @@
       tags: [registers]
       operationId: getRegisterRecordHistory
       summary: Steps of one version (timeline), including auto-skips
+      description: Steps of one version (timeline), including auto-skips
       parameters:
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -2510,6 +2527,7 @@
       tags: [registers]
       operationId: listRegisterRecordVersions
       summary: All versions of the logical record, newest first
+      description: All versions of the logical record, newest first
       responses:
         '200':
           description: Versions.
@@ -2531,7 +2549,7 @@
       summary: New version of an approved record (state `entry`)
       description: |
         Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
-        force until the new one is approved (R9, RE-03). GECOL and HLC: a new request is a new version of the site's record (Q55).
+        force until the new one is approved (R9, RE-03). power and fiber: a new request is a new version of the site's record (Q55).
         Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
       x-db-path: reg_new_version
       parameters:

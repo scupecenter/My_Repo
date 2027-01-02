@@ -4,6 +4,7 @@
       tags: [announcements]
       operationId: listAnnouncements
       summary: Announcements I sent (a System Admin sees all), newest first, with answer counts
+      description: Announcements I sent (a System Admin sees all), newest first, with answer counts
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -50,6 +51,7 @@
       tags: [announcements]
       operationId: getAnnouncement
       summary: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+      description: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
       responses:
         '200':
           description: Announcement.
@@ -66,6 +68,7 @@
       tags: [announcements]
       operationId: listAnnouncementResponses
       summary: Every recipient with their answer (sender or System Admin)
+      description: Every recipient with their answer (sender or System Admin)
       parameters:
         - { name: decision, in: query, schema: { type: string, enum: [agree, disagree, pending] } }
         - $ref: '#/components/parameters/Limit'
@@ -91,6 +94,7 @@
       tags: [announcements]
       operationId: exportAnnouncementResponses
       summary: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+      description: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
       responses:
         '200':
           description: 'CSV file (`Content-Disposition: attachment`).'

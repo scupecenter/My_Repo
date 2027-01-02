@@ -71,6 +71,7 @@
       tags: [document-library]
       operationId: createDocumentType
       summary: Define a document (saved as a draft until published)
+      description: Define a document (saved as a draft until published)
       x-db-path: admin_save_document_type
       requestBody:
         required: true
@@ -98,6 +99,7 @@
       tags: [document-library]
       operationId: getDocumentType
       summary: One definition
+      description: One definition
       responses:
         '200':
           description: Document type.
@@ -176,6 +178,7 @@
       tags: [document-library]
       operationId: listDocumentTypeVersions
       summary: Published versions of a definition (newest first), with the reason and the publish scope
+      description: Published versions of a definition (newest first), with the reason and the publish scope
       responses:
         '200':
           description: Versions.
@@ -213,6 +216,7 @@
       tags: [document-library]
       operationId: uploadBlankForm
       summary: Upload the optional blank form to download
+      description: Upload the optional blank form to download
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:

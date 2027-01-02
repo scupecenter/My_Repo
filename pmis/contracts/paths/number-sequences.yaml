@@ -4,6 +4,7 @@
       tags: [forms]
       operationId: listNumberSequences
       summary: Numbering sequences
+      description: Numbering sequences
       responses:
         '200':
           description: Sequences.
@@ -22,6 +23,7 @@
       tags: [forms]
       operationId: createNumberSequence
       summary: Create a sequence (System Admin or a delegate of settings.edit for all regions)
+      description: Create a sequence (System Admin or a delegate of settings.edit for all regions)
       x-db-path: admin_save_doc_sequence
       requestBody:
         required: true

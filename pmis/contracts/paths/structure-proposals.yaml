@@ -4,6 +4,7 @@
       tags: [registers]
       operationId: listStructureProposals
       summary: Structure proposals (System Admin or a delegate of fields.edit)
+      description: Structure proposals (System Admin or a delegate of fields.edit)
       x-db-path: admin_structure_proposals_json
       parameters:
         - {name: register_key, in: query, schema: {type: string}}
@@ -21,6 +22,7 @@
       tags: [registers]
       operationId: createStructureProposal
       summary: Make a structure proposal from rows (nothing is written to the register)
+      description: Make a structure proposal from rows (nothing is written to the register)
       x-db-path: admin_structure_proposal_create
       requestBody:
         required: true
@@ -78,6 +80,7 @@
       tags: [registers]
       operationId: getStructureProposal
       summary: One structure proposal
+      description: One structure proposal
       x-db-path: admin_structure_proposal_get
       responses:
         '200':
@@ -96,6 +99,7 @@
       tags: [registers]
       operationId: downloadStructureProposalDifferences
       summary: The differences of a proposal as an .xlsx (an audited download in the category templates)
+      description: The differences of a proposal as an .xlsx (an audited download in the category templates)
       x-db-path: admin_structure_proposal_get
       responses:
         '200':
@@ -114,6 +118,7 @@
       tags: [registers]
       operationId: decideStructureProposal
       summary: Approve (System Admin, step-up) or reject (a note is needed)
+      description: Approve (System Admin, step-up) or reject (a note is needed)
       x-db-path: admin_structure_proposal_decide
       requestBody:
         required: true
@@ -144,6 +149,7 @@
       tags: [registers]
       operationId: revertStructureProposal
       summary: Make the opposite proposal of an applied one (it goes through the same approval)
+      description: Make the opposite proposal of an applied one (it goes through the same approval)
       x-db-path: admin_structure_proposal_revert
       requestBody:
         required: true

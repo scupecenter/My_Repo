@@ -4,6 +4,7 @@
       tags: [assignments]
       operationId: listAssignments
       summary: Assignment rows (by-role view)
+      description: Assignment rows (by-role view)
       parameters:
         - { name: role_id, in: query, schema: { type: string, format: uuid } }
         - { name: user_id, in: query, schema: { type: string, format: uuid } }
@@ -83,6 +84,11 @@
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -116,6 +122,11 @@
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
@@ -158,6 +169,11 @@
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -192,6 +208,11 @@
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }

@@ -17,8 +17,10 @@
     "no_contract": "No end date",
     "overall": "Level",
     "none": "No contractor to show.",
+    "level_green": "Good",
     "level_amber": "Watch",
     "level_red": "Poor",
+    "level_none": "Not enough data",
     "open_note": "{{open}} open of {{total}}",
     "thresholds_title": "Contractor performance thresholds",
     "thresholds_note": "A contractor is amber or red when a measure reaches these values. A measure with fewer records than the least sample never colours a contractor.",
@@ -28,9 +30,6 @@
     "quality_fail_pct": "Failed quality results (% of Pass and Fail)",
     "contract_expiry_days": "Contract end (days left)",
     "amber": "Amber",
-    "red": "Red",
-    "insufficient": "Too few records",
-    "level_ok": "Good",
-    "level_insufficient": "Not enough data"
+    "red": "Red"
   }
 }

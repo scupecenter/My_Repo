@@ -4,6 +4,7 @@
       tags: [system]
       operationId: getJob
       summary: Status of a background job (exports, migrations)
+      description: Status of a background job (exports, migrations)
       parameters:
         - name: job_id
           in: path

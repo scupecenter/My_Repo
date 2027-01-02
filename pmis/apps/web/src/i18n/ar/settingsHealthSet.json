@@ -1,10 +1,19 @@
 {
   "settingsHealthSet": {
+    "title": "صحة الإعدادات",
+    "note": "مدى اكتمال سجل الإعدادات: الشاشات والمفاتيح المغلقة افتراضياً والمفاتيح بلا شاشة.",
+    "with_screen": "{{n}} من {{total}} مفتاح لها شاشة",
+    "off_default": "{{n}} من {{total}} مفتاح مغلقة افتراضياً",
+    "complete_yes": "مكتمل",
+    "complete_no": "فجوات",
+    "completeness": "فحص اكتمال السجل",
+    "screen_less": "مفاتيح بلا شاشة",
     "credential_rotation": "بيانات اعتماد يجب تدويرها",
     "credential_rotation_none": "لا صف تدقيق يحمل بيان اعتماد غير مقنّع.",
     "credential_rotation_action": "دوّر بيانات الاعتماد هذه؛ صفوف التدقيق للإضافة فقط ولا تُعاد كتابتها.",
     "credential_rotation_loading": "جارٍ فحص تدوير بيانات الاعتماد…",
-    "credential_rotation_record": "سجّل التدوير"
+    "credential_rotation_record": "سجّل التدوير",
+    "none": "لا شيء — كل مفتاح له شاشة."
   },
   "settingsHealthSet.meta_last_rotation": "آخر تدوير",
   "settingsHealthSet.meta_name": "الاسم",

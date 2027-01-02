@@ -1,3 +1,15 @@
 {
-  "siteHub": {}
+  "siteHub": {
+    "title": "Site Hub",
+    "hint": "One table of full site data, with a scope filter",
+    "subtitle": "Every site with its full data in one table. Pick scopes to show only their columns, in the order you pick them; with none picked every column shows.",
+    "scope": "Scope",
+    "all": "All columns",
+    "back": "Back to the Site list",
+    "empty": "No sites match.",
+    "no_assignment": "You have no project assignment, so nothing is shown here: {{count}} sites.",
+    "custom_empty": "This menu has no section of its own, so it shows no columns.",
+    "edit": "Edit the original task value",
+    "save_failed": "The save was refused by the source; nothing was written."
+  }
 }

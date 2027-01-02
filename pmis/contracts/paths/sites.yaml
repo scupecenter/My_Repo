@@ -145,6 +145,7 @@
       tags: [sites]
       operationId: getSite
       summary: Site detail with pipeline, gates and cluster progress
+      description: Site detail with pipeline, gates and cluster progress
       responses:
         '200':
           description: Site.
@@ -196,6 +197,7 @@
       tags: [sites]
       operationId: listSiteAdminEdits
       summary: Direct admin edits of the site (0.15.7)
+      description: Direct admin edits of the site (0.15.7)
       responses:
         '200':
           description: The 20 newest edits and how many are still in force.
@@ -321,6 +323,7 @@
       tags: [sites]
       operationId: revokeScopeException
       summary: Revoke a scope exception (step-up, reason, audited; never deleted)
+      description: Revoke a scope exception (step-up, reason, audited; never deleted)
       x-step-up: true
       x-db-path: admin_revoke_scope_exception
       requestBody:
@@ -432,6 +435,7 @@
       tags: [sites]
       operationId: listSiteTasks
       summary: Task grid of a site, grouped by stage (site's workflow version)
+      description: Task grid of a site, grouped by stage (site's workflow version)
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - name: stream
@@ -562,6 +566,7 @@
       tags: [qc]
       operationId: listSiteSnags
       summary: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+      description: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
       parameters:
       - name: state
         in: query
@@ -594,6 +599,7 @@
       tags: [qc]
       operationId: createSnag
       summary: Raise a snag
+      description: Raise a snag
       x-db-path: qc_raise_snag
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -793,7 +799,7 @@
       responses:
         '200': { description: Hidden acknowledgement. }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2507
+# arc20-order: 2507 blank-after: 1
   /sites/what-if/completion:
     get:
       tags: [sites]

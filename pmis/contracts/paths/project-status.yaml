@@ -46,6 +46,7 @@
       tags: [project-status]
       operationId: listProjectStatusSnapshots
       summary: Saved weekly snapshots (values frozen at the time)
+      description: Saved weekly snapshots (values frozen at the time)
       parameters:
       - name: region_id
         in: query
@@ -80,7 +81,7 @@
       operationId: listManualProjectStatusItems
       summary: The central Project Status items with their manual percentage and its history (0.11.0, Q118)
       description: |
-        The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+        The central items of the Project Status weight set in force (project-wide items Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
       responses:
         '200':
           description: The items.

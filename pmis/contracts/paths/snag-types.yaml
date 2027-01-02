@@ -4,6 +4,7 @@
       tags: [qc]
       operationId: listSnagTypes
       summary: Snag types with photo requirements
+      description: Snag types with photo requirements
       parameters:
       - name: include_inactive
         in: query
@@ -25,6 +26,7 @@
       tags: [qc]
       operationId: createSnagType
       summary: Define a snag type
+      description: Define a snag type
       x-db-path: admin_save_snag_type
       requestBody:
         required: true
@@ -59,6 +61,7 @@
       tags: [qc]
       operationId: updateSnagType
       summary: Change photo rules or deactivate
+      description: Change photo rules or deactivate
       x-db-path: admin_save_snag_type
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}

@@ -148,6 +148,7 @@
       tags: [notifications]
       operationId: markNotificationRead
       summary: Mark one as read
+      description: Mark one as read
       responses:
         '200':
           description: Read.
@@ -257,6 +258,7 @@
       tags: [notifications]
       operationId: markAllNotificationsRead
       summary: Mark all as read
+      description: Mark all as read
       responses:
         '204': {description: Done.}
         '401': {$ref: '#/components/responses/Unauthorized'}

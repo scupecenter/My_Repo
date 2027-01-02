@@ -1,3 +1,17 @@
 {
-  "boardPack": {}
+  "boardPack": {
+    "title": "Governance board pack and telecom compute",
+    "note": "Board pack rendering and scheduling from Report Center sections, plus the twelve telecom metric compute keys. Off by default.",
+    "enabled": "Enable board pack and telecom compute",
+    "cadence": "Cadence",
+    "monthly": "Monthly",
+    "weekly": "Weekly",
+    "format": "Format",
+    "day_of_month": "Day of month",
+    "hour_utc": "Hour (UTC)",
+    "reason": "Reason",
+    "save": "Save settings",
+    "next_run": "Next scheduled run",
+    "compute_telecom": "Compute telecom metrics"
+  }
 }

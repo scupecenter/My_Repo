@@ -196,12 +196,14 @@
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
+        earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
       requestBody:
         required: true
         content:
@@ -6072,6 +6074,7 @@
       tags: [settings]
       operationId: listSlaRules
       summary: SLA rules with version history
+      description: SLA rules with version history
       parameters:
         - { name: task_code, in: query, schema: { type: string } }
         - { name: active_on, in: query, schema: { type: string, format: date } }
@@ -6256,6 +6259,7 @@
       tags: [settings]
       operationId: getSlaRuleSet
       summary: One version with its rules (per task, with overrides)
+      description: One version with its rules (per task, with overrides)
       responses:
         '200':
           description: Rule set.
@@ -6431,6 +6435,7 @@
       tags: [settings]
       operationId: getWeightSet
       summary: One weight set version with its activities and items
+      description: One weight set version with its activities and items
       responses:
         '200':
           description: Weight set.
@@ -6536,6 +6541,7 @@
       tags: [settings]
       operationId: listCalendars
       summary: Work calendars with weekend days and holidays
+      description: Work calendars with weekend days and holidays
       parameters:
         - { name: year, in: query, schema: { type: integer, minimum: 2020, maximum: 2035 } }
       responses:
@@ -6555,6 +6561,7 @@
       tags: [settings]
       operationId: listTaskDefinitions
       summary: Task definitions (catalogue) with placement in a workflow version
+      description: Task definitions (catalogue) with placement in a workflow version
       parameters:
         - { name: workflow_version, in: query, schema: { type: integer, minimum: 1 } }
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
@@ -7669,7 +7676,7 @@
       tags: [settings]
       operationId: getExpiryRadarSetting
       summary: Expiry radar setting (0.15.640)
-      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
       responses:
         '200':
           description: Setting.
@@ -7685,7 +7692,7 @@
       operationId: setExpiryRadarSetting
       summary: Save the expiry radar (0.15.640)
       description: |
-        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
       x-db-path: admin_set_expiry_radar
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -7714,6 +7721,17 @@
                         recipients: {type: string, enum: [matrix, responsible, both], description: 'Who is noticed (1450). Absent keeps matrix.'}
                         repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
                         overdue_days: {type: integer, minimum: 0, maximum: 365, description: 'One notice per record and date up to N days after the date; 0 = off (1450).'}
+                  contract_payments: {$ref: '#/components/schemas/ExpiryRadarContractPayments'}
+                  delegation_ends:
+                    type: object
+                    required: [enabled, lead_days]
+                    description: 'End reminders (4731). The three toggles may be absent and keep their stored values.'
+                    properties:
+                      enabled: {type: boolean}
+                      lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                      roles: {type: boolean, description: 'Watch role assignment end dates.'}
+                      delegations: {type: boolean, description: 'Watch delegation end dates.'}
+                      groups: {type: boolean, description: 'Watch group membership end dates.'}
       responses:
         '200':
           description: Saved.
@@ -7946,7 +7964,7 @@
     get:
       tags: [settings]
       operationId: listSlaMasterColumns
-      summary: The 45 SLA sheet columns D:AV and Sham PMIS task of each (Q14)
+      summary: The 45 SLA sheet columns D:AV and Workspace task of each (Q14)
       description: '0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).'
       responses:
         '200':
@@ -8066,8 +8084,8 @@
     get:
       tags: [settings]
       operationId: getBiFeedSetting
-      summary: The BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      summary: The BI feed setting (0.15.5065)
+      description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -8079,8 +8097,8 @@
     put:
       tags: [settings]
       operationId: putBiFeedSetting
-      summary: Change the BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      summary: Change the BI feed setting (0.15.5065)
+      description: 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -8090,10 +8108,11 @@
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, row_cap, owner_ids, reason]
+              required: [enabled, row_cap, daily_calls, owner_ids, reason]
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -8900,7 +8919,7 @@
         Small bounded catalogue, so no cursor. Security and system types go to System Admins only (`system_admins_only`).
         Seed: **approvals** `task_submitted_review`, `task_submitted_approval`, `approval_overdue_reminder`, `approval_overdue_escalation`, `no_holder` (B10, immediate, mandatory);
         **tasks** `task_rejected` (with note), `task_idle` (N days from `/settings/idle-task-alert`), `assignee_absent`, `holder_deactivated` (B14, immediate, to the Team Lead);
-        **sla** `sla_near_max`, `sla_exceeded`;
+        **sla** `sla_near_max`, `sla_exceeded`, `due_date`, `due_date_overdue`, `due_date_escalation` (0.15.9885/9886);
         **registers** `batch_upload_pending`, `batch_upload_result`, `snag_opened`, `snag_closed`, `pac_blocked_by_snags`;
         **system** `holiday_tentative_reminder` (14 days ahead), `structural_freeze_lifted`;
         **security** (all mandatory for the System Admins, in-app and email) `repeated_failed_sign_in`, `callback_account_mismatch`, `audit_integrity_failure`, `retention_reduced`, `mfa_exemption_granted`, `mfa_exemption_revoked`, `admin_override_used`.
@@ -8990,8 +9009,8 @@
     get:
       tags: [settings]
       operationId: getLogRetention
-      summary: Retention of the System Log and the security log
-      description: The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
+      summary: Retention of the System Log, the security log and the Audit Log
+      description: The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
       responses:
         '200':
           description: Retention.
@@ -9005,9 +9024,9 @@
     put:
       tags: [settings]
       operationId: setLogRetention
-      summary: Set the retention days of the System Log and the security log
+      summary: Set the retention days of the System Log, the security log and the Audit Log
       description: |
-        Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+        Closed schema: any other key is 422 `validation_failed`; a value below its minimum (Audit Log floor 365 days) is 422 with the field error.
         **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
       x-step-up: when any value is smaller than the current one (retention reduced)
       x-db-path: log_set_retention
@@ -9214,6 +9233,7 @@
       tags: [calendar]
       operationId: updateHoliday
       summary: Edit a holiday
+      description: Edit a holiday
       x-db-path: admin_save_holiday
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -9531,6 +9551,7 @@
       tags: [settings]
       operationId: getStructuralFreeze
       summary: Structural-change freeze (B9)
+      description: Structural-change freeze (B9)
       responses:
         '200':
           description: State.
@@ -15871,7 +15892,7 @@
       summary: Green and amber thresholds of the progress figures (0.15.432)
       description: |
         0.15.432. The setting `dashboard.progress_rag`: for the SPI (`spi`), the progress against plan in points (`progress_gap`, progress minus planned, can be negative) and the weekly velocity of the
-        progress curve (`velocity`, points per week): `enabled`, `green`, `amber` (higher is better, green is not below amber). A figure is coloured only while `enabled` is true; nothing is enabled until an admin saves it.
+        progress curve (`velocity`, points per week): `enabled`, `green`, `amber` (higher is better, green is not below amber). A figure is coloured only while `enabled` is true; the new contexts start off, and the carried contexts (progress flags, stored KPI thresholds, contractor measures, health bands) keep their historic numbers and behaviour until an admin edits them. Turning a carried context off returns its consumer to the catalogue defaults (the progress figures then show no colour).
         `default_green` and `default_amber` are suggestions shown in the editor (`green` and `amber` carry them until the first save). `version` is 0 until the first save and moves on every save (the ETag).
         Reads need `dashboard.view` (403 `module_forbidden` otherwise).
       responses:
@@ -16663,13 +16684,14 @@
     get:
       tags: [settings]
       operationId: getSettingsRegistry
-      summary: The settings registry (0.15.1097, read only)
+      summary: The settings registry (0.15.1097, extended by 0.15.9639)
       description: |
-        0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
-        admin.settings view (403 `action_forbidden` otherwise).
+        0.15.1097, extended by 0.15.9639 (migration 9639, audit P17). The central catalogue of every settings key: group, kind, default, owner door, screen, the value in force (`current_value`, `is_set`), the counts and the version. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). The ETag is the catalogue version.
       responses:
         '200':
           description: The catalogue.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SettingsRegistry'}
@@ -16884,6 +16906,7 @@
       tags: [settings]
       operationId: getDashboardFlowSettings
       summary: Flow metrics configuration (0.15.1379)
+      description: Flow metrics configuration (0.15.1379)
       responses:
         '200':
           description: Configuration, ETag is version.
@@ -17653,7 +17676,7 @@
       tags: [settings]
       operationId: putInboundSourceLink
       summary: Bind an inbound source to a link (match mode, match key, ops)
-      description: 0.15.9573, If-Match revision 0.15.12318. `admin.integrations` edit, reason, If-Match on the source rev, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
+      description: 0.15.9573. `admin.integrations` edit, reason, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
@@ -20264,20 +20287,3 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2684
-  /settings:
-    get:
-      tags: [settings]
-      operationId: listSettings
-      summary: Settings visible to the caller (admin sees all keys)
-      responses:
-        '200':
-          description: Settings.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }

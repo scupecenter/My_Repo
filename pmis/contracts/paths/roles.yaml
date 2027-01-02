@@ -74,6 +74,7 @@
       tags: [roles]
       operationId: getRole
       summary: One role
+      description: One role
       responses:
         '200':
           description: Role.

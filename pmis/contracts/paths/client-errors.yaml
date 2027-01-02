@@ -4,6 +4,7 @@
       tags: [system]
       operationId: reportClientError
       summary: Report a caught UI error to the System Log (rate-limited)
+      description: Report a caught UI error to the System Log (rate-limited)
       requestBody:
         required: true
         content:

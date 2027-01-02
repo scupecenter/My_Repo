@@ -23,7 +23,9 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "show_confirmations": "Confirmation dialogs",
+      "confirm_countdown": "Confirmation countdown"
     },
     "opt": {
       "density": {
@@ -88,8 +90,21 @@
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
       },
-      "show_confirmations": {},
-      "confirm_countdown": {}
+      "show_confirmations": {
+        "on": "On",
+        "off": "Off",
+        "standard": "On"
+      },
+      "confirm_countdown": {
+        "0": "No wait",
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "standard": "5 seconds"
+      }
     }
   }
 }

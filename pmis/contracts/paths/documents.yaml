@@ -130,6 +130,7 @@
       tags: [documents]
       operationId: getDocumentsGridView
       summary: The caller's saved grid columns
+      description: The caller's saved grid columns
       responses:
         '200':
           description: Saved columns (empty list when none saved).
@@ -145,6 +146,7 @@
       tags: [documents]
       operationId: saveDocumentsGridView
       summary: Save the caller's grid columns (personal, never shared)
+      description: Save the caller's grid columns (personal, never shared)
       requestBody:
         required: true
         content:
