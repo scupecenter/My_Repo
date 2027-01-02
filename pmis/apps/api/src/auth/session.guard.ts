@@ -10,19 +10,20 @@ import { RateLimiter } from './rate-limiter';
 import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
-import { apiPath, guestMayCall } from './guest-routes';
+import { externalMayCall } from './external-routes';
+import { apiPath, guestMayCall, portalMayCall } from './guest-routes';
 import { TrialGateService } from './trial-gate.service';
 import { globalRatePlan } from '../common/ops-limits';
 import { SyslogService } from '../db/syslog.service';
 
-/** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
+/** The app route the screen reports in X-Workspace-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
 
 const TOKEN_PER_MINUTE = 120;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-Sham-Live),
+ * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-Workspace-Live),
  * CSRF on unsafe methods, then the account gates: must change password (ADR 0012 section 5) and pending assignment (ADR 0002 section 5).
  */
 @Injectable()
@@ -77,22 +78,30 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The session has ended. Sign in again.'); }
 
-    const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
+    const live = (req.header('x-workspace-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The CSRF token is missing or wrong. Send the X-CSRF-Token from GET /auth/session.' });
     }
 
     if (!live) {
-      const screen = req.header('x-sham-screen') ?? req.header('x-pmis-screen');
+      const screen = req.header('x-workspace-screen') ?? req.header('x-pmis-screen');
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
+    // Enforce SSO (9633, slice 2): a local session opened before enforcement was switched on
+    // stops working at once (sign-out stays reachable so the cookie can be cleared cleanly).
+    if (session.authMethod === 'local' && !(req.method === 'POST' && apiPath(req.originalUrl) === '/auth/logout')
+      && (await this.sessions.localBlocked(user.id, true))) {
+      throw problems.unauthenticated('The session has ended. Sign in again.');
+    }
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
     await this.globalRate(user.id, req.ip ?? null);
 
     this.guestGate(req, state);
+    this.externalGate(req, state, session.twoFactor);
+    this.portalGate(req, state);
 
     await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
@@ -105,12 +114,40 @@ export class SessionGuard implements CanActivate {
     }
     return true;
   }
+  /**
+   * External gateway identity (migration 12708): default-deny route allowlist
+   * (auth/external-routes.ts), MFA-passed session only, and a suspended/revoked identity or a
+   * switched-off gateway ends access at once (sessions are also revoked in the database).
+   * Applies to session and API-token callers alike; an API token never passes (no MFA).
+   */
+  private externalGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>, twoFactor: boolean): void {
+    if (!state.external) return;
+    const path = apiPath(req.originalUrl);
+    if (state.external.status !== 'active' || !state.external.enabled) {
+      if (req.method === 'POST' && path === '/auth/logout') return;
+      throw problems.unauthenticated('The external gateway access has ended.');
+    }
+    if (!twoFactor) {
+      if (req.method === 'POST' && (path === '/auth/logout' || path === '/auth/local/password')) return;
+      throw new ProblemException(403, 'mfa_required', { detail: 'Multi-factor authentication is required for external gateway accounts.' });
+    }
+    if (!externalMayCall(req.method, path, state.external.roleCode)) {
+      throw new ProblemException(403, 'external_forbidden', { detail: 'An external gateway account may only use its assigned tasks and orders.' });
+    }
+  }
   /** Guest account (migration 0872): stops at its end date or when an admin ends it, and only reads (guest-routes.ts). Applies to session and API-token callers alike (TEST2-20261218-06). */
   private guestGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>): void {
     if (!state.guest) return;
     if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
     if (!guestMayCall(req.method, apiPath(req.originalUrl))) {
       throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
+    }
+  }
+  /** Portal account (12730): confined to the one workspace routes. Applies to session and API-token callers alike. */
+  private portalGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>): void {
+    if (!state.portalMember || state.isAdmin) return;
+    if (!portalMayCall(req.method, apiPath(req.originalUrl))) {
+      throw new ProblemException(403, 'portal_only', { detail: 'A contractors/vendors account can only use its portal workspace.' });
     }
   }
   /**
@@ -150,6 +187,8 @@ export class SessionGuard implements CanActivate {
     const state = await this.states.get(owner.id, owner.email, owner.status);
     // A token minted before the account became a guest must not keep working on its scopes.
     this.guestGate(req, state);
+    this.externalGate(req, state, false);
+    this.portalGate(req, state);
     await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });

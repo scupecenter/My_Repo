@@ -135,8 +135,8 @@ export function planWaves(prs, { size = 25 } = {}) {
 export function migrationNumbersIn(files) {
   const nums = new Set();
   for (const f of files) {
-    const m = f.match(/prisma\/migrations\/(\d{4,5})_[^/]+\/migration\.sql$/)
-      || f.match(/db\/sql\/(\d{3,5})_[^/]+\.sql$/);
+    const m = f.match(/prisma\/migrations\/(\d{4,6})_[^/]+\/migration\.sql$/)
+      || f.match(/db\/sql\/(\d{3,6})_[^/]+\.sql$/);
     if (m) nums.add(Number(m[1]));
   }
   return [...nums].sort((a, b) => a - b);
@@ -180,8 +180,8 @@ export function nextFreeMigration({ used = [], reserved = [], contested = [], fl
 export function migrationClaimsIn(files) {
   const claims = new Map();
   for (const f of files) {
-    const m = f.match(/prisma\/migrations\/(\d{4,5})_([^/]+)\/migration\.sql$/)
-      || f.match(/db\/sql\/(\d{3,5})_([^/]+)\.sql$/);
+    const m = f.match(/prisma\/migrations\/(\d{4,6})_([^/]+)\/migration\.sql$/)
+      || f.match(/db\/sql\/(\d{3,6})_([^/]+)\.sql$/);
     if (m) claims.set(`${Number(m[1])}_${m[2]}`, { number: Number(m[1]), name: m[2] });
   }
   return [...claims.values()].sort((a, b) => a.number - b.number || a.name.localeCompare(b.name));
@@ -191,7 +191,7 @@ export function migrationClaimsIn(files) {
 export function parseRegistry(text) {
   const rows = new Map();
   for (const line of String(text).split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_-]+)\s*\|/);
+    const m = line.match(/^\|\s*(\d{4,6})\s*\|\s*([a-z0-9_-]+)\s*\|/);
     if (m && !rows.has(Number(m[1]))) rows.set(Number(m[1]), m[2]);
   }
   return rows;
@@ -337,15 +337,15 @@ async function allocateMigration(floor, live) {
   const migDir = join(root, 'pmis/apps/api/prisma/migrations');
   const registry = join(root, 'pmis/docs/reference/migration-reservations.md');
   const used = existsSync(migDir)
-    ? readdirSync(migDir).map((n) => n.match(/^(\d{4,5})_/)).filter(Boolean).map((m) => Number(m[1]))
+    ? readdirSync(migDir).map((n) => n.match(/^(\d{4,6})_/)).filter(Boolean).map((m) => Number(m[1]))
     : [];
   const reserved = [];
   const contested = [];
   if (existsSync(registry)) {
     for (const line of readFileSync(registry, 'utf8').split('\n')) {
-      const m = line.match(/^\|\s*(\d{4,5})\s*\|/);
+      const m = line.match(/^\|\s*(\d{4,6})\s*\|/);
       if (m) reserved.push(Number(m[1]));
-      const c = line.match(/contested[^0-9]*(\d{4,5})/i);
+      const c = line.match(/contested[^0-9]*(\d{4,6})/i);
       if (c) contested.push(Number(c[1]));
     }
   }

@@ -5,7 +5,7 @@ import {
 } from '../ai/plc-external-read.rules';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
 import { type Body, str, optStr } from './dispatch-helpers';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });

@@ -22,7 +22,7 @@ const registry = [
   // checked against the model by the C4 drift gate.
   { kind: 'derived', file: 'pmis/tools/quality/structurizr/inventory.json', source: 'pmis',
     generator: 'repo tree measured by structurizr/check-drift.mjs --write, checked against workspace.dsl',
-    gate: '.github/workflows/quality-tools.yml', gateText: 'Drift check against the recorded inventory' },
+    gate: '.github/workflows/quality-tools.yml', gateText: 'Commit regenerated C4 exports on main; fail on drift elsewhere' },
   { kind: 'guarded-source', file: 'pmis/contracts/openapi.yaml', source: 'pmis/apps/api/src',
     generator: 'hand-maintained contract, one operation per served route',
     gate: '.github/workflows/ci.yml', gateText: 'check-openapi-routes.mjs' },
@@ -34,7 +34,7 @@ const registry = [
     gate: '.github/workflows/quality-tools.yml', gateText: 'Validate and export the C4 model' },
   { kind: 'derived', file: 'pmis/docs/architecture/c4/diagrams/workspace.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
     generator: 'Structurizr export in the quality-tools C4 job',
-    gate: '.github/workflows/quality-tools.yml', gateText: 'Committed diagram exports in docs match the model' },
+    gate: '.github/workflows/quality-tools.yml', gateText: 'Commit regenerated C4 exports on main; fail on drift elsewhere' },
   { kind: 'derived', file: 'pmis/tools/quality/ratchet-baseline.json', source: 'pmis/tools/quality/check-ratchet.mjs',
     generator: 'measured Knip/jscpd/Spectral counts on main, shrink-only',
     gate: '.github/workflows/quality-tools.yml', gateText: 'node check-ratchet.mjs' },

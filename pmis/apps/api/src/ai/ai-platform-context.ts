@@ -22,12 +22,15 @@ export async function aiPlatformCallerContext(db: DbService): Promise<AiPlatform
   const dir = await db.tx.$queryRaw<{ r: { current_project_code?: string } | null }[]>(
     Prisma.sql`SELECT public.project_directory_json() AS r`);
   const row = rows[0];
+  // Fail-closed: no signed-in actor means no caller context at all; callers
+  // refuse instead of gating an anonymous/empty-role context as internal.
+  if (!row?.user_id) throw new Error("AI platform caller context: no signed-in actor");
   const roles = [...(row?.roles ?? [])];
   if (row?.is_admin && !roles.includes("system_admin")) roles.push("system_admin");
   return {
     tenant: "installation",
     project: dir[0]?.r?.current_project_code ?? undefined,
-    user: row?.user_id ?? undefined,
+    user: row.user_id,
     roles,
   };
 }

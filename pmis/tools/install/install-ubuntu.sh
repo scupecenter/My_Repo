@@ -613,7 +613,7 @@ sham_apply_migrations
 # The level is the last migration in the official lexicographic order (every
 # numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | LC_ALL=C sort | tail -1)
-printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
+printf 'ALTER DATABASE "%s" SET workspace.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SYSTEM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -843,9 +843,14 @@ system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_
 
 render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
+render_template "$TEMPLATES/worker.service.tpl" /etc/systemd/system/${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the worker service."
 systemctl daemon-reload
-systemctl enable -q $SYSTEM_API_UNIT
+systemctl enable -q $SYSTEM_API_UNIT ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}
 systemctl restart $SYSTEM_API_UNIT
+systemctl restart ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}
+systemctl is-active -q $SYSTEM_API_UNIT || die "The API unit is not active."
+systemctl is-active -q ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker} || die "The worker unit is not active; background jobs would not run." 
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$API_PORT/api/v1/auth/session" || true)
   [[ $code == 401 || $code == 200 ]] && break

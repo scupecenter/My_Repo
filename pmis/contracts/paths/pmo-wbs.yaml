@@ -1,0 +1,516 @@
+# arc20-order: 57
+  /pmo-wbs/{site_id}/structures/settings:
+    get:
+      tags: [settings]
+      operationId: pmoWbsStructuresSettings
+      summary: WBS structures settings
+      description: WBS structures settings
+      x-db-path: pmo_wbs_structures_settings_state
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: pmoWbsStructuresSettingsSave
+      summary: Save WBS structures settings (audited)
+      description: Save WBS structures settings (audited)
+      x-db-path: admin_set_pmo_wbs_structures_settings
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 58
+  /pmo-wbs/{site_id}/structures:
+    get:
+      tags: [settings]
+      operationId: pmoWbsStructures
+      summary: OBS/CBS/RBS/WPS structures and control accounts of one site
+      description: OBS/CBS/RBS/WPS structures and control accounts of one site
+      x-db-path: pmo_structure_nodes_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 59
+  /pmo-wbs/{site_id}/dictionary:
+    get:
+      tags: [settings]
+      operationId: pmoWbsDictionary
+      summary: The WBS dictionary of one site with RACI
+      description: The WBS dictionary of one site with RACI
+      x-db-path: pmo_wbs_dictionary_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 60
+  /pmo-wbs/{site_id}/control-accounts:
+    post:
+      tags: [settings]
+      operationId: pmoControlAccountSave
+      summary: Save a control account (audited)
+      description: Save a control account (audited)
+      x-db-path: pmo_control_account_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 61
+  /pmo-wbs/{site_id}/structures/nodes:
+    post:
+      tags: [settings]
+      operationId: pmoWbsStructureNodeSave
+      summary: Save an OBS/CBS/RBS/WPS structure node (audited)
+      description: Save an OBS/CBS/RBS/WPS structure node (audited)
+      x-db-path: pmo_structure_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 62
+  /pmo-wbs/{site_id}/wbs/nodes/{node_id}/structure:
+    put:
+      tags: [settings]
+      operationId: pmoWbsNodeStructureSave
+      summary: Save the dictionary and structure assignment of one WBS node (audited)
+      description: Save the dictionary and structure assignment of one WBS node (audited)
+      x-db-path: pmo_wbs_node_structure_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 63
+  /pmo-wbs/{site_id}/coding/next:
+    get:
+      tags: [settings]
+      operationId: pmoWbsCodingNext
+      summary: The next WBS child code by the coding settings
+      description: The next WBS child code by the coding settings
+      x-db-path: pmo_wbs_coding_next
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: parent_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 64
+  /pmo-wbs/{site_id}/wbs:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsTree
+      summary: The WBS tree of one site, with its dependencies
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+        baseline version in force. Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_nodes_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsTree'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 65
+  /pmo-wbs/{site_id}/wbs/nodes:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsNodeCreate
+      summary: Add a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 66
+  /pmo-wbs/{site_id}/wbs/nodes/{node_id}:
+    put:
+      tags: [dashboard]
+      operationId: pmoWbsNodeUpdate
+      summary: Update a WBS node (version required, audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+        `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsNodeHide
+      summary: Hide a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+        `invalid_transition`). Audit `pmo_wbs_node_hide`.
+      x-db-path: pmo_wbs_node_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 67
+  /pmo-wbs/{site_id}/wbs/dependencies:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsDependencySave
+      summary: Add or update a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+      x-db-path: pmo_wbs_dependency_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsDependencyWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsDependencySaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 68
+  /pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}:
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsDependencyHide
+      summary: Hide a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+        grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+      x-db-path: pmo_wbs_dependency_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: dependency_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 69
+  /pmo-wbs/{site_id}/cpm:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsCpm
+      summary: The critical path of one site's WBS
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+        baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_cpm
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: baseline_version, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsCpm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 70
+  /pmo-wbs/{site_id}/simulate:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsSimulate
+      summary: Simulate the WBS schedule with adjustments (computes, never stores the plan)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+        `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+        path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+        scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_simulate
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsSimulateRequest'}
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsSimulateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+# arc20-order: 71
+  /pmo-wbs/{site_id}/level:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsLevel
+      summary: The resource-levelled schedule preview with suggested moves (suggests only)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+        the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+        applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_level_preview
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsLevelRequest'}
+      responses:
+        '200':
+          description: The preview and the suggested moves.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsLevel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+# arc20-order: 72
+  /pmo-wbs/{site_id}/plc/task-context-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcTaskContextPreview
+      summary: Preview the PLC context a task inherits from its origin (PLC-031, computes only)
+      description: |
+        PLC-031 on carrier #3873. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's
+        regions (the permission-filtered site tree read runs first). Resolves the project/stage/WBS-package context inherited from the task
+        origin (stage, WBS package, template, milestone or gate condition); a cross-project origin or package is refused and an explicit
+        stage/package that disagrees with the origin stops the save naming both values. Writes nothing. Rate limited per user
+        (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcTaskContextPreviewRequest'}
+      responses:
+        '200':
+          description: The inherited context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcTaskContextPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+# arc20-order: 73
+  /pmo-wbs/{site_id}/plc/sequence-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcSequencePreview
+      summary: Preview a PLC Sequence with critical path and float (PLC-034/035/036, computes only)
+      description: |
+        PLC-034/035/036 on carrier #3873. 404 while the interface feature `pmo_wbs` is off (the permission-filtered site tree read runs
+        first). Validates FS/SS/FF/SF links with lag/lead, the work calendar and timezone, date constraints and per-node stage attribution
+        across stages; cycles are refused and isolated, unreachable and ownerless nodes are reported before approval/publishing. Returns
+        the critical path with total float and the stated critical reason. Writes nothing: the plan is written only through the existing
+        dependency save. Rate limited per user (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcSequencePreviewRequest'}
+      responses:
+        '200':
+          description: The publishability report and critical path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcSequencePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+# arc20-order: 2380
+  /pmo-wbs/{site}/plc/launch-scenario-preview:
+    post:
+      tags: [pmo]
+      operationId: postPmoWbsBySitePlcLaunchScenarioPreview
+      summary: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)"
+      description: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)."
+      parameters:
+      - {name: site, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2653
+  /pmo-wbs/templates:
+    get:
+      tags: [pmo-wbs]
+      operationId: getPmoWbsTemplates
+      summary: Templates (/pmo-wbs/templates)
+      description: "Lists the WBS templates available to apply to a site's work breakdown structure."
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2671
+  /pmo-wbs/{site}/apply-template:
+    post:
+      tags: [pmo-wbs]
+      operationId: postPmoWbsSiteApplyTemplate
+      summary: Apply template (/pmo-wbs/{site}/apply-template)
+      description: "Applies a WBS template to one site, seeding its work breakdown structure from the template."
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
