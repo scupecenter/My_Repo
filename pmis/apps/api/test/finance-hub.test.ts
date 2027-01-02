@@ -26,7 +26,7 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
 }, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
-  await putUiFeatures(admin, { sections: { finance_hub: { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 } }, reason: 'Back to the default' });
+  await putUiFeatures(admin, { sections: { finance_hub: { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: true, match_tolerance_pct: 5 } }, reason: 'Back to the default' });
   await db.end();
   await app.close();
   await releaseUiFeaturesLock(uiLock);
@@ -74,7 +74,30 @@ describe('Finance hub', () => {
     await mkRec('financial_advances', 'advance', { advance_state: 'disbursed', disbursed_date: '2026-10-01', disbursed_amount: 100, custodian_user_id: '' });
     await mkRec('financial_advances', 'advance', { advance_state: 'settled', disbursed_date: '2026-10-01', disbursed_amount: 50, custodian_user_id: '' });
     await mkRec('invoices', null, { invoice_state: 'Received', received_date: '2026-11-20', due_date: '2026-11-01', amount: 70 });
-    await mkRec('invoices', null, { invoice_state: 'Paid', received_date: '2026-09-01', due_date: '2026-10-01', amount: 30 });
+    // SEC-VIDEO14-P4: a Paid invoice with no order/contract is blocked by the
+    // database trigger on every writer, this direct insert included; it is
+    // entered as Received and paid only through a dual-approved exception.
+    const paidInv = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, data, created_by, updated_at)
+       VALUES (gen_random_uuid(), 'invoices', NULL, $1, $2, false, true, 'approved', 2, 2, 1, $3::jsonb, $4, now())
+       RETURNING entity_id`,
+      [site.id, site.region_id,
+       JSON.stringify({ invoice_state: 'Received', received_date: '2026-09-01', due_date: '2026-10-01', amount: 30, currency: 'LYD' }),
+       admin.user.id]);
+    const exc = await admin.api.call('post', '/finance-hub/payment-guard/exceptions', {
+      invoice_entity_id: paidInv.rows[0].entity_id, amount: 30, currency: 'LYD',
+      reason: 'Finance hub summary fixture payment without an order.',
+    });
+    expect(exc.status).toBe(201);
+    for (const approver of [await plainAdmin(app, db), await plainAdmin(app, db)]) {
+      const ok = await approver.api.call('post',
+        `/finance-hub/payment-guard/exceptions/${exc.body.id}/approval`,
+        { reason: 'Independent approval for the summary fixture.' });
+      expect(ok.status).toBe(200);
+    }
+    await db.query(
+      `UPDATE register_records SET data = data || '{"invoice_state":"Paid"}'::jsonb WHERE entity_id = $1`,
+      [paidInv.rows[0].entity_id]);
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
@@ -101,9 +124,9 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
-  it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
+  it('GR-7/SEC-VIDEO14-P4: the payment block is a setting, on by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
+    expect(cur.body.sections.finance_hub.block_payment ?? true).toBe(true);
     const tag = { 'If-Match': String(cur.headers.etag) };
     const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: 'yes' } }, reason: 'Bad switch' }, tag);
     expect(bad.status).toBe(422);

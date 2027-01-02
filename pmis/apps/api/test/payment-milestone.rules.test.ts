@@ -13,13 +13,14 @@ import {
 
 /**
  * Payment Milestone linked to contract/PO/IPC (migration 999997): pure rules.
- * The link is optional from Settings (default OFF, fields inert); an IPC is an
+ * The link is validated from Settings (default ON since SEC-VIDEO14-P4); an IPC is an
  * Invoices record with invoice_kind IPC over the existing register and Outbox.
  */
 describe("payment milestone settings (999997)", () => {
-  it("defaults OFF: no validation, weight stays display only", () => {
-    expect(paymentMilestoneSettings(null)).toEqual({ enabled: false, weightComputational: false });
-    expect(paymentMilestoneSettings({})).toEqual({ enabled: false, weightComputational: false });
+  it("defaults ON since SEC-VIDEO14-P4: tranches validated, weight stays display only", () => {
+    expect(paymentMilestoneSettings(null)).toEqual({ enabled: true, weightComputational: false });
+    expect(paymentMilestoneSettings({})).toEqual({ enabled: true, weightComputational: false });
+    expect(paymentMilestoneSettings({ payment_milestones: false })).toEqual({ enabled: false, weightComputational: false });
     expect(paymentMilestoneSettings({ payment_milestones: true })).toEqual({ enabled: true, weightComputational: false });
     expect(paymentMilestoneSettings({ payment_milestones: true, payment_milestone_weight_computational: true }))
       .toEqual({ enabled: true, weightComputational: true });

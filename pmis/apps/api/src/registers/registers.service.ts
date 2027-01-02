@@ -238,15 +238,15 @@ export class RegistersService {
     private readonly finance: FinanceControlsService,
   ) {}
 
-  /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
+  /** GR-7: an invoice saved as Paid is refused while the payment guard (on by default) finds the claimed amount over the server-recalculated payable (the save is rolled back with the request); an Approved invoice is stamped with that payable, bound to the fields the verdict read, for checkout. */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'invoices') return;
     // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
     // while its Settings switch is on (off: inert); a refusal rolls the save back.
     await this.finance.assertPaymentMilestoneLink(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
-    if (d.invoice_state !== 'Paid') return;
-    await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
+    if (d.invoice_state !== 'Paid' && d.invoice_state !== 'Approved') return;
+    await this.finance.assertPaymentAllowed(rec);
   }
 
   private async loadWorkOrderSettings(): Promise<WorkOrderSettings> {
@@ -1326,6 +1326,8 @@ export class RegistersService {
     const version = parseIfMatch(ifMatch);
     await this.rowFor(auth, key, id, 'edit');
     const rid = await this.call<string>(auth, Prisma.sql`SELECT reg_new_version(${id}::uuid, ${version}::int)::text AS r`);
+    const made = await this.get(auth, key, rid);
+    await this.paymentGuard(key, made);
     return this.get(auth, key, rid);
   }
 
@@ -1345,6 +1347,11 @@ export class RegistersService {
     }
     if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
       await this.workOrderGuard(key, { data: row.data });
+    }
+    // SEC-VIDEO14-P4: a Paid invoice is rechecked against the server-recalculated
+    // payable on every approval transition too, never only at save time.
+    if (key === 'invoices' && ['submit', 'review', 'approve'].includes(action)) {
+      await this.paymentGuard(key, { entity_id: row.entity_id, site_id: row.site_id, data: row.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));

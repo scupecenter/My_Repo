@@ -13,6 +13,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PaymentGuardSettingsPanel } from '@/components/PaymentGuardSettingsPanel';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -70,13 +71,8 @@ export function FinanceHubSettings() {
           <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })}  {...fieldAria(errs, '/sections/finance_hub/match_tolerance_pct')}/>
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
-        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })}  {...fieldAria(errs, '/sections/finance_hub/block_payment')}/>
-          {t('fhs.block_payment')}
-        </label>
-        <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
-        <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
+      <PaymentGuardSettingsPanel />
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">

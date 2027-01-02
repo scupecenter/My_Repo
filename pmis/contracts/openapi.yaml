@@ -22295,7 +22295,7 @@ paths:
       tags: [finance]
       operationId: getFinancePaymentMilestones
       summary: Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
-      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance.payment_guard.payment_milestones, default on since SEC-VIDEO14-P4).
       responses:
         '200':
           description: The payment-milestone summary.
@@ -76728,6 +76728,183 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /finance-hub/payment-guard/settings:
+    get:
+      tags: [finance]
+      operationId: getPaymentGuardSettings
+      summary: Payment guard settings (SEC-VIDEO14-P4)
+      description: The dedicated finance.payment_guard registry key; server-recalculated payable, block on mismatch default on, dual-approval exception rules. Requires admin.settings view.
+      responses:
+        '200':
+          description: The settings, secure defaults and edit right.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [finance]
+      operationId: putPaymentGuardSettings
+      summary: Save payment guard settings with If-Match and a reason (audited)
+      description: Requires admin.settings edit and If-Match with the version last read; validated frontend, backend and by the registry schema; saved through admin_save_setting with a recorded reason.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, settings]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                settings: {$ref: '#/components/schemas/PaymentGuardSettings'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/payment-guard/settings/restore-defaults:
+    post:
+      tags: [finance]
+      operationId: restorePaymentGuardDefaults
+      summary: Restore the secure payment guard defaults with If-Match and a reason (audited)
+      description: Writes the registry default through admin_restore_setting_default after the diff preview; If-Match carries the version last read.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The restored settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardSettingsDto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/payment-guard/exceptions:
+    get:
+      tags: [finance]
+      operationId: listPaymentGuardExceptions
+      summary: Dual-approval payment exceptions visible to the caller
+      responses:
+        '200':
+          description: The exceptions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardExceptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [finance]
+      operationId: requestPaymentGuardException
+      summary: Request a payment exception with a recorded reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_entity_id, amount, currency, reason]
+              properties:
+                invoice_entity_id: { type: string, format: uuid }
+                amount: { type: number, exclusiveMinimum: 0 }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                reason: { type: string, minLength: 3, maxLength: 2000 }
+      responses:
+        '201':
+          description: The pending exception.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/payment-guard/exceptions/{id}/approval:
+    post:
+      tags: [finance]
+      operationId: approvePaymentGuardException
+      summary: Approve a payment exception (distinct qualified approver, never the requester)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The approval state.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/payment-guard/settings/restore-preview:
+    get:
+      tags: [finance]
+      operationId: previewPaymentGuardRestore
+      summary: Diff preview before restoring payment guard defaults
+      description: Current finance.payment_guard value against the registry default. Requires admin.settings view.
+      responses:
+        '200':
+          description: The current and default values and whether they differ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentGuardRestorePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/payment-guard/exceptions/{id}/revocation:
+    post:
+      tags: [finance]
+      operationId: revokePaymentGuardException
+      summary: Revoke a payment exception (requester or qualified approver, recorded reason)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The revoked state.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -89609,13 +89786,75 @@ components:
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
-        block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+        block_payment: { type: boolean, description: 'SEC-VIDEO14-P4: default true. The payable amount is recalculated server-side from contract + purchase order + receipt/acceptance; saving an invoice as Paid over the recalculated payable is refused (422 `payment_blocked`) unless a dual-approved exception covers it. Managed in the dedicated payment guard Settings (finance.payment_guard).' }
+    PaymentGuardSettings:
+      type: object
+      description: SEC-VIDEO14-P4 payment guard settings (finance.payment_guard registry key). Block on mismatch and milestone validation are on by default; exception approvers are distinct and never the requester.
+      required: [block_payment, require_order_or_contract, require_receipt, tolerance_amount, tolerance_pct, rounding_minor_units, require_currency_match, default_currency, payment_milestones, exception_enabled, exception_required_approvals, exception_reason_min_length, exception_expiry_days, exception_approver_module, deduct_advance, retention_pct]
+      properties:
+        block_payment: { type: boolean, default: true }
+        require_order_or_contract: { type: boolean, default: true }
+        require_receipt: { type: boolean, default: true }
+        tolerance_amount: { type: number, minimum: 0, maximum: 1000000, default: 0 }
+        tolerance_pct: { type: number, minimum: 0, maximum: 100, default: 0 }
+        rounding_minor_units: { type: integer, minimum: 0, maximum: 1000, default: 1 }
+        require_currency_match: { type: boolean, default: true }
+        default_currency: { type: string, pattern: '^[A-Z]{3}$', default: LYD }
+        payment_milestones: { type: boolean, default: true }
+        exception_enabled: { type: boolean, default: true }
+        exception_required_approvals: { type: integer, minimum: 2, maximum: 5, default: 2 }
+        exception_reason_min_length: { type: integer, minimum: 3, maximum: 500, default: 10 }
+        exception_expiry_days: { type: integer, minimum: 1, maximum: 90, default: 7 }
+        exception_approver_module: { type: string, enum: [admin.settings, settings], default: admin.settings }
+        deduct_advance: { type: boolean, default: true }
+        retention_pct: { type: number, minimum: 0, maximum: 100, default: 0 }
+    PaymentGuardSettingsDto:
+      type: object
+      required: [settings, defaults, can_edit, version]
+      properties:
+        settings: {$ref: '#/components/schemas/PaymentGuardSettings'}
+        defaults: {$ref: '#/components/schemas/PaymentGuardSettings'}
+        can_edit: { type: boolean }
+        version: { type: integer, description: 'Settings row version for If-Match.' }
+    PaymentGuardRestorePreview:
+      type: object
+      required: [key, changed]
+      properties:
+        key: { type: string }
+        current: {$ref: '#/components/schemas/PaymentGuardSettings'}
+        default: {$ref: '#/components/schemas/PaymentGuardSettings'}
+        changed: { type: boolean }
+    PaymentGuardExceptions:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, invoice_entity_id, max_amount, currency, reason, requested_by, required_approvals, approvals, status, can_approve, expires_at, used_at, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              invoice_entity_id: { type: string, format: uuid }
+              max_amount: { type: number }
+              claimed_amount: { type: [number, 'null'] }
+              payable_before: { type: [number, 'null'] }
+              currency: { type: string }
+              reason: { type: string }
+              requested_by: { type: string, format: uuid }
+              required_approvals: { type: integer }
+              approvals: { type: integer }
+              status: { type: string, enum: [pending, approved, used, expired, revoked] }
+              can_approve: { type: boolean }
+              expires_at: { type: [string, 'null'], format: date-time }
+              used_at: { type: [string, 'null'], format: date-time }
+              created_at: { type: string, format: date-time }
     FinancePaymentMilestones:
       type: object
       description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.
       required: [enabled, weight_computational, currency, rows]
       properties:
-        enabled: { type: boolean, description: 'finance_hub.payment_milestones of ui.features (default false, fields inert).' }
+        enabled: { type: boolean, description: 'finance.payment_guard.payment_milestones (default true since SEC-VIDEO14-P4; tranches validated and amount-checked).' }
         weight_computational: { type: boolean, description: 'finance_hub.payment_milestone_weight_computational (default false, milestone weight display only).' }
         currency: { type: string }
         rows:
