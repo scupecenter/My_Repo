@@ -78,21 +78,6 @@ export function RecordTemplateBar({ def, record, recordType, onApply, onApplyDef
     if (!tpls.data?.length && !recs.length && !entry) return null;
     const registerFallback = perType && !!recordType && chain.some((e) => e.source === 'user_register') && !chain.some((e) => e.source === 'user_type');
     return (
-      <label className="flex flex-wrap items-center gap-2 text-sm" data-testid="start-from">
-        <span className="text-mute">{t('recTpl.start_from')}</span>
-        <Select className="input w-auto py-1" value="" data-testid="start-from-select" aria-label={t('recTpl.start_from')}
-          onChange={(e) => {
-            const v = e.target.value; if (!v) return;
-            const tp = tpls.data?.find((x) => `t:${x.id}` === v);
-            if (tp) { onApply(tp.data, tp.record_type); return; }
-            const r = recs.find((x) => `r:${x.id}` === v);
-            if (r) onApply(copyableData(def, r.data), r.record_type ?? null);
-          }}>
-          <option value="">—</option>
-          {!!tpls.data?.length && <optgroup label={t('recTpl.mine')}>{tpls.data.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.name}</option>)}</optgroup>}
-          {!!recs.length && <optgroup label={t('recTpl.previous')}>{recs.map((r) => <option key={r.id} value={`r:${r.id}`}>{recordName(def, r)}</option>)}</optgroup>}
-        </Select>
-      </label>
       <div className="space-y-2 text-sm" data-testid="start-from">
         <label className="flex flex-wrap items-center gap-2">
           <span className="text-mute">{t('recTpl.start_from')}</span>
@@ -150,6 +135,7 @@ export function RecordTemplateBar({ def, record, recordType, onApply, onApplyDef
             </p>
             <p className="text-xs text-mute">{t('recTpl.chain_hint')}</p>
           </div>
+        )}
         {suggestion && (
           <div className="flex flex-wrap items-center gap-2 rounded border border-line p-2" role="status" data-testid="record-default-suggestion">
             {suggestion.tpl ? (
@@ -160,6 +146,8 @@ export function RecordTemplateBar({ def, record, recordType, onApply, onApplyDef
               </>
             ) : <span>{t('recTpl.no_alternative')}</span>}
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="record-dismiss-suggestion" onClick={() => setSuggestion(null)}>{t('common.cancel')}</button>
+          </div>
+        )}
         {me?.is_system_admin && (
           <p className="flex flex-wrap items-center gap-2" data-testid="record-project-default">
             <span className="text-mute">{t('recTpl.project_default')}: {proj.data ? t('recTpl.project_default_set') : t('recTpl.project_default_none')}</span>
@@ -168,12 +156,17 @@ export function RecordTemplateBar({ def, record, recordType, onApply, onApplyDef
               onClick={() => setMode('project-set')}>{t('recTpl.set_project_default')}</button>
             {proj.data && <button type="button" className="btn px-2 py-1 text-xs" data-testid="record-clear-project-default" disabled={projOps.clear.isPending}
               onClick={() => setMode('project-clear')}>{port.data ? t('recTpl.restore_inherited') : t('recTpl.clear_project_default')}</button>}
+          </p>
+        )}
+        {me?.is_system_admin && (
           <p className="flex flex-wrap items-center gap-2" data-testid="record-portfolio-default">
             <span className="text-mute">{t('recTpl.portfolio_default')}: {port.data ? `${t('recTpl.portfolio_default_set')} (${typeLabel(port.data.record_type)})` : t('recTpl.portfolio_default_none')}</span>
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="record-set-portfolio-default" disabled={!selectedTpl || portOps.set.isPending}
               onClick={() => setMode('portfolio-set')}>{t('recTpl.set_portfolio_default')}</button>
             {port.data && <button type="button" className="btn px-2 py-1 text-xs" data-testid="record-clear-portfolio-default" disabled={portOps.clear.isPending}
               onClick={() => setMode('portfolio-clear')}>{t('recTpl.clear_portfolio_default')}</button>}
+          </p>
+        )}
         {mode && (
           <p className="flex flex-wrap items-center gap-2" data-testid="record-default-reason">
             <input className="input w-64 py-1 text-xs" value={reason} placeholder={t('recTpl.default_reason')} aria-label={t('recTpl.default_reason')} data-testid="record-default-reason-input"
@@ -188,6 +181,8 @@ export function RecordTemplateBar({ def, record, recordType, onApply, onApplyDef
                 else if (mode === 'portfolio-clear' && port.data) portOps.clear.mutate({ record_type: port.data.record_type, reason: reason.trim() }, { onSuccess: done('recTpl.portfolio_default_cleared'), onError: fail });
               }}>{t('common.save')}</button>
             <button type="button" className="btn px-2 py-1 text-xs" onClick={() => { setMode(null); setReason(''); }}>{t('common.cancel')}</button>
+          </p>
+        )}
       </div>
     );
   }

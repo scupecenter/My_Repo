@@ -52,7 +52,8 @@ CREATE UNIQUE INDEX portfolio_record_defaults_scope_uq
   ON public.portfolio_record_defaults (register_key, coalesce(record_type, ''));
 ALTER TABLE public.portfolio_record_defaults ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.portfolio_record_defaults FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.portfolio_record_defaults FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.portfolio_record_defaults FOR ALL TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- 3. record_tpl_json gains the default scope and the use count. Patched in place
 --    (anchor: the is_default pair added by 10031).
@@ -382,21 +383,21 @@ END $$;
 -- Ownership and grants (0166 pattern, as in 0741 and 10031)
 DO $$
 BEGIN
-  ALTER TABLE public.portfolio_record_defaults OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_set_default(uuid, text, boolean) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_set_default(uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_clear_default(text, text, boolean) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_clear_default(text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_alternative(text, text, uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_archive(uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_mark_applied(text, text, text, uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION public.portfolio_record_default_json(text, text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.portfolio_record_defaults_json(text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.admin_set_portfolio_record_default(text, text, jsonb, text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.admin_clear_portfolio_record_default(text, text, text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.record_tpl_resolved_default(text, text) OWNER TO pmis_definer;
-  ALTER FUNCTION public.ui_features_seed() OWNER TO pmis_definer;
-  ALTER FUNCTION public.ui_features_validate(jsonb) OWNER TO pmis_definer;
+  ALTER TABLE public.portfolio_record_defaults OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_set_default(uuid, text, boolean) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_set_default(uuid) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_clear_default(text, text, boolean) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_clear_default(text) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_alternative(text, text, uuid) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_archive(uuid) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_mark_applied(text, text, text, uuid) OWNER TO sham_definer;
+  ALTER FUNCTION public.portfolio_record_default_json(text, text) OWNER TO sham_definer;
+  ALTER FUNCTION public.portfolio_record_defaults_json(text) OWNER TO sham_definer;
+  ALTER FUNCTION public.admin_set_portfolio_record_default(text, text, jsonb, text) OWNER TO sham_definer;
+  ALTER FUNCTION public.admin_clear_portfolio_record_default(text, text, text) OWNER TO sham_definer;
+  ALTER FUNCTION public.record_tpl_resolved_default(text, text) OWNER TO sham_definer;
+  ALTER FUNCTION public.ui_features_seed() OWNER TO sham_definer;
+  ALTER FUNCTION public.ui_features_validate(jsonb) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION public.record_tpl_set_default(uuid, text, boolean), public.record_tpl_set_default(uuid),
     public.record_tpl_clear_default(text, text, boolean), public.record_tpl_clear_default(text),
     public.record_tpl_alternative(text, text, uuid), public.record_tpl_archive(uuid),
@@ -414,7 +415,7 @@ BEGIN
     public.admin_set_portfolio_record_default(text, text, jsonb, text),
     public.admin_clear_portfolio_record_default(text, text, text),
     public.record_tpl_resolved_default(text, text),
-    public.ui_features_seed(), public.ui_features_validate(jsonb) TO pmis_definer;
+    public.ui_features_seed(), public.ui_features_validate(jsonb) TO sham_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON public.portfolio_record_defaults TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_tpl_set_default(uuid, text, boolean), public.record_tpl_set_default(uuid),
@@ -446,7 +447,7 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.portfolio_record_defaults TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.portfolio_record_defaults TO sham_reset_owner;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('field_defaults_per_type_portfolio_applied', 'migration', '202701021205_field_defaults_per_type_portfolio',
