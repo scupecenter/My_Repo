@@ -163,6 +163,108 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
     });
   });
 
+  it('B1: methodology scan door accepts only the signed notification_policy job or settings/edit', async () => {
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'notification_policy' });
+      const r = await c.query('SELECT methodology_linkage_scan() AS r');
+      expect(r.rows[0].r).toBeTypeOf('object');
+      expect(r.rows[0].r).toHaveProperty('wip');
+    });
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'some_other_job' });
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      await beginAs(c, plain.id);
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      // no signed context at all: the old guard let this through
+      await expect(c.query('SELECT methodology_linkage_scan()'))
+        .rejects.toThrow(/methodology_linkage_scan: signed notification_policy job/);
+    });
+  });
+
+  it('B1 deep: effective-config door accepts the signed job over hybrid/agile data, refuses others', async () => {
+    // Seed the exact data that made the scan reach
+    // methodology_effective_config inside the notification_policy job:
+    // a hybrid release past Fix/Flex tolerance with no governance
+    // decision reference, and an in-progress agile item past its
+    // service-class SLA. Fixtures only, on the superuser connection.
+    const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const projectId = (await sup.query(
+      `INSERT INTO projects (code, name_en, delivery_methodology)
+       VALUES ($1, 'B1 deep hybrid', 'hybrid') RETURNING id`,
+      [`B1DEEP${suffix}`])).rows[0].id as string;
+    await sup.query(
+      `INSERT INTO project_methodology_roles (project_id, user_id, role, is_primary)
+       VALUES ($1, $2, 'delivery_lead', true)`, [projectId, admin.id]);
+    await sup.query(
+      `INSERT INTO agile_releases (project_id, name, status, scope_change_percent)
+       VALUES ($1, 'B1 deep release', 'planned', 25)`, [projectId]);
+    await sup.query(
+      `INSERT INTO agile_work_items
+         (project_id, title, status, board_column, service_class, assignee_id, started_at)
+       VALUES ($1, 'B1 deep item', 'in_progress', 'in_progress', 'standard', $2,
+               now() - interval '30 days')`, [projectId, admin.id]);
+
+    // The signed job alone (no actor) reads the effective config and the
+    // whole scan completes over the seeded hybrid/agile rows.
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'notification_policy' });
+      const eff = await c.query(
+        'SELECT methodology_effective_config($1) AS r', [projectId]);
+      expect(eff.rows[0].r.delivery_methodology).toBe('hybrid');
+      expect(eff.rows[0].r.handover.open_releases).toBeGreaterThanOrEqual(1);
+      // One level down, neither internal read refuses the signed job:
+      // governance carries no actor guard, settings_read is definer-only.
+      const gov = await c.query(
+        'SELECT governance_effective_config($1) AS r', [projectId]);
+      expect(gov.rows[0].r.project_id).toBe(projectId);
+      const scan = await c.query('SELECT methodology_linkage_scan() AS r');
+      expect(scan.rows[0].r.hybrid).toBeGreaterThanOrEqual(1);
+      expect(scan.rows[0].r.sla).toBeGreaterThanOrEqual(1);
+    });
+    // The manual settings/edit path (admin) still reads it.
+    await asApp(async (c) => {
+      await beginAs(c, admin.id);
+      const eff = await c.query(
+        'SELECT methodology_effective_config($1) AS r', [projectId]);
+      expect(eff.rows[0].r.delivery_methodology).toBe('hybrid');
+    });
+    // Another signed job, a plain actor and no context are all refused
+    // by the self-identifying door.
+    await asApp(async (c) => {
+      await beginAs(c, null, { via: 'job', jobName: 'some_other_job' });
+      await expect(c.query('SELECT methodology_effective_config($1)', [projectId]))
+        .rejects.toThrow(/methodology_effective_config: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      await beginAs(c, plain.id);
+      await expect(c.query('SELECT methodology_effective_config($1)', [projectId]))
+        .rejects.toThrow(/methodology_effective_config: signed notification_policy job/);
+    });
+    await asApp(async (c) => {
+      await expect(c.query('SELECT methodology_effective_config($1)', [projectId]))
+        .rejects.toThrow(/methodology_effective_config: signed notification_policy job/);
+    });
+    // The guardless core and the internal settings read are not
+    // executable by the application role at all.
+    await asApp(async (c) => {
+      for (const f of [
+        'public.methodology_effective_config_core_b1(uuid)',
+        'public.methodology_settings_read()',
+      ]) {
+        const r = await c.query(
+          'SELECT has_function_privilege($1, $2, $3) AS ok',
+          ['sham_app', f, 'EXECUTE']);
+        expect(r.rows[0].ok, f).toBe(false);
+      }
+    });
+  });
+
   it('DOM-34: perf settings and settings coverage answer without 5xx; plain user refused', async () => {
     for (const path of ['/perf/settings', '/settings/coverage', '/vendor-sla/rules',
       '/pmo-wbs/templates', '/pmo-register-templates/content', '/pmo/stage-gates/presets',
