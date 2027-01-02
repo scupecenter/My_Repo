@@ -5,8 +5,6 @@ import type { components } from '@/api/schema';
 /** Site Master menus and the Master columns of each (contract 0.15.21, F15). */
 export type SiteMasterSections = components['schemas']['SiteMasterSections'];
 export type SiteMasterMenuItem = components['schemas']['SiteMasterMenuItem'];
-export type SiteMasterMenu = components['schemas']['SiteMasterMenu'];
-export type SiteMasterBand = components['schemas']['SiteMasterBand'];
 export type SiteMasterRows = components['schemas']['SiteMasterRows'];
 
 /** Filters, sort and paging of the grid rows (contract 0.15.21, `GET /site-master/{menu}/rows`). Multi values are comma-separated. */
@@ -38,9 +36,6 @@ export interface SiteMasterRowsQuery {
   limit?: number;
 }
 
-/** The eight Site Master menus in menu order: Master first, then the sections. */
-export const SITE_MASTER_MENU_KEYS: SiteMasterMenu[] = ['master', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'];
-
 export const useSiteMasterSections = (enabled = true) =>
   useQuery({ queryKey: ['site-master-sections'], queryFn: () => api.get<SiteMasterSections>('/site-master/sections'), enabled });
 
@@ -55,7 +50,6 @@ export const useSiteMasterRows = (menu: string | undefined, query: SiteMasterRow
 /** The source of one Master cell (contract 0.15.35): kind, origin and the ids to open the source record. */
 export type SiteMasterCellSource = components['schemas']['SiteMasterCellSource'];
 export type SiteMasterSiteSources = components['schemas']['SiteMasterSiteSources'];
-export type SiteMasterSourceKind = components['schemas']['SiteMasterSourceKind'];
 
 /** Every Master cell of one site with its value and source (`GET /site-master/sites/{site_id}/sources`); asked per site when a cell is opened, cached. */
 export const useSiteMasterSiteSources = (siteId: string | null | undefined, menu?: string) =>

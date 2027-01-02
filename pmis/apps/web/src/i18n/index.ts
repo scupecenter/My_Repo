@@ -4,7 +4,7 @@ import en from './en.json';
 import ar from './ar.json';
 import { withArabicPlurals } from './arPlurals';
 
-export type Locale = 'en' | 'ar';
+type Locale = 'en' | 'ar';
 const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
 
 void i18n.use(initReactI18next).init({

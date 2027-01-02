@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sham PMIS: nightly logical copy of Sham PMIS database (pg_dump, custom format), as an extra to the pgBackRest backups (owner answer Q196).
+# PMO/PMIS: nightly logical copy of PMO/PMIS database (pg_dump, custom format), as an extra to the pgBackRest backups (owner answer Q196).
 # The dump is streamed straight into its own restic repository (DB_DUMP_RESTIC_REPOSITORY, with its own password file, so its keys
 # are kept apart from the pgBackRest keys). Retention: 14 daily, 8 weekly and 12 monthly snapshots (tag db-dump).
-# Run at 03:00 by sham-db-dump.timer, as postgres. Writes one job_runs row (name db_dump).
+# Run at 03:00 by $SYSTEM_DB_JOB_PREFIX-dump.timer, as postgres. Writes one job_runs row (name db_dump).
 #
 # The dump is a copy for restoring single objects or as a second route. It is not the point-in-time base: use db-restore.sh for that.
 set -euo pipefail

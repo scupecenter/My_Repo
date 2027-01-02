@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useContractorsCompleteness, useTeamScopeMismatch } from '@/api/settings';
+import { QueryFallback } from '@/components/States';
 import { ContractorPerformance } from './ContractorPerformance';
 import { CompanyScoreRanking } from './CompanyScoreRanking';
 import { TeamScopeMatch } from './settings/TeamScopeMatch';
@@ -32,6 +33,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
         <section className="card space-y-2 p-4" data-testid="cr-mismatch">
           <h2 className="font-bold">{t('contractorReports.mismatch')}</h2>
           <p className="text-sm text-mute">{t('contractorReports.mismatch_note')}</p>
+          {!mm.data && <QueryFallback queries={[mm]} testid="cr-mismatch-loading" />}
           {mm.data && !mm.data.items.length && <p className="text-sm" data-testid="cr-mismatch-empty">{t('contractorReports.none')}</p>}
           {!!mm.data?.items.length && (
             <div className="overflow-x-auto">
@@ -70,6 +72,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
         <section className="card space-y-2 p-4" data-testid="cr-completeness">
           <h2 className="font-bold">{t('contractorReports.completeness')}</h2>
           <p className="text-sm text-mute">{t('contractorReports.completeness_note')}</p>
+          {!cc.data && <QueryFallback queries={[cc]} testid="cr-completeness-loading" />}
           {cc.data && (
             <ul className="space-y-1 text-sm">
               {cc.data.teams.map((x) => <li key={x.team_id} data-testid={`cr-team-${x.name}`}><b>{x.name}</b> ({x.party.name}): {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}

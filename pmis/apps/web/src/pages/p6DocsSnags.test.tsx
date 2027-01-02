@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import { api, ApiError } from '@/api/client';
 import type { DocumentsQcSettings, SnagSeverityList } from '@/api/qc';
 import { SlotList } from '@/components/DocSlots';
@@ -89,7 +90,7 @@ describe('P6: QC snags', () => {
   });
 
   it('says plainly why an approval is refused', () => {
-    const t = (k: string) => k;
+    const t = ((k: string) => k) as unknown as TFunction<'translation', undefined>;
     const err = new ApiError(403, { type: 'about:blank', title: 'x', status: 403, code: 'self_approval_forbidden' } as never);
     expect(snagError(t, err)).toBe('snags.err.self_approval_forbidden');
   });

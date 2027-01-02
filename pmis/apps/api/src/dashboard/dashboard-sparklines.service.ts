@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
 /** Number of weekly points of a sparkline. */
-export const SPARK_POINTS = 12;
+const SPARK_POINTS = 12;
 type Point = { date: string; actual_pct: number };
 
 /**

@@ -43,7 +43,7 @@ describe('log hygiene (S-6)', () => {
   });
 
   it('request and error logging never include the query string or a path secret (reset links travel in query/body, the calendar-feed secret travels in the path)', () => {
-    for (const f of ['app.factory.ts', 'common/problem.filter.ts']) {
+    for (const f of ['app.factory.ts', 'db/problem.filter.ts']) {
       const s = readFileSync(join(SRC, f), 'utf8');
       expect(s).toContain('redactPathForLog(req.originalUrl)');
       expect(s).not.toContain("originalUrl.split('?')[0]");

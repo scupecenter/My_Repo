@@ -5,8 +5,6 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type HistoricalWaiver = S['HistoricalWaiver'];
 export type HistoricalWaiverInput = S['HistoricalWaiverInput'];
-export type HistoricalLoadMark = S['HistoricalLoadMark'];
-export type TaskHistoricalLoad = S['TaskHistoricalLoad'];
 
 /** Q462 (contract 0.14.3): the one-time historical-load document waiver. Any signed-in user may read it; only a System Admin opens or closes it. */
 export const useHistoricalWaiver = (enabled = true) =>

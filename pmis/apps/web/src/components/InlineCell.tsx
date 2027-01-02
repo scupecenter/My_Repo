@@ -29,6 +29,15 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const cur = value === null || value === undefined ? '' : String(value);
   useEffect(() => { if (edit) ref.current?.focus(); }, [edit]);
+  // After a save attempt the disabled input has dropped focus to <body>, so
+  // refocus it and Escape still cancels; never steal focus from another
+  // field the user moved to meanwhile, such as the reason input.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && edit && !busy
+      && (document.activeElement === null || document.activeElement === document.body)) ref.current?.focus();
+    wasBusy.current = busy;
+  }, [edit, busy]);
 
   const start = () => { if (disabled || busy) return; setV(cur); setErr(null); setEdit(true); };
   const cancel = () => { setEdit(false); setErr(null); };

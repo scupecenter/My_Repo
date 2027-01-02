@@ -14,6 +14,7 @@
  */
 
 import { request as httpsRequest } from 'node:https';
+import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { isBlockedAddress } from '../integrations/outbound.service';
 
@@ -39,7 +40,7 @@ export interface ProviderMessage {
   has_attachments?: boolean;
 }
 
-export interface ProviderFetch {
+interface ProviderFetch {
   messages: ProviderMessage[];
   cursor: string | null;
 }
@@ -57,7 +58,7 @@ const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
 /** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-export function mailHostAllowlisted(host: string): boolean {
+function mailHostAllowlisted(host: string): boolean {
   return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
 }
 
@@ -66,14 +67,14 @@ export function isPrivateAddress(address: string): boolean {
   return isBlockedAddress(address);
 }
 
-export interface ResolvedMailHost { address: string; family: number }
+interface ResolvedMailHost { address: string; family: number }
 
 /**
  * SSRF guard: a mail.self user supplies ews_url/host/smtp_host. Resolve once, refuse loopback/private/link-local/
  * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
  * connection can be pinned to them (no DNS-rebinding window between check and connect).
  */
-export async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
   const { lookup } = await import('node:dns/promises');
   const addrs: ResolvedMailHost[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]
@@ -371,7 +372,9 @@ class ImapProvider implements MailProvider {
   async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
     return this.session(async (talk) => {
       const sel = await talk('SELECT INBOX');
-      const total = Number(/(\d+)\s+EXISTS/i.exec(sel)?.[1] ?? '0');
+      const selWords = sel.split(/\s+/);
+      const existsAt = selWords.findIndex((w) => w.toUpperCase() === 'EXISTS');
+      const total = existsAt > 0 && /^\d+$/.test(selWords[existsAt - 1]!) ? Number(selWords[existsAt - 1]) : 0;
       const messages: ProviderMessage[] = [];
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
@@ -394,7 +397,7 @@ class ImapProvider implements MailProvider {
           from: fields[2] ?? '',
           to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
           cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
-          snippet: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+          snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
           body_text: body.slice(0, 100000),
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
@@ -422,7 +425,7 @@ class ImapProvider implements MailProvider {
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
     const esc = (v: string): string => v.replace(/[\r\n]+/g, ' ').trim();
-    const id = `<${Date.now()}.${Math.random().toString(36).slice(2, 10)}@pmis-mailbox>`;
+    const id = `<${Date.now()}.${randomUUID()}@pmis-mailbox>`;
     const data = [
       `From: ${esc(from)}`, `To: ${esc(to)}`, `Subject: ${esc(subject)}`, `Date: ${new Date().toUTCString()}`, `Message-ID: ${id}`,
       'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', bodyText,

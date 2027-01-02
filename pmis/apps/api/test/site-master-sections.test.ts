@@ -12,7 +12,7 @@ import {
   SITE_MASTER_DEFAULT_RANGES,
   type SiteMasterColumnRow,
   type SiteMasterSection,
-} from '../src/site-master/site-master-sections';
+} from '../src/views/site-master-sections';
 
 // The Master layout as the migration seeds it: 187 columns, bands from the Master sheet row 1.
 function masterColumns(): SiteMasterColumnRow[] {

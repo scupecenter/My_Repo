@@ -3,53 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import type { Me } from '@/api/types';
-import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ScreenKey } from '@/lib/screenSettings';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { canDecideChanges, peopleTabAllowed, PEOPLE_TABS } from '@/lib/peopleTabs';
 
-/**
- * The pages of the "Users & Roles" screen, in tab order. Each one opens only for holders of its module (effective.nav), or
- * of its grant when it has one (Online now: `manage_users`, as in the old sidebar). A page with `under` is a sub-tab of
- * that tab and has no tab of its own (Online now sits under Users, beside Deleted; Assignments also sits under Users, and Permission profiles under
- * Roles, shown as a small second row, merge of 2026-11-25: routes and rights unchanged).
- */
-export const PEOPLE_TABS: readonly { key: string; to: string; label: string; grant?: string; under?: string; navAny?: readonly string[] }[] = [
-  { key: 'admin.users', to: '/admin/users', label: 'peopleAdmin.tab_users' },
-  { key: 'admin.online', to: '/admin/online', label: 'nav.admin.online', grant: 'manage_users', under: 'admin.users' },
-  { key: 'admin.assignments', to: '/admin/assignments', label: 'peopleAdmin.tab_assignments', navAny: ['admin.users'], under: 'admin.users' },
-  { key: 'admin.roles', to: '/admin/roles', label: 'peopleAdmin.tab_roles_profiles' },
-  { key: 'admin.profiles', to: '/admin/profiles', label: 'peopleAdmin.tab_profiles', navAny: ['admin.roles'], under: 'admin.roles' },
-  { key: 'admin.groups', to: '/admin/groups', label: 'nav.admin.groups' },
-  { key: 'admin.delegation', to: '/admin/delegation', label: 'nav.admin.delegation' },
-  { key: 'admin.matrix', to: '/admin/matrix', label: 'nav.admin.matrix' },
-];
+/** The tab catalogue and its permission rules live in lib/peopleTabs so lib never imports from components; re-exported here so existing imports are unchanged. */
+export { canDecideChanges, firstPeopleTab, peopleTabAllowed, PEOPLE_TABS, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
 
 /** The Settings section that owns each People page's configuration (Roles, Groups and Delegation have none: they are the Settings > Access entries themselves). */
-const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.matrix': 'matrix' };
-
-export const PEOPLE_KEYS: ReadonlySet<string> = new Set(PEOPLE_TABS.map((p) => p.key));
-
-/** The list views of the Users page that now sit in the top tab strip (`/admin/users?view=`); the page has no tab row of its own. */
-export type UsersView = 'departments' | 'invitations' | 'email_changes' | 'phone_changes';
-export const USERS_VIEWS: readonly UsersView[] = ['departments', 'invitations', 'email_changes', 'phone_changes'];
-
-/** Who decides e-mail and phone changes (the server checks again: System Admin, or a delegate holding users.edit for all regions). */
-export function canDecideChanges(me: Me | undefined): boolean {
-  return isAdmin(me) || !!me?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users', '*'].includes(g.module_key as string) && g.region_ids === 'all');
-}
-
-/** Whether this person may open the tab. */
-export function peopleTabAllowed(me: Me | undefined, tab: (typeof PEOPLE_TABS)[number]): boolean {
-  if (!me) return false;
-  if (tab.grant) return hasGrant(me, tab.grant);
-  return [tab.key, ...(tab.navAny ?? [])].some((k) => me.effective.nav.includes(k as never));
-}
-
-/** First tab this person may open, or null when they may open none. */
-export function firstPeopleTab(me: Me | undefined): string | null {
-  return PEOPLE_TABS.find((p) => peopleTabAllowed(me, p))?.to ?? null;
-}
+const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.staff_registry': 'users', 'admin.matrix': 'matrix' };
 
 /** One screen, "Users & Roles", with Users, Roles, Groups, Delegation and Responsibility Matrix as tabs (URLs unchanged). */
 export function PeopleAdminLayout() {
@@ -75,8 +37,9 @@ export function PeopleAdminLayout() {
   const view = onUsers ? (sp.get('view') ?? (sp.has('email_changes') ? 'email_changes' : sp.has('phone_changes') ? 'phone_changes' : '')) : '';
   const decide = canDecideChanges(me.data);
   const tabCls = (on: boolean) => `-mb-px border-b-2 px-3 py-2 text-sm ${on ? 'border-accent font-semibold text-ink' : 'border-transparent text-mute hover:text-ink'}`;
-  const usersOn = here?.key === 'admin.users' && !view && !loc.pathname.startsWith('/admin/online') && loc.pathname !== '/admin/assignments';
+  const usersOn = here?.key === 'admin.users' && !view && !loc.pathname.startsWith('/admin/online') && loc.pathname !== '/admin/assignments' && loc.pathname !== '/admin/staff-registry';
   const assign = PEOPLE_TABS.find((p) => p.key === 'admin.assignments');
+  const registry = PEOPLE_TABS.find((p) => p.key === 'admin.staff_registry');
   const online = PEOPLE_TABS.find((p) => p.key === 'admin.online');
   return (
     <div data-testid="page-people-admin">
@@ -90,6 +53,9 @@ export function PeopleAdminLayout() {
         ))}
         {assign && peopleTabAllowed(me.data, assign) && (
           <NavLink to={assign.to} role="tab" aria-selected={page?.key === 'admin.assignments'} data-testid="people-tab-assignments" className={() => tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</NavLink>
+        )}
+        {registry && peopleTabAllowed(me.data, registry) && (
+          <NavLink to={registry.to} role="tab" aria-selected={page?.key === 'admin.staff_registry'} data-testid="people-tab-staff_registry" className={() => tabCls(page?.key === 'admin.staff_registry')}>{t(registry.label)}</NavLink>
         )}
         {canList && (
           <NavLink to="/admin/users?view=departments" role="tab" aria-selected={view === 'departments'} data-testid="users-tab-departments" className={() => tabCls(view === 'departments')}>{t('dept.tab')}</NavLink>

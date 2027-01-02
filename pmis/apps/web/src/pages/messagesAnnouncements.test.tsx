@@ -299,7 +299,7 @@ describe('departments and manager', () => {
     renderApp(<App />, { route: '/admin/users' });
     expect(await screen.findByTestId('user-dept-1103')).toHaveTextContent('RF & Design'); // department column
     // P1: one tab strip; Deleted is a Status value, Email and Phone changes sit in the Invitations menu
-    expect(screen.getAllByRole('tab').map((x) => x.getAttribute('data-testid'))).toEqual(['people-tab-users', 'people-tab-roles', 'people-tab-groups', 'people-tab-delegation', 'people-tab-matrix', 'people-tab-assignments', 'users-tab-departments', 'users-tab-invitations', 'users-tab-online']);
+    expect(screen.getAllByRole('tab').map((x) => x.getAttribute('data-testid'))).toEqual(['people-tab-users', 'people-tab-roles', 'people-tab-groups', 'people-tab-delegation', 'people-tab-matrix', 'people-tab-assignments', 'people-tab-staff_registry', 'users-tab-departments', 'users-tab-invitations', 'users-tab-online']);
     await u.click(screen.getByTestId('users-tab-departments'));
     expect(await screen.findByTestId('dept-row-CIVIL')).toHaveTextContent('Civil Works');
     expect(screen.getByTestId('dept-status-LEGACY')).toHaveTextContent('Inactive');
@@ -384,5 +384,13 @@ describe('departments and manager', () => {
     await u.clear(within(dlg).getByTestId('org-manager-search'));
     await u.type(within(dlg).getByTestId('org-manager-search'), 'Demo');
     expect(await within(dlg).findByTestId('org-manager-opt-1102')).toBeDisabled();
+  });
+});
+
+describe('New message prefill (UX-1)', () => {
+  it('/messages?new=1&subject=... opens the form with the subject filled in', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/messages" element={<Messages />} /></Routes>, { route: '/messages?new=1&subject=TR101%20Tripoli%20North' });
+    expect(await screen.findByTestId('new-message-subject')).toHaveValue('TR101 Tripoli North');
   });
 });

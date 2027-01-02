@@ -129,7 +129,7 @@ export function MailAccountSettings() {
         <label className="block text-sm">{t('mailbox.syncWindow')}
           <input className="input ms-2 w-24" data-testid="mail-sync-window" inputMode="numeric" value={window} onChange={(e) => setWindowDays(e.target.value)} />
         </label>
-        <button className="btn btn-accent" data-testid="mail-connect-submit" disabled={connect.isPending}>{t(acc ? 'mailbox.reconnect' : 'mailbox.connect')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="mail-connect-submit" disabled={connect.isPending}>{t(acc ? 'mailbox.reconnect' : 'mailbox.connect')}</button>
       </form>
       {log.data && log.data.length > 0 && (
         <details className="text-sm" data-testid="mail-sync-log">
@@ -172,7 +172,7 @@ export function MailSharedSettings() {
         <input className="input w-full" data-testid="mail-shared-address" placeholder={t('mailbox.address')} type="email" value={address} onChange={(e) => setAddress(e.target.value)} required />
         <input className="input w-full" data-testid="mail-shared-members" placeholder={t('mailbox.sharedMemberIds')} value={members} onChange={(e) => setMembers(e.target.value)} />
         <input className="input w-full" data-testid="mail-shared-reason" placeholder={t('mailbox.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required />
-        <button className="btn btn-accent" data-testid="mail-shared-submit" disabled={save.isPending || reason.trim().length < 3}>{t('mailbox.sharedAdd')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="mail-shared-submit" disabled={save.isPending || reason.trim().length < 3}>{t('mailbox.sharedAdd')}</button>
       </form>
     </section>
   );

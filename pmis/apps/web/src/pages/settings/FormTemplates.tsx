@@ -16,7 +16,7 @@ const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
 
 /** "owner = site.tower_owner" lines to an object; null when a line does not read. */
-export function parseBindings(text: string): Record<string, string> | null {
+function parseBindings(text: string): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const line of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
     const m = /^([a-z][a-z0-9_]{0,40})\s*=\s*([a-z_][a-z0-9_.]{0,120})$/.exec(line);
@@ -25,7 +25,6 @@ export function parseBindings(text: string): Record<string, string> | null {
   }
   return out;
 }
-
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 
@@ -129,7 +128,7 @@ export function FormTemplates() {
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState<LibraryFormTemplate | null>(null);
   const arch = useArchive();
-  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort();
+  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const bind = parseBindings(f.bindings);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const ready = f.code && f.name_en && f.doc_code && f.trigger_task_code && f.numbering_pattern && file && bind;

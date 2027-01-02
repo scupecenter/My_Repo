@@ -12,12 +12,17 @@ import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 import { sniff } from '../documents/sniff';
 
-/** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
-export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;
+/** The visible UI designs (owner decision 2026-11-19, migration 0130; design list in migration 9731). `current` is today's look and the default. The design is independent of the internal code identifier and of the display name. */
+export const UI_BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 
+/** A design value an upgraded client may still send; it reads as the same design and is stored under the listed name. */
+export const normalizeUiBrand = (b: unknown): UiBrand | null =>
+  b === 'primer' ? 'carbon' : b === 'sham' ? 'sapphire' : typeof b === 'string' && (UI_BRANDS as readonly string[]).includes(b) ? (b as UiBrand) : null;
+export const uiBrandInput = z.preprocess((b) => normalizeUiBrand(b) ?? b, z.enum(UI_BRANDS));
+
 const putBody = z.object({
-  default_brand: z.enum(UI_BRANDS),
+  default_brand: uiBrandInput,
   allow_user_choice: z.boolean(),
   /** 0241: the organization appearance defaults; omitted keeps the current ones. */
   defaults: uiPrefsSchema.optional(),
@@ -54,7 +59,7 @@ export interface UiPublicIdentityDto {
   login: { version: number; mime: UiAssetDto['mime'] } | null;
   favicon: { version: number; mime: UiAssetDto['mime'] } | null;
 }
-export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
+const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
@@ -68,7 +73,7 @@ const productNameBody = z.object({
 }).strict();
 
 /** The short name of the installed app: the name itself when it fits 12 characters, else the initials of its words (at most 6), else its first 12 characters. */
-export function manifestShortName(name: string): string {
+function manifestShortName(name: string): string {
   if (name.length <= 12) return name;
   const initials = name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]!.toUpperCase()).join('');
   return initials.length >= 2 && initials.length <= 6 ? initials : name.slice(0, 12).trim();
