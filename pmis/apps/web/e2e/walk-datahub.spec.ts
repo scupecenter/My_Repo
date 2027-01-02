@@ -40,10 +40,10 @@ test('data hub: landing, quick download (audited), settings hide a widget, EN an
   await page.getByTestId('dh-view-templates-rows').click();
   await page.waitForTimeout(400); // let the pill finish its colour transition before the screenshot
   await page.screenshot({ path: 'test-results/walk-datahub-settings-en.png', fullPage: true });
-  await page.getByTestId('dh-save').click();
-  await page.getByTestId('dh-dialog').getByRole('textbox').fill('Walkthrough: hide template changes');
-  await page.getByTestId('dh-dialog').getByRole('button', { name: /save|confirm|submit/i }).click();
-  await expect(page.getByTestId('dh-dialog')).toBeHidden({ timeout: 15000 });
+  await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+  await page.getByTestId('settings-save-bar-reason').fill('Walkthrough: hide template changes');
+  await page.getByTestId('settings-save-bar-save').click();
+  await expect(page.getByTestId('settings-save-bar')).toHaveCount(0);
   await page.goto('/data-hub');
   await expect(page.getByTestId('hub-widget-template_changes')).toHaveCount(0);
   await expect(page.getByTestId('hub-widget-health')).toBeVisible();

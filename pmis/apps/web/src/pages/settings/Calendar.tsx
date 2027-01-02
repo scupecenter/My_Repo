@@ -217,6 +217,8 @@ export function Calendar() {
         <div className="flex flex-wrap gap-3 text-sm">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} aria-invalid={bad || undefined} aria-describedby={bad ? 'cal-weekend-error' : undefined} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
           <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
+          <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
         </div>
         {bad && <p role="alert" id="cal-weekend-error" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
       </section>

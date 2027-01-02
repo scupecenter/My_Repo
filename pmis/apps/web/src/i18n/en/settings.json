@@ -387,7 +387,17 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "goal_on_time": "Keep work on time",
+    "goal_approvals": "Control who approves what",
+    "goal_notified": "Decide who is told what",
+    "goal_look": "Change how screens look",
+    "goal_data": "Bring in or export data",
+    "goal_records": "Change the fields of a register",
+    "goal_who_sees": "Control who sees what",
+    "goal_brand": "Change the name, logo and sign-in page",
+    "attention_empty": "Nobody else changed a setting in the last 7 days.",
+    "recent_empty": "No setting changes yet."
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",

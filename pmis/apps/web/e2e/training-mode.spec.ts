@@ -12,6 +12,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('training-text-en').fill('Training session');
     await page.getByTestId('training-text-ar').fill('جلسة تدريب');
     await saveSettingsBar(page, 'Training mode');
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Training mode');
+    await page.getByTestId('settings-save-bar-save').click();
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await expect(page.getByTestId('training-banner')).toBeVisible();

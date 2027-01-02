@@ -234,6 +234,9 @@ import { ProjectsController } from './dashboard/projects.controller';
 import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
+import { ChangeLogController } from './dashboard/change-log.controller';
+import { SettingsDefaultsController } from './settings/settings-defaults.controller';
+import { SettingsDefaultsService } from './settings/settings-defaults.service';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { SlackService } from './integrations/slack.service';
@@ -273,8 +276,6 @@ import { SettingsSidebarController } from './settings/settings-sidebar.controlle
 import { SettingsSidebarService } from './settings/settings-sidebar.service'; // C2-9 (own line)
 import { SettingsLiveValuesController } from './settings/settings-live-values.controller'; // C2-7 (own line)
 import { SettingsLiveValuesService } from './settings/settings-live-values.service'; // C2-7 (own line)
-import { SettingsDefaultsController } from './settings/settings-defaults.controller';
-import { SettingsDefaultsService } from './settings/settings-defaults.service';
 import { SettingsChangesController } from './settings/settings-changes.controller';
 import { PmoSettingsDigestController } from './settings/pmo-settings-digest.controller';
 import { SettingsChangesService } from './settings/settings-changes.service';
@@ -645,6 +646,11 @@ GuestAccessController,
       ErpFeedController, // 0.15.9569 (own line)
       ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
       ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
+      ProgressRagController, // 0.15.432 (own line)
+      ChangeLogController, // 0.15.433 (own line)
+      SettingsDefaultsController, // 0.15.1391 (own line)
+      OutboundController, // 0.15.475 (own line)
+      InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
@@ -787,6 +793,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
+      SettingsDefaultsService, // 0.15.1391 (own line)
       OutboundService, // 0.15.475 (own line)
       SelfHealingService, // 12702 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)

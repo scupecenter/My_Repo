@@ -13,6 +13,7 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
       await page.getByTestId('settings-tab-sla').click();
+      await page.getByTestId('settings-tab-sla').click(); // Settings opens on its start page now, so the tab is chosen first
       await page.getByTestId('settings-section-sla-calendar').click(); // Calendar sits under SLA and time (Settings merge)
       await expect(page.getByTestId('cal-banner-tentative')).toBeVisible();
       await page.getByTestId('cal-add').click();
@@ -67,6 +68,9 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('sla-err-D14')).toHaveCount(0);
       await page.getByTestId('sla-max-A2').fill('6');
       await saveSettingsBar(page, 'A2 gets one more day');
+      await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+      await page.getByTestId('settings-save-bar-reason').fill('A2 gets one more day');
+      await page.getByTestId('settings-save-bar-save').click();
       await expect(page.getByTestId('sla-dirty')).toHaveCount(0);
       await page.getByTestId('sla-preview').click();
       await expect(page.getByTestId('sla-preview-changed')).toHaveText('14');
@@ -84,6 +88,7 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
       await page.getByTestId('settings-tab-sla').click();
+      await page.getByTestId('settings-tab-sla').click(); // Settings opens on its start page now, so the tab is chosen first
       await page.getByTestId('settings-section-sla-weights').click();
       await pickSelect(page, page.getByTestId('weights-code'), 'health_index');
       await expect(page.getByTestId('weights-sum-activities')).toHaveAttribute('data-ok', 'false');
@@ -119,6 +124,7 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
       await page.getByTestId('settings-tab-sla').click();
+      await page.getByTestId('settings-tab-sla').click(); // Settings opens on its start page now, so the tab is chosen first
       await page.getByTestId('settings-section-sla-calendar').click();
       await page.getByTestId('cal-import-file').setInputFiles({ name: 'holidays.csv', mimeType: 'text/csv', buffer: Buffer.from('date,name_en\n2026-12-30,Test day\n') });
       await page.getByTestId('holiday-import-dialog-submit').click();

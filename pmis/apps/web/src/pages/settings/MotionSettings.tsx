@@ -32,6 +32,10 @@ export function MotionSettings() {
     if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
     toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), "ok");
   };
+  const flip = (which: "swipe" | "celebrate" | "board", on: boolean) => {
+    if (which === "swipe") { setSwipe(on); setSw(on); } else if (which === "celebrate") { setCelebrate(on); setCel(on); } else { setOnAirBoard(on); setBoard(on); }
+    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : which === "celebrate" ? "motion.celebrate_label" : "motion.onair_board_label") }), on ? "enabled" : "disabled");
+  };
   return (
     <section className="card space-y-4 p-4" data-testid="page-motion-settings">
       <h2 className="font-bold">{t("motion.title")}</h2>
@@ -66,6 +70,15 @@ export function MotionSettings() {
         <input type="checkbox" className="mt-1" checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
         <span><b>{t("motion.onair_board_label")}</b><span className="block text-mute">{t("motion.onair_board_note")}</span></span>
       </label>
+      <SettingRow label={t("motion.swipe_label")} hint={t("motion.swipe_note")} value={swipe} def={true} format={(v) => t(v ? "common.yes" : "common.no")} onReset={() => flip("swipe", true)} testid="motion-swipe-row">
+        <Toggle checked={swipe} onChange={(v) => flip("swipe", v)} ariaLabel={t("motion.swipe_label")} testid="motion-swipe" />
+      </SettingRow>
+      <SettingRow label={t("motion.celebrate_label")} hint={t("motion.celebrate_note")} value={celebrate} def={true} format={(v) => t(v ? "common.yes" : "common.no")} onReset={() => flip("celebrate", true)} testid="motion-celebrate-row">
+        <Toggle checked={celebrate} onChange={(v) => flip("celebrate", v)} ariaLabel={t("motion.celebrate_label")} testid="motion-celebrate" />
+      </SettingRow>
+      <SettingRow label={t("motion.onair_board_label")} hint={t("motion.onair_board_note")} value={board} def={true} format={(v) => t(v ? "common.yes" : "common.no")} onReset={() => flip("board", true)} testid="motion-onair-board-row">
+        <Toggle checked={board} onChange={(v) => flip("board", v)} ariaLabel={t("motion.onair_board_label")} testid="motion-onair-board" />
+      </SettingRow>
       <div className="flex flex-wrap items-center gap-3">
         <div
           key={replay}
