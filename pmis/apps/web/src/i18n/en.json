@@ -13356,6 +13356,7 @@
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   },
   "recordfiles": {
+    "download": "Download",
     "title": "Files",
     "open": "Files",
     "empty": "No files are stored on this record.",
