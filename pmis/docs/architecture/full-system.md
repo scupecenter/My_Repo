@@ -140,3 +140,4 @@ flowchart TB
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
 Components: 53 (34 merged, 19 open).
+Components: 34 (17 merged, 17 open).

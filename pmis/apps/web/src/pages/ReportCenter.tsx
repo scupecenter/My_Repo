@@ -9,6 +9,7 @@ import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesig
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
 import { ReportAskPanel } from '@/components/ReportAskPanel';
 import { ReportVisibilityPanel } from '@/pages/reports/ReportVisibilityPanel';
+import { ReportAiPanel } from '@/pages/reports/ReportAiPanel';
 import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { ReportExternalSourcesPanel } from '@/components/ReportExternalSourcesPanel';
 import { Tip } from '@/components/Tip';
@@ -89,6 +90,7 @@ export function ReportCenter() {
       <p><Link className="underline" to={DESIGN48_REPORT22_ROUTE}>AI analysis and customized reports</Link></p>
       <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
       <ReportVisibilityPanel />
+      <ReportAiPanel reportKey={key} />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
         {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {lib.data && !allItems.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}

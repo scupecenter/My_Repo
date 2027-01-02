@@ -9,6 +9,8 @@ import { ReportsService } from './reports.service';
 import { ReportDesignsService } from './report-designs.service';
 import { ReportAdvancedService } from './report-advanced.service';
 import { ReportCustomService } from './report-custom.service';
+import { ReportAiController } from './report-ai.controller';
+import { ReportAiService } from './report-ai.service';
 import { Design48Report22Controller } from '../ai-design48/report22.controller';
 import { Design48Report22Service } from '../ai-design48/report22.service';
 import { ReportVisibilityController } from './report-visibility.controller';
@@ -19,6 +21,7 @@ import { ReportSnapshotPort } from '../common/report-snapshot.port';
 export const REPORTS_CONTROLLERS = [
   ReportLibraryController, ReportTemplatesController, ReportSourceGovernanceController,
   ReportsController, Design48Report22Controller, ReportVisibilityController,
+  ReportsController, ReportAiController, Design48Report22Controller,
 ];
 export const REPORTS_PROVIDERS = [
   ReportLibraryService, ReportTemplatesService, ReportSourceGovernanceService,
@@ -36,4 +39,5 @@ export const REPORTS_PROVIDERS = [
     }),
     inject: [ReportsService, ReportAdvancedService],
   },
+  ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, ReportAiService, Design48Report22Service,
 ];

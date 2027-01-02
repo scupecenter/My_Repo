@@ -106,9 +106,12 @@ flowchart TB
 | API | Connect Mobile API | connect-mobile (5), push (2), connect-advanced (2), connect-ask (3) |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
 | Database | - | PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1198 migrations + 1198 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1025 migrations + 1025 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
 | OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2680 paths, 3301 operations, 6.15 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 18 files, src/index.ts 11 KB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2036 paths, 2556 operations, 5.34 MB |
+| Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships
 
