@@ -64,17 +64,20 @@ ALTER TABLE public.doc_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_pages FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_pages;
 -- Only the creator, a System Admin or a Library viewer reads a page row; a share-link reader goes through doc_page_shared (definer, exact token hash). The share hash setting counts only while the definer owner runs the read (a plain session cannot forge it).
-CREATE POLICY rls_select ON public.doc_pages FOR SELECT USING (
+CREATE POLICY rls_select ON public.doc_pages FOR SELECT TO sham_app, pmis_app
+  USING (
   public.app_actor() IS NOT NULL AND (created_by = public.app_actor() OR public.app_actor_is_system_admin() OR public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")
     OR (current_user IN ('sham_definer', 'sham_definer') AND share_token_hash = nullif(current_setting('app.doc_share_hash', true), ''))));
 ALTER TABLE public.doc_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_comments FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_comments;
-CREATE POLICY rls_select ON public.doc_comments FOR SELECT USING (public.app_actor() IS NOT NULL);
+CREATE POLICY rls_select ON public.doc_comments FOR SELECT TO sham_app, pmis_app
+  USING (public.app_actor() IS NOT NULL);
 ALTER TABLE public.doc_editors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_editors FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_editors;
-CREATE POLICY rls_select ON public.doc_editors FOR SELECT USING (public.app_actor() IS NOT NULL);
+CREATE POLICY rls_select ON public.doc_editors FOR SELECT TO sham_app, pmis_app
+  USING (public.app_actor() IS NOT NULL);
 
 DROP TRIGGER IF EXISTS a_wf_backstop ON public.doc_pages;
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.doc_pages FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
@@ -317,4 +320,4 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT, DELETE ON public.doc_pages, public.doc_comments, public.doc_editors TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.doc_pages, public.doc_comments, public.doc_editors TO sham_reset_owner;

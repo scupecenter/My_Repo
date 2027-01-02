@@ -6,10 +6,12 @@
 -- No new table, column or permission key.
 
 DROP POLICY IF EXISTS rls_select ON public.doc_comments;
-CREATE POLICY rls_select ON public.doc_comments FOR SELECT USING (
+CREATE POLICY rls_select ON public.doc_comments FOR SELECT TO sham_app, pmis_app
+  USING (
   public.app_actor() IS NOT NULL AND EXISTS (SELECT 1 FROM public.doc_pages p WHERE p.id = doc_comments.doc_id));
 DROP POLICY IF EXISTS rls_select ON public.doc_editors;
-CREATE POLICY rls_select ON public.doc_editors FOR SELECT USING (
+CREATE POLICY rls_select ON public.doc_editors FOR SELECT TO sham_app, pmis_app
+  USING (
   public.app_actor() IS NOT NULL AND EXISTS (SELECT 1 FROM public.doc_pages p WHERE p.id = doc_editors.doc_id));
 
 -- Create or save a doc. Changing an existing doc needs the creator, a System Admin or Library edit. A save refuses a stale version (412). Links are checked: the site, the task and the register record must exist.
