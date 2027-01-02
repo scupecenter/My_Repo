@@ -112,3 +112,23 @@ export function circuitRecord(
     next: { ...snap, consecutiveFailures: snap.consecutiveFailures + 1 },
   };
 }
+
+/** The gate answer the SQL door returns, as the callers consume it. */
+export interface CircuitGateAnswer { allowed?: boolean; retry_after_seconds?: number }
+
+/**
+ * Run one circuit-gate door call and map its answer (duplication ruling,
+ * clone 3): ERP sync and outbound share this mapping and the fail-open
+ * rule — a database error never blocks the caller — while each keeps its
+ * own door execution (job door vs job-context transaction) in `run`.
+ */
+export async function circuitGateOrFailOpen(
+  run: () => Promise<CircuitGateAnswer>,
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  try {
+    const j = await run();
+    return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+  } catch {
+    return { allowed: true, retryAfter: 0 };
+  }
+}

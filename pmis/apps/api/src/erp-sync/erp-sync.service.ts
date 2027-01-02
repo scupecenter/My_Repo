@@ -11,6 +11,7 @@ import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOu
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
 import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems } from "../integrations/erp-native-client";
+import { circuitGateOrFailOpen } from "../integrations/framework/circuit-breaker";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -307,16 +308,11 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Fail fast while the ERP circuit is open; a database error never blocks the sync (fail open, like outbound). */
-  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
-    try {
-      const j = await this.door.jobDoorJ<{ allowed?: boolean; retry_after_seconds?: number }>(
-        "erp_sync",
-        Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`,
-      );
-      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
-    } catch {
-      return { allowed: true, retryAfter: 0 };
-    }
+  private circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    return circuitGateOrFailOpen(() => this.door.jobDoorJ<{ allowed?: boolean; retry_after_seconds?: number }>(
+      "erp_sync",
+      Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`,
+    ));
   }
 
   private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {

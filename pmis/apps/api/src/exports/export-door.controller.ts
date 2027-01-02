@@ -1,10 +1,10 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { downloadHeaders } from '../documents/naming';
 import { ExportDoorService } from './export-door.service';
+import { exportStartResponse } from './export-start-response';
 
 /**
  * Engine unification G (migration 10900, contract 0.15.10900): the one export door. `POST /exports {kind, format?, params?}` starts any export
@@ -34,12 +34,7 @@ export class ExportDoorController {
       // after the response is sent the request transaction has committed: the worker can see the job
       res.once('finish', go);
     });
-    if (r.mode === 'sync') {
-      downloadHeaders(res, { name: r.file.name, contentType: r.file.contentType });
-      return r.file.file instanceof StreamableFile ? r.file.file : new StreamableFile(r.file.file);
-    }
-    res.status(202);
-    return r.job;
+    return exportStartResponse(res, r);
   }
 
   /** The caller's own export jobs across every kind, newest first (`?kind=` narrows to one door kind). */

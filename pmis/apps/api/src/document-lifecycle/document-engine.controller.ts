@@ -12,6 +12,7 @@ import { IdempotencyService } from '../db/idempotency.service';
 import { downloadHeaders } from '../documents/naming';
 import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
+import { exportStartResponse } from '../exports/export-start-response';
 import { DocumentEngineService } from './document-engine.service';
 
 /**
@@ -164,12 +165,7 @@ export class DocumentEngineController {
     @Req() req: Request & { id?: string }, @Res({ passthrough: true }) res: Response,
   ): Promise<unknown> {
     const r = await this.engine.startExport(auth, body, key, req.id, (go) => { res.once('finish', go); });
-    if (r.mode === 'sync') {
-      downloadHeaders(res, { name: r.file.name, contentType: r.file.contentType });
-      return r.file.file instanceof StreamableFile ? r.file.file : new StreamableFile(r.file.file);
-    }
-    res.status(202);
-    return r.job;
+    return exportStartResponse(res, r);
   }
 
   @Get('exports')

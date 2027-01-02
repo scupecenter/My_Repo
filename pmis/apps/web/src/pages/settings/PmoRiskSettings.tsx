@@ -93,6 +93,9 @@ function PmoRiskCarrierSettings() {
         </div>
       ) : <p className="text-sm text-mute" data-testid="pmoRiskSet-readonly">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('pmoRiskSet.title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: q.data.version ?? 0, reason, v }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+      {/* Intentional PMO settings pattern (duplication ruling, clone 9, kept):
+          each section saves its own document section with version + reason
+          through its own dialog/testid; not extracted across sections. */}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmoRiskSet-dialog" title={t('pmoRiskSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}

@@ -774,19 +774,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           })}>{t('extint.dispatch')}</button>
         {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
       </div>
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <MessageList items={list.data.items} ar={ar} />
     </div>
   );
 }

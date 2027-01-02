@@ -19,6 +19,35 @@ import { useUnsavedGuard } from '@/lib/unsavedGuard';
  * is applied as ordinary automation flows.
  */
 
+/**
+ * The one settings-save reason dialog both sections share (duplication
+ * ruling, clone 7): same audited save — version + reason + draft values,
+ * audited toast, close and clear the draft on success. Each section keeps
+ * its own mutation, testid, title and draft shape.
+ */
+function SettingsReasonDialog({ testid, title, mutation, version, cur, onClose }: {
+  testid: string;
+  title: string;
+  mutation: {
+    isPending: boolean; isError: boolean; error: unknown;
+    mutate: (vars: never, opts: { onSuccess: () => void }) => void;
+  };
+  version: number;
+  cur: Record<string, boolean | number>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  return (
+    <FormDialog open onClose={onClose} testid={testid}
+      title={title} busy={mutation.isPending}
+      error={mutation.isError ? errText(mutation.error, t) : null}
+      onSubmit={(reason) => mutation.mutate(
+        { version, reason, ...cur } as never,
+        { onSuccess: () => { toast(t('settings.audited')); onClose(); } })} />
+  );
+}
+
 export function Day0Wizard() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -123,12 +152,9 @@ export function Day0Wizard() {
             { onSuccess: () => { toast(t('settings.audited')); setCompleting(false); } })} />
       )}
       {settingsOpen && (
-        <FormDialog open onClose={() => setSettingsOpen(false)} testid="day0-settings-dialog"
-          title={t('day0.settings')} busy={setSettings.isPending}
-          error={setSettings.isError ? errText(setSettings.error, t) : null}
-          onSubmit={(reason) => setSettings.mutate(
-            { version: settings.version, reason, ...cur } as never,
-            { onSuccess: () => { toast(t('settings.audited')); setSettingsOpen(false); setDraft(null); } })} />
+        <SettingsReasonDialog testid="day0-settings-dialog" title={t('day0.settings')}
+          mutation={setSettings} version={settings.version} cur={cur}
+          onClose={() => { setSettingsOpen(false); setDraft(null); }} />
       )}
     </section>
   );
@@ -335,12 +361,9 @@ export function SectorBlueprints() {
             { onSuccess: () => { toast(t('settings.audited')); setInstancePick(null); } })} />
       )}
       {settingsOpen && (
-        <FormDialog open onClose={() => setSettingsOpen(false)} testid="bp-settings-dialog"
-          title={t('blueprints.settings')} busy={setSettings.isPending}
-          error={setSettings.isError ? errText(setSettings.error, t) : null}
-          onSubmit={(reason) => setSettings.mutate(
-            { version: settings.version, reason, ...cur } as never,
-            { onSuccess: () => { toast(t('settings.audited')); setSettingsOpen(false); setDraft(null); } })} />
+        <SettingsReasonDialog testid="bp-settings-dialog" title={t('blueprints.settings')}
+          mutation={setSettings} version={settings.version} cur={cur}
+          onClose={() => { setSettingsOpen(false); setDraft(null); }} />
       )}
     </section>
   );

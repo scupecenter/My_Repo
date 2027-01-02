@@ -21,6 +21,7 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { circuitGateOrFailOpen } from "./framework/circuit-breaker";
 
 const EVERY_MS = 30_000;
 
@@ -220,16 +221,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     } catch { return {}; }
   }
 
-  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
-    try {
+  private circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    return circuitGateOrFailOpen(async () => {
       const rows = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
         return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
           Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
       });
-      const j = rows[0]?.j ?? {};
-      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
-    } catch { return { allowed: true, retryAfter: 0 }; }
+      return rows[0]?.j ?? {};
+    });
   }
 
   private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
