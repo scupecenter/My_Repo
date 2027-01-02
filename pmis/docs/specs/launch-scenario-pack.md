@@ -3,7 +3,7 @@
 Migration 10946 on the WBS/what-if carrier, settings `launch.scenario`, off by default.
 Admin only chooses, activates and adds data; writes need admin.settings edit, a reason, and are audited;
 admins are notified through the central notification engine when `notify_admins` is on.
-Titles are bilingual: English (title_en) and Arabic (title_ar) — موجة الإطلاق، جاهزية المواد، السيناريو، الخطة المعتمدة.
+Titles are bilingual: English (title_en) and Arabic (title_ar) — "Launch wave", "Material readiness", "Scenario", "Approved plan".
 
 - **26 Launch waves** (`launch_waves`, `launch_wave_sites`): wave number, project/region, planned window,
   site-count target, owner and status (draft → planned → launched → in progress → completed/cancelled);

@@ -15,7 +15,8 @@ export const GO_KEYS: Record<string, string> = {
 export function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || !el.tagName) return false;
-  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
+    || ['combobox', 'listbox', 'option'].includes(el.getAttribute('role') ?? '');
 }
 
 /** Pure state step of the "g then key" sequence: returns the route to open, or null. */
@@ -28,7 +29,7 @@ export function goTarget(prev: string | null, key: string): { next: string | nul
  *  Personal, stored locally like other view prefs; can be disabled or rebound to another letter/digit. Physical key
  *  codes are matched, so the shortcut works on an Arabic keyboard layout too. 'b' is reserved (sidebar rail). */
 export interface ShortcutPrefs { enabled: boolean; paletteKey: string; askKey: string }
-const SHORTCUT_PREFS_KEY = 'sham.shortcutPrefs';
+const SHORTCUT_PREFS_KEY = 'workspace.shortcutPrefs';
 const DEFAULT_SHORTCUT_PREFS: ShortcutPrefs = { enabled: true, paletteKey: 'k', askKey: 'k' };
 const RESERVED_KEYS = new Set(['b']);
 export function validShortcutKey(k: string): boolean { return /^[a-z0-9]$/.test(k) && !RESERVED_KEYS.has(k); }

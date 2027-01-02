@@ -77,8 +77,8 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Files
 
-- `pmis/db/sql/9621_external_integrations_calendar.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/9621_external_integrations_calendar/migration.sql`
+- `pmis/db/sql/202701021550_external_integrations_calendar.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/202701021550_external_integrations_calendar/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `calendarAccessToken`, `calendarSetting`, `saveCalendarLink`,

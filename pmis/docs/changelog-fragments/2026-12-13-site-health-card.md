@@ -1,4 +1,4 @@
-## بطاقة صحة المواقع في لوحة المعلومات
+## Site health card on the dashboard
 
-### إضافة
-- بطاقة صحة المواقع في لوحة المعلومات تعرض لون صحة كل موقع، من حدود RAG المشتركة في الإعدادات، مع مواصفاتها في docs/spec/site-health-score.md.
+### Added
+- The site health card on the dashboard shows each site's health colour, from the shared RAG thresholds in Settings, with its specification in docs/spec/site-health-score.md.

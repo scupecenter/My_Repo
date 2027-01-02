@@ -42,6 +42,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
       )}
       {review && (
         <table className="w-full text-sm" data-testid="batch-review-list">
+          <caption className="sr-only">{t('batchedit.title')}</caption>
           <thead className="text-mute"><tr><th className="p-1 text-start">{t('batchedit.record')}</th><th className="p-1 text-start">{t('batchedit.field')}</th><th className="p-1 text-start">{t('batchedit.was')}</th><th className="p-1 text-start">{t('batchedit.now')}</th></tr></thead>
           <tbody>
             {Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => (

@@ -1,4 +1,4 @@
-## اختبارات أمان قاعدة البيانات: عدد عناصر قائمة التنقل
+## Database security tests: navigation menu item count
 
-### تعديل
-- توقع الحالة NL-31 يرتفع من 65 إلى 67 مفتاحاً في كتالوج القائمة: الكتالوج يحوي فعلاً 67 مفتاحاً منذ الترحيل 8066 (الويكي وقاعدة المعرفة) الذي أضاف مفتاحَي «library.wiki» و«library.docs»، ولم يُحدَّث التوقع حينها. لا تغيير في أي صلاحية أو سياسة.
+### Change
+- The NL-31 case expectation rises from 65 to 67 keys in the menu catalogue: the catalogue actually contains 67 keys since migration 8066 (wiki and knowledge base), which added the two keys "library.wiki" and "library.docs", and the expectation was not updated then. No change to any permission or policy.

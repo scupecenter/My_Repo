@@ -17,7 +17,7 @@ export type { WikiHistoryRow };
 /** One owner (jscpd wave 3): the API DTO; the web narrows body to editor blocks. */
 export type WikiPage = Omit<WikiPageDto, 'body'> & { body: DocBlock[] };
 
-export interface WikiSaveInput {
+interface WikiSaveInput {
   parent_id?: string | null; team: string; title: string; slug?: string | null; body: DocBlock[]; owner_id?: string | null; site_ids?: string[];
 }
 

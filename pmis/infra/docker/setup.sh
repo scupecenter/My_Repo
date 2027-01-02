@@ -19,22 +19,27 @@ SERVER_NAME=$SERVER_NAME
 HTTPS_PORT=$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
 APP_URL_PORT=$APP_URL_PORT
-CSP_MODE=report-only
+CSP_MODE=enforce
 DB_NAME=sham
 DB_SUPER_PASSWORD=$(openssl rand -hex 24)
 DB_APP_PASSWORD=$(openssl rand -hex 24)
 LOG_HMAC_KEY=$(openssl rand -hex 32)
 TOTP_ENC_KEY=$(openssl rand -hex 32)
+INTEGRATION_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
 SHAM_CONTEXT_KEY=$(openssl rand -hex 32)
-# Optional: outbound mail (empty SMTP_HOST means mail is recorded, not sent), virus scan (off until a scanner is added).
+# Optional: outbound mail (empty SMTP_HOST means mail is recorded, not sent). Virus scan is ON by default
+# (clamav service in docker-compose.yml, fail_closed like the Ubuntu installer; Strix 2026-12-18).
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_TLS=starttls
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
-MALWARE_SCAN=off
+MALWARE_SCAN=clamd
+CLAMD_HOST=clamav
+CLAMD_PORT=3310
+SCAN_FAILURE=fail_closed
 EOT
 echo "Wrote $ENV_FILE. Next: ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f $HERE/docker-compose.yml up -d --build"

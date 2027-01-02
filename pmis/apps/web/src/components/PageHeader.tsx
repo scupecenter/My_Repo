@@ -58,7 +58,7 @@ export function Toolbar({ filters, activeFilters = 0, count, primary, tools, act
   );
 }
 
-export type MoreItem = { id: string; label: string; icon?: ReactNode; onSelect: () => void; disabled?: boolean; testid: string };
+type MoreItem = { id: string; label: string; icon?: ReactNode; onSelect: () => void; disabled?: boolean; testid: string };
 /** "More" overflow (plan T3): secondary tools live here; the primary action never does. Items keep their own data-testid. */
 export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: ScreenKey }) {
   const { t } = useTranslation();

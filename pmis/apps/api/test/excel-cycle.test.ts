@@ -2,7 +2,7 @@ import * as Xlsx from './workbook';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readExcelWorkbook, sheetValues } from '../src/excel/excel-engine';
-import { verifyTemplateIdentity } from '../src/imports/excel-identity';
+import { configureExcelSigningSecret, verifyTemplateIdentity } from '../src/imports/excel-identity';
 import { openWorkbook } from '../src/imports/import-runner';
 import { guardXlsx } from '../src/imports/xlsx-guard';
 import { sitePackageXlsx } from '../src/pmo-exports/pmo-export-package';
@@ -15,7 +15,7 @@ import { TemplatesService, type TemplateRow, type TplColumn } from '../src/templ
  * runner opening, and read back with identity, lists, locking and Arabic intact. The PMO site
  * package surface and the guard's inert-declaration handling are proven here too.
  */
-process.env.SHAM_CONTEXT_KEY = process.env.SHAM_CONTEXT_KEY ?? 'test-only-context-key-for-excel-cycle-0123456789';
+configureExcelSigningSecret('test-only-context-key-for-excel-cycle-0123456789');
 
 const COLS: TplColumn[] = [
   { code: 'site_code', header: 'Site ID', type: 'text', kind: 'site', required: true },

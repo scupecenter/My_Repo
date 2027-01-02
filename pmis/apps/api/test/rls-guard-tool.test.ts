@@ -68,6 +68,42 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
     expect(run({ '0001_a': 'CREATE TABLE zeta (id int);\n-- ALTER TABLE zeta ENABLE ROW LEVEL SECURITY;\n' }).code).toBe(1);
   });
 
+  it('fails a new CREATE POLICY without TO (PUBLIC) and passes one that names its roles', () => {
+    const base = 'CREATE TABLE public.theta (id int);\nALTER TABLE public.theta ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.theta FORCE ROW LEVEL SECURITY;\n';
+    const bad = run({ '12312_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT USING (true);\n` });
+    expect(bad.code).toBe(1);
+    expect(bad.out).toContain('no TO clause');
+    const good = run({ '12312_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT TO sham_app, pmis_app USING (true);\n` });
+    expect(good.code).toBe(0);
+    // Historical policies are the 9997 sweep's job, not this guard's.
+    const historical = run({ '0001_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT USING (true);\n` });
+    expect(historical.code).toBe(0);
+  });
+
+  it('marks only helper arguments and loop sources, never a merely quoted table (TEST2-20261218-55)', () => {
+    // The old rule marked every quoted identifier in a helper migration, painting the identity
+    // tables green while pg_class showed them without RLS (600 + 74 > 668).
+    const mentioned = run({
+      '0001_a': 'CREATE TABLE public.covered (id int);\nCREATE TABLE public.mentioned_only (id int);\n',
+      '0002_b': "SELECT _rls_apply('covered', 'app_region_check(region_id)', 'app_region_check(region_id)');\nSELECT 'mentioned_only';\n",
+    });
+    expect(mentioned.code).toBe(1);
+    expect(mentioned.out).toContain('mentioned_only');
+    expect(mentioned.out).not.toContain('covered (added');
+    // A FOREACH loop source feeding the helper does mark its tables.
+    const looped = run({
+      '0001_a': 'CREATE TABLE public.looped (id int);\n',
+      '0002_b': "DO $$\nDECLARE t text;\nBEGIN\n  FOREACH t IN ARRAY ARRAY['looped'] LOOP\n    PERFORM _rls_apply(t, 'app_region_check(region_id)', 'app_region_check(region_id)');\n  END LOOP;\nEND $$;\n",
+    });
+    expect(looped.code).toBe(0);
+    // CREATE TABLE IF NOT EXISTS on an existing forced table is a no-op and keeps its state.
+    const redeclared = run({
+      '0001_a': 'CREATE TABLE public.kept (id int);\nALTER TABLE public.kept ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.kept FORCE ROW LEVEL SECURITY;\n',
+      '0002_b': 'CREATE TABLE IF NOT EXISTS public.kept (id int);\n',
+    });
+    expect(redeclared.code).toBe(0);
+  });
+
   it('fails on an allowlist row for a table that does not exist', () => {
     const r = run({ '0001_a': 'CREATE TABLE eta (id int);\nALTER TABLE eta ENABLE ROW LEVEL SECURITY;\nALTER TABLE eta FORCE ROW LEVEL SECURITY;\n' }, 'ghost_table # gone\n');
     expect(r.code).toBe(1);

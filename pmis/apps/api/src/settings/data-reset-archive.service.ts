@@ -63,8 +63,8 @@ export class DataResetArchiveService {
 
   private async build(archiveId: string, sel: Sel, auth: AuthContext, rc: RequestContext): Promise<void> {
     await new Promise((r) => setTimeout(r, 50)); // the archive row the door wrote commits first
-    const xlsx = join(tmpdir(), `sham-reset-archive-${archiveId}.xlsx`);
-    const zipPath = join(tmpdir(), `sham-reset-archive-${archiveId}.zip`);
+    const xlsx = join(tmpdir(), `workspace-reset-archive-${archiveId}.xlsx`);
+    const zipPath = join(tmpdir(), `workspace-reset-archive-${archiveId}.zip`);
     let key: string | null = null;
     try {
       const byRegister = new Map<string, Set<string>>();
@@ -80,7 +80,7 @@ export class DataResetArchiveService {
       const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
       let bytesFiles = 0;
       for (const f of sel.files) {
-        // eslint-disable-next-line no-control-regex
+        // eslint-disable-next-line no-control-regex -- control characters are the point of this check
         const base = (f.name || 'file').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120);
         let path = `files/${base}`;
         for (let n = 2; used.has(path.toLowerCase()); n++) path = `files/${n}_${base}`;

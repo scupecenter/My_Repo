@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { DelayPeriodsPanel } from '@/components/DelayPeriods';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { tripoliToday } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 import { ManualItems } from './ManualItems';
@@ -26,8 +26,8 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     page();
     await screen.findByTestId('dash-progress-value');
     const sel = screen.getByTestId('dash-filter-view');
-    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['All views', 'Civil Works', 'Installation (TE)', 'O&M']);
-    await u.selectOptions(sel, 'CW');
+    expect((await readSelectOptions(u, sel)).map((o) => o.label)).toEqual(['All views', 'Civil Works', 'Installation (TE)', 'O&M']);
+    await pickSelect(u, sel, 'CW');
     await waitFor(() => expect(seen.some((s) => s.includes('view=CW'))).toBe(true));
     await waitFor(() => expect(within(screen.getByTestId('dash-pipeline')).queryByTestId('pipe-node-MS1')).toBeNull());
     expect(within(screen.getByTestId('dash-pipeline')).getByTestId('pipe-node-MS3')).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     expect(await screen.findByTestId('dash-export-format')).toHaveValue('xlsx');
     await u.click(screen.getByTestId('dash-export'));
     await waitFor(() => expect(asked).toEqual(['?format=xlsx']));
-    await u.selectOptions(screen.getByTestId('dash-export-format'), 'csv');
+    await pickSelect(u, screen.getByTestId('dash-export-format'), 'csv');
     await u.click(screen.getByTestId('dash-export'));
     await waitFor(() => expect(asked).toEqual(['?format=xlsx', '?format=csv']));
   });
@@ -132,7 +132,7 @@ describe('Q122: delay attribution periods in the task drawer', () => {
     const fill = async (from: string, to: string, party: string, reason: string) => {
       await u.clear(screen.getByTestId('delayp-from')); await u.type(screen.getByTestId('delayp-from'), from);
       await u.clear(screen.getByTestId('delayp-to')); await u.type(screen.getByTestId('delayp-to'), to);
-      await u.selectOptions(screen.getByTestId('delayp-party'), party);
+      await pickSelect(u, screen.getByTestId('delayp-party'), party);
       await u.clear(screen.getByTestId('delayp-reason')); await u.type(screen.getByTestId('delayp-reason'), reason);
     };
     expect(screen.getByTestId('delayp-add')).toBeDisabled();

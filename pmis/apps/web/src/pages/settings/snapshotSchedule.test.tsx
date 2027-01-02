@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings review gap 3 (contract 0.15.430): the weekday of the weekly dashboard snapshot, editable in Settings > Dashboard with its own reason and audit. */
@@ -17,9 +17,9 @@ describe('weekly snapshot day', () => {
     open();
     const sel = await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 });
     expect(sel).toHaveValue('4');
-    expect(sel.querySelectorAll('option')).toHaveLength(7);
+    expect(await readSelectOptions(u, sel)).toHaveLength(7);
     expect(screen.getByTestId('snapshot-schedule-save')).toBeDisabled();
-    await u.selectOptions(sel, '0');
+    await pickSelect(u, sel, '0');
     await u.click(screen.getByTestId('snapshot-schedule-save'));
     await u.type(await screen.findByTestId('snapshot-schedule-dialog-reason'), 'Owner moved the snapshot to Sunday');
     await u.click(screen.getByTestId('snapshot-schedule-dialog-submit'));

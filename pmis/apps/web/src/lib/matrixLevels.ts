@@ -6,9 +6,9 @@
  * only for tasks and records already submitted on a 3-level snapshot (B7) and is never in use for new work.
  * A person (or role or group) can hold L1 only, L2 only, or both; holding both makes a submission the final approval (self-approval, B5).
  */
-export type CellLevel = 1 | 2 | 3;
-export type LevelKind = 'entry' | 'review' | 'approve';
-export type LevelCode = 'L1' | 'L2';
+type CellLevel = 1 | 2 | 3;
+type LevelKind = 'entry' | 'review' | 'approve';
+type LevelCode = 'L1' | 'L2';
 
 /** The cell level of L1 (Data Entry) and of L2 (Data Reviewer & Approver). */
 export const L1_CELL: CellLevel = 1;

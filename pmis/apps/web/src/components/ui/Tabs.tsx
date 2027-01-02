@@ -1,9 +1,12 @@
-import { useId } from 'react';
-import { ChoiceGroup, type ChoiceItem } from './ChoiceGroup';
+import * as RadixTabs from '@radix-ui/react-tabs';
+import { Badge } from './Badge';
+import type { ChoiceItem } from './ChoiceGroup';
+import { uiDir } from './dir';
 
-/** Adapted Carbon foundation: simple, clear tabs. Controlled or uncontrolled; the caller
- *  keeps owning what each tab shows. Arrow keys follow the reading direction (RTL aware),
- *  Home/End jump to the ends, and only the selected tab is in the tab order. */
+/** DS-4: the one tab strip, on Radix Tabs. Controlled or uncontrolled; the caller
+ *  keeps owning what each tab shows (there is no panel here). Arrow keys follow the
+ *  reading direction (RTL aware via `dir`), Home/End jump to the ends, activation is
+ *  automatic and only the selected tab is in the tab order — all from the primitive. */
 type TabItem = ChoiceItem;
 interface TabsProps {
   label: string;
@@ -13,9 +16,20 @@ interface TabsProps {
   onChange?: (id: string) => void;
   className?: string;
 }
-export function Tabs(props: TabsProps) {
-  const uid = useId();
-  return <ChoiceGroup {...props} groupRole="tablist" groupClass="ui-tabs"
-    itemClass="ui-tab" testIdPrefix="tab" itemRole="tab" selectedAttr="aria-selected"
-    itemId={(id) => `${uid}-${id}`} />;
+export function Tabs({ label, items, value, defaultValue, onChange, className = '' }: TabsProps) {
+  const first = items.find((i) => !i.disabled)?.id;
+  return (
+    <RadixTabs.Root dir={uiDir()} value={value} defaultValue={value === undefined ? (defaultValue ?? first) : undefined}
+      onValueChange={onChange} activationMode="automatic">
+      <RadixTabs.List aria-label={label} className={['ui-tabs', className].filter(Boolean).join(' ')}>
+        {items.map((item) => (
+          <RadixTabs.Trigger key={item.id} value={item.id} disabled={item.disabled}
+            data-testid={`tab-${item.id}`} className="ui-tab">
+            <span>{item.label}</span>
+            {item.badge !== undefined && <Badge>{item.badge}</Badge>}
+          </RadixTabs.Trigger>
+        ))}
+      </RadixTabs.List>
+    </RadixTabs.Root>
+  );
 }

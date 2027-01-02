@@ -70,8 +70,8 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Files
 
-- `pmis/db/sql/9622_external_integrations_schedule.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/9622_external_integrations_schedule/migration.sql`
+- `pmis/db/sql/202701021551_external_integrations_schedule.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/202701021551_external_integrations_schedule/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `scheduleSetting`, `saveScheduleLink`, `listScheduleLinks`,
