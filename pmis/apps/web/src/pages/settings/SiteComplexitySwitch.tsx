@@ -57,7 +57,7 @@ export function SiteComplexitySwitch() {
           {hiBad && <span className="block text-xs text-danger" data-testid="site-complexity-max-error">{t("siteComplexity.maxRange")}</span>}
         </label>
       </div>
-      <button className="btn btn-accent" data-testid="site-complexity-save" disabled={!changed || loBad || hiBad} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-accent" data-testid="site-complexity-save" disabled={!changed || loBad || hiBad} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
       </button>
       {open && (

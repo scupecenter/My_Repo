@@ -389,18 +389,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        {item.kind === 'jira' && (
-          <>
-            <button className="btn btn-secondary" disabled={jiraTest.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
-            <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
-          </>
-        )}
-        {partKeys.length > 0 && item.kind !== 'jira' && (
-          <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
-            onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
-        )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+      <div className="mt-3 flex justify-end">
+        <button type="button" className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}

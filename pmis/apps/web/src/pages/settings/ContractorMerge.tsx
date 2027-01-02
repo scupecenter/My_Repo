@@ -28,7 +28,7 @@ export function ContractorMerge() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold">{t('contractorMerge.keep')}<input className="input mt-1 font-normal" data-testid="cm-keep" value={names.keep} onChange={(e) => setNames({ ...names, keep: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('contractorMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="cm-dup" value={names.duplicate} onChange={(e) => setNames({ ...names, duplicate: e.target.value })} /></label>
-        <button className="btn" data-testid="cm-find" disabled={!names.keep.trim() || !names.duplicate.trim()} onClick={() => { setDone(null); setAsked({ keep: names.keep.trim(), duplicate: names.duplicate.trim() }); }}>{t('contractorMerge.preview')}</button>
+        <button type="button" className="btn" data-testid="cm-find" disabled={!names.keep.trim() || !names.duplicate.trim()} onClick={() => { setDone(null); setAsked({ keep: names.keep.trim(), duplicate: names.duplicate.trim() }); }}>{t('contractorMerge.preview')}</button>
       </div>
       {asked && <QueryFallback queries={[preview]} testid="cm-loading" />}
       {p && (
@@ -37,7 +37,7 @@ export function ContractorMerge() {
           {(p.moves ?? []).length > 0 && <div><h3 className="text-sm font-semibold">{t('contractorMerge.moves')}</h3><ul>{(p.moves ?? []).map((x) => <li key={`${x.table}.${x.column}`} className="mono text-xs">{x.table}.{x.column}: {x.rows}</li>)}</ul></div>}
           <p className="text-xs text-mute" data-testid="cm-aliases">{t('contractorMerge.aliases', { n: p.aliases ?? 0 })}</p>
           {p.conflicts.map((c, i) => <p key={i} role="alert" className="text-xs text-lateInk" data-testid="cm-conflict">{t(`contractorMerge.conflict.${c.code}`, { defaultValue: c.code })}{c.table ? ` (${c.table})` : ''}</p>)}
-          <button className="btn btn-accent" data-testid="cm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('contractorMerge.merge')}</button>
+          <button type="button" className="btn btn-accent" data-testid="cm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('contractorMerge.merge')}</button>
         </div>
       )}
       {done && <p className="text-sm text-okInk" role="status" data-testid="cm-done">{done}</p>}

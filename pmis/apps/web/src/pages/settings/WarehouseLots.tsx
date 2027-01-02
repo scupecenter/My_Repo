@@ -44,7 +44,7 @@ export function WarehouseLots() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="whlots-readonly">{t('whlots.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="whlots-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="whlots-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="whlots-dialog" title={t('whlots.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

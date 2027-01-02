@@ -73,7 +73,7 @@ export function AiVisualTab() {
       <input type="file" multiple accept="image/jpeg,image/png,image/webp" data-testid="ai-visual-files"
         onChange={(e) => onFiles(e.target.files)} />
       {images.length > 0 && <p className="text-sm" data-testid="ai-visual-picked">{images.map((i) => i.filename).join(', ')}</p>}
-      <button className="btn" data-testid="ai-visual-run" disabled={!images.length || create.isPending} onClick={run}>
+      <button type="button" className="btn" data-testid="ai-visual-run" disabled={!images.length || create.isPending} onClick={run}>
         {t('ai.visual.run')}
       </button>
       <ul className="space-y-3" data-testid="ai-visual-queue">
@@ -95,9 +95,9 @@ export function AiVisualTab() {
               <div className="flex flex-wrap items-center gap-2">
                 <input className="input" data-testid={`ai-visual-reason-${row.id}`} placeholder={t('ai.visual.reason')}
                   value={reason[row.id] ?? ''} onChange={(e) => setReason({ ...reason, [row.id]: e.target.value })} />
-                <button className="btn" data-testid={`ai-visual-approve-${row.id}`} disabled={decide.isPending}
+                <button type="button" className="btn" data-testid={`ai-visual-approve-${row.id}`} disabled={decide.isPending}
                   onClick={() => settle(row, 'approved')}>{t('ai.visual.approve_draft')}</button>
-                <button className="btn" data-testid={`ai-visual-reject-${row.id}`} disabled={decide.isPending}
+                <button type="button" className="btn" data-testid={`ai-visual-reject-${row.id}`} disabled={decide.isPending}
                   onClick={() => settle(row, 'rejected')}>{t('ai.visual.reject_draft')}</button>
               </div>
             )}

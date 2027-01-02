@@ -88,7 +88,7 @@ export function PmoIntegrationSettings() {
           </div>
         ))}
       </div>
-      <button className="btn" data-testid="pmo-integration-verify" disabled={verify.isPending} onClick={() => verify.mutate()}>{t('pmoIntegration.verify')}</button>
+      <button type="button" className="btn" data-testid="pmo-integration-verify" disabled={verify.isPending} onClick={() => verify.mutate()}>{t('pmoIntegration.verify')}</button>
       {verify.isError && <p role="alert" className="text-xs text-lateInk">{errText(verify.error, t)}</p>}
 
       <h3 className="font-semibold">{t('pmoIntegration.checks')}</h3>
@@ -119,7 +119,7 @@ export function PmoIntegrationSettings() {
             {HEALTHS.map((h) => <option key={h} value={h}>{statusLabel(h)}</option>)}
           </Select>
         </label>
-        <button className="btn btn-accent" data-testid="pmo-integration-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="pmo-integration-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       <p className="text-xs text-mute">{t('pmoIntegration.change_note')}</p>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}

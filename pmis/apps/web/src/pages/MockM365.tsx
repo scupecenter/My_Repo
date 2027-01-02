@@ -38,7 +38,7 @@ export function MockM365() {
         {hint && <p className="text-sm text-mute" data-testid="mock-hint">{t('mock.hint')}: <span dir="ltr">{hint}</span></p>}
         <p className="font-semibold">{t('mock.pick')}</p>
         {(['pm', 'reviewer', 'auditor', 'newbie', 'pending'] as const).map((a) => (
-          <button key={a} className="btn w-full justify-start" data-testid={`mock-account-${a}`} onClick={() => void pick(a)}>{t(`mock.${a}`)}</button>
+          <button type="button" key={a} className="btn w-full justify-start" data-testid={`mock-account-${a}`} onClick={() => void pick(a)}>{t(`mock.${a}`)}</button>
         ))}
         {err && <p role="alert" className="text-lateInk">{t('login.error')}</p>}
       </div>
@@ -55,7 +55,7 @@ export function MockStepUp() {
       <div className="card w-[min(380px,100%)] space-y-3 p-6">
         <h1 className="text-xl font-bold">{t('mock.stepTitle')}</h1>
         <p className="text-mute">{t('mock.stepBody')}</p>
-        <button className="btn btn-accent w-full" data-testid="mock-stepup-verify" onClick={() => void verify()}>{t('mock.verify')}</button>
+        <button type="button" className="btn btn-accent w-full" data-testid="mock-stepup-verify" onClick={() => void verify()}>{t('mock.verify')}</button>
       </div>
     </div>
   );

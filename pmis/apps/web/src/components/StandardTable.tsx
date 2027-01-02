@@ -233,6 +233,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
         </div>
       )}
       {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
+      {hasMore && <div className="mt-3 text-center"><button type="button" className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
     </div>
   );
 }

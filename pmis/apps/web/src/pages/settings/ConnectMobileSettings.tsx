@@ -1083,7 +1083,7 @@ export function ConnectMobileSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="cmset-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="cmset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="cmset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
 
       {!ro && <PushKeysPanel settings={base} />}
       {!ro && <IosSigningPanel settings={base} />}

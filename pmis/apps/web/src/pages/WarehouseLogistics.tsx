@@ -66,7 +66,7 @@ export function ReorderLimits() {
                     {t('wh.rl_draft_pr')}
                   </Link>
                 )}
-                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+                {admin && <button type="button" className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -121,6 +121,8 @@ export function SupplierReturns() {
           {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
         </Select>
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
+        </select>
+        {can && <button type="button" className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -131,7 +133,7 @@ export function SupplierReturns() {
               <tr key={r.id} data-testid={`wh-rma-${r.rma_no}`} className="border-b border-line">
                 <td className="mono px-3 py-2 font-bold">{r.rma_no}</td><td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
                 <td className="px-3 py-2">{r.qty}</td><td className="px-3 py-2">{r.supplier}</td><td className="px-3 py-2">{t(`wh.rma_${r.status}`)}</td><td className="px-3 py-2">{r.sent_on}</td>
-                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
+                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button type="button" key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
               </tr>
             ))}
           </tbody>

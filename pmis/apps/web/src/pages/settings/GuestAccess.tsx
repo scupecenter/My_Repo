@@ -63,7 +63,7 @@ export function GuestAccess() {
           <label>{t('guestaccess.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
           <label>{t('guestaccess.default_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
         </div>
-        <button className="btn btn-accent" data-testid="guest-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('guestaccess.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="guest-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('guestaccess.save')}</button>
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
@@ -92,7 +92,7 @@ export function GuestAccess() {
           <label>{t('guestaccess.days')}<input type="number" min={1} max={cur.max_days} className="input ms-2 w-24" data-testid="guest-days" disabled={!cur.enabled} value={d} onChange={(e) => setDays(Number(e.target.value))} /></label>
           <label>{t('guestaccess.note_field')}<input className="input ms-2 w-64" data-testid="guest-note" disabled={!cur.enabled} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         </div>
-        <button className="btn btn-accent" data-testid="guest-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('guestaccess.create_btn')}</button>
+        <button type="button" className="btn btn-accent" data-testid="guest-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('guestaccess.create_btn')}</button>
       </div>
 
       {shown && (
@@ -100,7 +100,7 @@ export function GuestAccess() {
           <p className="font-semibold">{t('guestaccess.password_title', { email: shown.email })}</p>
           <p className="text-mute">{t('guestaccess.password_note')}</p>
           <code className="mt-1 inline-block select-all" dir="ltr" data-testid="guest-password">{shown.password}</code>
-          <div><button className="btn mt-2" data-testid="guest-password-done" onClick={() => setShown(null)}>{t('guestaccess.password_done')}</button></div>
+          <div><button type="button" className="btn mt-2" data-testid="guest-password-done" onClick={() => setShown(null)}>{t('guestaccess.password_done')}</button></div>
         </div>
       )}
 
@@ -115,8 +115,8 @@ export function GuestAccess() {
               <span className={`chip ${g.state === 'active' ? '' : 'bg-state-locked-bg text-state-locked-fg'}`} data-testid={`guest-state-${g.user_id}`}>{t(`guestaccess.state_${g.state}`)}</span>
               <span className="text-mute">{t('guestaccess.until', { when: fmtDateTime(g.expires_at, ar ? 'ar' : 'en') })}</span>
               {g.state === 'active' && <>
-                <button className="btn" data-testid={`guest-extend-${g.user_id}`} onClick={() => setPending({ kind: 'extend', id: g.user_id })}>{t('guestaccess.extend')}</button>
-                <button className="btn" data-testid={`guest-end-${g.user_id}`} onClick={() => setPending({ kind: 'end', id: g.user_id })}>{t('guestaccess.end')}</button>
+                <button type="button" className="btn" data-testid={`guest-extend-${g.user_id}`} onClick={() => setPending({ kind: 'extend', id: g.user_id })}>{t('guestaccess.extend')}</button>
+                <button type="button" className="btn" data-testid={`guest-end-${g.user_id}`} onClick={() => setPending({ kind: 'end', id: g.user_id })}>{t('guestaccess.end')}</button>
               </>}
             </li>
           ))}

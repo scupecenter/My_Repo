@@ -37,7 +37,7 @@ export function Retention() {
           <span className="text-xs font-normal text-mute" data-testid="ret-audit-min">{t('ret.minimum', { min: RETENTION_MIN.audit_log_days })}</span><FieldErr errs={errs} path="/audit_log_days" /><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></label>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" data-sui-save="" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="ret-save" data-sui-save="" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!f && Object.keys(retentionErrors(next)).length === 0} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
@@ -62,9 +62,9 @@ export function Retention() {
           <label className="block text-sm font-semibold">{t('ret.legal_hold_until')}<input type="datetime-local" className="input mt-1 font-normal" data-testid="legal-hold-until" value={hv.until} onChange={(e) => setHoldF({ ...hv, until: e.target.value })} /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="legal-hold-notify" checked={hv.notify} onChange={(e) => setHoldF({ ...hv, notify: e.target.checked })} />{t('ret.legal_hold_notify')}</label>
           <div className="flex gap-2">
-            {!hold.data.enabled && <button className="btn" data-testid="legal-hold-enable" disabled={hv.matter.trim().length < 3 || hv.scope.length === 0} onClick={() => setHoldMode('enable')}>{t('ret.legal_hold_enable')}</button>}
-            {hold.data.enabled && <button className="btn" data-testid="legal-hold-save" disabled={hv.matter.trim().length < 3 || hv.scope.length === 0} onClick={() => setHoldMode('save')}>{t('ret.legal_hold_save')}</button>}
-            {hold.data.enabled && <button className="btn" data-testid="legal-hold-release" onClick={() => setHoldMode('release')}>{t('ret.legal_hold_release')}</button>}
+            {!hold.data.enabled && <button type="button" className="btn" data-testid="legal-hold-enable" disabled={hv.matter.trim().length < 3 || hv.scope.length === 0} onClick={() => setHoldMode('enable')}>{t('ret.legal_hold_enable')}</button>}
+            {hold.data.enabled && <button type="button" className="btn" data-testid="legal-hold-save" disabled={hv.matter.trim().length < 3 || hv.scope.length === 0} onClick={() => setHoldMode('save')}>{t('ret.legal_hold_save')}</button>}
+            {hold.data.enabled && <button type="button" className="btn" data-testid="legal-hold-release" onClick={() => setHoldMode('release')}>{t('ret.legal_hold_release')}</button>}
           </div>
           {holdMode && (
             <FormDialog open onClose={() => setHoldMode(null)} testid="legal-hold-dialog" title={t('ret.legal_hold')} busy={setHold.isPending} error={setHold.isError ? errText(setHold.error, t) : null}

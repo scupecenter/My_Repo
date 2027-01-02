@@ -257,6 +257,8 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
             .then((r) => setTestOut(`${r.matched ? '✓' : '✗'} ${JSON.stringify(r.actions_that_would_run)}`))
             .catch(() => setErr(true)).finally(() => setBusy(false)); }}>
           {t('automationFlows.test_with_record', { defaultValue: 'Test with record' })}</button>
+        <button type="button" className="btn" disabled={busy} title={t('automationFlows.preview_tip')} data-testid={`am-preview-${rule.code}`} onClick={() => void go('preview')}>{t('automationFlows.preview')}</button>
+        <button type="button" className="btn" disabled={busy} title={t('automationFlows.log_tip')} data-testid={`am-log-${rule.code}`} onClick={() => void go('log')}>{t('automationFlows.log')}</button>
       </div>
       {testOut && <p className="text-xs" data-testid={`am-test-out-${rule.code}`}>{testOut}</p>}
       {err && <p className="text-xs text-danger" role="alert">{t('automationFlows.probe_failed')}</p>}
@@ -504,8 +506,8 @@ function Governance({ value }: { value: GovernanceSettings }) {
         </ul>
       )}
       <div className="flex gap-2">
-        <button className="btn" data-testid="gov-preview" onClick={() => void getGovernancePreview().then(setPreview)}>{t('automationFlows.preview')}</button>
-        <button className="btn btn-accent" data-testid="gov-save" disabled={saveGov.isPending} onClick={() => setAsk(true)}>{t('common.save')}</button>
+        <button type="button" className="btn" data-testid="gov-preview" onClick={() => void getGovernancePreview().then(setPreview)}>{t('automationFlows.preview')}</button>
+        <button type="button" className="btn btn-accent" data-testid="gov-save" disabled={saveGov.isPending} onClick={() => setAsk(true)}>{t('common.save')}</button>
       </div>
       {ask && (
         <FormDialog open onClose={() => setAsk(false)} testid="gov-dialog" title={t('automationFlows.gov_title')} busy={saveGov.isPending}
@@ -658,7 +660,7 @@ export function AutomationFlows() {
             </label>
           ))}
         </div>
-        <button className="btn" data-testid="am-orch-save" disabled={setOrch.isPending} onClick={() => setAskOrchReason(true)}>{t('common.save')}</button>
+        <button type="button" className="btn" data-testid="am-orch-save" disabled={setOrch.isPending} onClick={() => setAskOrchReason(true)}>{t('common.save')}</button>
       </div>
 
       <div className="card space-y-3 p-4" data-testid="am-event-bus">
@@ -701,7 +703,7 @@ export function AutomationFlows() {
       <div className="card space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold">{t('automationFlows.rules')}</h3>
-          {!v && <button className="btn btn-accent" data-testid="am-new" onClick={() => setF(EMPTY)}>{t('automationFlows.new')}</button>}
+          {!v && <button type="button" className="btn btn-accent" data-testid="am-new" onClick={() => setF(EMPTY)}>{t('automationFlows.new')}</button>}
         </div>
         {rules.length === 0 && <p className="text-sm text-mute" data-testid="am-empty">{t('automationFlows.empty')}</p>}
         <ul className="grid gap-3 md:grid-cols-2">
@@ -720,7 +722,7 @@ export function AutomationFlows() {
               {r.conditions && <p className="mt-1 text-xs text-mute">{t('automationFlows.has_conditions')}</p>}
               {r.enabled && r.armed_at && <p className="mt-1 text-xs text-mute" data-testid={`am-armed-${r.code}`}>{t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}</p>}
               <div className="mt-2 flex gap-2">
-                <button className="btn" data-testid={`am-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>
+                <button type="button" className="btn" data-testid={`am-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>
               </div>
               <RuleProbe rule={r} />
             </li>
@@ -1065,8 +1067,8 @@ export function AutomationFlows() {
           {condBad && <p role="alert" id="am-conditions-error" className="text-xs text-danger">{t('automationFlows.conditions_bad')}</p>}
           {['/code', '/name_en', '/name_ar', '/trigger', '/trigger/register_key', '/trigger/to', '/trigger/date_field', '/trigger/days_before', '/trigger/days_after', '/trigger/state', '/trigger/days', '/conditions', '/actions'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
-            <button className="btn btn-accent" data-testid="am-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
-            <button className="btn" data-testid="am-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent" data-testid="am-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
+            <button type="button" className="btn" data-testid="am-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>
           </div>
         </fieldset>
       )}

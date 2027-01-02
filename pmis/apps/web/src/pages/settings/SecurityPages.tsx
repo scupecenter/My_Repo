@@ -59,7 +59,7 @@ export function SecurityPages() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="secpages-readonly">{t('seclocks.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="secpages-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="secpages-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="secpages-dialog" title={t('secpages.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

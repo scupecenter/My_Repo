@@ -109,7 +109,7 @@ export function SmsChannelCard() {
       {c.last_error && (
         <div className="text-xs text-danger" data-testid="sms-error">{t("outbound.channel_last_error", { text: c.last_error })}</div>
       )}
-      <button className="btn" data-testid="sms-edit" aria-label={`${t("outbound.channel_edit")}: ${t("sms.title")}`} onClick={open}>
+      <button type="button" className="btn" data-testid="sms-edit" aria-label={`${t("outbound.channel_edit")}: ${t("sms.title")}`} onClick={open}>
         {t("outbound.channel_edit")}
       </button>
 
@@ -121,7 +121,7 @@ export function SmsChannelCard() {
         {smsDests.map((d) => (
           <div key={d.id} className="flex items-center gap-2 text-xs">
             <span>{d.label} <span className="mono text-mute" dir="ltr">{d.target}</span></span>
-            <button className="btn" data-testid={`sms-test-${d.id}`} disabled={!canSend} onClick={() => setTestId(d.id)}>
+            <button type="button" className="btn" data-testid={`sms-test-${d.id}`} disabled={!canSend} onClick={() => setTestId(d.id)}>
               {t("outbound.test")}
             </button>
           </div>
@@ -134,7 +134,7 @@ export function SmsChannelCard() {
         {dead.map((r) => (
           <div key={r.id} className="flex items-center gap-2 text-xs" data-testid={`sms-dead-${r.id}`}>
             <span>{r.event} · {r.last_error ?? t("outbound.status_dead")}</span>
-            <button className="btn" data-testid={`sms-requeue-${r.id}`} onClick={() => setRequeueId(r.id)}>
+            <button type="button" className="btn" data-testid={`sms-requeue-${r.id}`} onClick={() => setRequeueId(r.id)}>
               {t("outbound.requeue")}
             </button>
           </div>
