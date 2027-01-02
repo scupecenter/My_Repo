@@ -1,0 +1,13 @@
+{
+  "gsum": {
+    "label": "Status of the {{total}} tasks in {{group}}",
+    "segment": "{{label}}: {{count}}",
+    "segment_hint": "{{label}}: {{count}}. Click to show only these, click again to show all.",
+    "sla_green": "Within target",
+    "sla_amber": "Near the SLA limit",
+    "sla_red": "Late",
+    "sla_none": "No SLA",
+    "filtered": "Showing only: {{label}}",
+    "clear": "Show all"
+  }
+}

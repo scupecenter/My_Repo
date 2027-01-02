@@ -1,0 +1,28 @@
+# arc20-order: 1122
+  /email-in:
+    post:
+      tags: [settings]
+      operationId: receiveEmailIn
+      summary: Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+      description: |
+        The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+        (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+        Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+        `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+      x-db-path: email_in_receive
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReceive'}
+      responses:
+        '200':
+          description: The draft (or the existing one on a repeat Message-ID).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInReceived'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }

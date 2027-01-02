@@ -1,0 +1,18 @@
+[Unit]
+Description=Sham EPM on-prem pull updater (signed pull or air-gapped import; never inbound)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sham-updater
+WorkingDirectory=/opt/sham/tools/updater
+Environment=UPDATER_CONFIG=/etc/sham/updater.config.json
+ExecStart=/usr/bin/node /opt/sham/tools/updater/updater.mjs poll
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/sham-updater /var/log/sham-updater /opt/sham
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

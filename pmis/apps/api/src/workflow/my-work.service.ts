@@ -9,7 +9,7 @@ import { TS_TEXT, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond, type PastedSearchDto } from '../common/site-search';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskSummaryDto, TaskViewService, taskSelect, timingFilters } from './task-view.service';
+import { TaskSummaryDto, TaskViewService, taskSelect, timingFilters } from '../documents/task-view.service';
 
 const BUCKETS = ['late', 'do_now', 'waiting', 'pool'] as const;
 type Bucket = (typeof BUCKETS)[number];

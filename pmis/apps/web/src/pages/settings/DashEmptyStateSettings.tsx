@@ -1,3 +1,5 @@
+import { DASH_EMPTY_STATE_SEED } from '@/api/dashEmptyState';
+import { DashSwitchSettings } from './DashSwitchSettings';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -15,19 +17,13 @@ import { FieldErr } from './Calendar';
  * Settings > Screens > Dashboard, card (DB-P13, migration 1072): how the dashboard shows a figure that is not available and an empty result. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
  */
 export function DashEmptyStateSettings() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const me = useMe(true).data;
-  const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const [f, setF] = useState<UiDashEmptyState | null>(null);
-  const [open, setOpen] = useState(false);
-  const can = canEditDisplayDefaults(me);
-  const errs = fieldErrors(save.error);
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="des-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
-  const saved = q.data.sections as unknown as { dash_empty_state?: Partial<UiDashEmptyState> };
-  const v: UiDashEmptyState = f ?? { ...DASH_EMPTY_STATE_SEED, ...saved.dash_empty_state };
   return (
+    <DashSwitchSettings
+      prefix="des"
+      section="dash_empty_state"
+      seed={DASH_EMPTY_STATE_SEED}
+      fields={[{ key: 'na_label', testidSuffix: 'na-label' }, { key: 'empty_actions', testidSuffix: 'empty-actions' }]}
+    />
     <section className="card space-y-3 p-4" data-testid="page-des">
       <div><h2 className="font-bold">{t('des.title')}</h2><p className="text-sm text-mute">{t('des.note')}</p></div>
       <SwitchRow label={t('des.na_label')} checked={v.na_label} disabled={!can} testid="des-na-label" def={DASH_EMPTY_STATE_SEED.na_label} onChange={(on) => setF({ ...v, na_label: on })} />

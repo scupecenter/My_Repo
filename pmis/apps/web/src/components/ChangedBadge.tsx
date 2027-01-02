@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Tip } from './Tip';
 
 /** Yellow "changed" badge (same yellow as the status dot): shown on a row whose value differs from its default. Pulses once, still with reduced motion. */
-export function ChangedBadge({ testid = 'changed-badge' }: { testid?: string }) {
+function ChangedBadge({ testid = 'changed-badge' }: { testid?: string }) {
   const { t } = useTranslation();
   return <span data-testid={testid} className="sui-pulse rounded-full border border-wait bg-waitBg px-2 py-0.5 text-xs font-semibold text-waitInk">{t('sui.changed')}</span>;
 }
 
 /** Per-row reset: "Reset to default", with the default value as small text beside it. */
-export function ResetToDefault({ onReset, defaultLabel, testid = 'reset-default' }: { onReset: () => void; defaultLabel?: string; testid?: string }) {
+function ResetToDefault({ onReset, defaultLabel, testid = 'reset-default' }: { onReset: () => void; defaultLabel?: string; testid?: string }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2">

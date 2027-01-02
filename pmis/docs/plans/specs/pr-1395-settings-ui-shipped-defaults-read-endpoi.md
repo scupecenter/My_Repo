@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `settings-ui/phase6-layout`
 - Size: 373 files changed, 12086 insertions(+), 367 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1007_notification_digest_frequency.sql, 1008_notification_escalation.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 1391_settings_defaults.sql, 1450_expiry_radar_sources.sql, 1462_dash_pinned_cards_card.sql, 1517_wh_rma_supplier_party.sql, 1626_save_warnings.sql, 666_capacity_plan.sql, 760_expiry_radar_screen.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql, 948_region_generic_names.sql
+- Migration: 1007_notification_digest_frequency.sql, 1008_notification_escalation.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 202701021408_settings_defaults.sql, 1450_expiry_radar_sources.sql, 1462_dash_pinned_cards_card.sql, 1517_wh_rma_supplier_party.sql, 1626_save_warnings.sql, 666_capacity_plan.sql, 760_expiry_radar_screen.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql, 948_region_generic_names.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -148,7 +148,7 @@ Code:
 - `apps/api/prisma/migrations/1155_dependent_register_links/migration.sql`
 - `apps/api/prisma/migrations/1167_level_engine_overview/migration.sql`
 - `apps/api/prisma/migrations/1379_dashboard_flow/migration.sql`
-- `apps/api/prisma/migrations/1391_settings_defaults/migration.sql`
+- `apps/api/prisma/migrations/202701021408_settings_defaults/migration.sql`
 - `apps/api/prisma/migrations/1450_expiry_radar_sources/migration.sql`
 - `apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql`
 - `apps/api/prisma/migrations/1517_wh_rma_supplier_party/migration.sql`
