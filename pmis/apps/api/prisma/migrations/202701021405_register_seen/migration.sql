@@ -18,8 +18,10 @@ CREATE TABLE register_seen (
 
 ALTER TABLE register_seen ENABLE ROW LEVEL SECURITY;
 ALTER TABLE register_seen FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON register_seen FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
-CREATE POLICY rls_seed_write ON register_seen FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON register_seen FOR SELECT TO sham_app, pmis_app
+  USING (app_is_seeding() OR user_id = app_actor());
+CREATE POLICY rls_seed_write ON register_seen FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION reg_mark_seen(p_key text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -84,18 +86,10 @@ END $$;
 
 -- Data reset coverage (0152): register_seen is a personal display preference (KEEP). data_reset_plan() is an accumulating function: patch the stored
 -- text idempotently (0361 pattern), never redefine it from an old base.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''register_seen''' IN def) = 0 THEN
-    IF position('''saved_views''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''saved_views''', '''saved_views'', ''register_seen''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021405_register_seen).
+SELECT public.cat_reset_table_upsert('register_seen', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021405_register_seen)');
 
-GRANT SELECT, UPDATE ON public.register_seen TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.register_seen TO sham_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('register_seen_applied', 'workflow', NULL,
