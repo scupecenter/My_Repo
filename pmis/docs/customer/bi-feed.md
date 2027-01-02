@@ -1,6 +1,4 @@
-# Report feed for business intelligence tools (EN / AR)
-
-## English walkthrough
+# Report feed for business intelligence tools
 
 The system can offer a read-only feed of report data to a business intelligence tool. It is off by default.
 

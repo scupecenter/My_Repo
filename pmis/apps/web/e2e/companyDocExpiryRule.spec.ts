@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // Company document expiry rule (automation item 1), against the mock layer: EN/light and AR/dark. The kind is offered in the alert rules
 // form with a document type and days (empty: the lead days of the type), and a create goes through the reason dialog.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`company document expiry rule: form and create (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/rules');
     await page.getByTestId('ar-new').click();
     await expect(page.getByTestId('ar-form')).toBeVisible();
     await page.getByTestId('ar-code').fill('company-doc-expiry');
-    await page.getByTestId('ar-kind').selectOption('company_doc_expiry');
+    await pickSelect(page, page.getByTestId('ar-kind'), 'company_doc_expiry');
     await expect(page.getByTestId('ar-type-code')).toHaveValue('');
     await expect(page.getByTestId('ar-days')).toHaveValue('');
     await page.getByTestId('ar-type-code').fill('insurance');

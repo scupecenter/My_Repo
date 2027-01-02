@@ -1,7 +1,7 @@
-## شاشة «قيم النظام»: مدد كانت تُقرأ من قاعدة البيانات بلا شاشة تعديل
+## "System values" screen: durations that were read from the database with no edit screen
 
-### جديد
-- في الإعدادات > البيانات > قيم النظام: صلاحية رابط الدعوة (ساعات)، ومدة حفظ المسودات (أيام)، واستدراك لقطات لوحة المعلومات الفائتة (أيام)، وفترات إعادة محاولة البريد الفاشل (دقائق).
-- القيم الافتراضية هي نفسها المعمول بها سابقاً، فلا يتغير شيء حتى يحفظ المسؤول قيمة. الحدود هي حدود القارئ في قاعدة البيانات.
-- كل حفظ بسبب مكتوب وبـ If-Match، ويُسجَّل في سجل التدقيق (`system_values_update`) بالقيمة قبل وبعد.
-- لا جدول جديد ولا دور ولا مفتاح صلاحية جديد. الحفظ يحتاج `admin.settings` تعديل لكل المناطق.
+### New
+- In Settings > Data > System values: invitation link validity (hours), draft retention duration (days), catching up missed dashboard snapshots (days), and failed-mail retry intervals (minutes).
+- The default values are the same ones previously in effect, so nothing changes until the admin saves a value. The limits are the database reader's limits.
+- Every save with a written reason and If-Match, recorded in the audit log (`system_values_update`) with the value before and after.
+- No new table, role or permission key. Saving requires `admin.settings` edit for all regions.

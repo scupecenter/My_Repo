@@ -1,0 +1,1 @@
+- M208: `bi_feed_audit_read` now checks for a signed-in user inside its body (migration 9474), so a call with no user is refused. Tightening only, with no new table or permission.

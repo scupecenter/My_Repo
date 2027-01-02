@@ -1,6 +1,6 @@
 # C4: tools and equipment register with calibration and inspection due
 
-Status: built since this spec was written (checked against main 2026-12-04): `db/sql/596_tools_equipment_register.sql` and its register. Read the code for the current behavior; this file keeps the agreed details.
+Status: built since this spec was written. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code for current behavior, this file keeps the agreed detail.
 
 Common rules: additive migrations; hide, never delete; no permission widening; nothing public; EN and AR; Settings for every feature; links and relations to existing registers stated; connections checked (registers, Settings, hub D55, gear and quick access, rights, templates) and listed in the PR body; one push per PR; contract history bullet after the 0.15.204 line, no edit of the version line; Arabic changelog entry in the PR body, not in CHANGELOG.md. Where #430 (register_links) is on main, links are register_links rows, not code.
 
