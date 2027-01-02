@@ -1,0 +1,1 @@
+- New behaviour tests pinning the merged security fixes: import-batch list counters are computed per page and within the user's region only (#147, #148 and #149), and an effective stop-work is not lifted by any historical gate opening nor prevents suspending an open gate (#164); no change to the contract, tables or permissions.

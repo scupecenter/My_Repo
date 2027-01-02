@@ -1,0 +1,8 @@
+{
+  "changeLog": {
+    "title": "Change log",
+    "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
+    "empty": "No change has been saved yet.",
+    "reason": "Reason"
+  }
+}

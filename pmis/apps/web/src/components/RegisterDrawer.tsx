@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
+import { useHandoverOpenCounts, useCancelSnagRecord, useReinspect, useRaiseNcr, useCloseCapa, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordMerge, useRecordMergeUndo, useRecordMergePreview, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
@@ -36,6 +37,7 @@ import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { fetchLinkDerive } from '@/api/registerLinks';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
@@ -45,6 +47,10 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { useRecordAutomations } from '@/api/settings';
+import { fmtDateTime } from '@/lib/time';
+import { LoadingSkeleton } from './States';
+import { Select } from '@/components/ui/Select';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -124,10 +130,10 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
           {merging && (
             <div>
               <label htmlFor="triage-dup" className="text-sm font-semibold">{t('registers.triage_merge_pick')} *</label>
-              <select id="triage-dup" data-testid="triage-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
+              <Select id="triage-dup" data-testid="triage-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
                 <option value="">{t('registers.choose')}</option>
                 {candidates.map((r) => <option key={r.id} value={r.id}>{[r.site_code, r.record_type?.toUpperCase(), `v${r.version_no ?? 1}`].filter(Boolean).join(' · ')}</option>)}
-              </select>
+              </Select>
             </div>
           )}
           <div>
@@ -194,6 +200,45 @@ function MergeDialog({ open, registerKey, selfId, onClose, onSend }: { open: boo
 }
 
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
+
+/** 99982: the Automations tab of a record -- enabled rules watching its register and what fired for it. */
+function RecordAutomationsPanel({ recordId }: { recordId: string }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const q = useRecordAutomations(recordId, true);
+  if (q.isLoading) return <p className="text-mute" data-testid="reg-automations-loading">{t('common.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-mute" data-testid="reg-automations-error">{t('automationFlows.record_error')}</p>;
+  const name = (r: { name_en: string; name_ar: string }) => (ar && r.name_ar ? r.name_ar : r.name_en);
+  return (
+    <div className="space-y-4" data-testid="reg-automations">
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.watching')}</h3>
+        {q.data.watching.length === 0 ? <p className="text-mute" data-testid="reg-automations-watching-empty">{t('automationFlows.watching_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.watching.map((r) => (
+              <li key={r.code} data-testid={`reg-automation-watching-${r.code}`}>
+                {name(r)}{r.is_starter ? ` · ${t('automationFlows.starter')}` : ''}{r.armed_at ? ` · ${t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.fired')}</h3>
+        {q.data.fired.length === 0 ? <p className="text-mute" data-testid="reg-automations-fired-empty">{t('automationFlows.fired_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.fired.map((f, i) => (
+              <li key={`${f.code}-${f.period_key}-${i}`} data-testid={`reg-automation-fired-${f.code}`}>
+                {name(f)} · {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -203,6 +248,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
   const matrix = useMatrix().data;
+  const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), reinspect = useReinspect(), raiseNcr = useRaiseNcr(), closeCapa = useCloseCapa(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const mergeOp = useRecordMerge(key), mergeUndo = useRecordMergeUndo(key);
   const hist = useRecordHistory(key, record?.id ?? null);
@@ -219,14 +265,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
   // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const fromTrip = !record && rawDef.register_key === 'permits_hse' && shortageSp.get('from') === 'trip'; // 1078: plan-row Site Requests prefill
   const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
   const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
   const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
+    const kind = shortageSp.get('kind');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
-    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
+    const withTrip = fromTrip && kind ? { ...withLink, request_kind: kind } : withLink;
+    return fromShortage && remark ? { ...withTrip, remark: remark.slice(0, 500) } : withTrip;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
@@ -265,7 +314,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
     });
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawer load keyed by site id and key; loaders must not retrigger it
   }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
@@ -313,13 +362,22 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
     setDerivedNow((p) => (p.join() === active.join() ? p : active));
     if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- derived drawer state keyed by data/editable/key and the warranty fields
   }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
   /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
   const warnable = key === 'procurement' || key === 'dismantle';
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // L1: when a record is picked for a declared link, copy the fields the Settings rules name into the fields that are still empty (the person can change them)
+  const fillDerived = async (field: string, entityId: string) => {
+    try {
+      const fills = await fetchLinkDerive(key, field, entityId);
+      if (fills.length === 0) return;
+      setData((d) => { const n = { ...d }; for (const x of fills) if (n[x.to_field] === undefined || n[x.to_field] === null || n[x.to_field] === '') n[x.to_field] = x.value; return n; });
+      setDirty(true);
+    } catch { /* a missing right or a network error only means nothing is filled */ }
+  };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
@@ -359,11 +417,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const save = () => {
     setTried(true);
-    if (!site && def.site_scoped) { setServer({ site_id: { code: 'site_required' } }); return; }
+    if (!site && def.site_scoped && def.site_link !== 'optional') { setServer({ site_id: { code: 'site_required' } }); return; }
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
-      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
+      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); settle(); onCreated(r.id); }, onError: fail,
     });
     else update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('registers.saved')); setDirty(false); }, onError: fail });
   };
@@ -388,6 +446,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
     else run('submit', record);
   };
+  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || reinspect.isPending || raiseNcr.isPending || closeCapa.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
   const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending || mergeOp.isPending || mergeUndo.isPending;
   const triageState = record?.triage?.state;
   const triageWaiting = triageState === 'pending' || triageState === 'deferred';
@@ -431,7 +490,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>
-      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
+      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }, { id: 'automations', label: t('automationFlows.tab_automations') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div {...panelProps('data', tab)} className="space-y-4">
         {!record && linkTo && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-link-banner">{t('registers.link_banner', { label: shortageSp.get('link_label') || '' })}</p>}
@@ -523,10 +582,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               {!def.site_scoped && <h3 id="rs-type" className="font-semibold">{t('registers.record_type')}</h3>}
               <div><label htmlFor="reg-record-type" id={def.site_scoped ? 'rs-type' : undefined} className="text-sm text-mute">{t('registers.record_type')}{typeRequired(key) && <RequiredMark />}</label>
                 {editable && !record
-                  ? <select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
+                  ? <Select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
                       onChange={(e) => { setRtype(e.target.value); setDirty(true); setServer((x) => { const m = { ...x }; delete m.record_type; return m; }); }}>
                       <option value="">{t('registers.choose')}</option>{types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
-                    </select>
+                    </Select>
                   : <div className="font-semibold" data-testid="reg-view-record_type">{rtype ? typeLabel(rtype) : '—'}</div>}
                 {issues.record_type && tried && <p role="alert" data-testid="reg-error-record_type" className="text-sm text-lateInk">{t('registers.type_required')}</p>}
               </div>
@@ -542,8 +601,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
                       <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
-                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
-                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-[10px] text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
+                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-xs text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
+                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-xs text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
                         {record && <FieldHistory entityType="register_record" entityId={record.entity_id} field={f.code} label={fieldLabel(f, lang)} onRestore={editable && ['text', 'number', 'date', 'yes_no'].includes(f.type) ? (v) => set(f.code, v) : undefined} />}</div>
                       {rk === 'car_dispatcher' && f.code === 'vehicle_id'
                         ? <VehiclePicker value={data.vehicle_id} onChange={(v) => set('vehicle_id', v)} from={data.from_date as string} to={data.to_date as string} vehicleType={data.required_type as string} bookingId={record?.id} disabled={!editable} invalid={!!show} />
@@ -562,7 +621,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => { set(f.code, v); if (v) void fillDerived(f.code, v); }} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
@@ -580,11 +639,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>
               {editable && rk === 'procurement' ? (
                 <div><label htmlFor="reg-contractor" className="text-sm text-mute">{t('registers.contractor_company')}</label>
-                  <select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
+                  <Select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
                     <option value="">{t('registers.choose')}</option>
                     {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}</option>)}
                     {party && !(companies.data ?? []).some((c) => c.id === party) && record?.external_party && <option value={party}>{record.external_party.name}</option>}
-                  </select>
+                  </Select>
                   <p className="text-xs text-mute">{t('registers.contractor_hint')}</p>
                 </div>
               ) : <div className="font-semibold" data-testid="reg-view-contractor">{(rk === 'procurement' ? record?.external_party?.name : record?.procurement_contractor?.name) ?? '—'}</div>}
@@ -641,6 +700,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />
           </section>
         )}
+        {record && (
+          <div {...panelProps('automations', tab)}>
+            {tab === 'automations' && <RecordAutomationsPanel recordId={record.id} />}
+          </div>
+        )}
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {editable && (!record || act('submit')) && (finalSelf || skipTo) && <p className="text-sm text-waitInk" data-testid="reg-skip-note">{finalSelf ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: skipTo })}</p>}
@@ -662,6 +726,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
           {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
+          {record && act('reinspect') && <button className="btn" data-testid="reg-reinspect" disabled={busy} onClick={() => reinspect.mutate(record, { onSuccess: (r) => { toast(t('registers.reinspect_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.reinspect')}</button>}
+          {record && act('raise_ncr') && <button className="btn" data-testid="reg-raise-ncr" disabled={busy} onClick={() => raiseNcr.mutate(record, { onSuccess: (r) => { toast(t('registers.raise_ncr_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.raise_ncr')}</button>}
+          {record && act('close_capa') && <button className="btn" data-testid="reg-close-capa" disabled={busy} onClick={() => closeCapa.mutate(record, { onSuccess: () => toast(t('registers.close_capa_done')), onError: fail })}><FilePlus2 size={16} />{t('registers.close_capa')}</button>}
           {record && act('cancel_snag') && <button className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
           {record && canClaim && <button className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
           {record && mine && <button className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
@@ -701,7 +768,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
     <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
-          : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
+          : <div className="p-4"><Dialog.Title className={q.isError ? 'font-bold' : 'sr-only'}>{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title>{!q.isError && <LoadingSkeleton rows={2} testid="drawer-loading" />}</div>}
     </DrawerFrame>
   );
 }

@@ -1,6 +1,6 @@
 import type { Me } from '@/api/types';
-import { firstPeopleTab, PEOPLE_KEYS } from '@/components/PeopleAdmin';
-import { ADMIN_ONLY, ANY_OF, BY_GRANT, BY_MODULE_VIEW, NAV, type NavItem } from '@/components/navItems';
+import { firstPeopleTab, PEOPLE_KEYS } from './peopleTabs';
+import { ADMIN_ONLY, ANY_OF, BY_GRANT, BY_MODULE_VIEW, NAV, type NavItem } from '@/lib/navItems';
 import { canViewModule, hasGrant, isAdmin } from '@/lib/perm';
 
 /**

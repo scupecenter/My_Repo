@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyJobHours, JOB_HOUR_DEFAULTS, jobHour, onJobHoursChange, resetJobHours, RUN_NOW_CODES } from '../src/schedules/job-hours';
+import { applyJobHours, JOB_HOUR_DEFAULTS, jobHour, onJobHoursChange, resetJobHours, RUN_NOW_CODES } from '../src/common/job-hours';
 import { jobHoursPutSchema, runNowSchema } from '../src/schedules/schedules.schema';
 
 /** Settings review item 3 (migration 2772): the job hours and run-now. Pure checks, no database. */

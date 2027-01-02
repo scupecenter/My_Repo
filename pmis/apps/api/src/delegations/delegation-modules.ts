@@ -4,7 +4,7 @@
  * action on each of them, stored as grants of a delegation that is not `is_full`.
  */
 export const ALL_ACTIONS = [
-  'view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log',
+  'view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log',
 ] as const;
 
 /** The grants of a module-limited delegation: every action on each distinct module. */
@@ -21,5 +21,5 @@ export function modulesFromGrants(grants: readonly { module_key: string; action:
   const by = new Map<string, Set<string>>();
   for (const g of grants) by.set(g.module_key, (by.get(g.module_key) ?? new Set()).add(g.action));
   const full = [...by.entries()].every(([, a]) => ALL_ACTIONS.every((x) => a.has(x)));
-  return full ? [...by.keys()].sort() : null;
+  return full ? [...by.keys()].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : null;
 }

@@ -40,7 +40,7 @@ export function SigninBlockSettings() {
         <h2 className="flex items-center gap-2 font-bold"><OctagonX size={16} aria-hidden />{t('sblock.title')}</h2>
         <p className="text-sm text-mute">{t('sblock.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('sblock.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="sblock-enabled" checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('sblock.enabled')}</span><span className="block text-xs text-mute">{t('sblock.enabled_note')}</span></span>
       </label>
