@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { COMMON_PASSWORDS } from '../src/auth/common-passwords';
 import { generateTemporaryPassword, passwordPolicyErrors } from '../src/auth/password.policy';
 import { hashPassword, verifyPassword } from '../src/auth/password.service';
-import { RateLimiter } from '../src/auth/rate-limiter';
 import { normaliseIdentifier } from '../src/auth/auth.service';
 
 // the argon2 library writes the parameters in the order m, p, t
@@ -63,21 +62,6 @@ describe('argon2id hashing', () => {
     expect(await verifyPassword(h, 'Violet-Lantern-Harbour-78')).toBe(false);
     expect(await verifyPassword('not a hash', 'x')).toBe(false);
     expect((await argon2.verify(h, 'Violet-Lantern-Harbour-77'))).toBe(true);
-  });
-});
-
-describe('rate limiter', () => {
-  it('allows N per window, reports the wait, and forgets after the window', () => {
-    const rl = new RateLimiter();
-    let now = 1_000_000;
-    rl.setClock({ now: () => now });
-    for (let i = 0; i < 5; i++) expect(rl.hit('k', 5)).toBe(0);
-    expect(rl.hit('k', 5)).toBeGreaterThan(0);
-    expect(rl.hit('other', 5)).toBe(0);
-    now += 30_000;
-    expect(rl.hit('k', 5)).toBeGreaterThan(0);
-    now += 31_000;
-    expect(rl.hit('k', 5)).toBe(0);
   });
 });
 

@@ -1,5 +1,7 @@
 # Project Master Rebuild — سجل القرارات
 
+Status (checked against main 2026-12-04): historical decision log from the rebuild from the Excel workbook. It makes no build claim; the code is the current truth.
+
 ## المراجع
 - Master: ورقة Master في `GSDN_Master_Rebuilt.xlsx` (تنسخ حرفياً: الشكل، التقسيم، الألوان، الخط، الدمج، التجميد، الفلتر).
 - القواعد: `GSDN_Master_Specification.xlsx` (43 ورقة).

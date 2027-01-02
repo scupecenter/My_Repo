@@ -1,5 +1,7 @@
 # Dashboard skeleton loading (FINAL-D5, part)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/DashboardSkeleton.test.tsx`, `apps/web/src/pages/DashboardSkeleton.tsx`.
+
 While the first answer of `GET /dashboard` is on its way, the page shows a skeleton (header, tabs, four key number blocks, two card blocks) instead of an empty page full of dashes. It is a busy status region (`aria-busy`, a screen reader text), has no link or button, and its motion stops for people who ask for reduced motion (`motion-safe`). When the answer fails, the existing error state shows as before. A refetch with data already on screen keeps the page.
 
 ## Status of the other D5 parts (checked on main)

@@ -34,7 +34,7 @@ describe('copy link in a drawer', () => {
     expect(box.checked).toBe(true);
     await u.click(box);
     expect(box.checked).toBe(false);
-    expect(localStorage.getItem('pmis.extra.copy_link')).toBe('false');
+    expect(localStorage.getItem('sham.extra.copy_link')).toBe('false');
   });
 
   it('falls back to the textarea copy where the clipboard API is missing', async () => {

@@ -22,15 +22,16 @@ export const useSession = () =>
 export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled, queryFn: () => api.get<Me>('/me') });
 
 /** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. */
-export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting', f: { q?: string; filter?: string } = {}) =>
+export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting' | 'pool', f: { q?: string; filter?: string } = {}) =>
   useQuery({ queryKey: ['my-work', bucket, f.q ?? '', f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<TaskSummary>>('/me/tasks', { query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }) });
+    // The signal aborts the stale search/filter request when a newer term supersedes it (Connect Mobile perf).
+    queryFn: ({ signal }) => api.get<CountedPage<TaskSummary>>('/me/tasks', { signal, query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }) });
 
 /** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. */
 export const useApprovals = (tab: string, q: string, f: { colours?: string[]; stale?: boolean; filter?: string } = {}) =>
   useQuery({
     queryKey: ['approvals', tab, q, f.colours?.join(',') ?? '', f.stale ?? null, f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<ApprovalItem>>('/approvals', { query: { tab, q, limit: 200, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
+    queryFn: ({ signal }) => api.get<CountedPage<ApprovalItem>>('/approvals', { signal, query: { tab, q, limit: 200, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
   });
 
 export const useTask = (id: string | null) =>
@@ -43,7 +44,7 @@ export const useNotifications = (enabled: boolean) =>
   useQuery({ queryKey: ['notifications'], enabled, queryFn: () => api.get<Page<Notification> & { unread_count: number }>('/notifications') });
 
 /** Optimistic helper: drop ids from every cached approvals/do_now list, return a rollback. */
-export function optimisticRemove(qc: QueryClient, ids: string[]) {
+function optimisticRemove(qc: QueryClient, ids: string[]) {
   const drop = new Set(ids);
   const snaps = [
     ...qc.getQueriesData<Page<ApprovalItem>>({ queryKey: ['approvals'] }),

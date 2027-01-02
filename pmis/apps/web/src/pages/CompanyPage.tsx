@@ -1,4 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useContractorCompanies } from '@/api/registers';
@@ -37,6 +38,7 @@ export function CompanyPage() {
         {company && <span className="chip bg-card2" title={t('company.type_hint')}>{company.type}</span>}
         {row && <Chip level={row.level} label={t(`contractorPerf.level_${row.level}`)} testid="company-level" />}
       </div>
+      {company && <AskAboutRecordButton kind="company" id={id} />}
       <div role="tablist" aria-label={t('company.tabs')} className="flex flex-wrap gap-1 border-b border-line">
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} title={t(`company.tab_${k}_hint`)} data-testid={`company-tab-${k}`}

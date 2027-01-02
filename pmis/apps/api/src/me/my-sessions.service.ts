@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { SessionService } from '../auth/session.service';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { parseDevice } from '../logs/context';
+import { parseDevice } from '../common/context';
 
 /**
  * "My sessions" (contract 0.15.102, no migration): the caller's own live sessions (device, sign-in time, last activity, IP) and ending

@@ -1,0 +1,4 @@
+## 2026-12-13: Connect Mobile safe performance inside the mobile app
+**أداء**
+- The Connect Mobile surfaces (the web app inside Capacitor) now debounce My Work search and Approvals filter typing (longer on a slow connection) and abort the superseded request; identical concurrent API reads share one network request through react-query, and device/push registration and offline sync share one in-flight run through the mobile request coordinator. No general cache, no optimistic update, no streaming: a settled read is forgotten and the next read goes to the network.
+- Inbox, Messages and the media viewer reserve fixed-dimension skeletons; media thumbnails load lazily with async decode at fixed size, the viewer image is eager, and the in-app camera caps photos at a 1920 px long edge before upload. The platform-neutral contract is `apps/connectmobile/src/perf.ts` with slow-network simulation tests; CI's perf-budgets job runs the connectmobile suite.

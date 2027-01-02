@@ -13,7 +13,7 @@ const openMore = async (page: Page) => { await page.getByTestId('register-tools'
 for (const c of CASES) {
   test.describe(`${c.locale}/${c.theme}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+      await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
       await login(page, 'pm');
       await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');
       if (c.theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -59,8 +59,9 @@ for (const c of CASES) {
       await expect(page.getByTestId('batch-done')).toBeVisible();
       await expect(page.getByTestId('batch-status')).toContainText(c.approved);
 
-      // the batch is in the Templates page list
-      await page.getByTestId('nav-templates').click();
+      // the batch is in the Templates page list (the Templates tab of the Data hub, decision 4)
+      await page.getByTestId('nav-data_hub').click();
+      await page.getByTestId('dhub-tab-templates').click();
       await expect(page.getByTestId('page-templates')).toBeVisible();
       await expect(page.locator('[data-testid^="batch-list-row-"][data-status="approved"]')).toHaveCount(1);
       await expect(page.getByTestId('tpl-version-TPL-PROCUREMENT')).toContainText('v1');

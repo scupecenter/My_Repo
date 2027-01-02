@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { NewDeviceService, NewDeviceSettingDto } from './new-device.service';
+import { NewDeviceService, NewDeviceSettingDto } from '../auth/new-device.service';
 
 /** Contract `settings` (0.15.192, migration 0292): the new-device email code setting and its recovery path (System Admin only). */
 @Controller('settings/new-device-code')

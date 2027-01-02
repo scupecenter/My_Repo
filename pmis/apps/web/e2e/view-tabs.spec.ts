@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Saved views as tabs (item 3): EN and AR. Save a view, see it as a tab, switch with the arrow keys.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`views: saved views show as tabs (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/sites');
     await expect(page.getByTestId('views-tabs')).toBeVisible();

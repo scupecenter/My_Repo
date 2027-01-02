@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { navigateHref } from '@/lib/siteMap';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -94,6 +95,9 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {field('address', t('siteIdentity.address'))}
             {field('latitude', t('siteIdentity.latitude'), { inputMode: 'decimal' })}
             {field('longitude', t('siteIdentity.longitude'), { inputMode: 'decimal' })}
+            {navigateHref(site.latitude, site.longitude) && (
+              <a className="btn self-end" href={navigateHref(site.latitude, site.longitude)!} data-testid="site-identity-navigate">{t('siteIdentity.navigate')}</a>
+            )}
             {admin && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-mute">{t('siteIdentity.region')}</span>

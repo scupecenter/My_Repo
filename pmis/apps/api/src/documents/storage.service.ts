@@ -1,6 +1,6 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
-import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from './file-crypto';
+import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -125,7 +125,7 @@ export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
-export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports', now: Date = new Date()): string {
+export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 'chat', now: Date = new Date()): string {
   return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
 }
 
@@ -307,7 +307,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
-   * Content GSDN Workspace generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content Sham EPM generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */
@@ -355,7 +355,7 @@ export class ProtectedStorage implements ObjectStorage {
       if (plain.length !== expected || sha256Hex(plain) !== row.plain_sha256) throw new Error('storage: object does not match its envelope (integrity)');
       return Readable.from([plain]);
     }
-    const dir = await fs.mkdtemp(join(tmpdir(), 'pmis-dec-'));   // mode 0700, owned by the API user
+    const dir = await fs.mkdtemp(join(tmpdir(), 'sham-dec-'));   // mode 0700, owned by the API user
     const tmp = join(dir, 'spool');
     const ek = randomBytes(32);
     const iv = randomBytes(16);
@@ -471,7 +471,7 @@ export class ProtectedStorage implements ObjectStorage {
     checkKey(key);
     if (await this.meta.get(key)) return 'skipped';
     const plainStream = await this.raw.get(key);
-    const tmp = join(tmpdir(), `pmis-enc-${randomUUID()}`);
+    const tmp = join(tmpdir(), `sham-enc-${randomUUID()}`);
     const { dataKey, nonce } = newDataKey();
     const master = this.keys.keys.get(this.keys.activeId);
     if (!master) throw new Error('no active master key');

@@ -43,12 +43,22 @@ const lits = (e: string) => [...e.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]
 const CALLER_SUPPLIED = new Set([
   'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'ttl', 'v_title', 'NEW.title',
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
+  // 8056_msg_open: a new message notifies with the thread subject the sender just wrote (same caller-supplied class as p_title).
+  'btrim(p_subject)', 'subj', 't.subject',
+  // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
+  'm.title',
+  // 12048_ai48_report22_persisted: ai48_notify stores the caller title in ai48_outbox; the drain copies o.title (same caller-supplied class as p_title).
+  // 12079_pmo14_persisted: the ai48 outbox dispatch carries the title the authorised caller wrote (ai48_notify), same caller-supplied class.
+  'o.title',
+  // 12085_engines_hub_persisted: the outbox dispatch writes the title the caller stored (p_title), like p_title above.
+  // 12060/12072/12074 AI governance/design48 persisted records: the notice carries the record title its creator wrote (caller-supplied, like p_title).
+  // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
 ]);
 
 describe('every fixed server notification title has a translation', () => {
   const unmapped: string[] = []; const dynamic = new Set<string>(); let checked = 0;
   for (const dir of readdirSync(MIG).sort()) {
-    let s = ''; try { s = readFileSync(join(MIG, dir, 'migration.sql'), 'utf8'); } catch { continue; }
+    let s: string; try { s = readFileSync(join(MIG, dir, 'migration.sql'), 'utf8'); } catch { continue; }
     for (const m of s.matchAll(helper)) {
       const args = split(bodyFrom(s, (m.index ?? 0) + m[0].length));
       const l = args.length > 2 ? lits(args[2]) : [];
@@ -56,7 +66,7 @@ describe('every fixed server notification title has a translation', () => {
     }
     for (const m of s.matchAll(insert)) {
       const cols = m[1].split(',').map((c) => c.trim()); const ti = cols.indexOf('title'); if (ti < 0) continue;
-      let b = '';
+      let b: string;
       if (/^VALUES/i.test(m[2])) b = bodyFrom(s, (m.index ?? 0) + m[0].length);
       else { const rest = s.slice((m.index ?? 0) + m[0].length); const e = rest.search(/\sFROM\s|;/); b = e < 0 ? '' : rest.slice(0, e); }
       const expr = split(b)[ti]; if (!expr) continue;

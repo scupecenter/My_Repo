@@ -1,3 +1,106 @@
 # One known false positive, ignored by fingerprint only (no path or rule allowlist).
 # It is a mock password value of the guest-access web mock, commit f1a8650d on the guest-tier branch. It is synthetic data for tests.
 f1a8650db2355959ad0f615c4a494ee2e1027bcd:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:1200
+652b2c719595c30a42375d58479248e4bca6a3ba:pmis/tools/capacity-sizer/index.html:generic-api-key:382
+# L-6: the API test files hold synthetic keys and passwords for throwaway test databases. Each finding is listed here by fingerprint,
+# so the path exclusion in .gitleaks.toml can be dropped and a new secret in a test file is caught. Working-tree scan (path:rule:line):
+pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
+pmis/apps/api/test/calc-admin.test.ts:generic-api-key:349
+pmis/apps/api/test/documents-unit.test.ts:generic-api-key:196
+pmis/apps/api/test/helpers.ts:generic-api-key:19
+pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+pmis/apps/api/test/log-hygiene.test.ts:generic-api-key:81
+pmis/apps/api/test/session-context.test.ts:generic-api-key:70
+pmis/apps/api/test/session-context.test.ts:generic-api-key:85
+pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+pmis/apps/api/test/users.test.ts:generic-api-key:183
+pmis/apps/api/test/users.test.ts:generic-api-key:186
+# Git history scan (commit:path:rule:line):
+119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:339
+119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
+1e266686cf0e97a4fb8c2ba72fb7363459fd6f81:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+459bb853884fba82ed5ed2e8a8ec6904465d7eb4:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:196
+459bb853884fba82ed5ed2e8a8ec6904465d7eb4:pmis/apps/api/test/session-context.test.ts:generic-api-key:85
+539a86d2915834dfb7042fc7c9bfcd6109fa8cf5:pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+86fac4c6dde96475b68b35f3aa00254b57bdd93a:pmis/apps/api/test/log-hygiene.test.ts:generic-api-key:81
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:183
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:186
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:77
+a6ec13ab18a6c28f963c27ee7e4298a68a2b8a4c:pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+c826fed41c57c90a5e0aaa4f59a9688154320879:pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+e5d9700768667b7e6ae544b7b8a7b6c058b1154c:pmis/apps/api/test/helpers.ts:generic-api-key:12
+e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/session-context.test.ts:generic-api-key:70
+f7cd16d61af842c726abe34aaa5f75cbd8adecf1:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+# False positive: PMO bundle J-4 mock ref key identifier in web mock data
+# (generic-api-key on a feature key name), commit bea2004 on
+# agent/pmo-bundle-j4-features (PR #3915). Not a credential.
+bea2004136545ebc6788241a35f49c90ae3cb596:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
+pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
+
+# PMO J-2 (#3916): a comment in migration 9676 named the approval engine state in a key=value
+# shape that generic-api-key flags; the comment is rephrased at head, these fingerprints cover
+# the carrier history only. No secret value exists.
+6a9624a256851633917b5588dab14cfd8ba5e1d0:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+6a9624a256851633917b5588dab14cfd8ba5e1d0:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
+d186b2048e2ae95e54e141ab282e9fec08d39463:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+d186b2048e2ae95e54e141ab282e9fec08d39463:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
+fffa2b19c28d193363032a2ed548cf5c170a6841:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+fffa2b19c28d193363032a2ed548cf5c170a6841:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
+
+# PMO J-2 (#3916): settings key names (plc22.creation, plc28.foundation, plc15.surfaces)
+# in key=/p_key= shape flag generic-api-key. They are setting identifiers, not credentials.
+pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:413
+pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:414
+pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:426
+pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:427
+pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:181
+pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:208
+pmis/apps/api/src/pmo-path/plc-creation22/creation22.service.ts:generic-api-key:19
+pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts:generic-api-key:73
+pmis/apps/api/src/pmo-path/plc-foundation28/foundation28.service.ts:generic-api-key:9
+pmis/apps/api/src/pmo-path/plc-surfaces15/surfaces15.service.ts:generic-api-key:8
+pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:413
+pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:414
+pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:426
+pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:427
+pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:181
+pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:208
+pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:512
+pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:513
+pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:512
+pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:513
+pmis/apps/api/prisma/migrations/12083_plc_initiation_steering/migration.sql:generic-api-key:566
+pmis/db/sql/12083_plc_initiation_steering.sql:generic-api-key:566
+
+# Git history scan (commit:path:rule:line) for the same settings key names:
+9db506a3e47fe829506e2cb467733b64597b350e:pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:407
+9db506a3e47fe829506e2cb467733b64597b350e:pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:408
+4db20674a0d1d0daa0b0dc117d944fe436d130be:pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:420
+4db20674a0d1d0daa0b0dc117d944fe436d130be:pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:421
+dafd2cd5f450dc3d6620677602a1d491837affb5:pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:177
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:177
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:204
+36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:414
+36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:415
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/apps/api/prisma/migrations/12083_plc_initiation_steering/migration.sql:generic-api-key:384
+36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/apps/api/src/pmo-path/plc-creation22/creation22.service.ts:generic-api-key:12
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts:generic-api-key:98
+4db20674a0d1d0daa0b0dc117d944fe436d130be:pmis/apps/api/src/pmo-path/plc-foundation28/foundation28.service.ts:generic-api-key:12
+9db506a3e47fe829506e2cb467733b64597b350e:pmis/apps/api/src/pmo-path/plc-surfaces15/surfaces15.service.ts:generic-api-key:12
+9db506a3e47fe829506e2cb467733b64597b350e:pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:407
+9db506a3e47fe829506e2cb467733b64597b350e:pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:408
+4db20674a0d1d0daa0b0dc117d944fe436d130be:pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:420
+4db20674a0d1d0daa0b0dc117d944fe436d130be:pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:421
+f3c89e8bd9e3a2ffd8da8b6cb35cfb5619616da4:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:177
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:177
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:204
+36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:414
+36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:415
+a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12083_plc_initiation_steering.sql:generic-api-key:384
+# The pinned vendored Semgrep rules (.github/semgrep/p-default.yml) contain the
+# PGP private-key header as a detection-pattern literal (line 1476); it is a
+# pattern, not key material. Working-tree scan, then the #4048 commit that
+# vendored the file:
+.github/semgrep/p-default.yml:private-key:1476
+c52a8eb85a194059d947434726335bf0cbba6c5a:.github/semgrep/p-default.yml:private-key:1476

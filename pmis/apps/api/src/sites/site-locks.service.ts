@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -22,7 +22,7 @@ const bulkBody = z.object({
   message: 'send exactly one of site_ids, master_run_id or import_batch_id', path: ['site_ids'],
 });
 
-export interface SiteStatusRow {
+interface SiteStatusRow {
   site_id: string;
   site_code: string;
   name: string;

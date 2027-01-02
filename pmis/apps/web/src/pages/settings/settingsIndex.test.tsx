@@ -23,4 +23,10 @@ describe('Settings index and the /settings address', () => {
     app('/settings/security/limits?x=1');
     expect(await screen.findByTestId('page-ops-limits')).toBeInTheDocument();
   });
+
+  it('/settings/weight-sets (A-03) redirects to the live weight-sets screen', async () => {
+    await signIn('pm');
+    app('/settings/weight-sets');
+    expect(await screen.findByTestId('page-weights')).toBeInTheDocument();
+  });
 });

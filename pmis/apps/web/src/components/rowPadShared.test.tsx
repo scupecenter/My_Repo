@@ -17,7 +17,7 @@ describe('shared row padding', () => {
   it('WideTable cells carry rowPad of the chosen density', () => {
     for (const d of ['compact', 'normal', 'comfortable'] as Density[]) {
       const { container, unmount } = wide(d);
-      const td = container.querySelector('td[data-col="a"]');
+      const td = container.querySelector('[role="cell"][data-col="a"]');
       expect(td?.className).toContain(rowPad(d));
       unmount();
     }
@@ -26,7 +26,7 @@ describe('shared row padding', () => {
     await signIn('pm');
     renderApp(<DocumentsGrid />);
     const row = await screen.findByTestId('docs-grid-row-GRD-001');
-    const th = row.querySelector('th[scope="row"]');
+    const th = row.querySelector('[role="rowheader"]');
     expect(th?.className).toMatch(/\bpy-(1|2|3)\b/);
   });
 });

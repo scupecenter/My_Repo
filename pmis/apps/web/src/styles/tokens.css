@@ -1,4 +1,4 @@
-/* GSDN Workspace design tokens. SINGLE SOURCE: this file. design/tokens.css is a generated copy: run `npm run sync:tokens` in apps/web after editing.
+/* PMIS Workspace design tokens. SINGLE SOURCE: this file. design/tokens.css is a generated copy: run `npm run sync:tokens` in apps/web after editing.
    Source: frappe-ui@1.0.2 (MIT), tailwind/tokens.js + tokens/{colors,effects,radius,typography}.js; Figma file kMYnZ9ougpSSQBdjZCgtdX
    Colors, radius, shadows, focus rings and type sizes are taken from the package, not from memory.
    Layer 1 (frappe raw): --surface-*, --ink-*, --outline-* (oklch). Layer 2 (semantic): --bg --card --ink --accent --done ...
@@ -266,6 +266,9 @@
   --sideMark:var(--accent);
   --sideMarkW:2px;
   --accentHover:var(--accent);
+  --primary:var(--accent);
+  --primaryHover:var(--accentHover);
+  --primaryInk:var(--accentInk);
   --accent:var(--surface-teal-8);
   --accentInk:var(--ink-base);
   --accentSoft:var(--surface-teal-2);
@@ -277,6 +280,16 @@
   --open:var(--surface-blue-7);
   --openBg:var(--surface-blue-2);
   --openInk:var(--ink-blue-8);
+  /* DS-11: one info colour (banners, the cluster banner), surface levels 0..3 and the stronger edge of floating panels */
+  --info:var(--surface-blue-7);
+  --infoBg:var(--surface-blue-2);
+  --infoInk:var(--ink-blue-9);
+  --lvl-0:var(--bg);
+  --lvl-1:var(--card);
+  --lvl-2:var(--card2);
+  --lvl-3:var(--surface-gray-3);
+  --line-strong:var(--outline-gray-3);
+  --shadow-pop:var(--shadow-lg);
   --wait:var(--surface-amber-8);
   --waitBg:var(--surface-amber-2);
   --waitInk:var(--ink-amber-8);
@@ -654,6 +667,8 @@
   --shadow-base:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 14px 0px #0000002e, 0px 2px 5px 0px #00000099;
   --shadow-md:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 16px 2px #00000033, 0px 6px 12px -2px #00000099;
   --shadow-lg:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 16px 0px #0000001a, 0px 18px 20px -8px #00000085;
+  --shadow-pop:inset 0px 0.5px 1.5px 0.5px #ffffff14, 0px 0px 0px 1px #ffffff1f, 0px 0px 20px 2px #00000066, 0px 20px 28px -6px #000000b3;
+  --line-strong:var(--outline-gray-4);
   --shadow-xl:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 14px 2px #0000001f, 0px 26px 34px -6px #0000006b;
   --state-done-fg:var(--ink-green-7);
   --state-done-bg:var(--surface-green-2);
@@ -681,7 +696,7 @@
    current = no override (the look above, the default). A design overrides layer-2 tokens only, and NEVER the status tokens
    (--done --open --wait --late --lock and their Bg/Ink, --state-*). Light values apply when the theme is light; in the dark theme a design changes only the
    sidebar to dark-safe values (or nothing). contrast.test.ts checks every design in both themes. */
-[data-brand=aljeel]:not([data-theme=dark]){
+[data-brand=sapphire]:not([data-theme=dark]){
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -743,7 +758,7 @@
 [data-brand=field]{
   --text-base:15px;
 }
-[data-theme=dark][data-brand=aljeel]{
+[data-theme=dark][data-brand=sapphire]{
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -849,4 +864,144 @@
   --accentInk:#04251A;
   --accentSoft:#12332A;
   --accentText:#7FE0BB;
+}
+
+/* Primer profile (owner decision 2026-12-13): a GitHub-like neutral identity. This is the one
+   definition of the profile (unified with the Dashboard/PMO carrier copy: its sideSel/sideOnInk/
+   dark sideMark and surface values are adopted here; the light sideMark stays blue because the
+   orange marker fails the 3:1 marker contrast on the light selection). Light: grey canvas and
+   sidebar, white cards, blue accent/link and a green primary action (--primary). Dark: near-black
+   canvas and sidebar, blue accent/link, green primary. Layer-2 tokens only, never a status token;
+   Cairo, RTL and every feature stay exactly as they are. contrast.test.ts checks both themes. */
+[data-brand=primer]:not([data-theme=dark]){
+  --bg:#F6F8FA;
+  --card:#FFFFFF;
+  --card2:#F6F8FA;
+  --hover:#EFF1F3;
+  --ink:#1F2328;
+  --mute:#59636E;
+  --faint:#59636E;
+  --line:#D1D9E0;
+  --line2:#E3E8EE;
+  --line-strong:#818C98;
+  --side:#F6F8FA;
+  --sideInk:#1F2328;
+  --sideMute:#59636E;
+  --sideFaint:#59636E;
+  --sideHover:#EFF1F3;
+  --sideLine:#D1D9E0;
+  --sideField:#FFFFFF;
+  --sideSel:#ddf4ff;
+  --sideOnInk:#0969DA;
+  --sideActive:#1F2328;
+  --sideMark:#bc4c00;
+  --sideMarkW:3px;
+  --accent:#0969DA;
+  --accentHover:#0860CA;
+  --accentInk:#FFFFFF;
+  --accentSoft:#DDF4FF;
+  --accentText:#0969da;
+  --link:#0969DA;
+  --primary:#116329;
+  --primaryHover:#1A7F37;
+  --primaryInk:#FFFFFF;
+}
+[data-theme=dark][data-brand=primer]{
+  --bg:#0D1117;
+  --card:#151B23;
+  --card2:#212830;
+  --hover:#262C36;
+  --ink:#F0F6FC;
+  --mute:#9198A1;
+  --faint:#9198A1;
+  --line:#3D444D;
+  --line2:#2A313C;
+  --line-strong:#656C76;
+  --side:#010409;
+  --sideInk:#F0F6FC;
+  --sideMute:#9198A1;
+  --sideFaint:#9198A1;
+  --sideHover:#151B23;
+  --sideLine:#3D444D;
+  --sideField:#0D1117;
+  --sideSel:#1C2D41;
+  --sideOnInk:#4493F8;
+  --sideActive:#F0F6FC;
+  --sideMark:#F78166;
+  --sideMarkW:3px;
+  --accent:#1F6FEB;
+  --accentHover:#388BFD;
+  --accentInk:#FFFFFF;
+  --accentSoft:#12233D;
+  --accentText:#4493F8;
+  --link:#4493F8;
+  --primary:#238636;
+  --primaryHover:#2EA043;
+  --primaryInk:#FFFFFF;
+}
+
+/* Adapted Primer foundation (lane 1): presentation spacing only. Comfortable is the
+   default; compact is optional via [data-density=compact] on a surface or the existing
+   appearance setting html[data-ui-density=compact]. No colour, brand, status, font or
+   stored setting value changes here: these lengths only size the ui/ primitives. */
+:root{
+  --ui-control-h:40px;
+  --ui-control-h-sm:32px;
+  --ui-cell-pad-block:10px;
+  --ui-cell-pad-inline:12px;
+  --ui-menu-item-pad-block:8px;
+  --ui-menu-min-w:192px;
+  --ui-tab-h:40px;
+  --ui-dialog-w:512px;
+}
+[data-density=comfortable]{
+  --ui-control-h:40px;
+  --ui-control-h-sm:32px;
+  --ui-cell-pad-block:10px;
+  --ui-cell-pad-inline:12px;
+  --ui-menu-item-pad-block:8px;
+  --ui-tab-h:40px;
+}
+[data-density=compact],html[data-ui-density=compact]{
+  --ui-control-h:32px;
+  --ui-control-h-sm:28px;
+  --ui-cell-pad-block:6px;
+  --ui-cell-pad-inline:10px;
+  --ui-menu-item-pad-block:5px;
+  --ui-tab-h:32px;
+}
+
+/* Adapted Primer foundation, completion tokens: the shared lengths every ui/ primitive reads,
+   so focus, layering, motion, icon and avatar sizes are decided once here and never per screen.
+   Colour-free on purpose: every brand design (including primer) and the status colours keep
+   their own values; these only size, layer and time the presentation. */
+:root{
+  --ui-control-h-lg:48px;
+  --ui-border-width:1px;
+  --ui-focus-ring-width:2px;
+  --ui-focus-ring-offset:2px;
+  --ui-focus-ring-color:var(--accent);
+  --ui-z-dropdown:60;
+  --ui-z-tooltip:70;
+  --ui-z-dialog:80;
+  --ui-z-toast:90;
+  --ui-motion-fast:120ms;
+  --ui-motion-base:200ms;
+  --ui-motion-ease:ease;
+  --ui-icon-sm:14px;
+  --ui-icon-md:16px;
+  --ui-icon-lg:20px;
+  --ui-avatar-sm:24px;
+  --ui-avatar-md:32px;
+  --ui-avatar-lg:40px;
+  --ui-segment-pad-block:6px;
+  --ui-action-list-pad-block:8px;
+  --ui-font-weight-normal:400;
+  --ui-font-weight-semibold:600;
+  --ui-font-weight-bold:700;
+}
+[data-density=compact],html[data-ui-density=compact]{
+  --ui-control-h-lg:40px;
+  --ui-segment-pad-block:4px;
+  --ui-action-list-pad-block:5px;
 }

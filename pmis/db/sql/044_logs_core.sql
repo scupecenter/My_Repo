@@ -819,7 +819,7 @@ BEGIN
   FOR u IN SELECT DISTINCT gm.user_id FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
            JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' LOOP
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    VALUES (u, 'in_app', 'security_alert', left(p_title, 300), p_rule, '/admin/security-alerts?id=' || aid::text, 'admin.security_log');
+    VALUES (u, 'in_app', 'security_alert', left(p_title, 300), p_rule, '/admin/logs/alerts?id=' || aid::text, 'admin.security_log');
   END LOOP;
   RETURN true;
 END $$;
