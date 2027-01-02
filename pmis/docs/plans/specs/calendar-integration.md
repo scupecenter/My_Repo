@@ -98,8 +98,8 @@ scoped to the mailbox by an Application Access Policy.
 
 ## Files
 
-- `pmis/db/sql/9993_external_integrations_calendar.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/9993_external_integrations_calendar/migration.sql`
+- `pmis/db/sql/202701021521_external_integrations_calendar.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/202701021521_external_integrations_calendar/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `calendarAccessToken`, `calendarSetting`, `saveCalendarLink`,

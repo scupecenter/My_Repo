@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createHash, createHmac, createSign, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { decryptSecret, encryptSecret } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
@@ -12,6 +13,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
@@ -155,6 +157,13 @@ export interface ExtSyncTickResult {
 const SYNC_TICK_MS = 60_000;
 /** At most this many due links per system per pass; the next minute's pass picks up the rest. */
 const SYNC_TICK_MAX_LINKS = 50;
+
+/**
+ * INT-01: `jira` is the stored kind (ext_integration_kinds, migration 9999996).
+ * `tracker` was a short-lived rename in the superseded 9612; it is accepted as an
+ * input alias only and normalized to `jira` before anything is stored or sent.
+ */
+const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -699,22 +708,6 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
   }
 }
 
-/**
- * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
- * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
- * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
- * exist only so rows written before this fix still read. Null when a configured key is malformed.
- * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
- */
-export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
-  const totp = parseEncKey(totpEncKey);
-  if (!totp) return null;
-  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
-  if (!integrationEncKey) return [derived, totp];
-  const dedicated = parseEncKey(integrationEncKey);
-  if (!dedicated) return null;
-  return [dedicated, derived, totp];
-}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -821,8 +814,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`)));
     // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
-    unifiedScheduler.register('teams_dispatch', 60_000, () => this.teamsDispatchSystem());
-    unifiedScheduler.register('slack_dispatch', 60_000, () => this.slackDispatchSystem());
+    unifiedScheduler.register('teams_dispatch', 60_000, () => gated(this.db, 'teams_dispatch', () => this.teamsDispatchSystem()));
+    unifiedScheduler.register('slack_dispatch', 60_000, () => gated(this.db, 'slack_dispatch', () => this.slackDispatchSystem()));
     unifiedScheduler.register('ext_sync', SYNC_TICK_MS, () => gated(this.db, 'ext_sync', () => this.runSyncTickPass()));
     // Calendar scheduled sync (job_registry code calendar_sync, seeded ON): once a System
     // Admin enables the kind, pull/push run automatically every sync_interval_minutes.
@@ -917,8 +910,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private kind(raw: string): ExtKind {
-    if (!(EXT_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
-    return raw as ExtKind;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (!(EXT_KINDS as readonly string[]).includes(resolved)) throw problems.notFound();
+    return resolved as ExtKind;
+  }
+
+  /**
+   * The secret envelope's AAD is `ext:<kind>`. A jira secret written while the superseded
+   * 9612 rename was live used AAD `ext:tracker`; read `ext:jira` first, then that legacy AAD.
+   */
+  private decryptSettingSecret(kind: ExtKind, envelope: string): string {
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, envelope).toString('utf8');
+    } catch {
+      if (kind === 'jira') {
+        return decryptSecret(this.encKey(), 'ext:tracker', envelope).toString('utf8');
+      }
+      throw new Error('unreadable');
+    }
   }
 
   /**
@@ -968,6 +977,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
   integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     return this.setting(kind);
+  }
+
+  /** INT-14: the one owner Jira connection (sealed Settings secret) for the issue mirror. */
+  async jiraOwnerConnection(): Promise<{ enabled: boolean; baseUrl: string | null; email: string | null; token: string | null; projectKey: string | null }> {
+    const s = await this.setting('jira', true);
+    let token: string | null = null;
+    if (s.secret) { try { token = (JSON.parse(s.secret) as Json).api_token as string ?? null; } catch { token = s.secret; } }
+    return { enabled: s.enabled, baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      email: typeof s.config.auth_email === 'string' ? s.config.auth_email : null, token,
+      projectKey: typeof s.config.project_key === 'string' ? s.config.project_key : null };
   }
 
   integrationDoor(sql: Prisma.Sql): Promise<Json> {
@@ -1040,7 +1059,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let parsed: unknown;
     try { parsed = JSON.parse(incoming); } catch { parsed = null; }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+      // Legacy plain Jira token (pre-envelope door) becomes the envelope
+      // api_token, mirroring the stored-legacy handling below.
+      if (kind === 'jira' && incoming.trim()) parsed = { api_token: incoming.trim() };
+      else throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
     }
     const maxLen = kind === 'calendar' ? 4000 : 2000; // a Google service-account JSON key is longer than a token
     const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > maxLen);
@@ -1591,8 +1613,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
   private syncKind(raw: string): 'erp' | 'jira' {
-    if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
-    return raw;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (resolved !== 'erp' && resolved !== 'jira') throw problems.notFound();
+    return resolved;
   }
 
   // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map

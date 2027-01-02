@@ -13,7 +13,7 @@ import { DbCallService } from '../db/db-call.service';
 import { applyContext, jobContext } from '../common/context';
 import {
   apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from './push-crypto';
+} from '../common/push-crypto';
 import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
@@ -1360,7 +1360,9 @@ export class ConnectMobileService {
         {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json' },
-          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { server_url: serverUrl, build_token: oneTime } }),
+          // INT-09: the one-time token + runner OIDC exchange returns the sealed inventory
+          // (which carries server_url); no repository variable/allowlist is needed.
+          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { build_token: oneTime, ...(b.platform === 'ios' && cfg.ios_runner_label ? { runner_label: String(cfg.ios_runner_label) } : {}) } }),
           signal: AbortSignal.timeout(20_000),
         });
       if (!res.ok) throw new Error(`dispatch refused (${res.status})`);

@@ -8,7 +8,14 @@
  * builds from the same configuration. Whether a scan is required and what
  * a failure means stay functional settings (imports.excel_security).
  */
-import type { ScanConfig } from '../config/config';
+export interface ScanConfig {
+  mode: 'off' | 'clamd';
+  socket?: string;
+  host: string;
+  port: number;
+  timeoutMs: number;
+  onFailure: 'fail_closed' | 'fail_open';
+}
 
 let scan: ScanConfig = { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 120_000, onFailure: 'fail_closed' };
 

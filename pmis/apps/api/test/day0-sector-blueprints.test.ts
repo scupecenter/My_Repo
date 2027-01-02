@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { type Actor, actor, plainAdmin } from './wf-helpers';
 import {
   SECTOR_BLUEPRINTS, ZERO_CODE_STARTERS, blueprintById, buildBlueprintFlows,
-} from '../src/settings/day0-blueprints.catalogue';
+} from '../src/common/day0-blueprints.catalogue';
 
 /**
  * Contract 0.15.99980 (migration 99980): Day-0 onboarding wizard over the existing

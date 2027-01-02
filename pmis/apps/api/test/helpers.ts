@@ -66,6 +66,10 @@ export async function startSsoApp(): Promise<NestExpressApplication> {
   return startApp({ databaseUrl: process.env.TEST_DATABASE_URL_SSO as string, appBaseUrl: 'https://sp.example.invalid' });
 }
 
+/** Alert-rule suites disable every other rule and run alert_rules_run globally: own database. */
+export async function superDbAlertRules(): Promise<PgClient> {
+  return superDbFor('ALERTRULES');
+}
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();

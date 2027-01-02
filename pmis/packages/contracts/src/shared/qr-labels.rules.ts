@@ -13,6 +13,7 @@ export const QR_ENTITY_TYPES = [
   'vehicle',
   'as_built',
   'deliverables',
+  'asset',
 ] as const;
 type QrEntityType = (typeof QR_ENTITY_TYPES)[number];
 

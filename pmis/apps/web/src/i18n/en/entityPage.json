@@ -1,0 +1,27 @@
+{
+  "entityPage": {
+    "links": "Linked records ({{count}})",
+    "no_links": "No linked records.",
+    "open_count": "{{count}} open",
+    "hidden": "{{count}} linked records are not shown to you.",
+    "open_record": "Open the record",
+    "kind": {
+      "register_record": "Register records",
+      "site": "Sites",
+      "company": "Companies",
+      "task": "Tasks",
+      "snag": "Snags",
+      "document": "Documents",
+      "warehouse_item": "Warehouse items",
+      "person": "People"
+    },
+    "manual": "Manual",
+    "manual_add": "Add a manual link",
+    "manual_kind": "Kind of the other record",
+    "manual_id": "Id of the other record",
+    "manual_reason": "Reason",
+    "manual_delete": "Delete link",
+    "manual_delete_reason": "Manual link removed from the entity page",
+    "manual_delete_reason_label": "Reason for deleting a manual link"
+  }
+}

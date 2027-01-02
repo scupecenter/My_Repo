@@ -12,6 +12,7 @@ import { DbCallService } from '../db/db-call.service';
 import { ClamdScanner } from '../documents/clamav';
 import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { MailService } from '../mail/mail.service';
+import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { SupportAccessService } from '../security/support-access.service';
 import {
   assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sha256Hex, ticketDeliveryPayload, ticketEmailDedupKey, ticketMailAttachments, validateAttachment, webhookSignature,
@@ -91,7 +92,13 @@ export class SupportCentreService {
     await this.requireAdmin();
     const b = parse(settingsBody, raw);
     if (b.portal_url && !b.portal_url.startsWith('https://')) throw problems.validation([{ path: '/portal_url', code: 'invalid', message: 'support.portal_url must be https.' }]);
-    if (b.webhook_url) { try { assertWebhookUrl(b.webhook_url); } catch (e) { throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: e instanceof Error ? e.message : 'Invalid webhook URL.' }]); } }
+    if (b.webhook_url) {
+      try { assertWebhookUrl(b.webhook_url); } catch (e) { throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: e instanceof Error ? e.message : 'Invalid webhook URL.' }]); }
+      // ARC-18: a name that resolves to a loopback/private/metadata address
+      // is refused at save time, not only when a ticket is delivered.
+      const bad = await checkWebhookUrl(b.webhook_url);
+      if (bad) throw problems.validation([{ path: '/webhook_url', code: 'invalid', message: `support.webhook_url refused: ${bad}` }]);
+    }
     await this.stepUp.require(auth);
     const entries: [string, unknown][] = [
       ['support.company_name', b.company_name], ['support.company_email', b.company_email],
@@ -229,18 +236,22 @@ export class SupportCentreService {
             attachments: ticketMailAttachments(attachments),
           });
         } else if (channel === 'webhook') {
-          const url = assertWebhookUrl(await this.str('support.webhook_url'));
+          const url = assertWebhookUrl(await this.str('support.webhook_url')).toString();
           const envelopeRows = await this.door.rows<{ v: string | null }>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
           const envelope = envelopeRows[0]?.v;
           if (!envelope) throw new Error('support webhook secret is not set in the Secret Vault');
           const secret = this.vault().decrypt('support.webhook_secret', envelope);
           const body = JSON.stringify(ticketDeliveryPayload(t, await this.attachmentsPayload(id)));
-          const r = await fetch(url, {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+          // ARC-18: resolve once, validate every address, connect only to
+          // the pinned addresses (the HMAC-signed ticket body rides along).
+          const resolved = await resolveWebhookUrl(url);
+          if ('error' in resolved) throw new Error(`webhook URL refused: ${resolved.error}`);
+          const status = await requestPinnedHttps(resolved.target, {
+            method: 'POST', timeoutMs: 15000,
             headers: { 'content-type': 'application/json', 'x-support-signature': webhookSignature(secret, body), 'x-support-ticket': String(t.ref) },
             body,
           });
-          if (!r.ok) throw new Error(`webhook answered ${r.status}`);
+          if (status < 200 || status >= 300) throw new Error(`webhook answered ${status}`);
         }
         // airgapped_file: the file itself is the delivery (download endpoint); recording it here closes the loop.
         deliveries.push(await this.recordDelivery(id, channel, true, null));

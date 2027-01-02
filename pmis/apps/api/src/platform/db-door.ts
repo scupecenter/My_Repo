@@ -332,6 +332,20 @@ export class DbDoorService extends DoorService {
     return this.db.client.$queryRaw<T[]>(sql);
   }
 
+  /** Run pass while holding pg_try_advisory_xact_lock(key) in its own
+   *  transaction for the whole pass; returns false when another process
+   *  holds the lock. The pass keeps its own connections/transactions. */
+  async withAdvisoryLock(key: number, pass: () => Promise<unknown>): Promise<boolean> {
+    let ran = false;
+    await this.db.client.$transaction(async (tx) => {
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${key}::bigint) AS ok`;
+      if (!lock[0]?.ok) return;
+      ran = true;
+      await pass();
+    }, { maxWait: 10_000, timeout: 1_800_000 });
+    return ran;
+  }
+
   /**
    * The raw `AS j` shape in its own transaction after a prepare step, no
    * error mapping (door errors surface as-is): job-context doors whose

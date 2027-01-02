@@ -31,6 +31,12 @@ else
   printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
   echo "Role sham_app created."
 fi
+# Early migrations grant to pmis_app; keep it as a NOLOGIN alias on every
+# start (including after the rename above), exactly as the Ubuntu installer.
+if [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
+  psql_su -d postgres -c "CREATE ROLE pmis_app NOLOGIN" >/dev/null
+  echo "Role pmis_app NOLOGIN alias created."
+fi
 [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") == 1 ]] || { createdb "$DB_NAME"; echo "Database $DB_NAME created."; }
 
 echo "Applying migrations"

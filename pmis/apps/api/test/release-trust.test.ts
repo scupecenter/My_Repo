@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  assertTrustBundleForBoot, parseTrustBundle, publicKeyFingerprint,
+  assertTrustBundleForBoot, parseTrustBundle, publicKeyFingerprint, trustBundleWord,
   verifyReleaseManifest, type ReleaseManifest, type TrustBundle,
 } from '../src/common/release-trust';
 
@@ -46,14 +46,16 @@ describe('ARC-21 trust bundle', () => {
     expect(verifyReleaseManifest({ ...f.base, installedVersion: '2.0.0' })).toMatchObject({ ok: false, code: 'ROLLBACK' });
     expect(verifyReleaseManifest({ ...f.base, installedBundleVersion: 4 })).toMatchObject({ ok: false, code: 'BUNDLE_ROLLBACK' });
   });
-  it('empty/REPLACE bundle fails closed in production, explicit flag only in dev/test', () => {
+  it('empty bundle boots degraded but packages still fail closed', () => {
     const empty = parseTrustBundle({ bundle_version: 0, keys: [] });
-    expect(() => assertTrustBundleForBoot(empty, { production: true })).toThrow(/fail-closed/);
-    expect(() => assertTrustBundleForBoot(empty, { production: true, allowReplaceDev: true })).toThrow(/fail-closed/);
-    expect(() => assertTrustBundleForBoot(empty, { production: false })).toThrow(/fail-closed/);
-    expect(() => assertTrustBundleForBoot(empty, { production: false, allowReplaceDev: true })).not.toThrow();
+    expect(() => assertTrustBundleForBoot(empty, { production: true })).not.toThrow();
+    expect(() => assertTrustBundleForBoot(null, { production: true })).not.toThrow();
+    expect(trustBundleWord(empty)).toBe('missing');
+    expect(trustBundleWord(null)).toBe('missing');
     const f = fixture();
     expect(verifyReleaseManifest({ ...f.base, bundle: empty })).toMatchObject({ ok: false, code: 'EMPTY_BUNDLE' });
+    expect(verifyReleaseManifest({ ...f.base, signature: null })).toMatchObject({ ok: false, code: 'UNSIGNED' });
+    expect(trustBundleWord(f.bundle, { now: new Date('2026-06-01T00:00:00Z') })).toBe('ok');
     expect(() => assertTrustBundleForBoot(f.bundle, { production: true, now: new Date('2026-06-01T00:00:00Z') })).not.toThrow();
   });
   it('rejects malformed bundles and non-Ed25519 keys', () => {
