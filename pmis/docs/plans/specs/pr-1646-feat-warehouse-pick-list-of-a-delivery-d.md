@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/wh10-store-stock`
 - Size: 78 files changed, 4077 insertions(+), 138 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1470_entity_locks_site_document.sql, 1471_document_text_ocr.sql, 1490_locks_overview.sql, 1491_warehouse_item_bins.sql
+- Migration: 202701021745_entity_locks_site_document.sql, 1471_document_text_ocr.sql, 202701021747_locks_overview.sql, 202701021748_warehouse_item_bins.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -125,10 +125,10 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1470_entity_locks_site_document/migration.sql`
+- `apps/api/prisma/migrations/202701021745_entity_locks_site_document/migration.sql`
 - `apps/api/prisma/migrations/1471_document_text_ocr/migration.sql`
-- `apps/api/prisma/migrations/1490_locks_overview/migration.sql`
-- `apps/api/prisma/migrations/1491_warehouse_item_bins/migration.sql`
+- `apps/api/prisma/migrations/202701021747_locks_overview/migration.sql`
+- `apps/api/prisma/migrations/202701021748_warehouse_item_bins/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/documents/document-text.controller.ts`
 - `apps/api/src/documents/document-text.service.ts`
@@ -174,10 +174,10 @@ Code:
 - `apps/web/src/pages/settings/WarehouseBinsSettings.tsx`
 - `apps/web/src/styles/index.css`
 - `contracts/openapi.yaml`
-- `db/sql/1470_entity_locks_site_document.sql`
+- `db/sql/202701021745_entity_locks_site_document.sql`
 - `db/sql/1471_document_text_ocr.sql`
-- `db/sql/1490_locks_overview.sql`
-- `db/sql/1491_warehouse_item_bins.sql`
+- `db/sql/202701021747_locks_overview.sql`
+- `db/sql/202701021748_warehouse_item_bins.sql`
 - `design/screens/app/settings-notifications-ar-dark.png`
 - `design/screens/latest/17-registry-visibility.png`
 Tests:

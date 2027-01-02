@@ -20,8 +20,8 @@ export class JobRegistryController {
   }
 
   @Put('job-registry')
-  async save(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
-    const r = await this.svc.save(ifMatch, body);
+  async save(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.svc.save(auth, ifMatch, body);
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

@@ -9,7 +9,7 @@ Extracted from the diff against `feat/wh10-store-stock`. It adds no scope. Spec 
 4. Land through the final review only, in stacked order where the base is another branch (`feat/wh10-store-stock`).
 
 ## Rollback
-Revert the PR. The migration 1470_entity_locks_site_document.sql, 1471_document_text_ocr.sql, 1490_locks_overview.sql, 1491_warehouse_item_bins.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021745_entity_locks_site_document.sql, 1471_document_text_ocr.sql, 202701021747_locks_overview.sql, 202701021748_warehouse_item_bins.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
