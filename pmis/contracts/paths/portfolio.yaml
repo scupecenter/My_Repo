@@ -1,0 +1,217 @@
+# arc20-order: 1315
+  /portfolio/insight:
+    get:
+      tags: [settings]
+      operationId: getPortfolioInsight
+      summary: The portfolio insight records in one document (0.15.10947)
+      description: |
+        0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+      x-db-path: portfolio_insight_json
+      responses:
+        '200':
+          description: The insight document.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1316
+  /portfolio/insight/stakeholder-engagement:
+    get:
+      tags: [settings]
+      operationId: getStakeholderEngagement
+      summary: Stakeholder engagement picture (0.15.10947)
+      description: '0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: stakeholder_engagement_json
+      responses:
+        '200':
+          description: The engagement picture.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1317
+  /portfolio/insight/benchmark:
+    get:
+      tags: [settings]
+      operationId: getPortfolioBenchmark
+      summary: Internal benchmarking for one metric and period (0.15.10947)
+      description: '0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.'
+      x-db-path: benchmark_json
+      parameters:
+      - {name: metric, in: query, required: true, schema: {type: string}}
+      - {name: period, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The benchmark ranking.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1318
+  /portfolio/insight/capability-map:
+    get:
+      tags: [settings]
+      operationId: getCapabilityMap
+      summary: Telecom capability map by domain (0.15.10947)
+      description: '0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: capability_map_json
+      responses:
+        '200':
+          description: The capability map.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1319
+  /portfolio/insight/contractor-360:
+    get:
+      tags: [settings]
+      operationId: getContractor360
+      summary: Contractor 360 aggregation (0.15.10947)
+      description: '0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: contractor_360_json
+      responses:
+        '200':
+          description: The contractor 360 rows.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1320
+  /portfolio/insight/coverage-layer:
+    get:
+      tags: [settings]
+      operationId: getCoverageLayer
+      summary: Coverage layer for the existing site map (0.15.10947)
+      description: '0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: coverage_layer_json
+      responses:
+        '200':
+          description: The coverage layer.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1321
+  /portfolio/insight/lessons:
+    get:
+      tags: [settings]
+      operationId: getLessonsForNewProject
+      summary: Lessons linked to a new project (0.15.10947)
+      description: '0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.'
+      x-db-path: lessons_for_new_project_json
+      parameters:
+      - {name: project, in: query, required: true, schema: {type: string}}
+      - {name: category, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The lessons with link states.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1322
+  /portfolio/insight/{kind}:
+    post:
+      tags: [settings]
+      operationId: savePortfolioInsight
+      summary: Save one portfolio insight record (reason, audited)
+      description: |
+        0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+      x-db-path: portfolio_insight_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, code, title_en]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'}
+                title_en: {type: string, minLength: 1, maxLength: 500}
+                title_ar: {type: [string, 'null']}
+                metric_code: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                scope_kind: {type: string, enum: [region, project, contractor, site_type, wave]}
+                scope_ref: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                period: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                value: {type: [number, 'null'], description: 'benchmark_metric: required.'}
+                domain: {type: string, enum: [radio_access, core_network, transmission, optical_fiber, grid_power, civil_works, site_acquisition, operations, digital], description: 'telecom_capability: required.'}
+                site_ref: {type: [string, 'null'], description: 'site_coverage_profile: required.'}
+                lesson_ref: {type: [string, 'null'], description: 'lesson_project_link: required.'}
+                project_ref: {type: [string, 'null'], description: 'lesson_project_link: required.'}
+                status: {type: string, description: 'A status of the kind; benchmark_metric has none.'}
+      responses:
+        '201':
+          description: Saved, with the record id and version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version]
+                properties:
+                  id: {type: string, format: uuid}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1485
+  /portfolio/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getPortfolioRollup
+      summary: Progress of every activated project, region and standout site (N-133, 0.15.2003; activation + reconciliation contract 0.15.12085)
+      parameters:
+        - { name: ref_date, in: query, required: false, schema: { type: string, format: date }, description: Explicit reference date; resolved once and named in the answer (never a hidden NULL). }
+        - { name: definition_version, in: query, required: false, schema: { type: integer, minimum: 1 }, description: Metric definition version the caller reconciles against; a mismatch is declared in reconciliation.difference_reason. }
+      description: |
+        0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
+        each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
+        The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
+        regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
+        null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2393
+  /portfolio/insight/assess:
+    post:
+      tags: [portfolios]
+      operationId: postPortfolioInsightAssess
+      summary: "Create or run portfolio insight assess (assess)"
+      description: "Create or run portfolio insight assess (assess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

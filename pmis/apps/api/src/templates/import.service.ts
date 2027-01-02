@@ -19,7 +19,7 @@ import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
 import { openWorkbook } from '../imports/import-runner';
 import { excelAuditContext } from '../imports/excel-security';
-import { verifyTemplateIdentity } from '../imports/excel-identity';
+import { verifyTemplateIdentityRouted } from '../imports/excel-identity';
 
 export type RejectReason =
   | 'size_or_rows_exceeded' | 'tpl_missing' | 'template_unknown_or_inactive' | 'outdated_version' | 'wrong_template' | 'checksum_mismatch' | 'import_not_allowed'
@@ -306,7 +306,7 @@ export class ImportService extends DoorService {
 
   /** Item 4: verify the signed identity (template/project scope/source/version/sheet set). */
   private async verifyIdentity(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, kv: Map<string, string>, wb: ExcelWorkbook): Promise<void> {
-    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
     if (identity.status === 'invalid' || identity.status === 'missing') {
       await this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
     }

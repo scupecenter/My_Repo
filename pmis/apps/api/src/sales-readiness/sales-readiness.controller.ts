@@ -177,6 +177,10 @@ export class SalesReadinessController {
   @Put("protection/settings")
   saveProtectionSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveProtectionSettings(auth, body); }
 
+  @Post("license/evaluation")
+  @HttpCode(200)
+  startLicenseEvaluation(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.startLicenseEvaluation(auth, body); }
+
   @Post("license/import-signed")
   @HttpCode(200)
   importSignedLicense(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.importSignedLicense(auth, body); }

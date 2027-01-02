@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   useDeleteSettingValue,
   useRollbackSettingValue,
@@ -101,7 +102,8 @@ export function SettingsRegistryScreen() {
   const constants = useSettingsEngineConstants();
   const matrix = useSettingsEngineMatrix();
   const engineKeys = useSettingsEngineKeys();
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get('key') ?? '');
   const [scope, setScope] = useState('');
   const engineSearch = useSettingsEngineSearch(search);
   const [edit, setEdit] = useState<EditState | null>(null);

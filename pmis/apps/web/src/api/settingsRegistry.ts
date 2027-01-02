@@ -37,6 +37,8 @@ export interface SettingsRegistryItem {
   audit_policy: { reason_required?: boolean; step_up?: boolean; confirm?: boolean };
   consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
   sensitive: boolean;
+  /** JSON schema declared for the key (999600): types, ranges, enums; unknown object keys refused. */
+  schema?: { type?: string; properties?: Record<string, { type?: string; enum?: unknown[]; minimum?: number; maximum?: number }>; required?: string[] };
   layers: SettingLayer[];
   updated_at: string | null;
   updated_by_name: string | null;
@@ -72,6 +74,33 @@ export const useSettingsRegistryCompleteness = () =>
     retry: false,
     queryFn: () => api.get<SettingsRegistryCompleteness>('/settings/registry/completeness'),
   });
+
+interface CredentialRotationHealth {
+  affected_rows: { audit_id: number; at: string; action: string; key: string }[];
+  affected_count: number;
+  keys_to_rotate: string[];
+  metadata?: { name: string; status: string; kek_version: number | null; last_rotation: string }[];
+  action: string;
+}
+
+/** GET /settings/credential-rotation-health (SET-05): audit rows still carrying an
+ * unmasked credential, id/time/key only — the admin rotates those credentials. */
+export const useCredentialRotationHealth = () =>
+  useQuery({
+    queryKey: ['settings-credential-rotation-health'],
+    retry: false,
+    queryFn: () => api.get<CredentialRotationHealth>('/settings/credential-rotation-health'),
+  });
+
+/** SET-05: record that a listed credential was rotated in its own door. */
+export const useRecordCredentialRotation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) =>
+      api.post<CredentialRotationHealth>('/settings/credential-rotation/record', { body: { key } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['settings-credential-rotation-health'] }),
+  });
+};
 
 interface SaveSettingValue {
   key: string;
@@ -112,6 +141,11 @@ export const useDeleteSettingValue = () => {
     },
   });
 };
+
+interface SecurityPreflight { ok: boolean; checked_at: string; checks: { name: string; status: string; kek_version: number | null; detail: string }[] }
+/** GET /settings/security/preflight (SET-05): KEK/trust-bundle health, metadata only. */
+export const useSecurityPreflight = () =>
+  useQuery({ queryKey: ['settings-security-preflight'], queryFn: () => api.get<SecurityPreflight>('/settings/security/preflight') });
 
 /** Registry coverage counts from GET /settings/engine/coverage (9999996): labels, screens, guard, ownership. */
 interface SettingsEngineCoverage {

@@ -1,0 +1,3 @@
+{
+  "activation.lang_completeness": "{{percent}}% complete · {{missing}} missing · {{errors}} errors · {{extra}} extra"
+}

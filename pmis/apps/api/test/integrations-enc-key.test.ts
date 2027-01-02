@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decryptSecret, encryptSecret, parseEncKey } from '../src/common/totp';
-import { integrationEncKeys } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys } from '../src/config/enc-keys';
 
 // TEST2-09 (B09): integration secrets never sit under the TOTP key itself.
 const TOTP = '11'.repeat(32);

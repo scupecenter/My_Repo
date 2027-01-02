@@ -57,6 +57,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Merge-result deletion guard (MRG-02): the checkout above is the pull
+      # request merge commit, so diffing the base against HEAD lists exactly
+      # the files the merge would remove from the base branch. More than 5
+      # deletions the PR body does not list by exact path fail here, before
+      # the docs-only output exists, so no aggregator can skip past it. The
+      # 8 required check names are unchanged; this job already gates them.
+      - name: Merge-result deletions declared in the PR body (MRG-02)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node --test pmis/tools/checks/check-pr-deletions.test.mjs
+          node pmis/tools/checks/check-pr-deletions.mjs --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
       # Docs-only = every changed file is Markdown outside src/test/fixture
       # trees, or a documentation asset under a docs/ directory. JSON/YAML
       # under docs/ still runs the full CI (tests may consume it), and any
@@ -265,25 +284,44 @@ jobs:
       # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
-      # Fresh gate (official lexicographic order, decided 2026-12-14): every
-      # migration in LC_ALL=C name order, then app_grants.sql, on an empty
-      # database. A migration that only works on an already-built database,
-      # or that references an object a later-sorting migration creates
-      # without a guard, fails here before merge.
-      - name: Migrations apply on an empty database (lexicographic order, fresh gate)
+      # Fresh gate (ARC-05 two-phase order, same as lib-migrate.sh and
+      # global-setup.ts): legacy folders in LC_ALL=C byte order, then
+      # YYYYMMDDHHMM timestamp folders chronologically, then app_grants.sql,
+      # on an empty database. 000000_baseline never loads here (the template
+      # replays legacy; the baseline is the empty-install path). A migration
+      # that only works on an already-built database fails here before merge.
+      - name: Migrations apply on an empty database (ARC-05 two-phase order, fresh gate)
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
-          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
-            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
-            psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
-          done
+          # CORE-01: the fresh gate runs the real installer library, never a
+          # copied loop (ARC-04 sweep + checksum verification included).
+          psql_su() { psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+          DB_NAME=mig_probe
+          MIGRATIONS_DIR="$PWD/pmis/apps/api/prisma/migrations"
+          LEGACY_LAST=0009_identity_writes
+          . pmis/tools/install/lib-migrate.sh
+          sham_apply_migrations
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
+          # ARC-02: definer owners hold every table verb / callee EXECUTE their bodies use (0 missing).
+          DEFINER_GRANTS_DATABASE_URL="postgresql://postgres:${CI_PG_SUPERUSER_PASSWORD}@127.0.0.1:5432/mig_probe" node pmis/tools/checks/check-definer-table-grants.mjs
           # Snapshot the freshly migrated database as the test template, so
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sham_api_test_tpl WITH (FORCE)' -c 'CREATE DATABASE sham_api_test_tpl TEMPLATE mig_probe'
+      # CORE-17: one shared gate for "API and database agree" on the fresh
+      # database: every function/table named in API SQL exists and is usable
+      # by sham_app, and plpgsql_check reports no error outside its baseline
+      # (CORE-12). Shard 1 only; the other shards run the same fresh gate.
+      - name: CORE-17 API/SQL contract and plpgsql_check (fresh database)
+        if: matrix.shard == 1
+        env:
+          DATABASE_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/mig_probe
+          PLPGSQL_CHECK: '1'
+        run: |
+          docker exec ci-postgres sh -c 'apt-get update -qq && apt-get install -y -qq postgresql-16-plpgsql-check' >/dev/null
+          node pmis/tools/checks/check-api-sql-contract.mjs
       # On main (push/dispatch) the same suite runs with lcov coverage and
       # uploads it as a per-commit artifact, so the SonarQube workflow
       # consumes that artifact instead of re-running both suites. Pull
@@ -584,8 +622,10 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
-      # Every route a controller serves is in the contract, and every contract
-      # operation is served or documented contract-only (shrink-only baseline).
+      # Every route a controller serves is in the contract, every contract
+      # operation is served or documented contract-only (shrink-only baseline),
+      # and no method+path is declared by two controllers beyond the
+      # duplicate-routes baseline ratchet (MRG-04, measured 0 on main).
       # The generated web client must also carry exactly the contract paths
       # and operations (parity), so a contract edit without gen:api fails
       # here in the required checks, not only in nightly quality-tools.
@@ -645,6 +685,40 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+          node tools/checks/check-definer-table-grants.mjs
+          node --test tools/checks/check-definer-table-grants.test.mjs
+          node --test tools/checks/codemod-alias-roles.test.mjs
+          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql
+          node tools/checks/check-no-direct-audit-writes.mjs
+          node tools/checks/check-settings-audit-secrets.mjs
+          node --test tools/checks/check-settings-audit-secrets.test.mjs
+      # ARC-03/09: a guarded migration (99999991+ or YYYYMMDDHHMM) must not patch a
+      # stored function definition by text anchor, use SAVEPOINT in PL/pgSQL, or add
+      # and use an enum value in one migration. ARC-05: migration folder names are
+      # 000000_baseline, a real YYYYMMDDHHMM timestamp, or a closed legacy number.
+      # ARC-20: modules.generated.ts must match the area provider bundles.
+      - name: Conflict-prevention guards (catalogue patches, migration numbers, generated modules)
+        working-directory: pmis
+        run: |
+          node tools/checks/check-catalogue-patches.mjs
+          node --test tools/checks/check-catalogue-patches.test.mjs
+          bash tools/checks/check-migration-numbers.sh apps/api/prisma/migrations
+          node tools/checks/gen-modules.mjs --check
+          node --test tools/checks/gen-modules.test.mjs
+          node tools/checks/check-module-mounting.mjs
+          node --test tools/checks/check-module-mounting.test.mjs
+          node tools/checks/check-definer-owner.mjs
+          node --test tools/checks/check-definer-owner.test.mjs
+          node tools/checks/check-rls-signed-in-read.mjs
+          node --test tools/checks/check-rls-signed-in-read.test.mjs
+          node tools/checks/gen-manifests.mjs --check
+          node --test tools/checks/gen-manifests.test.mjs
+          node tools/checks/check-import-cycles.mjs
+          node --test tools/checks/check-import-cycles.test.mjs
+          node tools/checks/make-baseline.mjs --check
+          node --test tools/checks/make-baseline.test.mjs
+          node tools/checks/check-arc-tail.mjs
+          node --test tools/checks/check-arc-tail.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)
@@ -652,7 +726,9 @@ jobs:
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
-      - name: Migration reservations (one number one owner, canonical PMO settings)
+      # One number one owner, canonical PMO settings, and the duplicate
+      # migration number/name shrink-only ratchet (MRG-04).
+      - name: Migration reservations and duplicate ratchet (one number one owner)
         run: |
           node pmis/tools/checks/check-migration-reservations.mjs
           node --test pmis/tools/checks/check-migration-reservations.test.mjs
@@ -674,6 +750,8 @@ jobs:
         run: |
           node pmis/tools/checks/check-settings-controllers.mjs
           node --test pmis/tools/checks/check-settings-controllers.test.mjs
+          node pmis/tools/checks/check-settings-consumers.mjs
+          node --test pmis/tools/checks/check-settings-consumers.test.mjs
       # Every served /settings operation has a declared fate: wired in
       # Settings (a production web caller is computed from the code) or
       # documented api-only with a reason. A new settings route with no
