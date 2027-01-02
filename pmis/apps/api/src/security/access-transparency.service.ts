@@ -8,7 +8,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 const reason = z.string().trim().min(3).max(900);
-export const VIEW_LOG_TYPES = ['staff', 'site', 'audit'] as const;
+const VIEW_LOG_TYPES = ['staff', 'site', 'audit'] as const;
 const putBody = z.object({ entity_types: z.array(z.enum(VIEW_LOG_TYPES)).max(VIEW_LOG_TYPES.length), reason }).strict();
 const explainQuery = z.object({ user_id: uuidSchema, module: z.string().trim().min(1).max(100), action: z.string().trim().min(1).max(40) }).strict();
 

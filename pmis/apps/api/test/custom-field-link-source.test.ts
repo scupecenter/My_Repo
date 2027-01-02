@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /** LNK-20 (migration 4580): the mirror is byte-identical and the migration only adds. Source text only, no database needed. */
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '4580_custom_field_link_type', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '4580_custom_field_link_type.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021352_custom_field_link_type', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021352_custom_field_link_type.sql'), 'utf8');
 const base = readFileSync(join(root, 'db', 'sql', '056_p5_register_framework.sql'), 'utf8');
 const door = readFileSync(join(root, 'db', 'sql', '404_custom_fields_door.sql'), 'utf8');
 

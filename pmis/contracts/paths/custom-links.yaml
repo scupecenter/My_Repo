@@ -1,0 +1,39 @@
+# arc20-order: 2681
+  /custom-links/label:
+    get:
+      tags: [custom-fields]
+      operationId: getCustomLinkLabel
+      summary: The label and page of a link custom field value
+      description: 0.15.4580. `link` is null when the target is gone or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The label.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /custom-links/find:
+    get:
+      tags: [custom-fields]
+      operationId: findCustomLink
+      summary: Find a link target by Site ID, SITE:TASK or record number
+      description: 0.15.4580. An id is accepted as it is. `link` is null when nothing, or more than one item, matches, or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: number_field, in: query, required: false, schema: {type: string}}
+        - {name: text, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

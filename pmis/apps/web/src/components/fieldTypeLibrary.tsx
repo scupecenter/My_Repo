@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
+import { EntitySearch, usePeopleSearch } from './EntityPicker';
 import type { LinkRef } from '@/api/customLinks';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
@@ -8,32 +8,21 @@ import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
+import { Select } from '@/components/ui/Select';
 import { CustomLinkInput } from './CustomLinkField';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
-export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
+type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
 
 export type Person = { id: string; display_name: string; employee_id?: string | null };
 
 function UserField({ id, value, onChange, disabled }: { id: string; value: Person | null; onChange: (v: Person | null) => void; disabled?: boolean }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
-  const res = usePicker(q);
   if (value) return (
     <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</span>
       {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</button>}</span>
   );
-  return (
-    <div className="relative">
-      <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
-      {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
-          {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
-          {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
-        </ul>
-      )}
-    </div>
-  );
+  return <EntitySearch id={id} useSearch={usePeopleSearch} disabled={disabled} onPick={(h) => onChange({ id: h.id, display_name: h.label, employee_id: h.hint })} />;
 }
 
 
@@ -65,10 +54,10 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
       </>
     );
     if (field.options?.length) return (
-      <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
+      <Select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
         <option value="">{t('registers.choose')}</option>
         {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
-      </select>
+      </Select>
     );
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },

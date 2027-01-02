@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -15,20 +15,6 @@ type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 @Controller()
 export class CompanyRecordsController {
   constructor(private readonly svc: CompanyRecordsService) {}
-
-  @Get('settings/company-document-types')
-  async types(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.types(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/company-document-types')
-  async saveTypes(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.saveTypes(ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
 
   // the fixed path first, so it is not read as a company id
   @Get('companies/compliance')
