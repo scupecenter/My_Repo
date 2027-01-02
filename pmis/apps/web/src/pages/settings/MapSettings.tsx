@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';

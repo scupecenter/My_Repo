@@ -276,8 +276,6 @@ import { SettingsSidebarController } from './settings/settings-sidebar.controlle
 import { SettingsSidebarService } from './settings/settings-sidebar.service'; // C2-9 (own line)
 import { SettingsLiveValuesController } from './settings/settings-live-values.controller'; // C2-7 (own line)
 import { SettingsLiveValuesService } from './settings/settings-live-values.service'; // C2-7 (own line)
-import { SettingsDefaultsController } from './settings/settings-defaults.controller';
-import { SettingsDefaultsService } from './settings/settings-defaults.service';
 import { SettingsChangesController } from './settings/settings-changes.controller';
 import { PmoSettingsDigestController } from './settings/pmo-settings-digest.controller';
 import { SettingsChangesService } from './settings/settings-changes.service';
