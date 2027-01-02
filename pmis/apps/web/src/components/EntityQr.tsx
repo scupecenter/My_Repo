@@ -45,7 +45,7 @@ export function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: st
   };
 }
 
-export interface QrStrings { title: string; note: string; button_hint: string; scan: string; qr_label: (code: string) => string }
+interface QrStrings { title: string; note: string; button_hint: string; scan: string; qr_label: (code: string) => string }
 
 /**
  * The shared label sheet. One label is the large sheet of the site QR; several labels are a printable grid (bulk). Nothing is stored or sent: the codes
