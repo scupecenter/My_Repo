@@ -540,8 +540,8 @@
     get:
       tags: [notifications]
       operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the VAPID settings (sealed store, migrations 12225/12412)
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -554,7 +554,7 @@
       tags: [notifications]
       operationId: saveWebPushTransportSetting
       summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
       requestBody:
         required: true
         content:
@@ -832,7 +832,7 @@
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. The SMTP settings are entered and switched on in Settings (migration 12412, sealed secret, write-only); there is no server-environment fallback and the password is never shown.
       responses:
         '200':
           description: Status.
@@ -846,8 +846,8 @@
     get:
       tags: [notifications]
       operationId: getMailTransportSetting
-      summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the SMTP settings (sealed store, migrations 12225/12412)
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -860,7 +860,7 @@
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback. With tls none and a username, config.allow_plain_auth must be true (the admin's explicit consent in Settings) or mail fails closed and the sealed password is never sent unencrypted.
       requestBody:
         required: true
         content:
@@ -1175,4 +1175,105 @@
         '200': { description: The draft., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /admin/web-push/test-send:
+    post:
+      tags: [notifications]
+      operationId: testSendAdminWebPush
+      summary: Send one real VAPID test push to the admin's own browsers (DIRECT-ACT-41)
+      description: |
+        0.15.12412. Sends one fixed-payload test push with the sealed VAPID keys entered and switched
+        on in Settings, to the requesting System Admin's own subscribed browsers only. Nothing is sent
+        while the Settings entry is off or cleared (server-environment keys are never read) or when the
+        admin has no subscribed browser; the answer says which, with browser, sent and failed counts.
+        No endpoint, browser key or secret is returned, and no notification cursor moves.
+      x-db-path: push_my_subscriptions_for_test
+      responses:
+        '200':
+          description: The test-send result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebPushTestSend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2682
+  /admin/push-providers:
+    get:
+      tags: [notifications]
+      operationId: getAdminPushProviders
+      summary: Registration status of the push providers (System Admin)
+      description: '0.15.9496 (AUTO-ACT-SMTP-VAPID-JOBS, migration 9496). Whether Web Push (VAPID keys), the Firebase project and the Supabase project are registered on the server. Booleans and the project/url identities only; the keys themselves are never read out. A provider is registered only when its own environment set is complete. 403 for anyone but a System Admin.'
+      responses:
+        '200':
+          description: The registration status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushProvidersStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2683
+  /admin/mail/templates:
+    get:
+      tags: [notifications]
+      operationId: listMailTemplates
+      summary: the email templates, one per mail kind (migration 12414)
+      description: '0.15.12418. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.'
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2684
+  /admin/mail/templates/{kind}:
+    put:
+      tags: [notifications]
+      operationId: saveMailTemplate
+      summary: Save one email template (admin.settings, reason, audited)
+      description: '0.15.12418. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /admin/mail/templates/{kind}/reset:
+    post:
+      tags: [notifications]
+      operationId: resetMailTemplate
+      summary: Restore one email template to its seeded default (admin.settings, reason, audited)
+      description: '0.15.12418. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateResetInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}

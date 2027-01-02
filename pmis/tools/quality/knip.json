@@ -62,5 +62,6 @@
     "../../apps/api/src/reports/report-template.ts",
     "../../apps/api/src/document-lifecycle/document-engine.shared.ts",
     "../../apps/api/src/wiki/wiki.types.ts"
+    "architecture/generate-diagrams.mjs"
   ]
 }

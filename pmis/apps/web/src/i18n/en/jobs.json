@@ -1,0 +1,17 @@
+{
+  "jobs": {
+    "subtitle": "The job system at a glance: the scheduler, the scheduled jobs, mail and push, all from the existing settings.",
+    "run_title": "Run a job now",
+    "hours_link": "Job hours (Settings > Data > Schedules)",
+    "mail_title": "Mail (SMTP)",
+    "mail_on": "Mail is configured; the queue drains by itself.",
+    "mail_off": "Mail is not switched on. Mails are recorded, not sent; switch SMTP on in Settings > Alerts > Mail.",
+    "mail_queued": "Queued",
+    "mail_retrying": "Retrying",
+    "mail_dead": "Given up",
+    "mail_test_once": "A test mail is one-shot: when it fails it stops at once with the error shown; it never keeps retrying.",
+    "mail_link": "Mail delivery",
+    "push_title": "Push notifications",
+    "push_link": "Web push settings"
+  }
+}

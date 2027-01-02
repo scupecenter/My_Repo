@@ -205,6 +205,11 @@ ALM mails the security alerts to every active System Admin (and, later, the noti
 The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
+Sham EPM mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
+The SMTP settings are entered by a System Admin in **Settings > Alerts > Mail** and sealed in the database
+(migration 12412); there are no SMTP values in `/etc/sham/sham.env` and no environment fallback. While the
+channel is switched off there, mail is off: nothing leaves the server and the System Log records what would
+have been sent (kind, masked address, subject; never the body).
 
 | Setting | Meaning | Example |
 |---|---|---|
@@ -220,7 +225,7 @@ never the body).
 | `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.sham.local` |
 | `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/sham/log-anchors`) | |
 
-After filling them: `sudo systemctl restart sham-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
+After entering them in Settings and switching the channel on (no restart), use **Logs → Mail delivery → Send a test mail to me**. The channel reads
 "Verified" only after a test mail went out with the current settings. A failed mail is retried after 1, 5, 15, 60 and 240 minutes (setting
 `mail.retry_minutes`), then given up; the System Admins are told in-app and `GET /api/v1/health` reports `mail: failing` for an external monitor.
 

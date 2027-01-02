@@ -139,6 +139,7 @@
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
     "knowledge_base": "قاعدة المعرفة",
-    "integration": "التكامل"
+    "integration": "التكامل",
+    "logs.jobs": "المهام المجدولة"
   }
 }

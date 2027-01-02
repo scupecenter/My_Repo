@@ -110,7 +110,7 @@ describe("the message text", () => {
 });
 
 describe("the notification center", () => {
-  function center(overrides: { policy?: unknown; catalogue?: unknown; channelsTable?: string | null; channelRows?: unknown[]; masterOn?: boolean; dests?: unknown[] } = {}) {
+  function center(overrides: { policy?: unknown; catalogue?: unknown; channelsTable?: string | null; channelRows?: unknown[]; masterOn?: boolean; dests?: unknown[]; mailOn?: boolean; pushOn?: boolean } = {}) {
     const queryRaw = vi.fn(async (sql: unknown) => {
       const text = JSON.stringify(sql);
       if (text.includes("notif_catalogue")) {
@@ -124,7 +124,9 @@ describe("the notification center", () => {
       return [];
     });
     const db = { tx: { $queryRaw: queryRaw } };
-    const svc = new NotificationCenterService(db as never, { enabled: false } as never, { enabled: false } as never);
+    const mail = { enabled: false, effectiveCfg: async () => ({ enabled: overrides.mailOn ?? false }) };
+    const push = { enabled: false, effectiveVapid: async () => ({ enabled: overrides.pushOn ?? false }) };
+    const svc = new NotificationCenterService(db as never, mail as never, push as never);
     return { svc, queryRaw };
   }
 
@@ -167,16 +169,30 @@ describe("the notification center", () => {
     });
   });
 
-  it("reports readiness per channel: email and web push dormant without their configuration, messenger channels not installed yet", async () => {
+  it("reports readiness per channel: email and web push off without their Settings switch, messenger channels not installed yet", async () => {
     const { svc } = center();
     const r = await svc.readiness();
     expect(r.in_app).toEqual({ on: true, reason: "In-app notices are always written." });
     expect(r.email.on).toBe(false);
-    expect(r.email.reason).toMatch(/SMTP is not configured/);
+    expect(r.email.reason).toMatch(/SMTP is not switched on in Settings/);
     expect(r.web_push.on).toBe(false);
-    expect(r.web_push.reason).toMatch(/VAPID is not configured/);
+    expect(r.web_push.reason).toMatch(/VAPID is not switched on in Settings/);
     expect(r.sms).toEqual({ on: false, reason: "The channels table is not installed yet." });
     expect(r.webhook).toEqual({ on: false, reason: "The outbound master switch is off." });
+  });
+
+  it("reports email and web push on from the live sealed Settings, even when the sync snapshots still say off (12412)", async () => {
+    const { svc } = center({
+      mailOn: true, pushOn: true,
+      policy: { matrix: [{ type_code: "approval_due", channels: { in_app: true, email: true, web_push: true }, cells: [] }] },
+      catalogue: [{ code: "approval_due", default_channels: { in_app: true, email: true } }],
+    });
+    const r = await svc.readiness();
+    expect(r.email).toEqual({ on: true, reason: "SMTP is switched on in Settings." });
+    expect(r.web_push).toEqual({ on: true, reason: "VAPID is switched on in Settings." });
+    const plan = await svc.route("approval_due");
+    expect(plan.channels).toEqual(["in_app", "email", "web_push"]);
+    expect(plan.blocked).toEqual([]);
   });
 
   it("reports a messenger channel on only when its row is enabled and has a key", async () => {

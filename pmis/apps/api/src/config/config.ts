@@ -65,10 +65,18 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
-  VAPID_PUBLIC_KEY: z.string().optional(),
-  VAPID_PRIVATE_KEY: z.string().optional(),
-  VAPID_SUBJECT: z.string().optional(),
+  // Web Push (item 13, contract 0.15.156) and outbound mail activate only from
+  // Settings (migration 12412): there is no server-environment fallback, so
+  // VAPID_* / SMTP_* environment values are ignored and both channels stay
+  // off (fail-closed) until an admin enters and switches them on in Settings.
+  // Push registration status (AUTO-ACT-SMTP-VAPID-JOBS, contract 0.15.9496): the Firebase project (its Web Push certificate is the VAPID key pair)
+  // and the Supabase project registration, read for status only; each is off until its own set is complete and the values never leave the server.
+  // Web Push itself activates from Settings (migration 12412); these slots only report the external registrations.
+  FIREBASE_PROJECT_ID: z.string().optional(),
+  FIREBASE_CLIENT_EMAIL: z.string().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().optional(),
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_ANON_KEY: z.string().optional(),
   // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
   // database); these environment values are the fallback for installs that keep keys out of the database.
   APNS_PRIVATE_KEY: z.string().optional(),
@@ -94,6 +102,7 @@ const schema = z.object({
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
   // setting would let a settings writer widen the SSRF boundary.
   MAIL_HOST_ALLOWLIST: z.string().optional(),
+  // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -149,6 +158,8 @@ export interface MailConfig {
   fromAddress: string;
   fromHeader: string;
   rejectUnauthorized: boolean;
+  /** Explicit admin consent (Settings allow_plain_auth) to send AUTH over an unencrypted tls:'none' connection; without it mail fails closed. */
+  allowPlainAuth?: boolean;
   caFile?: string;
   timeoutMs: number;
   heloName: string;
@@ -161,11 +172,18 @@ interface MobilePushConfig {
   fcmServiceAccountJson: string;
 }
 
+/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the external registrations Web Push delivery depends on, status only; never shown beyond identity. */
+export interface PushRegistrationConfig {
+  firebase: { registered: boolean; projectId: string; clientEmail: string; privateKey: string };
+  supabase: { registered: boolean; url: string; anonKey: string };
+}
+
 export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
+
 }
 
 type ProcessRole = 'api' | 'worker' | 'all';
@@ -189,7 +207,8 @@ export interface AppConfig {
   jobsEnabled: boolean;
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
-  webPush: WebPushConfig;
+  /** Push provider registration status (9496). Optional: test literals may omit it (treated as nothing registered). */
+  pushRegistration?: PushRegistrationConfig;
   /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
@@ -238,9 +257,14 @@ function parseFrom(v: string): { address: string; header: string } | null {
   }
   return ADDR_RE.test(t) ? { address: t, header: t } : null;
 }
+/** Fail-closed SMTP-off value: mail reads its active values only from Settings (12412); AppConfig carries no mail/Web Push environment values at all. DISABLED_MAIL is the one shared SMTP-off value (MailService imports it; no second copy). */
+export const DISABLED_MAIL: MailConfig = {
+  enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
+  rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
+};
 
-/** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
-function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
+/** The Firebase and Supabase registrations (AUTO-ACT). Each is registered only when its own set is complete; a half-set registration stays off. */
+function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig {
   const e = (x: string | undefined): string => (x ?? '').trim();
   const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
   const ok = publicKey !== '' && privateKey !== '' && /^(mailto:|https:\/\/)/.test(subject);
@@ -256,18 +280,20 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
     caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'workspace.localdomain',
   } as const;
   if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
+  const projectId = e(v.FIREBASE_PROJECT_ID), clientEmail = e(v.FIREBASE_CLIENT_EMAIL), privateKey = v.FIREBASE_PRIVATE_KEY && v.FIREBASE_PRIVATE_KEY.trim() !== '' ? v.FIREBASE_PRIVATE_KEY : '';
+  const supaUrl = e(v.SUPABASE_URL), anonKey = e(v.SUPABASE_ANON_KEY);
   const problems: string[] = [];
-  const from = e(v.SMTP_FROM) ? parseFrom(v.SMTP_FROM as string) : null;
-  if (!from) problems.push('SMTP_FROM must be an address or "Name <address>" when SMTP_HOST is set');
-  const user = e(v.SMTP_USER);
-  const pass = v.SMTP_PASS && v.SMTP_PASS !== '' ? v.SMTP_PASS : undefined;
-  if ((user === undefined) !== (pass === undefined)) problems.push('SMTP_USER and SMTP_PASS go together (both or neither)');
-  if (user && tls === 'none' && v.SMTP_ALLOW_PLAIN_AUTH !== 'true') {
-    problems.push('SMTP_TLS=none would send the SMTP password in clear: use starttls or tls, or set SMTP_ALLOW_PLAIN_AUTH=true for a relay on the same host');
-  }
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(base.heloName)) problems.push('SMTP_HELO_NAME must be a host name');
+  if (supaUrl !== '' && !/^https:\/\/[A-Za-z0-9.-]+(\.[A-Za-z]{2,})(:\d{1,5})?(\/.*)?$/.test(supaUrl)) problems.push('SUPABASE_URL must be an https URL');
+  if (clientEmail !== '' && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(clientEmail)) problems.push('FIREBASE_CLIENT_EMAIL must be an email address');
   if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
-  return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
+  return {
+    firebase: projectId !== '' && clientEmail !== '' && privateKey !== ''
+      ? { registered: true, projectId, clientEmail, privateKey }
+      : { registered: false, projectId: '', clientEmail: '', privateKey: '' },
+    supabase: supaUrl !== '' && anonKey !== ''
+      ? { registered: true, url: supaUrl, anonKey }
+      : { registered: false, url: '', anonKey: '' },
+  };
 }
 
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
@@ -402,8 +428,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
-    mail: mailFrom(v),
-    webPush: webPushFrom(v),
+    pushRegistration: pushRegistrationFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,

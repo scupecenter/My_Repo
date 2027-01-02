@@ -177,6 +177,7 @@ const AuditLog = lazy(() => import('@/pages/logs/AuditLog').then((m) => ({ defau
 const FieldChanges = lazy(() => import('@/pages/logs/FieldChanges').then((m) => ({ default: m.FieldChanges })));
 const Deployments = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ default: m.Deployments })));
 const JobRuns = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ default: m.JobRuns })));
+const Jobs = lazy(() => import('@/pages/logs/Jobs').then((m) => ({ default: m.Jobs })));
 const OnlineSessions = lazy(() => import('@/pages/logs/OnlineSessions').then((m) => ({ default: m.OnlineSessions })));
 const SecurityAlerts = lazy(() => import('@/pages/logs/SecurityAlerts').then((m) => ({ default: m.SecurityAlerts })));
 const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => ({ default: m.MailDelivery })));
@@ -496,6 +497,7 @@ function staffRoutes(me: Me) {
         <Route path="admin/logs/field-changes" element={<FieldChanges />} />
         <Route path="admin/logs/online" element={<OnlineSessions />} />
         <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
+        <Route path="admin/jobs" element={<Jobs />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
         {/* 99962: the Control Tower is a section of the existing Automation screen (decision 520); old links land there. */}
         <Route path="admin/settings/automation-tower" element={<Navigate to="/admin/settings/alerts/automation" replace />} />

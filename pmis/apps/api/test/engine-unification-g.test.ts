@@ -81,6 +81,15 @@ describe('template/form engine', () => {
     expect(placeholderErrors('library', '{{anything}}')).toEqual([]);
   });
 
+  it('scans hostile placeholder text in linear time and keeps it literal (CodeQL js/redos)', () => {
+    const hostile = '{{{{A|_:' + '{{{{A|_:|'.repeat(4000);
+    const started = Date.now();
+    expect(placeholdersIn(hostile)).toEqual([]);
+    expect(renderTemplate(hostile, { A: 'x' })).toBe(hostile);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(renderTemplate('{{ name | default:Dr. No }} {{name}}', {})).toBe('Dr. No ');
+  });
+
   it('sanitizes template HTML by allowlist', () => {
     const dirty = '<p onclick="x()">Hi<script>alert(1)</script><a href="javascript:evil()">link</a><a href="https://example.com">ok</a><iframe src="https://x"></iframe></p>';
     const clean = sanitizeHtml(dirty);

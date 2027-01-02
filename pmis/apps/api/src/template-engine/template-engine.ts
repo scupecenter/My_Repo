@@ -29,7 +29,7 @@ export const TEMPLATE_KINDS: readonly TemplateKind[] = [
   { key: 'record_template', label_en: 'Record templates', label_ar: 'قوالب السجلات', module: 'record_templates', status: 'migrated', placeholders: ['*'] },
   { key: 'custom_field', label_en: 'Custom fields', label_ar: 'الحقول المخصصة', module: 'custom_fields', status: 'migrated', placeholders: ['*'] },
   { key: 'register', label_en: 'Register columns', label_ar: 'أعمدة السجلات', module: 'registers', status: 'migrated', placeholders: ['*'] },
-  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
+  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'subject', 'body', 'kind', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
 ];
 
 const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
@@ -148,12 +148,36 @@ export function columnToFieldDef(col: {
  */
 export interface Placeholder { raw: string; path: string; filter?: string; arg?: string }
 
-const PLACEHOLDER_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*(?:\|\s*([a-z_]+)(?::([^}]*))?)?\}\}/g;
+/**
+ * Linear scan, never one global regex over author text: a body full of `{{{{A|_:|`
+ * repetitions made the old placeholder regex backtrack (CodeQL js/redos, #3675).
+ * Each `{{` looks for its `}}` inside a bounded window and the inner text must
+ * match the anchored grammar exactly; anything else stays literal text.
+ */
+const PLACEHOLDER_INNER_RE = /^\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*(?:\|\s*([a-z_]+)(?::([^{}]*))?)?$/;
+const PLACEHOLDER_MAX_INNER = 512;
+
+interface PlaceholderSpan extends Placeholder { start: number; end: number }
+
+function scanPlaceholders(body: string): PlaceholderSpan[] {
+  const out: PlaceholderSpan[] = [];
+  let i = 0;
+  while (i < body.length) {
+    const start = body.indexOf('{{', i);
+    if (start < 0) break;
+    const close = body.indexOf('}}', start + 2);
+    if (close < 0) break;
+    const inner = body.slice(start + 2, close);
+    const m = inner.length <= PLACEHOLDER_MAX_INNER ? PLACEHOLDER_INNER_RE.exec(inner) : null;
+    if (!m) { i = start + 2; continue; }
+    out.push({ raw: body.slice(start, close + 2), path: m[1]!, filter: m[2], arg: m[3]?.trim(), start, end: close + 2 });
+    i = close + 2;
+  }
+  return out;
+}
 
 export function placeholdersIn(body: string): Placeholder[] {
-  const out: Placeholder[] = [];
-  for (const m of body.matchAll(PLACEHOLDER_RE)) out.push({ raw: m[0], path: m[1]!, filter: m[2], arg: m[3]?.trim() });
-  return out;
+  return scanPlaceholders(body).map(({ raw, path, filter, arg }) => ({ raw, path, filter, arg }));
 }
 
 /** Refuses a body whose placeholders the kind does not allow (checked at save time by the owning door). */
@@ -208,12 +232,21 @@ export function renderTemplate(
   opts: { mode?: 'text' | 'html'; missing?: 'empty' | 'keep'; maxLength?: number } = {},
 ): string {
   const max = opts.maxLength ?? 100000;
-  const rendered = body.slice(0, max).replace(PLACEHOLDER_RE, (raw, path: string, filter?: string, arg?: string) => {
-    const value = lookup(data, path);
-    if ((value === undefined || value === null) && filter !== 'default' && opts.missing === 'keep') return raw;
-    const text = applyFilter(value, filter, arg?.trim());
-    return opts.mode === 'html' ? escapeHtml(text) : text;
-  });
+  const source = body.slice(0, max);
+  let rendered = '';
+  let last = 0;
+  for (const p of scanPlaceholders(source)) {
+    rendered += source.slice(last, p.start);
+    const value = lookup(data, p.path);
+    if ((value === undefined || value === null) && p.filter !== 'default' && opts.missing === 'keep') {
+      rendered += p.raw;
+    } else {
+      const text = applyFilter(value, p.filter, p.arg);
+      rendered += opts.mode === 'html' ? escapeHtml(text) : text;
+    }
+    last = p.end;
+  }
+  rendered += source.slice(last);
   return opts.mode === 'html' ? sanitizeHtml(rendered) : rendered;
 }
 

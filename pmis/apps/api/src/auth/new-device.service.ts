@@ -70,7 +70,7 @@ export class NewDeviceService {
   async getSetting(): Promise<NewDeviceSettingDto> {
     await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: Omit<NewDeviceSettingDto, 'mail_ready'> }[]>(Prisma.sql`SELECT new_device_code_state() AS r`);
-    return { ...rows[0]!.r, mail_ready: this.mail.enabled };
+    return { ...rows[0]!.r, mail_ready: (await this.mail.effectiveCfg()).enabled };
   }
 
   async setSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<NewDeviceSettingDto> {
@@ -79,12 +79,12 @@ export class NewDeviceService {
     const wait = await this.limiter.hit(`new-device-setting:${auth.user.id}`, SETTING_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
-    if (b.enabled && !this.mail.enabled) {
-      throw new ProblemException(409, 'invalid_transition', { detail: 'Set up the mail server first: the code is sent by email.' });
+    if (b.enabled && !(await this.mail.effectiveCfg()).enabled) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'Switch SMTP on in Settings first: the code is sent by email.' });
     }
     const rows = await this.db.tx.$queryRaw<{ r: Omit<NewDeviceSettingDto, 'mail_ready'> }[]>(Prisma.sql`SELECT admin_set_new_device_code(${b.enabled}::boolean,
       ${b.code_minutes}::int, ${b.include_admins}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
-    return { ...rows[0]!.r, mail_ready: this.mail.enabled };
+    return { ...rows[0]!.r, mail_ready: (await this.mail.effectiveCfg()).enabled };
   }
 
   /** POST /settings/new-device-code/bypass: one account may sign in once from any browser for a few minutes (recovery path). */
@@ -117,7 +117,8 @@ export class NewDeviceService {
    */
   async gate(userId: string, deviceId: string, ip: string | null, mailText: (code: string, minutes: number) => string): Promise<DeviceGate> {
     const dh = deviceHash(deviceId);
-    const rows = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_device_check(${userId}::uuid, ${dh}::text, ${this.mail.enabled}::boolean) AS r`);
+    const mailOn = (await this.mail.effectiveCfg()).enabled;
+    const rows = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_device_check(${userId}::uuid, ${dh}::text, ${mailOn}::boolean) AS r`);
     const r = rows[0]!.r;
     if (r !== 'challenge') return { kind: 'pass', via: r };
     const token = randomBytes(32).toString('base64url');

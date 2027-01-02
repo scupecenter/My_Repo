@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** The sealed dormant SMTP/VAPID store (migration 12225): entered in Settings, OFF by default, secret write-only
- * (has_secret only). Saving never activates SMTP/VAPID/JOBS; effective_enabled stays false while the gate stands. */
+/** The sealed SMTP/VAPID settings (migrations 12225/12412): entered in Settings, OFF by default, secret write-only
+ * (has_secret only). Saving with enabled=true activates the channel at once from these settings. */
 interface TransportSetting {
   channel: 'smtp' | 'vapid';
   enabled: boolean;
@@ -28,6 +28,6 @@ export function useSaveTransportSetting(channel: 'smtp' | 'vapid') {
   const qc = useQueryClient();
   return useMutation<TransportSetting, ApiError, TransportSettingInput>({
     mutationFn: (body) => api.put<TransportSetting>(PATH[channel], { body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['transportSetting', channel] }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['transportSetting', channel] }); void qc.invalidateQueries({ queryKey: ['mail-status'] }); void qc.invalidateQueries({ queryKey: ['adminWebPush'] }); },
   });
 }

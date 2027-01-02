@@ -104,6 +104,7 @@ export const BASELINE = {
   resend: 2,
   reset: 3,
   resolve: 5,
+  resolve: 4,
   respond: 2,
   restore: 5,
   retire: 1,

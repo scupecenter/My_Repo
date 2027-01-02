@@ -29,14 +29,8 @@ INTEGRATION_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
 SHAM_CONTEXT_KEY=$(openssl rand -hex 32)
-# Optional: outbound mail (empty SMTP_HOST means mail is recorded, not sent). Virus scan is ON by default
+# Outbound mail (SMTP) and Web Push (VAPID) are activated in Settings only. Virus scan is ON by default
 # (clamav service in docker-compose.yml, fail_closed like the Ubuntu installer; Strix 2026-12-18).
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_TLS=starttls
-SMTP_USER=
-SMTP_PASS=
-SMTP_FROM=
 MALWARE_SCAN=clamd
 CLAMD_HOST=clamav
 CLAMD_PORT=3310
