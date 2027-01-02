@@ -36,6 +36,8 @@ export interface AnnouncementSummaryDto {
   agree_count: number;
   disagree_count: number;
   pending_count: number;
+  /** GAP-5 (3903): recipients shown the announcement (session activity after the send; the pop-up cannot be dismissed). 0 without the results right. */
+  read_count: number;
 }
 export interface AnnouncementDetailDto extends AnnouncementSummaryDto {
   body: string;
@@ -76,13 +78,15 @@ interface HeadRow {
   recipient_count: bigint;
   agree_count: bigint;
   disagree_count: bigint;
+  read_count: bigint;
 }
 
 const HEAD = Prisma.sql`a.id::text AS id, a.title, a.body, a.audience_all, a.created_at, ${Prisma.raw(TS_TEXT('a.created_at'))} AS cursor_ts,
   cb.id::text AS by_id, cb.display_name AS by_name, trim(cb.employee_id) AS by_emp, ann_can_read_results(a.id) AS can_read,
   (SELECT count(*) FROM announcement_recipients r WHERE r.announcement_id = a.id) AS recipient_count,
   (SELECT count(*) FROM announcement_responses s WHERE s.announcement_id = a.id AND s.decision = 'agree') AS agree_count,
-  (SELECT count(*) FROM announcement_responses s WHERE s.announcement_id = a.id AND s.decision = 'disagree') AS disagree_count`;
+  (SELECT count(*) FROM announcement_responses s WHERE s.announcement_id = a.id AND s.decision = 'disagree') AS disagree_count,
+  public.ann_read_count(a.id) AS read_count`;
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
@@ -100,6 +104,7 @@ function summary(r: HeadRow): AnnouncementSummaryDto {
     agree_count: agree,
     disagree_count: disagree,
     pending_count: recipients - agree - disagree,
+    read_count: r.can_read ? Number(r.read_count) : 0,
   };
 }
 

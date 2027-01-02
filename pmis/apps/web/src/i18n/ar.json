@@ -1083,7 +1083,14 @@
     "note": "الملاحظة",
     "answered_at": "وقت الرد",
     "no_rows": "لا يوجد أحد يطابق هذا التصفية.",
-    "more": "عرض المزيد"
+    "more": "عرض المزيد",
+    "read": "قُرئ",
+    "rates": "قُرئ {{read}}٪ · أُجيب {{answer}}٪",
+    "read_note": "يُحسب المستلم قارئًا إذا كان نشطًا بعد الإرسال؛ فالنافذة المنبثقة لا تُغلق دون إجابة.",
+    "card_title": "تحليلات قراءة الإعلانات",
+    "card_note": "معدلا القراءة والإجابة لكل إعلان، من النتائج القائمة. لا يرى أرقام إعلان إلا أنت ومرسله.",
+    "card_empty": "لا إعلانات بعد.",
+    "col_rates": "قُرئ · أُجيب"
   },
   "annNew": {
     "title": "تنبيه جديد",
@@ -19667,7 +19674,8 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "section_connect_announcements": "الإعلانات"
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

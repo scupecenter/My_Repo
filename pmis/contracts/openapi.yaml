@@ -86830,7 +86830,7 @@ components:
         audience: { $ref: '#/components/schemas/AnnouncementAudience' }
     AnnouncementSummary:
       type: object
-      required: [id, title, created_at, created_by, recipient_count, agree_count, disagree_count, pending_count]
+      required: [id, title, created_at, created_by, recipient_count, agree_count, disagree_count, pending_count, read_count]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -86840,6 +86840,7 @@ components:
         agree_count: { type: integer }
         disagree_count: { type: integer }
         pending_count: { type: integer }
+        read_count: { type: integer, description: '0.15.3903. Recipients shown the announcement (session activity after the send; the pop-up cannot be dismissed without answering). 0 without the results right.' }
     AnnouncementDetail:
       allOf:
         - $ref: '#/components/schemas/AnnouncementSummary'

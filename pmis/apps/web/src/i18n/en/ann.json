@@ -25,6 +25,13 @@
     "note": "Note",
     "answered_at": "Answered",
     "no_rows": "No one matches this filter.",
-    "more": "Load more"
+    "more": "Load more",
+    "read": "Read",
+    "rates": "Read {{read}}% · answered {{answer}}%",
+    "read_note": "A recipient counts as read once they were active after the send; the pop-up cannot be dismissed without answering.",
+    "card_title": "Announcement read analytics",
+    "card_note": "Read and answer rates per announcement, from the existing results. Only you and the sender see an announcement's numbers.",
+    "card_empty": "No announcements yet.",
+    "col_rates": "Read · answered"
   }
 }
