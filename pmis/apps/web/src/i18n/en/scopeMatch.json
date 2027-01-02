@@ -1,0 +1,22 @@
+{
+  "scopeMatch": {
+    "title": "Team / scope match (Procurement)",
+    "note": "A Procurement order that names a team is accepted only when one of the team's specializations is ticked for the order scope, or belongs to a functional group (CW, TE) ticked for it, and the team's company holds an active contract for the scope. Exempt means the order needs no team; a named team is still checked. A scope that is not listed, and a team without a specialization, are refused.",
+    "scope": "Scope",
+    "exempt": "Exempt",
+    "add_specialization": "Add specialization",
+    "add_scope": "Add scope",
+    "new_specialization": "New specialization",
+    "new_scope": "New scope",
+    "remove": "Remove {{name}}",
+    "cell": "{{specialization}} teams may take {{scope}} orders",
+    "save": "Save the table",
+    "unsaved": "Unsaved changes",
+    "version": "Version {{version}}",
+    "read_only": "Read only: only a System Admin or a delegate of Settings for all regions changes this table.",
+    "group": "Group {{group}}",
+    "group_cell": "Every {{group}} specialization may take {{scope}} orders",
+    "via_group": "Allowed through the group {{group}}",
+    "step_up_note": "A change of who may take an order asks you to confirm your password before it is saved."
+  }
+}

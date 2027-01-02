@@ -1,0 +1,13 @@
+{
+  "gsum": {
+    "label": "حالة {{total}} مهمة في {{group}}",
+    "segment": "{{label}}: {{count}}",
+    "segment_hint": "{{label}}: {{count}}. انقر لعرض هذه فقط، وانقر مرة أخرى لعرض الكل.",
+    "sla_green": "ضمن الهدف",
+    "sla_amber": "قرب حد المهلة",
+    "sla_red": "متأخرة",
+    "sla_none": "بلا مهلة",
+    "filtered": "المعروض فقط: {{label}}",
+    "clear": "عرض الكل"
+  }
+}

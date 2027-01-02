@@ -1,5 +1,5 @@
-## 2026-12-02 (إضافة): ملاحظة الطقس والوصول في شاشة الميدان
+## 2026-12-02 (added): Weather and access note in the field screen
 
-**إضافة**
-- ملاحظة اختيارية في شاشة الميدان (الإعدادات > الشاشات > الخريطة): متوقفة افتراضيًا، أو ملاحظة يكتبها المكتب بالعربية والإنجليزية، أو توقع أيام الموقع المختار من توقع طبقة الطقس.
-- يُحسب حكم الوصول من عتبات إعداد الطقس نفسه، ولا يتصل المتصفح بأي خدمة طقس.
+**Added**
+- An optional note in the field screen (Settings > Screens > Map): off by default, or a note the office writes in Arabic and English, or the selected site's forecast days from the weather-layer forecast.
+- The access verdict is computed from the thresholds of the weather setting itself, and the browser contacts no weather service.

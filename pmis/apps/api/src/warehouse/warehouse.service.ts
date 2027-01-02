@@ -1,3 +1,4 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -16,8 +17,9 @@ import { ProblemException, problems } from "../common/problem";
 import { TS_TEXT, boolParam, oneParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { TaskViewService } from "../workflow/task-view.service";
+import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
+import { perspectiveOf } from "../registers/register-perspectives.rules";
 
 const reason = z.string().trim().min(3).max(1000);
 // Q107 (migration 0053): a need rule is confirmed only when the owner gave its quantity; otherwise it is pending configuration and never counts.
@@ -354,8 +356,7 @@ export class WarehouseService {
     page: { limit: number; next_cursor: string | null };
   }> {
     await this.access.requireModuleView(auth, "warehouse");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const text = oneParam(q, "q");
     if (text)
@@ -527,6 +528,19 @@ export class WarehouseService {
     );
   }
 
+  /** Shared head of the paged warehouse reads: view regions, limit, cursor. */
+  private async pageHead(
+    q: Query,
+    cursorParts: number,
+  ): Promise<{ regs: number[] | null; limit: number; cursor: string[] | null }> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    return {
+      regs,
+      limit: parseLimit(oneParam(q, "limit")),
+      cursor: decodeCursor(oneParam(q, "cursor"), cursorParts),
+    };
+  }
+
   // ------------------------------------------------------------------ stock
   async stock(
     auth: AuthContext,
@@ -535,9 +549,7 @@ export class WarehouseService {
     items: unknown[];
     page: { limit: number; next_cursor: string | null };
   }> {
-    const regs = await this.access.requireRegions("warehouse", "view");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { regs, limit, cursor } = await this.pageHead(q, 1);
     const item = oneParam(q, "item_id");
     const site = oneParam(q, "site_id");
     if (item !== undefined && !uuidSchema.safeParse(item).success)
@@ -636,6 +648,25 @@ export class WarehouseService {
   }
 
   /**
+   * Perspective read scope for warehouse movements: a site movement
+   * reaches either perspective only when its site belongs to a project the caller is a
+   * member of (project_members); a System Admin reads the whole portfolio.
+   * Global movements belong to no project and stay visible by module
+   * grant. Writes from PMO are refused by PmoReadOnlyGuard.
+   */
+  private pmoMovementScope(auth: AuthContext, value: unknown): Prisma.Sql {
+    const p = perspectiveOf(value);
+    if (p === "invalid")
+      throw problems.validation([
+        { path: "/perspective", code: "invalid", message: "perspective is pmo or pmis." },
+      ]);
+    if (!p || auth.state.isAdmin) return Prisma.sql`true`;
+    return Prisma.sql`(m.is_global OR EXISTS (
+      SELECT 1 FROM sites ps JOIN project_members pm ON pm.project_id = ps.project_id AND pm.user_id = ${auth.user.id}::uuid
+      WHERE ps.id = m.site_id))`;
+  }
+
+  /**
    * N-101 (migration 0851, contract 0.15.851): GET /warehouse/gate-log - the gate passes of the sites in the caller's warehouse
    * regions, newest first, keyset paged. Optional filters: site_id, direction, from/to on passed_at.
    */
@@ -664,7 +695,6 @@ export class WarehouseService {
         ${Prisma.raw(TS_TEXT("g.passed_at"))} AS ts
       FROM wh_gate_log g JOIN wh_movements m ON m.id = g.movement_id JOIN sites s ON s.id = g.site_id
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY g.passed_at DESC, g.id LIMIT ${limit + 1}`);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const items = rows.slice(0, limit).map(({ ts: _ts, ...r }) => r);
     const next = rows.length > limit && items.length ? encodeCursor([String((rows[limit - 1] as { ts?: string }).ts), String((rows[limit - 1] as { id: string }).id)]) : null;
     return { items, page: { limit, next_cursor: next } };
@@ -679,7 +709,9 @@ export class WarehouseService {
 
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
-   * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
+   * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
+   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from the app roles by 8932,
+   * P7-12), needs a signed-in actor and keeps the region check of each site.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -694,10 +726,9 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list; the batch door wraps wh_site_need_lines (8079) and keeps the region check
     const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
-      SELECT x.ord::int AS site_ord, l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) WITH ORDINALITY AS x(id, ord)
-      CROSS JOIN LATERAL wh_site_need_lines(x.id) l ORDER BY x.ord`);
+      SELECT * FROM wh_site_need_lines_batch(${sites.map((x) => x.id)}::uuid[])`);
     for (const l of lines) {
       const key = `${l.need_unit}|${l.need_group}`;
       const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
@@ -718,11 +749,8 @@ export class WarehouseService {
     items: unknown[];
     page: { limit: number; next_cursor: string | null };
   }> {
-    const regs = await this.access.requireRegions("warehouse", "view");
-    void auth;
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 2);
-    const conds: Prisma.Sql[] = [this.visible(regs)];
+    const { regs, limit, cursor } = await this.pageHead(q, 2);
+    const conds: Prisma.Sql[] = [this.visible(regs), this.pmoMovementScope(auth, oneParam(q, "perspective"))];
     const adv = await this.filters.fromQuery("warehouse-movements", q); // the + Filter tree; it narrows beside the region scope above
     if (adv) conds.push(Prisma.sql`(${adv})`);
     const site = oneParam(q, "site_id");
@@ -790,15 +818,15 @@ export class WarehouseService {
   async getMovement(
     auth: AuthContext,
     rawId: string,
+    perspective?: unknown,
   ): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
-    void auth;
     if (!uuidSchema.safeParse(rawId).success)
       throw problems.notFound(
         "The movement does not exist or is not visible to you.",
       );
     const rows = await this.db.tx.$queryRaw<MovementRow[]>(
-      Prisma.sql`${MOVEMENT_SELECT} WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)}`,
+      Prisma.sql`${MOVEMENT_SELECT} WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)} AND ${this.pmoMovementScope(auth, perspective)}`,
     );
     if (!rows[0])
       throw problems.notFound(

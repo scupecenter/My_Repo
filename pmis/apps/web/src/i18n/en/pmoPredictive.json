@@ -1,0 +1,29 @@
+{
+  "pmoPredictive": {
+    "health": "Portfolio health",
+    "title": "Predictive warning, health and control tower",
+    "note": "Early warning from the exposure trend, an explainable health index, and exception owner, acknowledgement, escalation and SLA. Off by default.",
+    "enabled": "Enable predictive warning and control tower",
+    "forecast_weeks": "Forecast weeks",
+    "warn_slope": "Warning slope %",
+    "critical_slope": "Critical slope %",
+    "weight_spi": "Health weight: SPI",
+    "weight_risk": "Health weight: risk",
+    "weight_overdue": "Health weight: overdue responses",
+    "weight_exceptions": "Health weight: exceptions",
+    "weight_freshness": "Health weight: freshness",
+    "ack_sla": "Acknowledgement SLA (hours)",
+    "escalation_sla": "Escalation SLA (hours)",
+    "max_escalation": "Maximum escalation level",
+    "reason": "Reason",
+    "save": "Save settings",
+    "warning": "Early warning",
+    "control_tower": "Control tower exceptions",
+    "sla_breaches": "SLA breaches",
+    "unowned": "Unowned",
+    "sla_breached": "SLA breached",
+    "acknowledge": "Acknowledge",
+    "escalate": "Escalate",
+    "resolve": "Resolve"
+  }
+}

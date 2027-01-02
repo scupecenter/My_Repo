@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** I-3 stage 1 (migration 4207): the shape of the typed record relations, read from the migration itself (no database). */
-const sql = readFileSync(join(__dirname, '../../../db/sql/4207_record_relations.sql'), 'utf8');
-const sql8 = readFileSync(join(__dirname, '../../../db/sql/4208_blocked_by_open_warning.sql'), 'utf8');
-const mirror8 = readFileSync(join(__dirname, '../prisma/migrations/4208_blocked_by_open_warning/migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '../../../db/sql/202701021217_record_relations.sql'), 'utf8');
+const sql8 = readFileSync(join(__dirname, '../../../db/sql/202701021218_blocked_by_open_warning.sql'), 'utf8');
+const mirror8 = readFileSync(join(__dirname, '../prisma/migrations/202701021218_blocked_by_open_warning/migration.sql'), 'utf8');
 const grants = readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8');
-const mirror = readFileSync(join(__dirname, '../prisma/migrations/4207_record_relations/migration.sql'), 'utf8');
+const mirror = readFileSync(join(__dirname, '../prisma/migrations/202701021217_record_relations/migration.sql'), 'utf8');
 
 describe('4207 record relations', () => {
   it('is additive and mirrored', () => {
