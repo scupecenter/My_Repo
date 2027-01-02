@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 29 files changed, 460 insertions(+), 21 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1244_unsaved_guard_pages.sql
+- Migration: 202701021649_unsaved_guard_pages.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -43,7 +43,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1244_unsaved_guard_pages/migration.sql`
+- `apps/api/prisma/migrations/202701021649_unsaved_guard_pages/migration.sql`
 - `apps/web/src/api/schema.d.ts`
 - `apps/web/src/api/uiFeatures.ts`
 - `apps/web/src/components/DraftBar.tsx`
@@ -63,7 +63,7 @@ Code:
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1244_unsaved_guard_pages.sql`
+- `db/sql/202701021649_unsaved_guard_pages.sql`
 Tests:
 - `apps/api/test/saved-views.test.ts`
 - `apps/api/test/ui-features.test.ts`

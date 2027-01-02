@@ -1,6 +1,6 @@
 # Plan: table text alignment End
 
-Migration 4990 (mirror `db/sql/4990_table_align_end.sql`, byte identical to the prisma migration), contract 0.15.4990. Spec `docs/spec/table-align-end.md`.
+Migration 4990 (mirror `db/sql/202701021650_table_align_end.sql`, byte identical to the prisma migration), contract 0.15.4990. Spec `docs/spec/table-align-end.md`.
 
 1. Migration: patch the `align` check of `admin_set_table_display` to `start`, `center`, `end` (idempotent, loud if the anchor text differs), one audit row.
 2. API: saved-view `display.align` enum.
