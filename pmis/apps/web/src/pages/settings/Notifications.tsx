@@ -138,7 +138,7 @@ export function Notifications() {
           <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })}  {...fieldAria(errs, '/timezone')}/><FieldErr errs={errs} path="/timezone" /></label>
           <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })}  {...fieldAria(errs, '/digest_hour')}/><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
-        <fieldset aria-describedby={errs['/work_days'] ? fieldErrorId('/work_days') : undefined}><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
+        <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <SwitchRow label={t('np.follow_calendar')} checked={d.follow} testid="np-follow" onChange={(on) => set({ follow: on })} />
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />

@@ -60,8 +60,8 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
       <FieldErr errs={errs} path="/name_en" />
       <label className="block text-sm font-semibold">{t('cal.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="holiday-name-ar" value={f.name_ar} onChange={(e) => setF({ ...f, name_ar: e.target.value })} /></label>
       <label className="block text-sm font-semibold">{t('cal.kind')}
-        <Select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
-          <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></Select></label>
+        <select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
+          <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></select></label>
       {!h && <SwitchRow label={t('cal.tentative')} checked={f.tentative} testid="holiday-tentative" onChange={(on) => setF({ ...f, tentative: on })} />}
       <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
     </InlinePanel>
@@ -216,6 +216,8 @@ export function Calendar() {
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} aria-invalid={bad || undefined} aria-describedby={bad ? 'cal-weekend-error' : undefined} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
+          <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
           <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
         </div>
         {bad && <p role="alert" id="cal-weekend-error" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
