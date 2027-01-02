@@ -1,3 +1,5 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { CapacityPlanDto, CapacityService } from './capacity.service';
 import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
@@ -25,12 +27,8 @@ export class CapacityController {
     const r = await this.svc.get();
     res.setHeader('ETag', etagHeader(r.version));
     return r;
-  }
 
   @Put('settings/capacity-plan')
   async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<CapacityPlanSettingsDto> {
     const r = await this.svc.set(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

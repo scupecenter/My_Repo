@@ -1,0 +1,24 @@
+{
+  "workload": {
+    "title": "Workload",
+    "subtitle": "Open and late tasks per person, in the regions you can see.",
+    "person": "Person",
+    "team": "Team",
+    "team_cw": "CW",
+    "team_te": "TE",
+    "team_both": "CW and TE",
+    "team_none": "No team",
+    "open": "Open",
+    "late": "Late",
+    "by_level": "By level",
+    "reassign": "Reassign",
+    "no_holder": "No holder: nobody can act on these",
+    "empty": "No open tasks in your scope.",
+    "reassign_hint": "Reassign opens the lead decision for the person: the SLA and the stage progress do not change.",
+    "no_reassign_hint": "Reassigning needs the reassign right for the region.",
+    "load": "Load (days)",
+    "load_tip": "The open tasks weighted by the effort per task of Settings > Screens > Capacity planning.",
+    "unestimated": "{{n}} not estimated",
+    "unest_tip": "Open tasks with no effort entry in the capacity plan: they carry no days yet."
+  }
+}

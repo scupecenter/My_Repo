@@ -83,4 +83,19 @@ describe("Demand of the plan", () => {
     expect((await viewer.api.call("get", "/warehouse/demand?days=0")).status).toBe(422);
     expect((await viewer.api.call("get", "/warehouse/demand?days=366")).status).toBe(422);
   });
+
+  it("reads the lines of a site with a planned task through the batch door (8079; direct call revoked by 8932, P7-12)", async () => {
+    // a planned task inside the window puts the site into the demand set, so the batch lines query actually runs
+    await db.query(
+      `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, planned_date, updated_at)
+       SELECT $1, $2, id, 'entry'::"TaskState", 1, 2, cal_today() + 7, now() FROM task_definitions ORDER BY id LIMIT 1`,
+      [siteId, regionId],
+    );
+    const res = await viewer.api.call("get", "/warehouse/demand?days=90");
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.planned_sites).toBeGreaterThanOrEqual(1);
+    for (const g of res.body.items) {
+      expect(g).toMatchObject({ need_unit: expect.any(String), need_group: expect.any(String), needed: expect.any(Number), short: expect.any(Number), sites: expect.any(Number), pending: expect.any(Boolean) });
+    }
+  });
 });

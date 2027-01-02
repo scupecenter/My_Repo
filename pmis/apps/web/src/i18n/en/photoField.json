@@ -1,0 +1,9 @@
+{
+  "photoField": {
+    "title": "Photos",
+    "none": "No photos yet.",
+    "site": "Site",
+    "add": "Add photo",
+    "added": "Photo added to {{site}}."
+  }
+}
