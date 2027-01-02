@@ -58056,6 +58056,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or return the live call of a conversation
+         * @description 0.15.8064. The caller must be a member of the conversation (a direct thread or channel participant, or a meeting organizer or participant), calls.features must be on with the per-surface switch, and the call server must be configured. One live call per conversation: starting again returns the live one. Audited call_start.
+         */
+        post: operations["startCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calls switch and its options
+         * @description 0.15.8064. Any signed-in user reads it. Declared before /calls/{call_id} so features is not read as an id.
+         */
+        get: operations["getCallsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live call of one conversation, or null
+         * @description 0.15.8064. Declared before /calls/{call_id} so live is not read as an id.
+         */
+        get: operations["getLiveCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One call
+         * @description 0.15.8064. Members of the conversation only; an outsider reads not_found, never a marker.
+         */
+        get: operations["getCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint the room token for the caller
+         * @description 0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured. Minting is idempotent for the caller, so clients retry transient failures (network, 408, 429, 5xx) with backoff, at most 3 attempts; refusals are never retried. The mobile calls/video switches (connect.callsEnabled, connect.videoCallsEnabled) are off by default.
+         */
+        post: operations["getCallToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the call
+         * @description 0.15.8064. The starter may end the call; on a meeting the organizer may too. Audited call_end. Already ended is a no-op.
+         */
+        post: operations["endCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/egress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or stop the Egress recording of one call
+         * @description 9995691. Starter (or meeting organizer) only, and only while the recording switch is on (OFF by default). The service calls the LiveKit Egress server API over pinned https with retry/backoff; start is idempotent while a recording is live; the ledger row is connect_call_egress (definer-only, FORCE RLS). The output destination is the Egress service configured storage (external prerequisite); zero env.
+         */
+        post: operations["setCallEgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The signed LiveKit webhook receiver
+         * @description 9995691. No session: the Authorization HS256 JWT signed with the sealed server secret, iss = the configured API key, the sha256 body claim and a live expiry are the proof, verified before any state is touched. Events are deduped by LiveKit event id in connect_call_webhook_events; room_finished ends the ledger call; egress_ended closes the recording row; lifecycle facts travel automation_event_outbox (IDs only).
+         */
+        post: operations["livekitCallWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calls switches (Settings > Connect > Calls)
+         * @description 0.15.8064. Any signed-in user reads it; can_edit marks a System Admin or an all-regions delegate of admin.settings. ETag carries the version.
+         */
+        get: operations["getCallsFeaturesSettings"];
+        /**
+         * Change the calls switches
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_features_update. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setCallsFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call server configuration (Settings > Connect > Calls)
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings only. The secret is never returned; has_secret says one is stored. ETag carries the version.
+         */
+        get: operations["getCallsConfig"];
+        /**
+         * Change the call server configuration
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_update. Empty fields keep their current value; the secret is encrypted server-side (the envelope of 4296) and clear_secret removes it.
+         */
+        put: operations["setCallsConfig"];
+        post?: never;
+        /**
+         * Completely delete the call server configuration
+         * @description 999569. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Complete delete: URL, API key, sealed secret, TURN address, sealed TURN secret and the test proof are wiped, calls are switched off and pending invitations expire. Zero env/installer: there is no embedded server to return to.
+         */
+        delete: operations["clearCallsConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-config/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the call server connection live (LiveKit RoomService)
+         * @description 999569. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the entered server (draft values from the screen when given, else the stored configuration); the recorded proof is bound to the exact fingerprint of what was tested and enabling calls requires it fresh and matching; a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.
+         */
+        post: operations["testCallsConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call-invitation delivery log (Settings > Connect > Calls)
+         * @description 99956. System Admin or an all-regions delegate of admin.settings only. Counts by status (pending, sent, retry, dead_letter, expired) plus the newest rows; payloads are IDs only (type, call_id, route_id), never a token, room name or secret.
+         */
+        get: operations["getCallsDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -59509,7 +59761,7 @@ export interface components {
                 /** @enum {string} */
                 definition_kind?: "ready";
                 /** @enum {string} */
-                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack" | "calls";
                 definition_version?: number;
             }[];
         };
@@ -59527,7 +59779,7 @@ export interface components {
             key: string;
             register: string;
             /** @enum {string} */
-            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment" | "connect";
             title_en: string;
             title_ar: string;
             /** @enum {string} */
@@ -59541,7 +59793,7 @@ export interface components {
             key: string;
             register: string;
             /** @enum {string} */
-            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment" | "connect";
             title_en: string;
             title_ar?: string;
             /**
@@ -90017,6 +90269,165 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 0.15.8064. One call: the ledger row of call_state. */
+        CallState: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "direct" | "channel" | "meeting";
+            /**
+             * Format: uuid
+             * @description The thread id (direct), channel id or meeting id.
+             */
+            ref_id: string;
+            /** @description The LiveKit room name, derived from the call id. */
+            room: string;
+            started_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            started_at: string;
+            ended_by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            ended_at: string | null;
+            live: boolean;
+            mine?: boolean;
+            video?: boolean;
+            /** @description 9995691. Screen-share switch in force. */
+            screen_share?: boolean;
+            /** @description 9995691. Recording switch in force. */
+            recording?: boolean;
+            /** @description 9995691. A recording is live for this call. */
+            egress_active?: boolean;
+        };
+        /** @description 9995691. The Egress recording state of one call. */
+        CallEgress: {
+            /** Format: uuid */
+            call_id: string;
+            egress_id: string | null;
+            /** @enum {string} */
+            status: "starting" | "active" | "ended" | "failed";
+        };
+        CallStartInput: {
+            /** @enum {string} */
+            kind: "direct" | "channel" | "meeting";
+            /** Format: uuid */
+            ref_id: string;
+        };
+        /** @description 0.15.8064. The LiveKit access token (HS256 JWT, video grant roomJoin) for one call, with the server url. Good for ttl_seconds. */
+        CallToken: {
+            token: string;
+            /** Format: uri */
+            url: string;
+            room: string;
+            ttl_seconds: number;
+            /** @description 999569. Time-limited TURN credentials from the TURN address/secret entered in Settings; empty when no TURN relay is configured. */
+            ice_servers: {
+                urls: string;
+                username: string;
+                credential: string;
+            }[];
+        };
+        /** @description 0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined. */
+        CallsFeatures: {
+            enabled?: boolean;
+            /** @description Video calls; when off, calls are voice only. */
+            video?: boolean;
+            /** @description Calls in a 1:1 thread. */
+            direct?: boolean;
+            /** @description Group calls in a channel. */
+            channels?: boolean;
+            /** @description Calls on a meeting. */
+            meetings?: boolean;
+            /** @description 9995691. Screen share in a call; OFF by default. The room token carries the screen_share publish source only while on. */
+            screen_share?: boolean;
+            /** @description 9995691. Egress recording by the call starter; OFF by default. */
+            recording?: boolean;
+        };
+        CallsFeaturesState: components["schemas"]["CallsFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            /** @description The caller may change the switch (System Admin or an all-regions delegate of admin.settings). */
+            can_edit?: boolean;
+        };
+        /** @description 0.15.8064. The call server configuration. Admin-only; the secret is never returned. */
+        CallsConfig: {
+            /**
+             * @description 999569. The only mode: an external LiveKit entered in Settings. Zero env/installer.
+             * @enum {string}
+             */
+            mode: "cloud";
+            configured: boolean;
+            /** @description 999569. Always false: no embedded/installer call server exists. */
+            embedded_available: boolean;
+            /** @description TURN address entered in Settings (turn:/turns:), empty when none. */
+            turn_url: string;
+            /** @description A sealed TURN secret is stored; it is never returned. */
+            has_turn_secret: boolean;
+            /** @description Digest of the exact configuration a test must prove (999569). */
+            fingerprint: string;
+            /** @description A TURN address and sealed TURN secret are entered in Settings. */
+            turn_available: boolean;
+            health: {
+                /** @enum {string} */
+                status: "unknown" | "healthy" | "failing";
+                /** Format: date-time */
+                last_test_at: string | null;
+                last_test_ok: boolean | null;
+                detail: string | null;
+                /** @description Fingerprint the last successful test proved; null after a failure or a configuration change. */
+                fingerprint: string | null;
+            };
+            url: string | null;
+            api_key: string | null;
+            has_secret: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            version: number;
+        };
+        /** @description 999569. One live LiveKit connection-test outcome; config carries the recorded health. fingerprint is the exact configuration the successful test proved, null after a failure. */
+        CallsConfigTest: {
+            ok: boolean;
+            detail: string;
+            latency_ms: number;
+            /** @description Fingerprint of the tested configuration (url, API key, secret hash, TURN URL, TURN secret hash); enabling calls requires the stored fingerprint to match it fresh. */
+            fingerprint: string | null;
+            config: components["schemas"]["CallsConfig"];
+        };
+        /** @description 99956. Call-invitation delivery counts and newest rows; IDs-only payloads. */
+        CallsDeliveryLog: {
+            next_cursor: string | null;
+            counts: {
+                [key: string]: number;
+            };
+            rows: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                call_id: string;
+                recipient: components["schemas"]["UserRef"] | null;
+                /** @enum {string} */
+                channel: "in_app";
+                /** @enum {string} */
+                status: "pending" | "sent" | "retry" | "dead_letter" | "expired";
+                attempts: number;
+                payload: {
+                    /** @enum {string} */
+                    type: "call_incoming";
+                    /** Format: uuid */
+                    call_id: string;
+                    route_id: string;
+                };
+                last_error: string | null;
+                /** Format: date-time */
+                next_attempt_at: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                sent_at: string | null;
+            }[];
         };
     };
     responses: {
@@ -134344,8 +134755,16 @@ export interface operations {
                             chatEnabled?: boolean;
                             channelsEnabled?: boolean;
                             voiceNotesEnabled?: boolean;
-                            callsEnabled?: boolean;
-                            videoCallsEnabled?: boolean;
+                            /**
+                             * @description Mobile voice/group calls switch; off by default, on top of the server calls.features switch.
+                             * @default false
+                             */
+                            callsEnabled: boolean;
+                            /**
+                             * @description Mobile video calls switch; off by default.
+                             * @default false
+                             */
+                            videoCallsEnabled: boolean;
                             meetingsEnabled?: boolean;
                             screenShareEnabled?: boolean;
                             presenceEnabled?: boolean;
@@ -189613,6 +190032,433 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    startCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallStartInput"];
+            };
+        };
+        responses: {
+            /** @description The live call of the conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLiveCall: {
+        parameters: {
+            query: {
+                kind: "direct" | "channel" | "meeting";
+                ref_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live call id, or null when no call is live on the conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCallToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room token and the server url. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    endCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended (or already ended). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setCallEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "start" | "stop";
+                };
+            };
+        };
+        responses: {
+            /** @description The recording state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallEgress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    livekitCallWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded (or an already-seen duplicate). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getCallsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calls switches in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCallsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["CallsFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The calls switches in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configuration in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCallsConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uri */
+                    url?: string;
+                    api_key?: string;
+                    /** @description Write-only. */
+                    secret?: string;
+                    clear_secret?: boolean;
+                    /** @description 999569. TURN address (turn:/turns:) entered in Settings; empty clears it. */
+                    turn_url?: string;
+                    /** @description Write-only sealed TURN secret; never returned. */
+                    turn_secret?: string;
+                    clear_turn_secret?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The configuration in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearCallsConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The unconfigured state after the complete delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testCallsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /**
+                     * Format: uri
+                     * @description 999569. Draft server address to test before saving; omit to test the stored configuration.
+                     */
+                    url?: string;
+                    api_key?: string;
+                    secret?: string;
+                    turn_url?: string;
+                    turn_secret?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome with the recorded health. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfigTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallsDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsDeliveryLog"];
                 };
             };
             401: components["responses"]["Unauthorized"];

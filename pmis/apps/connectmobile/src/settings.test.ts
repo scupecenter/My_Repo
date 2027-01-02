@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings, connectMobileAccessAllowed } from './settings.js';
+import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings } from './settings.js';
 import { canQueueOffline, syncActions, type ConnectMobileAction } from './sync.js';
 import { CONNECT_MOBILE_MARKETPLACE_CARDS } from './marketplace.js';
 import { resolveConflict } from './offline.js';
@@ -12,7 +12,6 @@ test('defaults: disabled, external channels off, approvals online-only', () => {
   assert.equal(s.connect.smsEnabled, false);
   assert.equal(s.offline.approvalsOnlineOnly, true);
   assert.equal(s.notifications.pushPayloadIdsOnly, true);
-  assert.equal(connectMobileAccessAllowed(s), false);
   assert.equal(s.installPrompt, true);
   assert.equal(s.distribution.wrapper, 'capacitor');
   assert.equal(s.distribution.androidCapacitor, true);
@@ -33,7 +32,6 @@ test('stored values merge with clamping and unknown keys dropped', () => {
   assert.equal(s.offline.briefcaseHorizonDays, 1);
   assert.equal(s.offline.approvalsOnlineOnly, true);
   assert.equal('bogus' in s, false);
-  assert.equal(connectMobileAccessAllowed({ ...s, killSwitch: true }), false);
   assert.deepEqual(resolveConnectMobileSettings(undefined), DEFAULT_CONNECT_MOBILE_SETTINGS);
 });
 
@@ -75,7 +73,8 @@ test('distribution: marketplace cards with APK/AAB and IPA package types', () =>
 
 test('mobile feature areas: communication and employee services governed, externals off', () => {
   const s = resolveConnectMobileSettings(null);
-  assert.equal(s.connect.videoCallsEnabled, true);
+  assert.equal(s.connect.callsEnabled, false);
+  assert.equal(s.connect.videoCallsEnabled, false);
   assert.equal(s.connect.meetingsEnabled, true);
   assert.equal(s.employee.tasksEnabled, true);
   assert.equal(s.employee.approvalsEnabled, true);

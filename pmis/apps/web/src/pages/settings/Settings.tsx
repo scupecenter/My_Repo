@@ -230,7 +230,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard, CallsSettings } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -635,6 +635,7 @@ export function SettingsRoutes() {
           <Route path="external" element={<ConnectExternalSettings />} />
           <Route path="advanced" element={<ConnectAdvancedSettings />} />
           <Route path="meetings" element={<MeetingsSettings />} />
+          <Route path="calls" element={<CallsSettings />} />
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<div data-settings-section="identity" data-setting-key="identity"><span className="mb-3 block"><CopySettingLinkButton group="identity" section={null} /></span><WhereUsed id="identity" /><RowWhereUsed row="identity" /><Identity /></div>} />

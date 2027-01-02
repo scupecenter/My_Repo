@@ -12,7 +12,7 @@ export const pmoDigestQuerySchema = z.object({
 
 export const pmoDigestSendSchema = z.object({
   week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD.').optional(),
-  recipients: z.array(z.string().uuid()).max(200).optional(),
+  recipients: z.array(z.guid()).max(200).optional(),
   channel: z.enum(['in_app', 'email']).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
@@ -23,7 +23,7 @@ export const pmoDigestSettingsSchema = z.object({
   day: z.number().int().min(0).max(6),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM.'),
   channel: z.enum(['in_app', 'email']),
-  recipients: z.array(z.string().uuid()).max(200),
-  unsubscribed: z.array(z.string().uuid()).max(200),
+  recipients: z.array(z.guid()).max(200),
+  unsubscribed: z.array(z.guid()).max(200),
   reason: z.string().trim().min(3).max(1000),
 }).strict();

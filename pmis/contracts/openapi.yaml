@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -34738,8 +34718,8 @@ paths:
                       chatEnabled: {type: boolean}
                       channelsEnabled: {type: boolean}
                       voiceNotesEnabled: {type: boolean}
-                      callsEnabled: {type: boolean}
-                      videoCallsEnabled: {type: boolean}
+                      callsEnabled: {type: boolean, default: false, description: 'Mobile voice/group calls switch; off by default, on top of the server calls.features switch.'}
+                      videoCallsEnabled: {type: boolean, default: false, description: 'Mobile video calls switch; off by default.'}
                       meetingsEnabled: {type: boolean}
                       screenShareEnabled: {type: boolean}
                       presenceEnabled: {type: boolean}
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,338 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /calls:
+    post:
+      tags: [calls]
+      operationId: startCall
+      summary: Start or return the live call of a conversation
+      description: '0.15.8064. The caller must be a member of the conversation (a direct thread or channel participant, or a meeting organizer or participant), calls.features must be on with the per-surface switch, and the call server must be configured. One live call per conversation: starting again returns the live one. Audited call_start.'
+      x-db-path: call_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallStartInput' }
+      responses:
+        '200':
+          description: The live call of the conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /calls/features:
+    get:
+      tags: [calls]
+      operationId: getCallsFeatures
+      summary: The calls switch and its options
+      description: '0.15.8064. Any signed-in user reads it. Declared before /calls/{call_id} so features is not read as an id.'
+      x-db-path: calls_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /calls/live:
+    get:
+      tags: [calls]
+      operationId: getLiveCall
+      summary: The live call of one conversation, or null
+      description: '0.15.8064. Declared before /calls/{call_id} so live is not read as an id.'
+      x-db-path: call_live_for
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [direct, channel, meeting] } }
+        - { name: ref_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The live call id, or null when no call is live on the conversation.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id]
+                properties:
+                  id: { type: [string, 'null'], format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /calls/{call_id}:
+    get:
+      tags: [calls]
+      operationId: getCall
+      summary: One call
+      description: '0.15.8064. Members of the conversation only; an outsider reads not_found, never a marker.'
+      x-db-path: call_state
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /calls/{call_id}/token:
+    post:
+      tags: [calls]
+      operationId: getCallToken
+      summary: Mint the room token for the caller
+      description: '0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured. Minting is idempotent for the caller, so clients retry transient failures (network, 408, 429, 5xx) with backoff, at most 3 attempts; refusals are never retried. The mobile calls/video switches (connect.callsEnabled, connect.videoCallsEnabled) are off by default.'
+      x-db-path: call_join + calls_config_for_token
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The room token and the server url.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /calls/{call_id}/end:
+    post:
+      tags: [calls]
+      operationId: endCall
+      summary: End the call
+      description: '0.15.8064. The starter may end the call; on a meeting the organizer may too. Audited call_end. Already ended is a no-op.'
+      x-db-path: call_end
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ended (or already ended). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /calls/{call_id}/egress:
+    post:
+      tags: [calls]
+      operationId: setCallEgress
+      summary: Start or stop the Egress recording of one call
+      description: '9995691. Starter (or meeting organizer) only, and only while the recording switch is on (OFF by default). The service calls the LiveKit Egress server API over pinned https with retry/backoff; start is idempotent while a recording is live; the ledger row is connect_call_egress (definer-only, FORCE RLS). The output destination is the Egress service configured storage (external prerequisite); zero env.'
+      x-db-path: call_egress_authorize + call_egress_record
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: { type: string, enum: [start, stop] }
+      responses:
+        '200':
+          description: The recording state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEgress' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /calls/webhook:
+    post:
+      tags: [calls]
+      operationId: livekitCallWebhook
+      summary: The signed LiveKit webhook receiver
+      description: '9995691. No session: the Authorization HS256 JWT signed with the sealed server secret, iss = the configured API key, the sha256 body claim and a live expiry are the proof, verified before any state is touched. Events are deduped by LiveKit event id in connect_call_webhook_events; room_finished ends the ledger call; egress_ended closes the recording row; lifecycle facts travel automation_event_outbox (IDs only).'
+      x-db-path: calls_webhook_record
+      security: []
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Recorded (or an already-seen duplicate). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/calls-features:
+    get:
+      tags: [settings]
+      operationId: getCallsFeaturesSettings
+      summary: The calls switches (Settings > Connect > Calls)
+      description: '0.15.8064. Any signed-in user reads it; can_edit marks a System Admin or an all-regions delegate of admin.settings. ETag carries the version.'
+      x-db-path: calls_features_state
+      responses:
+        '200':
+          description: The calls switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setCallsFeaturesSettings
+      summary: Change the calls switches
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_features_update. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_save_setting
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/CallsFeatures' }
+      responses:
+        '200':
+          description: The calls switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-config:
+    get:
+      tags: [settings]
+      operationId: getCallsConfig
+      summary: The call server configuration (Settings > Connect > Calls)
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings only. The secret is never returned; has_secret says one is stored. ETag carries the version.'
+      x-db-path: calls_config_json
+      responses:
+        '200':
+          description: The configuration in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setCallsConfig
+      summary: Change the call server configuration
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_update. Empty fields keep their current value; the secret is encrypted server-side (the envelope of 4296) and clear_secret removes it.'
+      x-db-path: calls_config_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                url: { type: string, format: uri, maxLength: 500 }
+                api_key: { type: string, minLength: 1, maxLength: 200 }
+                secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only.' }
+                clear_secret: { type: boolean }
+                turn_url: { type: string, maxLength: 500, description: '999569. TURN address (turn:/turns:) entered in Settings; empty clears it.' }
+                turn_secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only sealed TURN secret; never returned.' }
+                clear_turn_secret: { type: boolean }
+      responses:
+        '200':
+          description: The configuration in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [settings]
+      operationId: clearCallsConfig
+      summary: Completely delete the call server configuration
+      description: '999569. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Complete delete: URL, API key, sealed secret, TURN address, sealed TURN secret and the test proof are wiped, calls are switched off and pending invitations expire. Zero env/installer: there is no embedded server to return to.'
+      x-db-path: admin_clear_calls_config
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The unconfigured state after the complete delete.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-config/test:
+    post:
+      tags: [settings]
+      operationId: testCallsConfig
+      summary: Test the call server connection live (LiveKit RoomService)
+      description: '999569. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the entered server (draft values from the screen when given, else the stored configuration); the recorded proof is bound to the exact fingerprint of what was tested and enabling calls requires it fresh and matching; a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
+      x-db-path: admin_record_calls_test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                url: { type: string, format: uri, maxLength: 500, description: '999569. Draft server address to test before saving; omit to test the stored configuration.' }
+                api_key: { type: string, minLength: 1, maxLength: 200 }
+                secret: { type: string, minLength: 1, maxLength: 500 }
+                turn_url: { type: string, maxLength: 500 }
+                turn_secret: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: The test outcome with the recorded health.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfigTest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-deliveries:
+    get:
+      tags: [settings]
+      operationId: getCallsDeliveries
+      summary: The call-invitation delivery log (Settings > Connect > Calls)
+      description: '99956. System Admin or an all-regions delegate of admin.settings only. Counts by status (pending, sent, retry, dead_letter, expired) plus the newest rows; payloads are IDs only (type, call_id, route_id), never a token, room name or secret.'
+      x-db-path: calls_delivery_log
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: The delivery log.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsDeliveryLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     cookieAuth:
@@ -78451,7 +78758,7 @@ components:
               group_by: {type: string, enum: [state, region, record_type, site_code]}
               default_view: {type: string, enum: [table, grouped, chart, cards]}
               definition_kind: {type: string, enum: [ready]}
-              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack, calls]}
               definition_version: {type: integer, minimum: 1}
     ReportAskPresence:
       type: object
@@ -78469,7 +78776,7 @@ components:
       properties:
         key: {type: string}
         register: {type: string}
-        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment, connect]}
         title_en: {type: string}
         title_ar: {type: string}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
@@ -78482,7 +78789,7 @@ components:
       properties:
         key: {type: string, pattern: '^[a-z][a-z0-9_]{1,59}$'}
         register: {type: string, maxLength: 60}
-        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment, connect]}
         title_en: {type: string, maxLength: 120}
         title_ar: {type: string, maxLength: 120}
         group_by: {type: string, enum: [state, region, record_type, site_code], default: state}
@@ -112352,3 +112659,155 @@ components:
         recipe:
           type: array
           items: {type: string}
+    CallState:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. One call: the ledger row of call_state.'
+      required: [id, kind, ref_id, room, started_by, started_at, ended_by, ended_at, live]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [direct, channel, meeting] }
+        ref_id: { type: string, format: uuid, description: 'The thread id (direct), channel id or meeting id.' }
+        room: { type: string, description: 'The LiveKit room name, derived from the call id.' }
+        started_by: { $ref: '#/components/schemas/UserRef' }
+        started_at: { type: string, format: date-time }
+        ended_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        ended_at: { type: [string, 'null'], format: date-time }
+        live: { type: boolean }
+        mine: { type: boolean }
+        video: { type: boolean }
+        screen_share: { type: boolean, description: '9995691. Screen-share switch in force.' }
+        recording: { type: boolean, description: '9995691. Recording switch in force.' }
+        egress_active: { type: boolean, description: '9995691. A recording is live for this call.' }
+    CallEgress:
+      type: object
+      additionalProperties: false
+      description: '9995691. The Egress recording state of one call.'
+      required: [call_id, egress_id, status]
+      properties:
+        call_id: { type: string, format: uuid }
+        egress_id: { type: [string, 'null'] }
+        status: { type: string, enum: [starting, active, ended, failed] }
+    CallStartInput:
+      type: object
+      additionalProperties: false
+      required: [kind, ref_id]
+      properties:
+        kind: { type: string, enum: [direct, channel, meeting] }
+        ref_id: { type: string, format: uuid }
+    CallToken:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. The LiveKit access token (HS256 JWT, video grant roomJoin) for one call, with the server url. Good for ttl_seconds.'
+      required: [token, url, room, ttl_seconds, ice_servers]
+      properties:
+        token: { type: string }
+        url: { type: string, format: uri }
+        room: { type: string }
+        ttl_seconds: { type: integer }
+        ice_servers:
+          type: array
+          description: '999569. Time-limited TURN credentials from the TURN address/secret entered in Settings; empty when no TURN relay is configured.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [urls, username, credential]
+            properties:
+              urls: { type: string }
+              username: { type: string }
+              credential: { type: string }
+    CallsFeatures:
+      type: object
+      description: '0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined.'
+      properties:
+        enabled: { type: boolean }
+        video: { type: boolean, description: 'Video calls; when off, calls are voice only.' }
+        direct: { type: boolean, description: 'Calls in a 1:1 thread.' }
+        channels: { type: boolean, description: 'Group calls in a channel.' }
+        meetings: { type: boolean, description: 'Calls on a meeting.' }
+        screen_share: { type: boolean, description: '9995691. Screen share in a call; OFF by default. The room token carries the screen_share publish source only while on.' }
+        recording: { type: boolean, description: '9995691. Egress recording by the call starter; OFF by default.' }
+    CallsFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/CallsFeatures'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean, description: 'The caller may change the switch (System Admin or an all-regions delegate of admin.settings).' }
+    CallsConfig:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. The call server configuration. Admin-only; the secret is never returned.'
+      required: [mode, configured, embedded_available, turn_available, turn_url, has_turn_secret, fingerprint, health, url, api_key, has_secret, updated_at, updated_by, version]
+      properties:
+        mode: { type: string, enum: [cloud], description: '999569. The only mode: an external LiveKit entered in Settings. Zero env/installer.' }
+        configured: { type: boolean }
+        embedded_available: { type: boolean, description: '999569. Always false: no embedded/installer call server exists.' }
+        turn_url: { type: string, description: 'TURN address entered in Settings (turn:/turns:), empty when none.' }
+        has_turn_secret: { type: boolean, description: 'A sealed TURN secret is stored; it is never returned.' }
+        fingerprint: { type: string, description: 'Digest of the exact configuration a test must prove (999569).' }
+        turn_available: { type: boolean, description: 'A TURN address and sealed TURN secret are entered in Settings.' }
+        health:
+          type: object
+          additionalProperties: false
+          required: [status, last_test_at, last_test_ok, detail, fingerprint]
+          properties:
+            status: { type: string, enum: [unknown, healthy, failing] }
+            last_test_at: { type: [string, 'null'], format: date-time }
+            last_test_ok: { type: [boolean, 'null'] }
+            detail: { type: [string, 'null'] }
+            fingerprint: { type: [string, 'null'], description: 'Fingerprint the last successful test proved; null after a failure or a configuration change.' }
+        url: { type: [string, 'null'] }
+        api_key: { type: [string, 'null'] }
+        has_secret: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer }
+    CallsConfigTest:
+      type: object
+      additionalProperties: false
+      description: '999569. One live LiveKit connection-test outcome; config carries the recorded health. fingerprint is the exact configuration the successful test proved, null after a failure.'
+      required: [ok, detail, latency_ms, fingerprint, config]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        latency_ms: { type: integer }
+        fingerprint: { type: ['string', 'null'], description: 'Fingerprint of the tested configuration (url, API key, secret hash, TURN URL, TURN secret hash); enabling calls requires the stored fingerprint to match it fresh.' }
+        config: { $ref: '#/components/schemas/CallsConfig' }
+    CallsDeliveryLog:
+      type: object
+      additionalProperties: false
+      description: '99956. Call-invitation delivery counts and newest rows; IDs-only payloads.'
+      required: [counts, rows, next_cursor]
+      properties:
+        next_cursor: { type: ['string', 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, call_id, recipient, channel, status, attempts, payload, last_error, next_attempt_at, created_at, sent_at]
+            properties:
+              id: { type: string, format: uuid }
+              call_id: { type: string, format: uuid }
+              recipient: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              channel: { type: string, enum: [in_app] }
+              status: { type: string, enum: [pending, sent, retry, dead_letter, expired] }
+              attempts: { type: integer }
+              payload:
+                type: object
+                additionalProperties: false
+                required: [type, call_id, route_id]
+                properties:
+                  type: { type: string, enum: [call_incoming] }
+                  call_id: { type: string, format: uuid }
+                  route_id: { type: string }
+              last_error: { type: [string, 'null'] }
+              next_attempt_at: { type: string, format: date-time }
+              created_at: { type: string, format: date-time }
+              sent_at: { type: [string, 'null'], format: date-time }

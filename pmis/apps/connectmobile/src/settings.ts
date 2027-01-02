@@ -490,8 +490,8 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     chatEnabled: true,
     channelsEnabled: true,
     voiceNotesEnabled: true,
-    callsEnabled: true,
-    videoCallsEnabled: true,
+    callsEnabled: false,
+    videoCallsEnabled: false,
     meetingsEnabled: true,
     screenShareEnabled: true,
     presenceEnabled: true,
@@ -975,6 +975,3 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     },
   };
 }
-
-/** A client may sign in and sync only when installed/enabled and the kill switch is off. */
-export const connectMobileAccessAllowed = (s: ConnectMobileSettings): boolean => s.enabled && !s.killSwitch;

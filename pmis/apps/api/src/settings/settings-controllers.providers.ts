@@ -1,4 +1,7 @@
 import { AiSettingsController } from './ai-settings.controller';
+import { CallsSettingsController } from './calls-settings.controller';
+import { CALLS_CONTROLLERS, CALLS_PROVIDERS } from '../calls/calls.providers';
+export { CALLS_CONTROLLERS, CALLS_PROVIDERS };
 import { AiReaderSettingsController } from './ai-reader-settings.controller';
 import { BiSettingsController } from './bi-settings.controller';
 import { PmoSettingsController } from './pmo-settings.controller';
@@ -171,6 +174,7 @@ export const SETTINGS_CONTROLLERS = [
   // module import cycle. Appended last, as they mounted after every
   // other settings controller before.
   GovernanceTailoringSettingsController, MethodologySettingsController, MethodologyLinkageController,
+  SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController, CallsSettingsController,
 ];
 
 /**

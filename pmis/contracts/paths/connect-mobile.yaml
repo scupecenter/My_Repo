@@ -57,8 +57,8 @@
                       chatEnabled: {type: boolean}
                       channelsEnabled: {type: boolean}
                       voiceNotesEnabled: {type: boolean}
-                      callsEnabled: {type: boolean}
-                      videoCallsEnabled: {type: boolean}
+                      callsEnabled: {type: boolean, default: false, description: 'Mobile voice/group calls switch; off by default, on top of the server calls.features switch.'}
+                      videoCallsEnabled: {type: boolean, default: false, description: 'Mobile video calls switch; off by default.'}
                       meetingsEnabled: {type: boolean}
                       screenShareEnabled: {type: boolean}
                       presenceEnabled: {type: boolean}

@@ -117,6 +117,7 @@ const EXACT: Record<string, string> = {
   "Ceremony output due": "t_ceremony_output_due",
   "Handover batch due": "t_handover_batch_due",
   "Service-class SLA breached": "t_service_class_sla_breached"
+  "Incoming call": "t_incoming_call"
 };
 
 const PATTERNS: [RegExp, string][] = [

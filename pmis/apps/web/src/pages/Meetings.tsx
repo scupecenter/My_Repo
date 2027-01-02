@@ -10,6 +10,7 @@ import { usePresenceFeatures } from '@/api/msg';
 import { useTeamsMeetingAction, useTeamsMeetingLink } from '@/api/settings';
 import type { MeetingSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { CallButton } from '@/components/CallButton';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { QueryFallback } from '@/components/States';
@@ -90,7 +91,10 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
           {m.location && <p className="flex items-center gap-1 text-sm text-mute"><MapPin size={12} aria-hidden />{m.location}</p>}
           {m.site_code && <p className="text-sm text-mute">{t('meet.site')}: {m.site_code}</p>}
         </div>
-        <button type="button" className="btn-ghost text-sm" onClick={onClose} data-testid="meet-back">{t('common.back')}</button>
+        <div className="flex items-center gap-2">
+          <CallButton kind="meeting" refId={m.id} testid="meet-call" />
+          <button type="button" className="btn-ghost text-sm" onClick={onClose} data-testid="meet-back">{t('common.back')}</button>
+        </div>
       </div>
       {m.body && <p className="whitespace-pre-wrap text-sm">{m.body}</p>}
       {m.provider === 'teams' && (
