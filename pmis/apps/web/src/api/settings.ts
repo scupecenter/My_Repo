@@ -1564,5 +1564,8 @@ export const useSetPmiCommunications = () => {
 /** R3-9 (migration 0972): the most copies one Duplicate action of a register record may make (registers.duplicate). Read by everyone; changed with a reason by a System Admin or an all-regions delegate of settings. */
 export const useRecordDuplicateSettings = () => useQuery({ queryKey: ['record-duplicate-settings'], queryFn: () => api.get<RecordDuplicateSettings>('/settings/record-duplicate') });
 export const useSetRecordDuplicateSettings = () => {
+  const qc = useQueryClient();
   return useMutation<RecordDuplicateSettings, ApiError, { version: number; max_copies: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/record-duplicate', { version, body }), onSettled: () => refresh(qc, 'record-duplicate-settings'),
+  });
+};

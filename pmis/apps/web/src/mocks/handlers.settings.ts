@@ -441,6 +441,8 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+const RD = { max_copies: 10, version: 1, updated_at: null as string | null };
+const recDupView = () => ({ max_copies: RD.max_copies, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
