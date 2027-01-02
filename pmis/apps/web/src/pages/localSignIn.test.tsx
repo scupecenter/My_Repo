@@ -428,6 +428,7 @@ describe('hybrid mode list', () => {
       'GET /settings/automation-reliability/rules/:id/activation-check',
       'GET /register-records/:id/automations',
       'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview',
+      'POST /settings/link-triggers/rules', 'PUT /settings/link-triggers/rules/:id',
       'GET /me/link-proposals', 'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss',
       'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
       'POST /me/sessions/:id/revoke', 'GET /me/trusted-devices', 'POST /me/trusted-devices/revoke-all',

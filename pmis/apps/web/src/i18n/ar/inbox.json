@@ -232,6 +232,7 @@
     "t_approval_waiting": "اعتماد بانتظار القرار",
     "p_expiry_approaching": "انتهاء يقترب: {{x}}",
     "t_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى ",
-    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة"
+    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة",
+    "t_a_linked_record_needs_your_attention": "سجل مرتبط يحتاج إلى انتباهك"
   }
 }
