@@ -1,5 +1,5 @@
 -- 9424: Report Center settings (step 5, contract 0.15.603). Additive: one settings key and two functions. No new table.
--- Mirror: apps/api/prisma/migrations/9424_report_settings/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021807_report_settings/migration.sql (kept byte-identical).
 --
 -- The short Settings > Reports screen. One setting `reports.config` (default = today's behaviour, so nothing changes until a System Admin edits it):
 --   * logo (bool): show the workspace logo (Settings > Identity, 0243) in the report header and the PDF. OFF by default. No new upload.
@@ -114,16 +114,16 @@ CREATE TRIGGER b_settings_reports_config_update BEFORE UPDATE ON settings FOR EA
 CREATE TRIGGER b_settings_reports_config_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'reports.config') EXECUTE FUNCTION settings_guarded_keys();
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON settings TO sham_definer;
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['reports_config_json()', 'admin_set_reports_config(jsonb,text,integer)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION reports_config_json(), admin_set_reports_config(jsonb, text, integer) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION reports_config_json(), admin_set_reports_config(jsonb, text, integer) TO sham_app;
   END IF;
 END $$;

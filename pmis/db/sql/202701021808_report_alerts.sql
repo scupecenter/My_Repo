@@ -1,5 +1,5 @@
 -- 9425: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
--- Mirror: db/sql/9425_report_alerts.sql (kept byte-identical).
+-- Mirror: db/sql/202701021808_report_alerts.sql (kept byte-identical).
 --
 -- A report schedule (0896) may carry an alert: {"metric": "count" or a number column code of the report, "op": "gt" | "gte" | "lt" | "lte", "value": number}.
 -- The hourly job still runs the schedule on its cadence as its owner, through the same path and the same switch (export.unattended) and lock (disable_export),
@@ -56,11 +56,11 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_schedule_alert_set(uuid,jsonb)', 'report_schedule_alert_result(uuid,boolean,numeric)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION report_schedule_alert_set(uuid, jsonb), report_schedule_alert_result(uuid, boolean, numeric) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION report_schedule_alert_set(uuid, jsonb), report_schedule_alert_result(uuid, boolean, numeric) TO sham_app;
   END IF;
 END $$;

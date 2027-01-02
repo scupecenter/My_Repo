@@ -1,5 +1,5 @@
 -- 9423: Report Center, schedule a report to system users (step 4b, contract 0.15.602). Additive.
--- Mirror: apps/api/prisma/migrations/9423_report_schedules/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021806_report_schedules/migration.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
 -- rule as the scheduled exports: export_schedule_next, local time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
@@ -31,7 +31,7 @@ ALTER TABLE report_schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_schedules FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_schedules' AND policyname = 'report_schedules_door') THEN
-    CREATE POLICY report_schedules_door ON report_schedules FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY report_schedules_door ON report_schedules FOR ALL TO sham_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 
@@ -130,20 +130,20 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE public.report_schedules OWNER TO pmis_definer;
+ALTER TABLE public.report_schedules OWNER TO sham_definer;
 REVOKE ALL ON public.report_schedules FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON public.report_schedules TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.report_schedules TO sham_definer;
 GRANT SELECT, UPDATE ON public.report_schedules TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_schedule_save(jsonb)', 'report_schedule_remove(uuid)', 'report_schedule_list()', 'report_schedules_due_unattended()', 'report_schedule_mark(uuid,uuid,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION report_schedule_save(jsonb), report_schedule_remove(uuid), report_schedule_list(), report_schedules_due_unattended(), report_schedule_mark(uuid, uuid, text) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION report_schedule_save(jsonb), report_schedule_remove(uuid), report_schedule_list(), report_schedules_due_unattended(), report_schedule_mark(uuid, uuid, text) TO sham_app;
   END IF;
 END $$;

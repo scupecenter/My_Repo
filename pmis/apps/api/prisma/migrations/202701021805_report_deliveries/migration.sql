@@ -1,10 +1,10 @@
 -- 9422: Report Center, send by email with a delivery log and a saved snapshot of each run (step 4a, contract 0.15.601).
--- Mirror: apps/api/prisma/migrations/9422_report_deliveries/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/202701021805_report_deliveries/migration.sql (kept byte-identical).
 --
 -- Sending a report to system users writes one delivery: the report key, the options, the as-of time, the figures as they were read (the snapshot, so a number can be
 -- reproduced later) and one row per recipient with the outcome of its mail. The mail itself is plain text with a link and no data (the way scheduled exports mail),
 -- so a recipient opens the report under their own grants and regions: sending never widens what anyone can see. Recipients are active system users only.
--- Additive. Door tables: written and read only by the functions below (owner pmis_definer, RLS on, the API role has no table right).
+-- Additive. Door tables: written and read only by the functions below (owner sham_definer, RLS on, the API role has no table right).
 --   1. report_deliveries and report_delivery_recipients
 --   2. report_delivery_send / _mark / _list / _snapshot
 --   3. mail kind report_ready (patched into the catalogue in place)
@@ -40,10 +40,10 @@ ALTER TABLE report_deliveries FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_delivery_recipients FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_deliveries' AND policyname = 'report_deliveries_door') THEN
-    CREATE POLICY report_deliveries_door ON report_deliveries FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY report_deliveries_door ON report_deliveries FOR ALL TO sham_definer USING (true) WITH CHECK (true);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_delivery_recipients' AND policyname = 'report_delivery_recipients_door') THEN
-    CREATE POLICY report_delivery_recipients_door ON report_delivery_recipients FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY report_delivery_recipients_door ON report_delivery_recipients FOR ALL TO sham_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 
@@ -135,23 +135,23 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE public.report_deliveries OWNER TO pmis_definer;
-ALTER TABLE public.report_delivery_recipients OWNER TO pmis_definer;
+ALTER TABLE public.report_deliveries OWNER TO sham_definer;
+ALTER TABLE public.report_delivery_recipients OWNER TO sham_definer;
 REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO pmis_definer;
-GRANT SELECT ON public.users TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO sham_definer;
+GRANT SELECT ON public.users TO sham_definer;
 GRANT SELECT, UPDATE ON public.report_deliveries, public.report_delivery_recipients TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_delivery_send(text,jsonb,jsonb,timestamptz,integer,uuid[],text)', 'report_delivery_mark(uuid,uuid,text,text,text)', 'report_delivery_list(integer)', 'report_delivery_snapshot(uuid)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION report_delivery_send(text, jsonb, jsonb, timestamptz, integer, uuid[], text), report_delivery_mark(uuid, uuid, text, text, text),
-      report_delivery_list(integer), report_delivery_snapshot(uuid) TO pmis_app;
+      report_delivery_list(integer), report_delivery_snapshot(uuid) TO sham_app;
   END IF;
 END $$;

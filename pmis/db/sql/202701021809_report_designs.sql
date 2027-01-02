@@ -1,5 +1,5 @@
 -- 9426: Report Center, saved report designs (R3, contract 0.15.609). Additive: one door table and three functions.
--- Mirror: db/sql/9426_report_designs.sql (kept byte-identical).
+-- Mirror: db/sql/202701021809_report_designs.sql (kept byte-identical).
 --
 -- A design is a named set of options for one ready report: the display (table, cards, groups, chart), the period, the grouping, the calculated columns and the colour
 -- rules (0.15.608), all inside `options` (validated by the API against the same schema as a report run). A design holds no figures and no rows. Opening one only
@@ -25,7 +25,7 @@ ALTER TABLE report_designs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_designs FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_designs' AND policyname = 'report_designs_door') THEN
-    CREATE POLICY report_designs_door ON report_designs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY report_designs_door ON report_designs FOR ALL TO sham_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 
@@ -93,20 +93,20 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE public.report_designs OWNER TO pmis_definer;
+ALTER TABLE public.report_designs OWNER TO sham_definer;
 REVOKE ALL ON public.report_designs FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON public.report_designs TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.report_designs TO sham_definer;
 GRANT SELECT, UPDATE ON public.report_designs TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_design_list(text)', 'report_design_save(jsonb)', 'report_design_remove(uuid)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION report_design_list(text), report_design_save(jsonb), report_design_remove(uuid) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION report_design_list(text), report_design_save(jsonb), report_design_remove(uuid) TO sham_app;
   END IF;
 END $$;
