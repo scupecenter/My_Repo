@@ -1,5 +1,7 @@
 # L2: suggested links on save
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Read only. Migration 1625 (mirror `db/sql/1625_link_suggest.sql`), contract 0.15.1625.
 
 - What: `register_link_suggest(register, field, site, hint)` and `GET /registers/{key}/link-suggest/{field}`. The record form shows up to 3 proposals while the link is empty; one click fills the field.

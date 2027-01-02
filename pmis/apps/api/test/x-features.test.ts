@@ -754,7 +754,7 @@ describe('X5 workload', () => {
       (await (await sitesView()).api.call('get', '/reports/workload')).status,
     ).toBe(403);
     expect(
-      (await lead.api.call('get', '/reports/workload?region_id=9')).status,
+      (await lead.api.call('get', '/reports/workload?region_id=100')).status,
     ).toBe(422);
   });
 });

@@ -2,7 +2,7 @@ import type { components } from '@/api/schema';
 
 type Node = components['schemas']['PipelineNode'];
 
-export interface SiteSummary {
+interface SiteSummary {
   done: number;
   total: number;
   current: Node | null;

@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
+import type { PendingChange } from './pendingChange';
 import type { PendingChange } from '@/components/SaveBar';
 
 /**
@@ -11,7 +12,7 @@ import type { PendingChange } from '@/components/SaveBar';
  * all go through the same three choices: Save and leave, Discard and leave, Stay. The switch and the per-area scopes are the setting
  * ui.features.unsaved_guard (Administration > Settings > Screens > Interface).
  */
-export type GuardScope = 'settings' | 'dialogs' | 'drawers' | 'inline' | 'composers';
+export type GuardScope = 'settings' | 'dialogs' | 'drawers' | 'inline' | 'composers' | 'pages';
 
 export interface GuardSource {
   scope: GuardScope;
@@ -71,7 +72,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   }), [askLeave, enabledFor, refreshKey]);
 
   // in-app navigation: every link and navigate() call goes through the router's navigator
-  // eslint-disable-next-line react-hooks/immutability
+  // eslint-disable-next-line react-hooks/immutability -- guard registry written from an effect, not during render
   useEffect(() => {
     const n = nav.navigator as unknown as { push: (...a: unknown[]) => void; replace: (...a: unknown[]) => void; go: (d: number) => void };
     if (!ui.enabled || !ui.navigation) return undefined;
@@ -81,7 +82,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
       askLeave(live(), () => { skip.current = true; try { orig.apply(n, a); } finally { skip.current = false; } });
     };
     // the router's navigator is patched on purpose: every in-app navigation (links, navigate()) must pass the guard, and it is restored on cleanup
-    // eslint-disable-next-line react-hooks/immutability
+    // eslint-disable-next-line react-hooks/immutability -- navigation functions wrapped once by the guard effect, not during render
     n.push = wrap(push); n.replace = wrap(replace);
     n.go = (d: number) => { if (skip.current) go.call(n, d); else askLeave(live(), () => { skip.current = true; go.call(n, d); skip.current = false; }); };
     return () => { n.push = push; n.replace = replace; n.go = go; };

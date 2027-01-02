@@ -1,6 +1,9 @@
 # Stories: dashboard and KPIs
 
-Sources: D66, D67, D72 (the dashboard tables); BP §06 (the indicator dictionary); CLAUDE.md (Final Closure KPI, delay attribution, health index); rules.md §6–§9.
+Sources: D66, D67, D72 (the dashboard tables); BP §06 (the indicator dictionary); owner-answers-2026-11-04.md (Final Closure KPI, delay attribution, health index); rules.md §6–§9.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
+Sources: D66, D67, D72 (the dashboard tables); BP §06 (the indicator dictionary); owner-answers-2026-11-04.md (Final Closure KPI, delay attribution, health index); rules.md §6–§9.
 All counts use approved data only and exclude Cancelled sites and N/A steps (BP §06).
 
 ## DB-01 Filters and the common pattern
@@ -81,4 +84,4 @@ All counts use approved data only and exclude Cancelled sites and N/A steps (BP 
 ## DB-13 Cluster progress on the site page
 - **Given** a site in a cluster of 9 sites
   **When** the site page loads
-  **Then** it shows "6 of 9 sites at TE PAC" as information only (CLAUDE.md).
+  **Then** it shows "6 of 9 sites at TE PAC" as information only (owner-answers-2026-11-04.md).

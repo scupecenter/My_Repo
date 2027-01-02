@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Stream, StreamStatus, ViewRef } from '@/api/types';
 
 /**
- * Default streams (CLAUDE.md "Site Register and streams"). The API sends the real list in `streams[]`; this one only
+ * Default streams (owner-answers-2026-11-04.md "Site Register and streams"). The API sends the real list in `streams[]`; this one only
  * keeps the sub-section tabs on screen before the first answer or when the caller sees no site.
  */
 export const DEFAULT_STREAMS: Stream[] = [
@@ -14,8 +14,9 @@ export const DEFAULT_STREAMS: Stream[] = [
 
 /**
  * Owner decision Q41: Dismantle is a fifth sub-section outside the stage mapping.
- * TODO(tech-lead): the API (migration 0015) has no DISMANTLE stream and no Dismantle tasks yet. The tab is shown, but it
- * lists nothing and calls nothing until `streams[]` carries a DISMANTLE entry. No data is made up for it.
+ * The Dismantle register itself is built (migration 0021, CW/TE parts) and the tab opens it;
+ * it is not a task stream, so `streams[]` carries no DISMANTLE entry and isRealStream keeps
+ * stream-scoped fetches off it. No stream data is made up for it.
  */
 export const DISMANTLE_CODE = 'DISMANTLE';
 const DISMANTLE: Stream = { code: DISMANTLE_CODE, name_en: 'Dismantle', name_ar: 'الفك', sort_order: 99 };

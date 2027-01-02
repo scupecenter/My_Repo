@@ -1,12 +1,11 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
-import { attachmentHeader } from '../documents/naming';
+import { downloadHeaders } from '../documents/naming';
 import { IntegrityService } from './integrity.service';
 import { LogsService } from './logs.service';
 
@@ -20,6 +19,27 @@ export class AuditLogController {
   @Get()
   list(@Query() q: Q) {
     return this.logs.auditList(q);
+  }
+
+  @Get('archive')
+  archive(@Query() q: Q) {
+    return this.logs.archiveList(q);
+  }
+
+  /** Migration 1845: the file export of the archived prefix; System Admin only, start/completion/download audited like every log export. */
+  @ExportAction()
+  @Post('archive/exports')
+  @HttpCode(202)
+  exportArchive(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return this.logs.startExport(auth, 'audit_archive_export', body ?? {}, key, (go) => res.once('finish', go));
+  }
+
+  @ExportAction()
+  @Get('archive/exports/:id/download')
+  async downloadArchive(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.logs.downloadExport(auth, 'audit_archive_export', id);
+    for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
+    return r.file;
   }
 
   @Get('field-changes')
@@ -143,34 +163,6 @@ export class LogsAdminController {
     return this.logs.ack(id, body);
   }
 
-  @Get('settings/log-retention')
-  async retention(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.retention(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/log-retention')
-  async setRetention(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setRetention(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Get('settings/security-alerts')
-  async alertSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.alertSettings(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/security-alerts')
-  async setAlertSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setAlertSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
   /** JSON by default; `format=xlsx` (0.12.3, Q169) answers the workbook. */
   @ExportAction({ whenQuery: { name: 'format', value: 'xlsx' } })
   @Get('reports/activity')
@@ -179,9 +171,8 @@ export class LogsAdminController {
     if (format !== 'json' && format !== 'xlsx') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is json or xlsx.' }]);
     if (format === 'json') return this.logs.activity(q);
     const f = await this.logs.activityXlsx(auth, q);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(f.body, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(f.filename), length: f.body.length });
+    downloadHeaders(res, { name: f.filename, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    return new StreamableFile(f.body, { length: f.body.length });
   }
 
   // Q171 (0.12.3): the integrity check as a job with progress

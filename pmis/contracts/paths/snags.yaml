@@ -1,0 +1,259 @@
+# arc20-order: 1742
+  /snags/{snag_id}:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    get:
+      tags: [qc]
+      operationId: getSnag
+      summary: One snag with photos
+      description: One snag with photos
+      responses:
+        '200':
+          description: Snag.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [qc]
+      operationId: updateSnag
+      summary: Edit title or description
+      description: Edit title or description
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagPatch'}
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1749
+  /snags/{snag_id}/photos:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    post:
+      tags: [qc]
+      operationId: uploadSnagPhoto
+      summary: Upload a fresh photo of the fix
+      x-db-path: qc_attach_photo
+      description: By L1 (Data Entry of the Quality register row, or Quality - TE for a TE snag) while the snag is open or fix submitted. Rejected with 422 `file_rejected` (`reason` `before_snag_raised`) when the EXIF date (read in Africa/Tripoli) is before the raise by more than the tolerance (setting `exif_tolerance_hours`, default 24); a date in the future beyond the tolerance is stored as `pending_evidence` (0.12.4, Q232), with 422 `file_rejected` (`format_not_allowed`) or 413 when the format or size breaks the snag type rules, and 422 `validation_failed` (`unknown_shot_type`) when the shot type is not one of the type's. A missing EXIF date is accepted with `unknown_capture_date` for L2.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                shot_type: {type: string}
+                device_lat: {type: number}
+                device_lon: {type: number}
+                in_app_camera: {type: boolean}
+                stamp: {type: string, description: 'MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image.'}
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagPhoto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1750
+  /snags/{snag_id}/photos/{photo_id}:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    - name: photo_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    delete:
+      tags: [qc]
+      operationId: withdrawSnagPhoto
+      summary: Withdraw a photo of the fix before submission (it stays on record)
+      description: Withdraw a photo of the fix before submission (it stays on record)
+      x-db-path: qc_withdraw_photo
+      responses:
+        '200':
+          description: The snag after the change.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 1751
+  /snags/{snag_id}/submit:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    post:
+      tags: [qc]
+      operationId: submitSnag
+      summary: Submit the fix photos for review (site engineer)
+      description: L1 of the Quality register row. 422 `validation_failed` (`min_count`, `shot_type_missing`) while the photos do not meet the snag type's rules (a pending_evidence photo does not count). The submission always goes to L2 (0.12.4, D230b, never a self-approval); an all-members L2 asks every eligible approver except the raiser, the finder and the fixer.
+      x-db-path: qc_transition_snag
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1752
+  /snags/{snag_id}/review:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    post:
+      tags: [qc]
+      operationId: reviewSnag
+      summary: Review (not a step of a snag)
+      description: A snag has two levels (L1 submits, L2 approves or rejects); this answers 409 `invalid_transition`.
+      deprecated: true
+      x-db-path: qc_transition_snag
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1753
+  /snags/{snag_id}/approve:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    post:
+      tags: [qc]
+      operationId: approveSnag
+      summary: 'Approve: closes the snag'
+      description: L2 of the Quality register row (or a System Admin when nobody holds it, B10). The snag closes; it no longer blocks the PAC / FAC of its stream. 0.12.4 (D230b) 403 `self_approval_forbidden` for whoever raised, found or fixed the snag (submitted it or uploaded a photo of it). With an all-members L2 (Q231) each voter approves once; the last vote closes the snag.
+      x-step-up: true
+      x-db-path: qc_transition_snag
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1754
+  /snags/{snag_id}/reject:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    post:
+      tags: [qc]
+      operationId: rejectSnag
+      summary: Reject back to L1 with a note
+      description: L2. The snag returns to the person who submitted it (B6) with the note; the photos named in `rejected_photos` become `rejected` and leave the set.
+      x-db-path: qc_transition_snag
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagRejectRequest'}
+      responses:
+        '200':
+          description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1755
+  /snags/{snag_id}/photos/{photo_id}/evidence:
+    parameters:
+    - {$ref: '#/components/parameters/SnagId'}
+    - name: photo_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [qc]
+      operationId: decideSnagEvidence
+      summary: Accept or reject a photo kept as pending evidence (L2)
+      description: '0.12.4 (Q232). L2 of the snag (never its raiser, finder or fixer: 403 `self_approval_forbidden`), with a note. Accept: the photo counts as proof of the fix, and needs step-up (0.13.2, Q265: 401 `step_up_required` without it, like the closure of a snag). Reject: it leaves the set (kept on record) and needs no step-up.'
+      x-db-path: qc_decide_evidence
+      x-step-up: 'accept only (0.13.2, Q265)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagEvidenceDecision'}
+      responses:
+        '200':
+          description: The snag after the decision.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

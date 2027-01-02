@@ -93,7 +93,7 @@ describe('Templates page: Site Register templates', () => {
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for its task');
     expect(screen.getByTestId('batch-held-2-B5')).toHaveTextContent('waits for a predecessor');
     expect(screen.getByTestId('batch-open-task-2-B4').getAttribute('href')).toMatch(/^\/sites\/.+\?task=/);
-    expect(screen.getByTestId('batch-back').getAttribute('href')).toBe('/templates');
+    expect(screen.getByTestId('batch-back').getAttribute('href')).toBe('/data-hub/templates');
     // it is on the Templates page too, under its stream
     const list = await api.get<{ items: ImportBatch[] }>('/import-batches', { query: { stream: 'CW' } });
     expect(list.items).toHaveLength(1);
@@ -166,7 +166,7 @@ describe('TPL-MASTER upload', () => {
     await screen.findByTestId('page-register-batch');
     const group = await screen.findByTestId('batch-group');
     expect(within(group).getAllByRole('link')).toHaveLength(3);
-    // the rows say where they came from (sheet and file row), the comparison report of the parallel run
+    // the rows say where they came from (sheet and file row), the comparison report
     expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
     // the sibling opens its own review: a register batch
     const link = within(group).getByText(/GECOL/);

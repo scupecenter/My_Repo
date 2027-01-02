@@ -6,7 +6,7 @@ import { beginAs, makeUser, startApp, superDb } from './helpers';
 import { Actor, actor, addAssignment, etag, makeSite, newRole, plainAdmin, setCell, taskDef, type Site } from './wf-helpers';
 
 /**
- * Staff absence and the lead decisions (CLAUDE.md B12b, B14; migration 0140, contract 0.15.54). Region 3 (WM), synthetic people and sites only.
+ * Staff absence and the lead decisions (owner-answers-2026-11-04.md B12b, B14; migration 0140, contract 0.15.54). Region 3 (WM), synthetic people and sites only.
  *   LEAD: the reassign grant (overrides.reassign + administer) and the Sites module in region 3. LEAD4: the same in region 4 only (wrong region).
  *   E: a data-entry engineer of region 3 (the absent person). H: a second engineer of the same role (an eligible receiver). OTHER: same region, no lead.
  * The tasks are written straight into the database (state, pin, opening time); every decision goes through the API.
@@ -136,11 +136,16 @@ describe('absence records (informational, B12b)', () => {
     expect((await lead.api.call('delete', `/absences/${a.id}`, undefined, { 'If-Match': '"2"' })).status).toBe(204);
 
     const audit = await db.query(`SELECT action, before, after, actor_id FROM audit_log WHERE entity_type = 'absence' AND entity_id = $1 ORDER BY id`, [a.id]);
-    expect(audit.rows.map((r) => r.action)).toEqual(['absence.recorded', 'absence.changed', 'absence.removed']);
-    expect(audit.rows[1].before.note).toBeNull();
-    expect(audit.rows[1].after.note).toBe('Called in');
-    expect(audit.rows[2].before).toMatchObject({ kind: 'emergency', user_id: h.user.id });
-    expect(audit.rows[2].after).toBeNull();
+    // 9919: recording the absence also creates its approval delegation and
+    // removing it cancels that delegation, each audited on the absence.
+    expect(audit.rows.map((r) => r.action)).toEqual([
+      'absence_delegation_created', 'absence.recorded', 'absence.changed',
+      'absence_delegation_cancelled', 'absence.removed',
+    ]);
+    expect(audit.rows[2].before.note).toBeNull();
+    expect(audit.rows[2].after.note).toBe('Called in');
+    expect(audit.rows[4].before).toMatchObject({ kind: 'emergency', user_id: h.user.id });
+    expect(audit.rows[4].after).toBeNull();
     expect(audit.rows.every((r) => r.actor_id === lead.user.id)).toBe(true);
   });
 

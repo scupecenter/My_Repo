@@ -1,5 +1,8 @@
 # DLP ending and failed result alerts (decision 4)
 
+Two alert kinds in the existing alert rules (migration 1086, contract 0.15.1086). Notifications only.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.930). Notifications only.
 
 - `dlp_ending {days_before}`: active sites with an open final-acceptance task (B15 civil, D18 telecom) whose DLP end date (`sla_start_date`) is within `days_before` days (default 30). This is the expiry notice for warranty / DLP, the only warranty date the system holds.

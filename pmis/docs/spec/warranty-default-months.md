@@ -1,5 +1,7 @@
 # Default warranty months by contractor and scope (GR-4 follow-up)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Display and prefill only. No grant, role, permission, visibility or security change. No record is created or changed by the table.
 
 ## Agreed

@@ -4,9 +4,9 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type MediaSettings = S['MediaSettings'];
-export type MediaSettingsInput = S['MediaSettingsInput'];
+type MediaSettingsInput = S['MediaSettingsInput'];
 export type MediaItem = S['MediaItem'];
-export type MediaFacets = {
+type MediaFacets = {
   document_types: { code: string; name_en: string; name_ar?: string | null; count: number }[];
   snag_types: { code: string; name_en: string; name_ar?: string | null }[];
   registers: string[];
@@ -25,10 +25,8 @@ export const useSetMediaSettings = () => {
 };
 
 export type MediaGeoSettings = S['MediaGeoSettings'];
-export type MediaGeoSettingsInput = S['MediaGeoSettingsInput'];
-export type MediaGeoStatus = S['MediaGeoStatus'];
-/** The location block of a gallery item (contract 0.15.539); null until the image is scanned. */
-export type MediaGeo = NonNullable<MediaItem['geo']>;
+type MediaGeoSettingsInput = S['MediaGeoSettingsInput'];
+type MediaGeoStatus = S['MediaGeoStatus'];
 export type MediaSite = { id: string; code?: string | null; name?: string | null; region_id?: number | null; latitude?: number | null; longitude?: number | null };
 export const useMediaGeoSettings = () => useQuery({ queryKey: ['media-geo-settings'], queryFn: () => api.get<MediaGeoSettings>('/media/geo/settings') });
 export const useSetMediaGeoSettings = () => {
@@ -47,8 +45,8 @@ export const useScanMediaGeo = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-geo-status'] }); void qc.invalidateQueries({ queryKey: ['media-items'] }); },
   });
 };
-export type MediaExportJob = S['MediaExportJob'];
-export type MediaRef = { kind: 'document_file' | 'snag_photo'; id: string };
+type MediaExportJob = S['MediaExportJob'];
+type MediaRef = { kind: 'document_file' | 'snag_photo'; id: string };
 export const useStartMediaExport = () => useMutation<MediaExportJob, ApiError, MediaRef[]>({ mutationFn: (items) => api.post<MediaExportJob>('/media/exports', { idempotencyKey: crypto.randomUUID(), body: { items } }) });
 /** The state of one export, read every 2 s until it is done or failed. */
 export const useMediaExportJob = (id: string | null) =>

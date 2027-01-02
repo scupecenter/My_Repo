@@ -1,5 +1,7 @@
 # Spec: plan baselines, freeze and variance (contract 0.15.480, migration 0621)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Choices
 - The official baselines (`baseline_versions`, `baseline_entries`, approved versions) already drive the sites and the dashboard. They are not touched. A freeze is an independent copy (`plan_freezes`, `plan_freeze_rows`: site, region, milestone, date), so a later re-baseline cannot change what a freeze says. No foreign key to sites, so the rows never block a site change.
 - Freeze and hide: System Admin only (conservative; no new grant or role). Read: view on the dashboard module, rows limited to the caller's regions (`wf_actor_regions`), optional region filter.

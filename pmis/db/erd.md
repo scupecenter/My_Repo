@@ -1,6 +1,6 @@
 # Workspace - Entity Relationship Diagram
 
-Source of truth: `apps/api/prisma/schema.prisma` (75 models, PostgreSQL 16). Field names are snake_case and shared with the importer mapping (`tools/master-import/mapping.csv`). Task codes (`task_definitions.code`, for example `CW_STA`, `TE_PAC`) must be aligned with the domain-analyst task catalogue once it exists in `docs/spec/`.
+Source of truth: `apps/api/prisma/schema.prisma` (144 models on 2026-12-04, PostgreSQL 16; the diagram below draws the core relations, not every model). Field names are snake_case and shared with the importer mapping (`tools/master-import/mapping.csv`). Task codes (`task_definitions.code`, for example `CW_STA`, `TE_PAC`) must be aligned with the domain-analyst task catalogue once it exists in `docs/spec/`.
 
 ```mermaid
 erDiagram
@@ -63,8 +63,8 @@ erDiagram
   SITES ||--o| RF_DESIGN_RECORDS : rf
   SITES ||--o{ ACQUISITION_CANDIDATES : candidates
   SITES ||--o{ PROCUREMENT_RECORDS : pr_po_wo
-  SITES ||--o| GECOL_RECORDS : power
-  SITES ||--o| HLC_RECORDS : fiber
+  SITES ||--o| Grid Power_RECORDS : power
+  SITES ||--o| Optical Fiber_RECORDS : fiber
   SITES ||--o{ PERMIT_RECORDS : permits
   SITES ||--o{ QUALITY_INSPECTIONS : quality
   SITES ||--o{ ISSUES : issues
