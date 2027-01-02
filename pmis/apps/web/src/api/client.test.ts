@@ -95,3 +95,77 @@ describe('assertSafePath', () => {
     for (const bad of ['/tasks/../users', '/tasks/a%2F..%2Fx', '/tasks/a?x=1', '/tasks/', '/tasks/.']) expect(() => assertSafePath(bad)).toThrow();
   });
 });
+
+describe('concurrent GET sharing (UI performance)', () => {
+  it('two identical concurrent GETs make one network request, and nothing is cached after settle', async () => {
+    let calls = 0;
+    server.use(http.get(`${API_BASE}/perf-dedupe`, async () => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 20));
+      return HttpResponse.json({ calls });
+    }));
+    const [a, b] = await Promise.all([api.get<{ calls: number }>('/perf-dedupe'), api.get<{ calls: number }>('/perf-dedupe')]);
+    expect(calls).toBe(1);
+    expect(a).toEqual(b);
+    const c = await api.get<{ calls: number }>('/perf-dedupe');
+    expect(calls).toBe(2);
+    expect(c.calls).toBe(2);
+  });
+
+  it('mutations are never shared', async () => {
+    let calls = 0;
+    server.use(http.post(`${API_BASE}/perf-mutation`, async () => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return HttpResponse.json({ calls });
+    }));
+    await Promise.all([api.post('/perf-mutation', { body: { x: 1 } }), api.post('/perf-mutation', { body: { x: 1 } })]);
+    expect(calls).toBe(2);
+  });
+
+  it('identity, project and language are part of the sharing key', async () => {
+    const { setRequestScope } = await import('./client');
+    let calls = 0;
+    server.use(http.get(`${API_BASE}/perf-scope`, async () => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return HttpResponse.json({ calls });
+    }));
+    setRequestScope({ identity: 'user-a', project: 'PMIS', language: 'en' });
+    await Promise.all([api.get('/perf-scope'), api.get('/perf-scope')]);
+    expect(calls).toBe(1);
+    setRequestScope({ project: 'OTHER' });
+    const otherProject = api.get('/perf-scope');
+    setRequestScope({ project: 'PMIS', language: 'ar' });
+    const otherLanguage = api.get('/perf-scope');
+    setRequestScope({ identity: 'user-b', language: 'en' });
+    const otherIdentity = api.get('/perf-scope');
+    await Promise.all([otherProject, otherLanguage, otherIdentity]);
+    expect(calls).toBe(4);
+    setRequestScope({ identity: undefined, project: undefined, language: undefined });
+  });
+
+  it('aborting the last waiter aborts the network request; aborting one of two does not', async () => {
+    let calls = 0;
+    server.use(http.get(`${API_BASE}/perf-abort`, async ({ request }) => {
+      calls++;
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 50);
+        request.signal.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('aborted')); }, { once: true });
+      });
+      return HttpResponse.json({ calls });
+    }));
+    const one = new AbortController();
+    const kept = api.get<{ calls: number }>('/perf-abort');
+    const dropped = api.get('/perf-abort', { signal: one.signal }).then(() => 'resolved', (e: Error) => e.name);
+    one.abort();
+    expect(await dropped).toBe('AbortError');
+    expect((await kept).calls).toBe(1);
+    expect(calls).toBe(1);
+
+    const solo = new AbortController();
+    const soloResult = api.get('/perf-abort', { signal: solo.signal }).then(() => 'resolved', (e: Error) => e.name);
+    solo.abort();
+    expect(await soloResult).toBe('AbortError');
+  });
+});

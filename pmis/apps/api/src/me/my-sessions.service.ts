@@ -5,7 +5,7 @@ import { SessionService } from '../auth/session.service';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { parseDevice } from '../logs/context';
+import { parseDevice } from '../common/context';
 
 /**
  * "My sessions" (contract 0.15.102, no migration): the caller's own live sessions (device, sign-in time, last activity, IP) and ending
@@ -47,5 +47,22 @@ export class MySessionsService {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('session_revoked', 'user_session', ${auth.user.id}::text, NULL, ${JSON.stringify({ user_id: auth.user.id, self: true, count: n })}::jsonb, 'self')`);
     }
     return { revoked_count: n };
+  }
+
+  /** 9632 (card 16): my known (trusted) browsers, from the one auth_known_device register (0292). Own rows only. */
+  async trustedDevices() {
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT my_trusted_devices() AS r`);
+    return { items: rows[0]?.r ?? [] };
+  }
+
+  async revokeTrustedDevice(auth: AuthContext, deviceId: string) {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT my_trusted_device_revoke(${deviceId}::text) AS n`);
+    if (!rows[0] || rows[0].n === 0) throw problems.notFound('The trusted device does not exist.');
+    return { revoked_count: rows[0].n };
+  }
+
+  async revokeAllTrustedDevices() {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT my_trusted_devices_revoke_all() AS n`);
+    return { revoked_count: rows[0]?.n ?? 0 };
   }
 }

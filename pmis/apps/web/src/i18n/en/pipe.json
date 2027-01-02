@@ -1,0 +1,11 @@
+{
+  "pipe": {
+    "done": "Done",
+    "current": "Current",
+    "late": "Late",
+    "planned": "Planned",
+    "na": "N/A",
+    "locked": "Locked",
+    "awaiting_confirmation": "Awaiting"
+  }
+}

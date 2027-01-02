@@ -21,11 +21,11 @@ const meetingsOn = async () => {
 };
 
 /**
- * M11 (folded into M3, migration 8059) widened by 8063: the Meetings section of the Site page lists every meeting of the
+ * M11 (folded into M3, migration 2120) widened by 2121: the Meetings section of the Site page lists every meeting of the
  * site for any site viewer. The caller's own meetings deep-link to Connect; any other meeting of the site opens its minutes
  * inline through the audited site-level read.
  */
-describe('Site Meetings tab (M11 + 8063)', () => {
+describe('Site Meetings tab (M11 + 2121)', () => {
   it('hides the tab while meetings are off', async () => {
     await signIn('pm');
     renderApp(<SiteAt />, { route: `/sites/${siteIdOf(2)}` });
@@ -49,7 +49,7 @@ describe('Site Meetings tab (M11 + 8063)', () => {
     expect(screen.queryByText('Other site sync')).toBeNull();
   });
 
-  it('a meeting of the site the caller does not attend opens its minutes inline (8063, the audited site-level read)', async () => {
+  it('a meeting of the site the caller does not attend opens its minutes inline (2121, the audited site-level read)', async () => {
     await signIn('pm');
     await meetingsOn();
     await signIn('engineer');

@@ -4,10 +4,9 @@ import type { components } from "./schema";
 
 /** Per-user dashboard widgets (contract 0.15.585, migration 0717): the caller's own card order, hidden cards and layout templates. */
 type S = components["schemas"];
-export type UserDashboardLayouts = S["UserDashboardLayouts"];
-export type UserDashboardTab = S["UserDashboardTab"];
-export type UserDashboardTemplate = S["UserDashboardTemplate"];
-export type UserDashboardTemplateLayouts = S["UserDashboardTemplateLayouts"];
+type UserDashboardLayouts = S["UserDashboardLayouts"];
+type UserDashboardTemplate = S["UserDashboardTemplate"];
+type UserDashboardTemplateLayouts = S["UserDashboardTemplateLayouts"];
 export type WidgetTab = "pmo" | "cw" | "te";
 
 const LAYOUT_KEY = ["my-dashboard-layout"] as const;

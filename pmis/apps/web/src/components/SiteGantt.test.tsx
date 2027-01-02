@@ -1,7 +1,29 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
+
+const render = (ui: ReactElement) => rtlRender(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>,
+);
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SiteGantt } from './SiteGantt';
+
+const wi = vi.hoisted(() => ({
+  scenarios: [] as unknown[], compare: undefined as unknown,
+  decide: vi.fn(),
+}));
+vi.mock('@/api/whatIf', () => ({
+  useWhatIfCompletion: () => ({ data: { enabled: true } }),
+  useSaveWhatIfCompletion: () => ({ mutate: vi.fn(), isPending: false }),
+  useWhatIfScenarios: () => ({ data: { items: wi.scenarios } }),
+  useSaveWhatIfScenario: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideWhatIfScenario: () => ({ mutate: wi.decide, isPending: false }),
+  useSimulateWhatIfScenario: () => ({ mutate: vi.fn(), isPending: false }),
+  useApplyWhatIfScenario: () => ({ mutate: vi.fn(), isPending: false }),
+  useWhatIfCompare: () => ({ data: wi.compare }),
+  useWhatIfCompareAb: () => ({ data: undefined }),
+}));
 
 const node = (code: string, planned?: string, actual?: string) => ({ code, kind: 'milestone', name_en: code, state: 'planned', planned_date: planned, actual_date: actual });
 
@@ -28,18 +50,14 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
   });
 
-  it('what-if draws ghosts for the stages that would move and nothing is saved', () => {
+  it('what-if form computes nothing locally: no result or ghost before the server card (137)', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
-    render(<SiteGantt site={site} today="2026-02-25" />);
+    render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true, show_float_impact: true }} />);
+    fireEvent.change(screen.getByTestId('gantt-whatif-stage-0'), { target: { value: 'B' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '10' } });
     expect(screen.queryByTestId('gantt-whatif-result')).toBeNull();
-    fireEvent.change(screen.getByTestId('gantt-whatif-stage'), { target: { value: 'B' } });
-    fireEvent.change(screen.getByTestId('gantt-whatif-days'), { target: { value: '10' } });
-    expect(screen.getByTestId('gantt-whatif-result')).toBeTruthy();
-    expect(screen.getByTestId('gantt-ghost-B')).toBeTruthy();
-    expect(screen.getByTestId('gantt-ghost-C')).toBeTruthy();
-    expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
-    fireEvent.click(screen.getByTestId('gantt-whatif-reset'));
     expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+    expect((screen.getByTestId('gantt-whatif-save-a') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
@@ -62,4 +80,57 @@ describe('SiteGantt', () => {
     render(<SiteGantt site={site} today="2026-02-25" cpm={{ show_float: false }} />);
     expect(screen.queryByTestId('gantt-float-C')).toBeNull();
   });
+
+  it('A/B compare is a server card: nothing shown without saved scenarios (137)', () => {
+    const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true, show_float_impact: true }} />);
+    expect(screen.queryByTestId('gantt-whatif-ab-compare')).toBeNull();
+    expect(screen.queryByTestId('gantt-whatif-float')).toBeNull();
+  });
+
+  it('G2/G3: adapter state, four AI drafts and governance ids reach approve', async () => {
+    const scenario = { id: 'sc1', site_id: 'site1', project_id: null, name: 'S',
+      description: null, status: 'draft', base_finish: '2027-01-20',
+      scenario_finish: '2027-01-25', finish_shift_days: 5, can_execute: false,
+      version: 1, change_request_id: null, steering_decision_id: null,
+      adjustments: [], events: [] };
+    wi.scenarios = [scenario];
+    wi.compare = { scenario, rows: [], insights: {
+      can_execute: false, citations: [],
+      summary: { variance_days: 5, conflicts: [], conflict_count: 0, moved_stages: 1, stale_stages: [] },
+      adapters: {
+        'pmo-wbs': { engine: 'pmo-wbs', available: true, can_execute: false },
+        'pmo-allocation': { engine: 'pmo-allocation', available: true, can_execute: false, candidates: 3, bookingConflicts: 2 },
+        'pmo-baseline': { engine: 'pmo-baseline', available: false, can_execute: false, reason: 'Unavailable: no evm reading.' },
+        'pmo-predictive': { engine: 'pmo-predictive', available: true, can_execute: false, slope_per_week: 4, warning: 'critical' },
+        vehicle_reservations: { engine: 'vehicle_reservations', available: true, can_execute: false, reservations: 3, conflicts: 1 },
+        'portfolio-insight': { engine: 'portfolio-insight', available: true, can_execute: false, projects_affected: 2, max_finish_shift_days: 9, total_risks: 5 },
+      },
+      ai_suggestions: ['draft_scenario', 'compare_explain', 'conflict_risk_review',
+        'verification_governance_draft'].map((kind) => ({
+        kind, available: true, can_execute: false, approval_required: true,
+        proposal_only: true, saved: false, draft: `draft ${kind}`,
+        citations: [{ source: 'what_if_scenarios', id: 'sc1' }] })),
+    } };
+    const site = { id: 'site1', pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true }} />);
+    expect(screen.getByTestId('gantt-whatif-adapter-pmo-allocation').getAttribute('data-available')).toBe('true');
+    expect(screen.getByTestId('gantt-whatif-adapter-pmo-baseline').getAttribute('data-available')).toBe('false');
+    expect(screen.getByTestId('gantt-whatif-adapter-pmo-baseline').textContent).toContain('no evm reading');
+    for (const kind of ['draft_scenario', 'compare_explain', 'conflict_risk_review', 'verification_governance_draft']) {
+      expect(screen.getByTestId(`gantt-whatif-ai-${kind}`).textContent).toContain(`draft ${kind}`);
+    }
+    fireEvent.change(screen.getByTestId('gantt-whatif-reason'), { target: { value: 'governance link' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-change-request'),
+      { target: { value: '11111111-1111-4111-8111-111111111111' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-steering-decision'),
+      { target: { value: '22222222-2222-4222-8222-222222222222' } });
+    await userEvent.click(screen.getByTestId('gantt-whatif-approve-sc1'));
+    expect(wi.decide).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'sc1', decision: 'approved',
+      change_request_id: '11111111-1111-4111-8111-111111111111',
+      steering_decision_id: '22222222-2222-4222-8222-222222222222' }));
+    wi.scenarios = []; wi.compare = undefined;
+  });
+
 });

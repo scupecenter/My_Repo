@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
 /** Warehouse lots (migration 3822): the receipt dialog carries lot and expiry per line while the option is on, and shows no lot fields while it is off. */
@@ -37,8 +37,7 @@ describe('Warehouse receipt with lots', () => {
     await u.click(await screen.findByTestId('wh-rc-open'));
     const dlg = await screen.findByTestId('wh-rc');
     const sel = within(dlg).getByTestId('wh-rc-item-0');
-    const opt = within(sel).getAllByRole('option')[1]! as HTMLOptionElement;
-    await u.selectOptions(sel, opt.value);
+    await pickSelect(u, sel, 1);
     await u.type(within(dlg).getByTestId('wh-rc-qty-0'), '5');
     await u.click(within(dlg).getByTestId('wh-rc-lot-add-0'));
     await u.type(within(dlg).getByTestId('wh-rc-lot-no-0-0'), 'L-RC-1');

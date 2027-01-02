@@ -1,0 +1,11 @@
+{
+  "tileMap": {
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "show_outline": "Outline map",
+    "show_tiles": "Map tiles",
+    "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server.",
+    "cluster_tip": "{{n}} sites here. Click to zoom in.",
+    "legend": "Colour legend"
+  }
+}

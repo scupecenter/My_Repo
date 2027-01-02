@@ -1,3 +1,3 @@
-## 2026-11-29 (N-field-reg): إدخال السجلات دون اتصال في وضع الميدان
-**إضافة**
-- يمكن للمسؤول فتح سجلات للإدخال دون اتصال من الإعدادات > الشاشات > وضع الميدان؛ يملأ فريق الموقع الحقول البسيطة في شاشة الميدان فيُحفظ الإدخال على الجهاز ويُرسل عند عودة الاتصال. تعديل سجل غيّره شخص آخر أولاً يظهر «يحتاج انتباهاً» دون استبدال. الترحيل 1502، العقد 0.15.1502. لا تغيير في الصلاحيات.
+## 2026-11-29 (N-field-reg): offline register entry in field mode
+**Addition**
+- The admin can open registers for offline entry from Settings > Screens > Field mode; the site team fills the simple fields on the field screen, the entry is saved on the device and sent when connection returns. Editing a record someone else changed first shows "needs attention" without replacement. Migration 1502, contract 0.15.1502. No change to permissions.

@@ -1,0 +1,16 @@
+{
+  "companies": {
+    "title": "Companies",
+    "tabs": "Company views",
+    "tab_onboarding": "Onboarding",
+    "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates",
+    "tab_list": "List",
+    "tab_ranking": "Ranking",
+    "tab_complete": "Data to complete",
+    "tab_match": "Team and scope match",
+    "tab_list_hint": "The register of companies: add, edit, import and export",
+    "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract",
+    "tab_complete_hint": "Companies, teams and contracts that miss data",
+    "tab_match_hint": "Running orders whose team no longer matches the scope"
+  }
+}
