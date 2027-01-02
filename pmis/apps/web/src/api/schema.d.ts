@@ -58056,6 +58056,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/task-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task options (5157)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. Both options are off by default.
+         */
+        get: operations["getTaskOptions"];
+        /**
+         * Change the task options (System Admin, reason, step-up, If-Match, audited) (5157)
+         * @description System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `task_options_update` with the before and after.
+         */
+        put: operations["setTaskOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the text of an own comment inside the edit window (5157, AUD-WF-07)
+         * @description Only the author (403 `action_forbidden`), only while Settings > Workflow > Task options allows editing (`comment_edit_minutes` above 0) and the comment is younger than that many minutes; otherwise 422 `validation_failed`. A rejection note and an empty text are refused. The comment keeps its time and gets `edited_at`; nobody is notified again and mentions are unchanged. Audit action `comment_edit` with the old and the new text. 404 `not_found` for a comment the caller cannot read.
+         */
+        patch: operations["editComment"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -65378,6 +65425,11 @@ export interface components {
             cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description 5157. When the author last changed the text inside the edit window of Settings > Workflow > Task options; null when never edited.
+             */
+            edited_at?: string | null;
         };
         TaskChecklistItem: {
             /** Format: uuid */
@@ -90017,6 +90069,27 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 5157. The setting `workflow.task_options`. */
+        TaskOptions: {
+            /** @description The default start date of task D6 is the actual date of D5 (TE MOS) of the site. Off: today. */
+            d6_start_from_te_mos: boolean;
+            /** @description Minutes an author can edit a comment after writing it. 0: never. */
+            comment_edit_minutes: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        TaskOptionsInput: components["schemas"]["WithReason"] & {
+            d6_start_from_te_mos: boolean;
+            comment_edit_minutes: number;
+        };
+        CommentEditInput: {
+            body: string;
         };
     };
     responses: {
@@ -189617,6 +189690,92 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getTaskOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTaskOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskOptionsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    editComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentEditInput"];
+            };
+        };
+        responses: {
+            /** @description The comment after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

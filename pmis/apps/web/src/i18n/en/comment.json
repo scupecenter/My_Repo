@@ -14,6 +14,11 @@
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
     "resolved": "Resolved",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "edit": "Edit",
+    "edit_tip": "Change your comment (allowed for {{minutes}} minutes after you wrote it)",
+    "edit_label": "Edit your comment",
+    "edited": "Edited",
+    "edited_tip": "The author changed this comment after writing it"
   }
 }

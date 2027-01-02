@@ -3783,7 +3783,12 @@
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
     "resolved": "Resolved",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "edit": "Edit",
+    "edit_tip": "Change your comment (allowed for {{minutes}} minutes after you wrote it)",
+    "edit_label": "Edit your comment",
+    "edited": "Edited",
+    "edited_tip": "The author changed this comment after writing it"
   },
   "committeepolicy": {
     "title": "Committee policy link report",
@@ -19667,7 +19672,8 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "section_workflow_task-options": "Task options"
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",
@@ -22080,6 +22086,18 @@
     "skipped": "Skipped",
     "suspended": "Suspended",
     "retired": "Retired"
+  },
+  "taskopts": {
+    "title": "Task options",
+    "note": "Two workflow rules of the task screen. Both are off until you switch them on here.",
+    "d6": "Start D6 from the TE MOS date",
+    "d6_note": "When a task D6 (TE installation) is started without a date, the start date is the actual date of D5 (TE MOS) of the same site, if it has one that is not in the future. Otherwise it is today. A date typed by the person is never replaced.",
+    "minutes": "Minutes an author can edit a comment",
+    "minutes_note": "0 means comments cannot be edited. The workflow story uses 15. Only the author, only their own comment, never a rejection note, and a comment is never deleted. The change is audited and the comment is marked as edited.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Both options are off.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the task options?"
   },
   "tchk": {
     "tab": "Checklist",

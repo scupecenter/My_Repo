@@ -1755,6 +1755,17 @@ export class RegistersService {
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'register_record', id: row.id, key }, q, regs);
     return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
+    const { row } = await this.rowFor(auth, key, id);
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
+    const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; ts: string }[]>(Prisma.sql`
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, c.edited_at, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      FROM comments c JOIN register_records r ON r.id = ${row.id}::uuid
+      WHERE c.entity_type = 'register_record' AND c.entity_id = r.entity_id ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
   }
 
   async addComment(auth: AuthContext, key: string, id: string, rawBody: unknown) {
@@ -1764,6 +1775,12 @@ export class RegistersService {
     // N-062 and ENG-27: one door writes the comment, its mentions and a reply and/or a field, in the same transaction (a refused reply writes no comment)
     const cid = await this.call<string>(auth, commentPostSql({ kind: 'register_record', id: row.id, key }, body, mentions));
     const [dto] = await this.workflow.commentDtos(await commentRowById(this.db.tx, cid), auth.user.id);
+    const cid = await this.call<string>(auth, Prisma.sql`SELECT reg_add_comment(${key}::text, ${row.id}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS r`);
+    // N-062 (0833): a reply and/or a field; the same transaction, so a refused reply writes no comment
+    if (body.parent_id || body.cell_key) await this.call<string>(auth, Prisma.sql`SELECT comment_thread_attach(${cid}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)::text AS r`);
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; edited_at: Date | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key, edited_at FROM comments WHERE id = ${cid}::uuid`);
+    const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
     return dto;
   }
 }

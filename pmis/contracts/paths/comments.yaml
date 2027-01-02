@@ -57,3 +57,28 @@
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2682
+  /comments/{comment_id}:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    patch:
+      tags: [tasks]
+      operationId: editComment
+      summary: Edit the text of an own comment inside the edit window (5157, AUD-WF-07)
+      description: Only the author (403 `action_forbidden`), only while Settings > Workflow > Task options allows editing (`comment_edit_minutes` above 0) and the comment is younger than that many minutes; otherwise 422 `validation_failed`. A rejection note and an empty text are refused. The comment keeps its time and gets `edited_at`; nobody is notified again and mentions are unchanged. Audit action `comment_edit` with the old and the new text. 404 `not_found` for a comment the caller cannot read.
+      x-db-path: comment_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentEditInput' }
+      responses:
+        '200':
+          description: The comment after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

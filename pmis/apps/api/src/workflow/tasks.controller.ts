@@ -146,6 +146,31 @@ export class TasksController {
     return this.workflow.history(auth, id, q);
   }
 
+  // N-062 (0.15.833): the switch of replies and field comments (Settings > Notifications > Comment threads).
+  @Get('settings/comment-threads')
+  async threadSettings(@Res({ passthrough: true }) res: Response) {
+    const r = await this.workflow.threadSettings();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/comment-threads')
+  async setThreadSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.workflow.setThreadSettings(auth, ifMatch, body);
+
+  // AUD-WF-03 and AUD-WF-07 (5157): the D6 default start and the comment edit window (Settings > Workflow > Task options).
+  @Get('settings/task-options')
+  async taskOptions(@Res({ passthrough: true }) res: Response) {
+    const r = await this.workflow.taskOptions();
+
+  @Put('settings/task-options')
+  async setTaskOptions(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.workflow.setTaskOptions(auth, ifMatch, body);
+
+  @Patch('comments/:id')
+  editComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.workflow.editComment(auth, id, body);
+
   @Get('tasks/:id/comments')
   comments(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.workflow.comments(auth, id, q);

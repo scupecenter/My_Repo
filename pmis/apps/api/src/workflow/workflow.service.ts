@@ -62,6 +62,17 @@ const actOnBehalfSchema = z
     note: z.string().max(2000).optional(),
   })
   .strict();
+const commentSchema = z
+  .object({
+    body: z.string().trim().min(1).max(4000),
+    mention_user_ids: z.array(z.guid()).max(20).optional(),
+    /** N-062 (0833): the top level comment this one answers, and the field it is about */
+    parent_id: z.guid().optional(),
+    cell_key: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
+const taskOptionsBody = z.object({ d6_start_from_te_mos: z.boolean(), comment_edit_minutes: z.number().int().min(0).max(1440), reason: z.string().trim().min(3).max(1000) }).strict();
+const commentEditBody = z.object({ body: z.string().trim().min(1).max(4000) }).strict();
 const threadSettingsBody = z.object({ enabled: z.boolean(), notify_parent_author: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface CommentThreadSettingsDto {
@@ -74,6 +85,16 @@ export interface CommentThreadSettingsDto {
 }
 
 interface CommentReactionDto {
+export interface TaskOptionsDto {
+  d6_start_from_te_mos: boolean;
+  comment_edit_minutes: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+}
+
+export interface CommentReactionDto {
   emoji: string;
   count: number;
   mine: boolean;
@@ -91,6 +112,8 @@ export interface CommentDto {
   parent_id: string | null;
   cell_key: string | null;
   created_at: Date;
+  /** AUD-WF-07 (5157): when the author last changed the text inside the edit window, or null */
+  edited_at: Date | null;
 }
 
 @Injectable()
@@ -288,7 +311,7 @@ export class WorkflowService {
   }
 
   async commentDtos(
-    rows: { id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at?: Date | null; resolved_by?: string | null; parent_id?: string | null; cell_key?: string | null }[],
+    rows: { id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at?: Date | null; resolved_by?: string | null; parent_id?: string | null; cell_key?: string | null; edited_at?: Date | null }[],
     actorId?: string | null,
   ): Promise<CommentDto[]> {
     if (rows.length === 0) return [];
@@ -324,6 +347,7 @@ export class WorkflowService {
         parent_id: r.parent_id ?? null,
         cell_key: r.cell_key ?? null,
         created_at: r.created_at,
+        edited_at: r.edited_at ?? null,
       };
     });
   }
@@ -354,6 +378,15 @@ export class WorkflowService {
     await this.visible(auth, taskId);
     const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'task', id: taskId }, q, null);
     return { items: await this.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
+    const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; edited_at: Date | null; ts: string }[]>(Prisma.sql`
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, c.edited_at, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      FROM comments c WHERE c.task_id = ${taskId}::uuid ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return { items: await this.commentDtos(page, auth.user.id), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
   }
 
   async addComment(auth: AuthContext, taskId: string, rawBody: unknown): Promise<CommentDto> {
@@ -370,6 +403,9 @@ export class WorkflowService {
       throw e;
     }
     const [dto] = await this.commentDtos(await commentRowById(this.db.tx, id), auth.user.id);
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; edited_at: Date | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key, edited_at FROM comments WHERE id = ${id}::uuid`);
+    const [dto] = await this.commentDtos(rows, auth.user.id);
     if (!dto) throw new ProblemException(500, 'internal_error', {});
     return dto;
   }
@@ -398,6 +434,50 @@ export class WorkflowService {
       if (p) throw p;
       throw e;
     }
+  }
+
+  /** AUD-WF-03 and AUD-WF-07 (5157): Settings > Workflow > Task options. */
+  async taskOptions(): Promise<TaskOptionsDto> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: TaskOptionsDto }[]>(Prisma.sql`SELECT task_options_state() AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  async setTaskOptions(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<TaskOptionsDto> {
+    const b = parse(taskOptionsBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: TaskOptionsDto }[]>(
+        Prisma.sql`SELECT admin_set_task_options(${b.d6_start_from_te_mos}::boolean, ${b.comment_edit_minutes}::int, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  /** AUD-WF-07 (5157): the author changes the text of a comment inside the window of the setting. */
+  async editComment(auth: AuthContext, commentId: string, raw: unknown): Promise<CommentDto> {
+    const b = parse(commentEditBody, raw);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_edit(${commentId}::uuid, ${b.body}::text)`);
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; edited_at: Date | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key, edited_at FROM comments WHERE id = ${commentId}::uuid`);
+    const [dto] = await this.commentDtos(rows, auth.user.id);
+    if (!dto) throw new ProblemException(500, 'internal_error', {});
+    return dto;
   }
 
   isUuid(v: string): boolean {
