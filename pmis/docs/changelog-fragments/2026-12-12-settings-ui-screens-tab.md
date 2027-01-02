@@ -1,0 +1,4 @@
+## 2026-12-12 (SettingsUI-4b): The "Screens" tab, switch rows with a "modified" badge and a reset-to-default button
+**Change.** In Settings > Screens the on/off options became unified switch rows (the `SwitchRow` component): number formatting, empty state, default filter, Data Hub, tables, field mode, map, Finance Hub, interface, motion, open register, sign-in page. When the value differs from the default, a yellow "modified" badge appears and a "Reset" button showing the default value. Each section shows its save model (immediate or with the save button). Values, saving, reason and audit do not change, nor does any security setting.
+
+**Excluded with reason.** The row checkboxes inside tables (targets, maintenance schedule, daily-plan columns, indicators board) are row selection, not settings, so they stay checkboxes.
