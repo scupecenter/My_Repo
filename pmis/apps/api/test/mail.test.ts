@@ -97,17 +97,6 @@ const BASE_ENV = {
   NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
-describe('SMTP settings from the environment', () => {
-  it('is off when SMTP_HOST is empty', () => {
-    const c = loadConfig({ ...BASE_ENV });
-    expect(c.mail?.enabled).toBe(false);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: '  ' }).mail?.enabled).toBe(false);
-  });
-
-  it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
-    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Workspace <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
-    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.sham.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
-      fromHeader: 'Workspace <pmis@example.test>', rejectUnauthorized: true });
 describe('SMTP settings: Settings only, no server-environment fallback (12412)', () => {
   it('environment SMTP values are ignored: mail stays off (fail-closed)', () => {
     const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });

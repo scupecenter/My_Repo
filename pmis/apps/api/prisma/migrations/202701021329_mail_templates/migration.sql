@@ -29,7 +29,7 @@ REVOKE ALL ON mail_templates FROM PUBLIC;
 ALTER TABLE mail_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mail_templates FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_definer ON mail_templates;
-CREATE POLICY rls_definer ON mail_templates TO sham_definer, pmis_reset_owner USING (true) WITH CHECK (true);
+CREATE POLICY rls_definer ON mail_templates TO sham_definer, sham_reset_owner USING (true) WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION mail_template_json(p_kind text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -129,7 +129,7 @@ BEGIN
 END $$;
 
 -- Data reset: the templates are configuration (KEEP), like notification_transport_settings.
-GRANT SELECT, UPDATE ON mail_templates TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON mail_templates TO sham_reset_owner;
 DO $$
 DECLARE def text; n text := '''notification_transport_settings'', ';
 BEGIN

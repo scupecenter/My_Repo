@@ -88,18 +88,6 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Optional() private readonly selfHealing?: SelfHealingService,
-  ) {
-    this.effective = config.webPush;
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
-  }
-
-  get enabled(): boolean { return this.effective.enabled; }
-
-  /** Re-read the stored VAPID row (activation in Settings needs no restart); environment is the fallback. */
-  async refreshTransport(): Promise<WebPushConfig> {
-    this.effective = vapidFromTransport(await runtimeTransport(this.db, this.config, 'vapid')) ?? this.config.webPush;
-    return this.effective;
   ) {}
 
   /** Last effective Settings switch read by effectiveVapid(); false until the first read (fail closed).

@@ -75,9 +75,6 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   /** Last effective switch read from Settings; false until the first effectiveCfg() read (fail closed). */
   private lastEnabled = false;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
-    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'workspace.localdomain' };
-  }
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   /** The last effective Settings switch; there is no server-environment SMTP switch or fallback. */
@@ -203,23 +200,6 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg, api: MailApiConfig | null = null): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
-    // 03: claim-time unified suppression (enqueue trigger is the first line).
-    if (this.selfHealing && !m.kind.startsWith('security_alert')
-        && await this.selfHealing.isSuppressed('mail_send', 'email', m.to_address)) {
-      return { outcome: 'suppressed', error: 'suppressed', messageId: null };
-    }
-    // 99985 suppression before sending: checked at claim time as well as at
-    // enqueue (trigger), so an address suppressed while queued never sends.
-    // A missing door (migration not yet applied) fails open to today's
-    // behaviour only until 99985 lands; the enqueue trigger then covers it.
-    const suppressed = await this.db.client.$queryRaw<{ ok: boolean }[]>(
-      Prisma.sql`SELECT mail_is_suppressed(${m.to_address}::text) AS ok`).then((r) => r[0]?.ok === true).catch(() => false);
-    if (suppressed) {
-      this.log.warn(`mail suppressed (suppression list): ${m.kind} to ${maskAddress(m.to_address)}`);
-      return { outcome: 'suppressed', error: 'suppressed: address on the suppression list', messageId: null };
-    if (!cfg.enabled && !api) {
-      this.log.log(`mail not sent (mail not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
   private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = DISABLED_MAIL): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
     if (!cfg.enabled) {
       this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
@@ -270,9 +250,6 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
-  private scrub(s: string, cfg: MailConfig = this.cfg): string {
-    let out = redactString(s).slice(0, 300);
-    for (const secret of [cfg.pass, cfg.user, this.cfg.pass, this.cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
   private scrub(s: string, cfg: MailConfig = DISABLED_MAIL): string {
     let out = s.slice(0, 300);
     for (const secret of [cfg.pass, cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');

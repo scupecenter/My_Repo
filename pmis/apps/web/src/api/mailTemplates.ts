@@ -4,7 +4,7 @@ import { api, type ApiError } from './client';
 /** Email templates (migration 12418): one per mail kind, edited in Settings > Alerts > Mail.
  * A template wraps the composed subject/body: {{subject}}, {{body}}, {{kind}}, {{app_url}}.
  * The seeded default is exactly {{subject}} / {{body}}, so mail is unchanged until an admin edits one. */
-export interface MailTemplate {
+interface MailTemplate {
   kind: string;
   enabled: boolean;
   subject_template: string;
@@ -13,11 +13,11 @@ export interface MailTemplate {
   updated_at: string | null;
   updated_by: string | null;
 }
-export interface MailTemplates {
+interface MailTemplates {
   items: MailTemplate[];
   placeholders: string[];
 }
-export interface MailTemplateInput {
+interface MailTemplateInput {
   enabled: boolean;
   subject_template: string;
   body_template: string;
