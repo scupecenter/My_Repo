@@ -3,12 +3,9 @@ import { computeCpm, type CpmTask } from './cpm';
 
 type Node = components['schemas']['PipelineNode'];
 
-interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null }
+interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null; /** the stage bar: from the date of the stage before it to this stage's own date (actual, else planned, else baseline); `days` is its length */ bar: { from: number; to: number; days: number } | null }
 interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
 interface GanttCritical {
-export interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null; /** the stage bar: from the date of the stage before it to this stage's own date (actual, else planned, else baseline); `days` is its length */ bar: { from: number; to: number; days: number } | null }
-export interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
-export interface GanttCritical {
   /** Codes of the stages that can still move the finish date: every dated stage without an actual date, from the first one to the last. */
   codes: string[];
   /** The finish date (day number): the date of the last dated stage. */

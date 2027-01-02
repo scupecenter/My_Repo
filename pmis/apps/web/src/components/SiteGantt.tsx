@@ -15,8 +15,6 @@ import {
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
-/** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; today?: string; cpm?: Partial<CpmSettings>; whatif?: Partial<WhatIfSettings> }) {
 const BARS_KEY = 'pmis.site.gantt.bars';
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. A date moves only through a Change Control proposal that is approved. */
@@ -401,11 +399,6 @@ export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: stri
                       style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                     />
                   )}
-                  {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
-                  {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
-                  {dot(r.actual, 'bg-accent', t('gantt.actual'))}
-                  {ghost[r.code] !== undefined && (
-                    <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, ghost[r.code]!)}%` }} />
                   {bars && r.bar && r.bar.days > 0 && (
                     <span data-testid={`gantt-bar-${r.code}`} title={t('gantt.bar_days', { count: r.bar.days })} className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded bg-accent/25"
                       style={{ left: `${pos(sm, r.bar.from)}%`, width: `${pos(sm, r.bar.to) - pos(sm, r.bar.from)}%` }} />
@@ -413,10 +406,14 @@ export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: stri
                   {bars && r.bar && r.bar.days > 0 && r.actual === null && prev && prev.actual === null && prev.planned !== null && (
                     <span role="button" tabIndex={-1} data-testid={`gantt-resize-left-${r.code}`} title={t('gantt.resize_prev', { stage: nm(prev.node) })} onPointerDown={(e) => drag(e, prev.code)}
                       className="absolute top-1/2 z-20 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm bg-accent" style={{ left: `${pos(sm, r.bar.from)}%`, touchAction: 'none' }} />
+                  )}
                   {bars && r.bar && r.bar.days > 0 && r.actual === null && r.planned !== null && (
                     <span role="button" tabIndex={-1} data-testid={`gantt-resize-right-${r.code}`} title={t('gantt.resize_stage')} onPointerDown={(e) => drag(e, r.code)}
                       className="absolute top-1/2 z-20 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm bg-accent" style={{ left: `${pos(sm, r.bar.to)}%`, touchAction: 'none' }} />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && (
                     <span aria-hidden className="absolute top-1/2 z-10 -translate-y-1/2 ps-1 text-[10px] text-mute" style={{ left: `${pos(sm, r.bar.to)}%` }}>{t('gantt.bar_days_short', { count: r.bar.days })}</span>
+                  )}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'), r.node.kind === 'milestone')}
                   {r.actual === null && r.planned !== null
                     ? <span key="drag" role="button" tabIndex={-1} data-testid={`gantt-drag-${r.code}`} title={t('gantt.move_drag')} onPointerDown={(e) => drag(e, r.code)} className="absolute top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rotate-45 border-2 border-accent bg-card" style={{ left: `${pos(sm, r.planned)}%`, touchAction: 'none' }} />

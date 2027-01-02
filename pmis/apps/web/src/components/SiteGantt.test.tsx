@@ -24,6 +24,7 @@ vi.mock('@/api/whatIf', () => ({
   useApplyWhatIfScenario: () => ({ mutate: vi.fn(), isPending: false }),
   useWhatIfCompare: () => ({ data: wi.compare }),
   useWhatIfCompareAb: () => ({ data: undefined }),
+}));
 
 const render = (ui: ReactElement) => plainRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
 const node = (code: string, planned?: string, actual?: string) => ({ code, kind: 'milestone', name_en: code, state: 'planned', planned_date: planned, actual_date: actual });
@@ -61,8 +62,6 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('gantt-row-C').getAttribute('data-critical')).toBe('true');
     expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
   });
-
-  it('what-if form computes nothing locally: no result or ghost before the server card (137)', () => {
   it('what-if draws ghosts for the stages that would move and nothing is saved', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true, show_float_impact: true }} />);
