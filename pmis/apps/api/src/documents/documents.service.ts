@@ -1,3 +1,4 @@
+import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -40,6 +41,7 @@ export interface DocumentFileDto {
   approved_date: string | null;
   capture_date: Date | null;
   unknown_capture_date: boolean;
+  stamp?: Record<string, unknown>;
   superseded_by: string | null;
   /** 0555: this version is the signed and the stamped copy (markers set by the person who uploaded it); absent when never marked. */
   signed?: boolean;
@@ -142,6 +144,7 @@ interface FileRow {
   approved_date: string | null;
   capture_date: Date | null;
   unknown_capture_date: boolean;
+  stamp_meta: Record<string, unknown> | null;
   superseded_by: string | null;
   withdrawn_at: Date | null;
   ord?: number;
@@ -390,7 +393,7 @@ export class DocumentsService {
     return this.db.tx.$queryRaw<FileRow[]>(Prisma.sql`
       SELECT * FROM (
         SELECT f.id::text AS id, f.slot_id::text AS slot_id, f.file_group_id::text AS file_group_id, f.version, f.is_current, f.original_name, f.stored_name, f.ext, f.mime_type,
-          f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date,
+          f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date, f.stamp_meta,
           f.superseded_by::text AS superseded_by, f.withdrawn_at,
           ${ORD} AS ord
         FROM document_files f WHERE f.slot_id = ANY(${slotIds}::uuid[])) x ORDER BY x.uploaded_at, x.id`);
@@ -414,6 +417,7 @@ export class DocumentsService {
       unknown_capture_date: f.unknown_capture_date,
       superseded_by: f.superseded_by,
     };
+    if (f.stamp_meta) dto.stamp = f.stamp_meta;
     if (u) dto.uploaded_by = u;
     return dto;
   }
@@ -710,6 +714,46 @@ export class DocumentsService {
       if (['approved', 'in_review', 'not_required'].includes(slot.status)) throw new ProblemException(409, 'invalid_transition', { detail: `This slot is ${slot.status} and takes no new file.` });
       throw new ProblemException(403, 'not_eligible_holder', { detail: `You are not a holder of the level the ${owner.kind === 'task' ? 'task' : owner.kind === 'record' ? 'record' : 'screen'} is at.` });
     }
+    const limit = slot.max_size_mb * 1024 * 1024;
+    if (file.buffer.length > limit) {
+      throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
+    }
+    const sn = sniff(file.buffer, file.originalname);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
+    if (!formatAllowed(sn, slot.formats)) {
+      const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
+      throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: slot.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
+    if (slot.kind === 'photo') {
+      const pr = await this.photoRules(slotId);
+      if (pr.formats && !pr.formats.includes(sn.ext.toUpperCase().replace('JPEG', 'JPG'))) {
+        const msg = `Photos must be ${pr.formats.join(', ')}.`;
+        throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: pr.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
+      }
+      if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
+        throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
+    const current = slot.files.filter((f) => f.is_current).length;
+    if (replaces === null && slot.max_files !== null && current >= slot.max_files) {
+      const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
+      throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
+    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
+    // MB-02: the stamp of the in-app camera (photo slots) is stored with the file and drawn on the image; the capture date above came from the original bytes
+    const parsedStamp = parseStamp(body?.stamp);
+    if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
+    let bytes = file.buffer;
+    let stampMeta: Record<string, unknown> | null = null;
+    if (parsedStamp.stamp && slot.kind === 'photo') {
+      // the site fields and the engineer are written from the database, never taken from the client
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code, { taskId: owner.kind === 'task' ? owner.key : null, fallback: null });
+      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
+      const usable = burned !== null && burned.length <= limit;
+      if (usable) bytes = burned;
+      stampMeta = { ...trusted, burned_in: usable };
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const key = newObjectKey('docs');
+    const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
+    await this.storage.store.put(key, bytes);
+    let fileId: string;
+    try {
     const stored = await storeOwnedFile(this.storage, file, {
       maxBytes: slot.max_size_mb * 1024 * 1024, maxMessage: `The file is larger than the ${slot.max_size_mb} MB this document allows.`,
       // after the type sniff, before any byte is stored: format, photo rules, file count (same order as before)
@@ -726,18 +770,17 @@ export class DocumentsService {
           }
           if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
             throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
-          }
-        }
         const current = slot.files.filter((f) => f.is_current).length;
         if (replaces === null && slot.max_files !== null && current >= slot.max_files) {
           const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
           throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
-        }
       },
     }, async (m, sn) => {
       const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
       const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
       const meta = {
+        storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
+        size_bytes: bytes.length, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         storage_key: m.storage_key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: m.mime_type, ext: m.ext,
         size_bytes: m.size_bytes, sha256: m.sha256, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
@@ -751,7 +794,7 @@ export class DocumentsService {
     const fileId = stored.fileId;
     const sn = stored.sn;
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
-    if (sn.image) await this.geo.record('document_file', fileId, file.buffer, sn.mime);
+    if (sn.image) await this.geo.record('document_file', fileId, bytes, sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
