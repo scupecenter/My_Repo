@@ -31,5 +31,75 @@ export function ForecastWindow() {
       isError={set.isError}
       error={set.error}
     />
+    <fieldset
+      className="space-y-2 rounded-md border border-line p-3"
+      data-testid="forecast-window"
+    >
+      <legend className="px-1 text-sm font-semibold">
+        {t("forecastWindow.title")}
+      </legend>
+      <p className="text-xs text-mute">{t("forecastWindow.note")}</p>
+      <p className="mono text-xs text-mute" data-testid="forecast-window-version">
+        {t("scopeMatch.version", { version: s.version })}
+      </p>
+      <label className="block text-sm">
+        {t("forecastWindow.weeks")}
+        <select
+          className="input mt-1 w-48"
+          data-testid="forecast-window-weeks"
+          value={cur}
+          onChange={(e) => setDraft(Number(e.target.value))}
+        >
+          {WEEKS.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && changed}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate(
+              { version: s.version, body: { weeks: cur, reason } },
+              {
+                onSuccess: () => {
+                  setDraft(null);
+                  res(true);
+                },
+                onError: () => res(false),
+              },
+            ),
+          )
+        }
+      />
+      <button
+        className="btn btn-accent"
+        data-testid="forecast-window-save" data-sui-save=""
+        disabled={draft === null || !changed}
+        onClick={() => setOpen(true)}
+      >
+        {t("scopeMatch.save")}
+      </button>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="forecast-window-dialog"
+          title={t("forecastWindow.title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+                  toast(t("settings.audited"));
+                  setOpen(false);
+            )
+          }
+        />
+      )}
+    </fieldset>
   );
 }
