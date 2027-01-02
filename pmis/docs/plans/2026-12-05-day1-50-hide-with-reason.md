@@ -1,6 +1,6 @@
 # DAY1-50 protected columns, phase 2: hide a column with a recorded reason
 
-Status: built (migration 8071, contract 0.15.8071). Stacked on phase 1 (migration 1876, the dependency report).
+Status: built (migration 9418, contract 0.15.9418). Stacked on phase 1 (migration 1876, the dependency report).
 
 ## The ask
 The columns screen hid a column by switching off its four visibility switches with a fixed, generic reason.

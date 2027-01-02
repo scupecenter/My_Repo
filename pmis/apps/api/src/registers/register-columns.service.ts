@@ -51,6 +51,7 @@ const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(),
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
+const removalBody = z.object({ reason, grace_days: z.number().int().min(1).max(90).optional() }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
 const sectionPatch = z.object({ name_en: label.optional(), name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -90,7 +91,7 @@ export class RegisterColumnsService {
   async screen(key: string): Promise<Json> {
     await this.access.requireAdmin('fields', 'edit');
     const r = await this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
-    // 8071 (DAY1-50): the hide record of each column (why, when, by whom) joins the column; a read of its own, so the screen function stays as it was.
+    // 9418 (DAY1-50): the hide record of each column (why, when, by whom) joins the column; a read of its own, so the screen function stays as it was.
     const life = await this.door(Prisma.sql`SELECT admin_reg_field_lifecycle(${key}::text) AS r`);
     const fields = Array.isArray(r.fields) ? (r.fields as Json[]) : [];
     return { ...r, fields: fields.map((f) => ({ ...f, ...(life[String(f.code)] as Json | undefined) })) };
@@ -177,18 +178,43 @@ export class RegisterColumnsService {
     return this.door(Prisma.sql`SELECT admin_reg_field_delete(${key}::text, ${field}::text, ${b.reason}::text, ${version}::int) AS r`);
   }
 
-  /** 8071 (DAY1-50 phase 2): hide a column from lists, filters, templates and exports with a recorded reason; every value is kept. No step-up: nothing is deleted and it is undone with one call. */
+  /** 9418 (DAY1-50 phase 2): hide a column from lists, filters, templates and exports with a recorded reason; every value is kept. No step-up: nothing is deleted and it is undone with one call. */
   async hide(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(deleteBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_hide(${key}::text, ${field}::text, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
-  /** 8071: show a hidden column again; the switches it had before the hide are put back. */
+  /** 9418: show a hidden column again; the switches it had before the hide are put back. */
   async unhide(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(deleteBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_unhide(${key}::text, ${field}::text, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 9419 (DAY1-50 phase 3): schedule the removal of a deactivated column (grace period 1 to 90 days, 14 by default). Nothing is deleted. Step-up like a delete. */
+  async removalSchedule(auth: AuthContext, key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(removalBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    const version = this.optionalVersion(ifMatch);
+    await this.stepUp.require(auth);
+    return this.door(Prisma.sql`SELECT admin_reg_field_removal_schedule(${key}::text, ${field}::text, ${b.reason}::text, ${b.grace_days ?? 14}::int, ${version}::int) AS r`);
+  }
+
+  /** 9419: stop a pending removal. No step-up: it only keeps the column as it is. */
+  async removalCancel(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(deleteBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_removal_cancel(${key}::text, ${field}::text, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 9419: retire the column once the grace period is over and nothing depends on it. The values and records are kept. Step-up. */
+  async removalFinish(auth: AuthContext, key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(deleteBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    const version = this.optionalVersion(ifMatch);
+    await this.stepUp.require(auth);
+    return this.door(Prisma.sql`SELECT admin_reg_field_removal_finish(${key}::text, ${field}::text, ${b.reason}::text, ${version}::int) AS r`);
   }
 
   async order(key: string, raw: unknown): Promise<Json> {
