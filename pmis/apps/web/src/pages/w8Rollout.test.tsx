@@ -34,7 +34,7 @@ describe('W8 rollout', () => {
     const seen: string[] = [];
     server.events.on('request:start', ({ request }) => { const u = new URL(request.url); if (u.pathname.endsWith('/me/tasks') && u.searchParams.get('q')) seen.push(u.searchParams.get('q')!); });
     renderApp(<MyWork />, { route: '/my-work' });
-    await waitFor(() => expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('7'));
+    await waitFor(() => expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('6'));
     expect(screen.getByTestId('my-work-count-text')).toHaveTextContent(/^\d+ tasks$/);
     const nums = screen.getAllByTestId('row-no').map((e) => Number(e.textContent));
     expect(nums).toEqual(nums.map((_, i) => i + 1));

@@ -26,6 +26,7 @@
     "warehouse.items.edit": "Edit warehouse items",
     "users.two_factor": "Turn two-factor on or off for users",
     "views.share": "Share saved views",
-    "views.manage": "Manage everyone's shared views"
+    "views.manage": "Manage everyone's shared views",
+    "sites.edit_site_code": "Change the Site ID of a site (with a System Admin)"
   }
 }
