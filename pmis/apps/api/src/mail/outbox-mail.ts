@@ -25,12 +25,12 @@ export class OutboxMail extends MailPort {
         await this.mail.sendToAddress(to, msg);
         continue;
       }
-      await this.db.tx.$executeRaw`SAVEPOINT pmis_mail`;
+      await this.db.tx.$executeRaw`SAVEPOINT sham_mail`;
       try {
         await this.mail.sendToAddress(to, msg);
-        await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_mail`;
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_mail`;
       } catch (e) {
-        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_mail`;
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_mail`;
         throw e;
       }
     }

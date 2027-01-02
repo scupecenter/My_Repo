@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useBulkConfirm } from '@/components/BulkConfirm';
 import { useDelegations } from '@/api/admin';
+import { usePendingDecisions } from '@/api/pendingDecisions';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
@@ -17,11 +19,13 @@ import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } 
 import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByTiming, type TimingSort } from '@/components/TaskTiming';
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { Select } from '@/components/ui/Select';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -63,7 +67,11 @@ export function Approvals() {
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
-  const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
+  // Connect Mobile perf: filter typing is debounced; the superseded request aborts via its signal.
+  const debouncedQ = useDebouncedValue(q, mobileDebounceMs('filter'));
+  const requests = usePendingDecisions();
+  const requestsTotal = Object.values(requests.data?.counts ?? {}).reduce((a, b) => a + b, 0);
+  const list = useApprovals(tab, debouncedQ, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
@@ -77,7 +85,9 @@ export function Approvals() {
 
   const picked = items.filter((i) => checked.has(i.task.id));
   const kindOfPicked = picked.length && picked.every((i) => i.level_kind === picked[0].level_kind) ? picked[0].level_kind : null;
-  const runBulk = (action: 'pass' | 'approve') =>
+  const confirmBulk = useBulkConfirm();
+  const runBulk = (action: 'pass' | 'approve') => confirmBulk.guard(picked.length, () => doBulk(action), t(action === 'pass' ? 'approvals.pass' : 'approvals.approve'));
+  const doBulk = (action: 'pass' | 'approve') =>
     bulk.mutate({ action, items: picked }, {
       onSuccess: (r) => {
         setChecked(new Set());
@@ -119,16 +129,22 @@ export function Approvals() {
               </button>
             ))}
           </div>
+          {/* U-02 step 1: the requests of every other kind that wait for you (read only list; each is decided on its own screen).
+              A navigation link, not a tab, so it sits beside the tablist, not inside it. */}
+          <Link to="/approvals/requests" data-testid="approvals-tab-requests" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-mute">
+            {t('approvals.tab_requests')}{requestsTotal > 0 ? <b className="tnum text-waitInk">{requestsTotal}</b> : null}
+          </Link>
           <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
-              <select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
+              <Select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
                 {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           </div>
+          {confirmBulk.dialog}
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
               <span className="flex-1 text-sm font-semibold">{t('approvals.selected', { count: picked.length })}</span>
@@ -150,7 +166,7 @@ export function Approvals() {
               : list.isLoading ? <li><LoadingSkeleton rows={4} testid="approvals-loading" /></li> : null}
             {items.map((i, k) => (
               <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
-                role="listitem" data-zebra={k % 2 ? '1' : '0'}
+                role="listitem" data-kbrow data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
                 <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}

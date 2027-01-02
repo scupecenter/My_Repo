@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
-import { parseMasterKeys, sha256Hex } from '../src/documents/file-crypto';
+import { parseMasterKeys, sha256Hex } from '../src/config/file-crypto';
 import { ClamdScanner, parseReply } from '../src/documents/clamav';
 import { purgeExpiredExports, encryptLegacyObjects, rescanPending, rewrapKeys, verifyStored } from '../src/documents/storage-maintenance';
 import { LocalStorage, ProtectedStorage, type Envelope, type MetaStore, type StorageEvents } from '../src/documents/storage.service';
@@ -90,7 +90,7 @@ describe('storage protection', () => {
   const keys = (active = 'k1', old = '') => parseMasterKeys({ FILE_ENC_KEY: active === 'k1' ? KEY_A : KEY_B, FILE_ENC_KEY_ID: active, FILE_ENC_OLD_KEYS: old });
 
   beforeAll(async () => {
-    sockDir = mkdtempSync(join(tmpdir(), 'pmis-clamd-'));
+    sockDir = mkdtempSync(join(tmpdir(), 'sham-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
   });
 
@@ -100,7 +100,7 @@ describe('storage protection', () => {
   });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'pmis-store-'));
+    dir = mkdtempSync(join(tmpdir(), 'sham-store-'));
     meta = new MemoryMeta();
     ev = events();
     clamd.mode = 'normal';
@@ -122,7 +122,7 @@ describe('storage protection', () => {
 
   it('round trip: the stored bytes are not the plaintext, and get returns the plaintext', async () => {
     const plain = randomBytes(300_000);
-    const s = store({ scanner: false });
+    const s = store();
     await s.put(KEY, plain);
     const onDisk = await fs.readFile(join(dir, KEY));
     expect(onDisk.length).toBe(plain.length);
@@ -154,7 +154,7 @@ describe('storage protection', () => {
       w.on('error', reject);
       pump();
     });
-    const s = store({ scanner: false });
+    const s = store();
     await s.putFile(KEY, src, size);
     const back = await s.get(KEY);
     let total = 0;
@@ -164,7 +164,7 @@ describe('storage protection', () => {
   }, 120_000);
 
   it('tamper detection: one changed byte in the stored object makes the read fail', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     await s.put(KEY, Buffer.from('a contract, about 40 bytes long, plain text'));
     const raw = await fs.readFile(rawPath());
     raw[3]! ^= 0x01;
@@ -174,22 +174,22 @@ describe('storage protection', () => {
   });
 
   it('a large object is verified before release through an encrypted spool that leaves no file behind, and a tampered one is refused', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     const body = randomBytes(5 * 1024 * 1024 + 123);        // above the in-memory limit
     await s.put(KEY, body);
-    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length;
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     const got = await readAll(await s.get(KEY));
     expect(got.equals(body)).toBe(true);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);   // the spool is unlinked at once
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);   // the spool is unlinked at once
     const raw = await fs.readFile(rawPath());
     raw[raw.length - 10]! ^= 0x01;                          // a byte near the end: GCM only notices at the tag
     await fs.writeFile(rawPath(), raw);
     await expect(s.get(KEY)).rejects.toThrow(/integrity/);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);
   });
 
   it('a changed envelope tag also fails the read', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     await s.put(KEY, Buffer.from('hello world'));
     const row = meta.rows.get(KEY) as Envelope;
     row.tag = Buffer.alloc(16, 1);
@@ -197,17 +197,17 @@ describe('storage protection', () => {
   });
 
   it('Q199: the plaintext must also match the recorded size and SHA-256 before release (small and spooled objects)', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     await s.put(KEY, Buffer.from('a signed PAC, small'));
     (meta.rows.get(KEY) as Envelope).plain_sha256 = 'ab'.repeat(32);
     await expect(s.get(KEY)).rejects.toThrow(/integrity/);
     const KEY2 = 'docs/2026/11/0c8f1d3e-1111-4222-8333-aaaabbbbcccc';
     const big = randomBytes(4 * 1024 * 1024 + 99);
     await s.put(KEY2, big);
-    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length;
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     (meta.rows.get(KEY2) as Envelope).plain_sha256 = 'cd'.repeat(32);
     await expect(s.get(KEY2)).rejects.toThrow(/integrity/);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);
   });
 
   it('Q195: generated content (CSV log exports) is stored without the scanner, even when clamd is down under fail_closed', async () => {
@@ -221,16 +221,16 @@ describe('storage protection', () => {
   it('a legacy plaintext object (no envelope row) stays readable', async () => {
     await fs.mkdir(join(dir, 'docs/2026/11'), { recursive: true });
     writeFileSync(rawPath(), 'legacy bytes');
-    const s = store({ scanner: false });
+    const s = store();
     expect((await readAll(await s.get(KEY))).toString()).toBe('legacy bytes');
   });
 
   it('key rotation rewraps only the data keys; the content is not rewritten and still decrypts', async () => {
-    const s1 = store({ scanner: false });
+    const s1 = store();
     await s1.put(KEY, Buffer.from('rotate me'));
     const before = await fs.readFile(rawPath());
     const oldWrapped = Buffer.from(meta.rows.get(KEY)!.wrapped_key);
-    const s2 = store({ scanner: false, active: 'k2', old: 'k1:' + KEY_A });
+    const s2 = store({ active: 'k2', old: 'k1:' + KEY_A });
     const r = await rewrapKeys(s2);
     expect(r).toEqual({ done: 1, failed: 0 });
     expect(meta.rows.get(KEY)?.key_id).toBe('k2');
@@ -242,9 +242,9 @@ describe('storage protection', () => {
   });
 
   it('an object whose master key was removed cannot be read (fails loudly, not silently)', async () => {
-    const s1 = store({ scanner: false });
+    const s1 = store();
     await s1.put(KEY, Buffer.from('x'));
-    const s2 = store({ scanner: false, active: 'k2' });       // k1 not configured any more
+    const s2 = store({ active: 'k2' });       // k1 not configured any more
     await expect(s2.get(KEY)).rejects.toThrow(/no master key/);
   });
 
@@ -291,22 +291,29 @@ describe('storage protection', () => {
     expect(ev.lines.some((l) => l.startsWith('error: upload refused'))).toBe(true);
   });
 
-  it('fail_open: clamd unavailable stores the file, flags it pending_rescan, and logs it', async () => {
-    const s = store({ failure: 'fail_open', socket: join(sockDir, 'missing.sock') });
+  it('fail-closed: SCAN_FAILURE=fail_open no longer admits an unscanned upload, and no scanner refuses too', async () => {
+    const down = store({ failure: 'fail_open', socket: join(sockDir, 'missing.sock') });
+    await expect(down.put(KEY, Buffer.from('unscanned'))).rejects.toMatchObject({ code: 'malware_scan_unavailable' });
+    const none = store({ scanner: false });
+    await expect(none.put(KEY, Buffer.from('unscanned'))).rejects.toMatchObject({ code: 'malware_scan_unavailable' });
+    expect(meta.rows.size).toBe(0);
+    expect(readdirSync(dir)).toEqual([]);
+    // A legacy pending_rescan row stays in quarantine until the rescan passes it (Q195).
+    const s = store();
     await s.put(KEY, Buffer.from('accepted unscanned'));
-    expect(meta.rows.get(KEY)?.scan_status).toBe('pending_rescan');
-    expect(ev.lines.some((l) => l.includes('flagged for rescan'))).toBe(true);
-    // Q195 (0056): the file stays in quarantine until the rescan passes it
+    (meta.rows.get(KEY) as Envelope).scan_status = 'pending_rescan';
     await expect(s.get(KEY)).rejects.toMatchObject({ code: 'file_pending_scan' });
     await meta.setScan(KEY, 'clean');
     expect((await readAll(await s.get(KEY))).toString()).toBe('accepted unscanned');
   });
 
-  it('fail_open then the nightly rescan: clean files are released; an infected file is quarantined and alerted', async () => {
-    const down = store({ failure: 'fail_open', socket: join(sockDir, 'missing.sock') });
-    await down.put(KEY, Buffer.from('later clean'));
+  it('the nightly rescan: pending clean files are released; an infected file is quarantined and alerted', async () => {
+    const seed = store();
+    await seed.put(KEY, Buffer.from('later clean'));
+    (meta.rows.get(KEY) as Envelope).scan_status = 'pending_rescan';
     const KEY2 = 'docs/2026/11/0c8f1d3e-1111-4222-8333-777788889999';
-    await down.put(KEY2, Buffer.from(`bad ${EICAR}`));
+    await seed.putGenerated(KEY2, Buffer.from(`bad ${EICAR}`));
+    (meta.rows.get(KEY2) as Envelope).scan_status = 'pending_rescan';
     const up = store();
     const r = await rescanPending(meta, up);
     expect(r).toMatchObject({ done: 1, infected: 1, still_pending: 0 });
@@ -317,8 +324,9 @@ describe('storage protection', () => {
   });
 
   it('a rescan while clamd is still down keeps the file pending', async () => {
-    const down = store({ failure: 'fail_open', socket: join(sockDir, 'missing.sock') });
-    await down.put(KEY, Buffer.from('still unknown'));
+    const seed = store();
+    await seed.put(KEY, Buffer.from('still unknown'));
+    (meta.rows.get(KEY) as Envelope).scan_status = 'pending_rescan';
     const r = await rescanPending(meta, store({ socket: join(sockDir, 'missing.sock') }));
     expect(r.still_pending).toBe(1);
     expect(meta.rows.get(KEY)?.scan_status).toBe('pending_rescan');
@@ -333,7 +341,7 @@ describe('storage protection', () => {
   });
 
   it('zip cleanup deletes the object of an expired export, removes its envelope and marks the row purged', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     const EKEY = 'exports/2026/10/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     await s.put(EKEY, Buffer.from('zip bytes'));
     meta.exports = [
@@ -353,7 +361,7 @@ describe('storage protection', () => {
     const plain = Buffer.from('legacy file content for the re-encrypt');
     writeFileSync(rawPath(), plain);
     meta.legacy = [{ storage_key: KEY, expected_sha256: sha256Hex(plain), size_bytes: plain.length, source: 'document_file' }];
-    const s = store({ scanner: false });
+    const s = store();
     const r = await encryptLegacyObjects(meta, s);
     expect(r.encrypted).toBe(1);
     expect((await fs.readFile(rawPath())).equals(plain)).toBe(false);
@@ -366,7 +374,7 @@ describe('storage protection', () => {
     await fs.mkdir(join(dir, 'docs/2026/11'), { recursive: true });
     writeFileSync(rawPath(), 'not what the row says');
     meta.legacy = [{ storage_key: KEY, expected_sha256: sha256Hex(Buffer.from('something else')), size_bytes: 3, source: 'document_file' }];
-    const s = store({ scanner: false });
+    const s = store();
     const r = await encryptLegacyObjects(meta, s);
     expect(r.mismatch).toBe(1);
     expect(meta.rows.has(KEY)).toBe(false);
@@ -374,7 +382,7 @@ describe('storage protection', () => {
   });
 
   it('verify (restore drill): every envelope decrypts to its recorded SHA-256 and size; a changed object is reported', async () => {
-    const s = store({ scanner: false });
+    const s = store();
     await s.put(KEY, Buffer.from('verify me'));
     await s.put('docs/2026/11/0c8f1d3e-1111-4222-8333-000000000001', Buffer.from('and me'));
     expect(await verifyStored(meta, s)).toEqual({ checked: 2, bad: 0 });

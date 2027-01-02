@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { discardDraft, getDraft, saveDraft } from '@/api/views';
-import { NAV } from '@/components/navItems';
+import { NAV } from '@/lib/navItems';
 import { landingPath } from './landing';
 
 /**

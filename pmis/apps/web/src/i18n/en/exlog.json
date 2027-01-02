@@ -1,0 +1,15 @@
+{
+  "exlog": {
+    "title": "Exports log",
+    "hint": "Every export you made, with its scope, state and how long the file can be downloaded. Scheduled exports appear here too.",
+    "schedule": "Scheduled export",
+    "whole": "Whole project",
+    "as_of": "as of",
+    "col_what": "Export",
+    "col_scope": "Scope",
+    "col_when": "When",
+    "col_status": "State",
+    "col_rows": "Rows",
+    "col_expires": "Download until"
+  }
+}

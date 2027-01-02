@@ -1,0 +1,273 @@
+# arc20-order: 135
+  /knowledge-base/articles/{id}/files/{file_id}:
+    delete:
+      tags: [knowledge-base]
+      operationId: detachKnowledgeBaseFile
+      summary: Remove an attached file from a page (reason, audited)
+      description: 'N-135. Editors only. The file itself stays in the Document Library.'
+      x-db-path: kb_file_detach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: file_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Removed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 136
+  /knowledge-base/articles/{id}/files:
+    post:
+      tags: [knowledge-base]
+      operationId: attachKnowledgeBaseFile
+      summary: Attach a Document Library file to a page (reason, audited)
+      description: 'N-135. Editors only. The file must exist and be readable by the editor (422 `unknown_file`); at most 30 per page; a file already attached is 409 `invalid_transition`. The file is not copied: readers download it through `GET /files/{id}/download`, with its own rights.'
+      x-db-path: kb_file_attach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbAttachInput'}
+      responses:
+        '200':
+          description: Attached.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 137
+  /knowledge-base/articles/{id}/revisions:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeBaseRevisions
+      summary: The change history of a page, newest first
+      description: 'N-135. Editors only.'
+      x-db-path: kb_revisions
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The revisions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbRevisionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 138
+  /knowledge-base/articles/{id}/status:
+    post:
+      tags: [knowledge-base]
+      operationId: setKnowledgeBaseArticleStatus
+      summary: Publish, unpublish, archive or restore a page (reason, If-Match, audited)
+      description: 'N-135. Editors only. draft to published (needs an English body), published to draft, draft or published to archived, archived to draft. Anything else is 409 `invalid_transition`.'
+      x-db-path: kb_set_status
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbStatusInput'}
+      responses:
+        '200':
+          description: Done.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 139
+  /knowledge-base/articles/{id}:
+    get:
+      tags: [knowledge-base]
+      operationId: getKnowledgeBaseArticle
+      summary: One page with its body and the files the caller may read
+      description: 'N-135. A page the caller may not read is the same 404 as an unknown id.'
+      x-db-path: kb_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [knowledge-base]
+      operationId: updateKnowledgeBaseArticle
+      summary: Change a page (reason, If-Match, audited)
+      description: 'N-135. Editors only. Only the fields sent change; a change that alters nothing is 409 `invalid_transition`. Every change writes a revision.'
+      x-db-path: kb_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbArticleInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 140
+  /knowledge-base/articles:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeBaseArticles
+      summary: The Knowledge Base pages the caller may read (titles and summaries)
+      description: 'N-135, migration 2730. A signed-in user sees published pages of their audience while the module is on; an editor (System Admin or an all-regions delegate of `document_types` edit) also sees drafts and archived pages and may filter by `status`. `route` returns the pages linked to a screen, the longest matching path first. `q` matches title, summary and body in either language (Arabic letters folded as in global search).'
+      x-db-path: kb_list
+      parameters:
+      - {name: q, in: query, schema: {type: string, maxLength: 200}}
+      - {name: route, in: query, schema: {type: string, maxLength: 300}}
+      - {name: category, in: query, schema: {type: string, maxLength: 60}}
+      - {name: status, in: query, description: 'Editors only; everyone else always gets published pages.', schema: {type: string, enum: [draft, published, archived]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [knowledge-base]
+      operationId: createKnowledgeBaseArticle
+      summary: Write a new page (a draft; reason, audited)
+      description: 'N-135. Editors only (403 `action_forbidden`). Needs a slug and an English title (422 `validation_failed` with field paths; a slug already in use is `duplicate`). The page starts as a draft.'
+      x-db-path: kb_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbArticleInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 377
+  /knowledge-base/governance/evaluate:
+    post:
+      tags: [knowledge-base]
+      operationId: evaluateKnowledgeGovernance
+      summary: Governance verdicts from the stored settings
+      description: 'Platform review point 4, migration 2731. With no sources, verdicts of the published pages the caller may read; with sources, the same verdict shape for an external list. Settings are never taken from the request.'
+      x-db-path: kb_governance_evaluate
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbGovernanceEvaluateInput'}
+      responses:
+        '200':
+          description: Verdicts with citable and de-index ids.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceEvaluate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 378
+  /knowledge-base/governance/citable:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeGovernanceCitable
+      summary: The indexing and citation gate
+      description: 'Published, readable, governance-approved sources only; each citation names slug, exact version and freshness. Empty while governance or the module is off.'
+      x-db-path: kb_governance_citable
+      responses:
+        '200':
+          description: Citable sources.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceCitable'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 379
+  /knowledge-base/governance/deindex:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeGovernanceDeindex
+      summary: Every source an indexer must drop
+      description: 'Editors only (403 otherwise): unpublished, revoked, unowned, unapproved, stale-approved, review-overdue, expired and conflicted sources, each with its reason.'
+      x-db-path: kb_governance_deindex
+      responses:
+        '200':
+          description: Sources to de-index.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceDeindex'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 380 blank-after: 1
+  /knowledge-base/articles/{id}/governance:
+    put:
+      tags: [knowledge-base]
+      operationId: setKnowledgeGovernance
+      summary: Set owner, review and expiry dates, conflicts; approve, revoke or restore (reason, If-Match, audited)
+      description: 'Editors only. Approval needs a published page and an owner other than the approver, and binds to the exact new version; an owner change clears the approval; revoke de-indexes at once.'
+      x-db-path: kb_governance_set
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbGovernanceInput'}
+      responses:
+        '200':
+          description: The page with its governance verdict.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticleGoverned'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}

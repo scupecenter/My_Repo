@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 const Routed = () => (
@@ -35,8 +35,7 @@ describe('Register Activity tab and bulk actions', () => {
     const dlg = await screen.findByTestId('bulk-set-dialog');
     expect(screen.getByTestId('bulk-set-apply')).toBeDisabled();
     const sel = within(dlg).getByTestId('bulk-set-field');
-    const opt = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
-    await u.selectOptions(sel, opt.value);
+    await pickSelect(u, sel, { firstNonEmpty: true });
     expect(screen.getByTestId('bulk-set-value')).toBeInTheDocument();
     await u.click(screen.getByTestId('bulk-set-apply'));
     expect(await screen.findByText(/Done:/)).toBeInTheDocument();

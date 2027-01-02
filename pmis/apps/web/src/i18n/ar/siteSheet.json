@@ -1,0 +1,31 @@
+{
+  "siteSheet": {
+    "action": "طباعة الورقة",
+    "title": "ورقة الموقع",
+    "identity": "الهوية",
+    "status": "الحالة",
+    "dates": "التواريخ الأساسية",
+    "open_work": "العمل المفتوح",
+    "region": "المنطقة",
+    "sub_region": "المنطقة الفرعية",
+    "cluster": "العنقود",
+    "coords": "الإحداثيات",
+    "site_type": "نوع الموقع",
+    "address": "العنوان",
+    "tower_owner": "مالك البرج",
+    "current_stage": "المرحلة الحالية",
+    "progress": "المراحل المنجزة",
+    "progress_v": "{{done}} من {{total}}",
+    "late_stages": "مراحل متأخرة",
+    "stage_planned": "المخطط للمرحلة",
+    "stage_actual": "الفعلي للمرحلة",
+    "next_planned": "التالي المخطط",
+    "late_tasks": "مهام متأخرة",
+    "waiting_approvals": "اعتمادات بانتظارك",
+    "open_snags": "ملاحظات مفتوحة",
+    "open_issues": "قضايا مفتوحة",
+    "missing_docs": "وثائق ناقصة",
+    "none": "—",
+    "footer": "مساحة تسليم مواقع الاتصالات · طُبعت في {{date}} · {{code}}"
+  }
+}

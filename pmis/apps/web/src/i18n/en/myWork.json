@@ -1,0 +1,15 @@
+{
+  "myWork": {
+    "title": "My Work",
+    "hello": "Hello {{name}}. Your tasks, newest first.",
+    "late": "Late",
+    "do_now": "Do now",
+    "waiting": "Waiting on others",
+    "pool": "Claim pool",
+    "nothing": "Nothing here",
+    "empty_title": "You are all caught up",
+    "empty_body": "No task is assigned to you in your regions.",
+    "go_approvals": "Approvals",
+    "ics": "Calendar file (.ics)"
+  }
+}
