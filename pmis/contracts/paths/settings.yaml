@@ -3965,7 +3965,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7125,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7137,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7149,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7259,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7279,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7297,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7355,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7375,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7413,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7431,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7449,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8816,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20285,5 +20285,138 @@
       description: "Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests."
       responses:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/calendar-sync:
+    get:
+      tags: [settings]
+      operationId: getCalendarSync
+      summary: Calendar sync with Google and Outlook, the switch and the settings (0.15.1620)
+      description: 0.15.1620 (N-087). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCalendarSync
+      summary: Change the calendar sync settings (reason, If-Match, audited)
+      description: 0.15.1620 (N-087). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Turned off while the `disable_export` lock is on.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, poll_minutes, push, pull, pull_days, meetings, invitees, reminder_minutes]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+                  poll_minutes: {type: integer, minimum: 5, maximum: 1440}
+                  push: {type: boolean}
+                  pull: {type: boolean}
+                  pull_days: {type: integer, minimum: 1, maximum: 365}
+                  meetings: {type: boolean, description: 'Copy Connect meetings as timed events (9944).'}
+                  invitees: {type: boolean, description: 'Send the provider invite to meeting participants (organizer copy).'}
+                  reminder_minutes: {type: integer, minimum: -1, maximum: 10080, description: '-1 = no reminder.'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2682
+  /settings/calendar-sync/apps/{provider}:
+    put:
+      tags: [settings]
+      operationId: setCalendarSyncApp
+      summary: Save the OAuth client of a provider (reason, audited)
+      description: 0.15.1620 (N-087). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [client_id, client_secret]
+                additionalProperties: false
+                properties:
+                  client_id: {type: string, minLength: 3, maxLength: 300}
+                  client_secret: {type: string, minLength: 3, maxLength: 500, writeOnly: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: clearCalendarSyncApp
+      summary: Clear the OAuth client of a provider (reason, audited, 9944)
+      description: 0.15.9944. `admin.settings` edit. Removes the stored client id and encrypted secret; set it again to rotate. Audited as `calendar_sync_app_clear`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /settings/calendar-sync/apps/{provider}/test:
+    post:
+      tags: [settings]
+      operationId: testCalendarSyncApp
+      summary: Test a provider connection (9944)
+      description: 0.15.9944. `admin.settings` view. Checks configured, secret decrypts, redirect address set and the provider discovery document answers; the result is recorded (`calendar_sync_test`, short code only, never a secret).
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, checks, code, redirect_uri]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  checks: {type: object, additionalProperties: {type: boolean}}
+                  code: {type: [string, 'null']}
+                  redirect_uri: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

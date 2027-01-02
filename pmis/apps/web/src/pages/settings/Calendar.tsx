@@ -32,6 +32,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId, fieldAria } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/ui/Select';
+import { CalendarSyncSettings } from './CalendarSyncSettings';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -211,6 +212,7 @@ export function Calendar() {
       {sum?.official_calendar_pending && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-official"><AlertTriangle size={16} />{t('cal.banner_official')}</div>}
       <Confirmation />
       <ReminderDays />
+      <CalendarSyncSettings />
       <CalendarEngineSwitch />
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>

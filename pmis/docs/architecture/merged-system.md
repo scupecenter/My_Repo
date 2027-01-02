@@ -85,8 +85,8 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (975 files) |
-| Web App | API Clients | src/api (242 files) + generated schema.d.ts from OpenAPI |
+| Web App | Pages | src/pages (872 files) |
+| Web App | API Clients | src/api (199 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
@@ -100,14 +100,14 @@ flowchart TB
 | API | Report Center | reports (37) + pmo-reports (6) + bi (11) + dashboard (71) + exports (17) + insights (4) |
 | API | AI / Ask | ai (31) + ask (10) + connect-ask (3) + ai-design48 (46) + ai-governance52 (3) + ai-qal22 (3) |
 | API | Documents & Media | document-lifecycle, documents (27), library, media, file-limits |
-| API | Integrations | integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels |
+| API | Integrations | integrations (19): ERP, GitHub, inbound/outbound, channels, calendar sync |
 | API | Jobs & Automation | jobs (12): in-process timers, hourly policy tick; no Redis/BullMQ on main |
 | API | DB Access | db (10): DbService ratchet baseline 304 files (measured 304 on 2026-12-31 after ai-qal22 and ai-governance52 surface services moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 243 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (5), push (2), connect-advanced (2), connect-ask (3) |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1198 migrations + 1198 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 965 migrations + 964 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2680 paths, 3301 operations, 6.15 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 1933 paths, 2430 operations, 5.13 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 18 files, src/index.ts 11 KB |
 
 ## Relationships

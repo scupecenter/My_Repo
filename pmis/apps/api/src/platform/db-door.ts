@@ -280,27 +280,14 @@ export class DbDoorService extends DoorService {
    * runs through $executeRaw, never $queryRaw, so a void result column is
    * never deserialized by the driver adapter. Error mapping is the shared
    * door mapping, exactly like doorRInOwnTransaction.
-   */
   async doorExecuteInOwnTransaction(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<void> {
-    try {
       await this.db.client.$transaction(async (tx) => {
-        await prepare(tx);
         await tx.$executeRaw(sql);
-      });
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      throw p;
-    }
-  }
 
-  /**
    * A proof-checked session creation in its own transaction: prepare sets
    * the verified context, the proof statement records the sign-in result,
    * the sign-in pause gate is read, the caller creates the session inside
    * the same transaction, and the optional audit statement runs last.
-   */
   async proofCheckedSessionInOwnTransaction<T>(
     prepare: (tx: Tx) => Promise<void>,
     proofSql: Prisma.Sql,
@@ -317,20 +304,15 @@ export class DbDoorService extends DoorService {
         const session = await create();
         if (auditSql) await tx.$executeRaw(auditSql);
         return session;
-      });
     });
-  }
 
-  /**
    * Raw rows on the plain client, no request or job context, no error
    * mapping: background passes and public-intake reads that must not
    * inherit an ambient request transaction (its context and row
    * security) read through here instead of adding a raw-query file
    * outside the door (decision 520 area 4).
-   */
   async clientRows<T>(sql: Prisma.Sql): Promise<T[]> {
     return this.db.client.$queryRaw<T[]>(sql);
-  }
 
   /** Run pass while holding pg_try_advisory_xact_lock(key) in its own
    *  transaction for the whole pass; returns false when another process
@@ -344,65 +326,47 @@ export class DbDoorService extends DoorService {
       await pass();
     }, { maxWait: 10_000, timeout: 1_800_000 });
     return ran;
-  }
 
-  /**
    * The raw `AS j` shape in its own transaction after a prepare step, no
    * error mapping (door errors surface as-is): job-context doors whose
    * callers catch and log the database error themselves, exactly as the
    * inline own-transaction call did.
-   */
   async rawDoorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await prepare(tx);
       const rows = await tx.$queryRaw<{ j: T }[]>(sql);
       return rows[0]!.j;    });
-  }
 
-  /**
    * The `AS j` door in its own transaction after a prepare step: public
    * callback doors whose signed state is the proof, where the caller sets
    * the job context in prepare before the statement runs.
-   */
   async doorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
-    try {
-      return await this.db.client.$transaction(async (tx) => {
-        await prepare(tx);
         const rows = await tx.$queryRaw<{ j: T }[]>(sql);
         return rows[0]?.j ?? null;
-      });
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      throw p;
-    }
-  }
 
-  /**
    * One `AS n` door statement in its own transaction under the verified
    * context of a background job (the gate inside the database function
    * sees via = job and the job name), for loop services that reach the
    * database through this door instead of injecting DbService itself.
-   */
   async jobDoorN(jobName: string, sql: Prisma.Sql): Promise<number> {
-    return this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext(jobName));
       const rows = await tx.$queryRaw<{ n: number }[]>(sql);
       return rows[0]!.n;
-    });
-  }
 
   /** The `AS j` twin of jobDoorN: one jsonb door statement under the verified context of a background job. */
   async jobDoorJ<T>(jobName: string, sql: Prisma.Sql): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext(jobName));
-      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
       return rows[0]!.j;
-    });
-  }
 
-  /**
+   * One statement in its own transaction after a prepare step (the verified
+   * job context), returning every row. No error mapping: the worker caller
+   * logs the failure and answers with its own code, exactly as its inline
+   * transaction did.
+  async jobRows<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T[]> {
+      return tx.$queryRaw<T[]>(sql);
+
+  /** The `AS j` shape of jobRows: the JSON value, or null when no row answers. */
+  async jobDoorJ<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    const rows = await this.jobRows<{ j: T | null }>(prepare, sql);
+    return rows[0]?.j ?? null;
+
    * A gate check that must commit its refusal record even though the caller
    * then refuses: prepare (the verified context) and the `AS j` check run in
    * their own short transaction, and when the check answers allowed=false the

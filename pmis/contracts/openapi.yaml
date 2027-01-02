@@ -9340,7 +9340,6 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /pmo/dashboards/templates:
     get:
       operationId: listPmoDashboardTemplates
@@ -11157,7 +11156,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25618,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25629,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25646,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25663,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25680,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25717,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25734,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25753,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25770,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25789,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25808,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25825,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25844,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25863,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25880,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25897,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25914,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25927,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28956,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45721,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73627,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76630,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76692,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76702,279 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/calendar-sync:
+    get:
+      tags: [settings]
+      operationId: getCalendarSync
+      summary: Calendar sync with Google and Outlook, the switch and the settings (0.15.1620)
+      description: 0.15.1620 (N-087). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCalendarSync
+      summary: Change the calendar sync settings (reason, If-Match, audited)
+      description: 0.15.1620 (N-087). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Turned off while the `disable_export` lock is on.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, poll_minutes, push, pull, pull_days, meetings, invitees, reminder_minutes]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+                  poll_minutes: {type: integer, minimum: 5, maximum: 1440}
+                  push: {type: boolean}
+                  pull: {type: boolean}
+                  pull_days: {type: integer, minimum: 1, maximum: 365}
+                  meetings: {type: boolean, description: 'Copy Connect meetings as timed events (9944).'}
+                  invitees: {type: boolean, description: 'Send the provider invite to meeting participants (organizer copy).'}
+                  reminder_minutes: {type: integer, minimum: -1, maximum: 10080, description: '-1 = no reminder.'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/calendar-sync/apps/{provider}:
+    put:
+      tags: [settings]
+      operationId: setCalendarSyncApp
+      summary: Save the OAuth client of a provider (reason, audited)
+      description: 0.15.1620 (N-087). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [client_id, client_secret]
+                additionalProperties: false
+                properties:
+                  client_id: {type: string, minLength: 3, maxLength: 300}
+                  client_secret: {type: string, minLength: 3, maxLength: 500, writeOnly: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: clearCalendarSyncApp
+      summary: Clear the OAuth client of a provider (reason, audited, 9944)
+      description: 0.15.9944. `admin.settings` edit. Removes the stored client id and encrypted secret; set it again to rotate. Audited as `calendar_sync_app_clear`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: getMyCalendarSync
+      summary: The caller's calendar connections
+      description: 0.15.1620 (N-087). `enabled` is false until an admin turns the sync on. Never returns a token.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyCalendarSync'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/events:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSyncEvents
+      summary: The caller's own provider events (read only overlay)
+      description: 0.15.1620 (N-087). Only the caller's own events, read from the connected calendar; never another person's. Empty while the sync is off.
+      parameters:
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, starts_on, ends_on, starts_at, ends_at, location, organizer, attendees, provider]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        starts_on: {type: string, format: date}
+                        ends_on: {type: string, format: date}
+                        starts_at: {type: [string, 'null'], format: date-time}
+                        ends_at: {type: [string, 'null'], format: date-time}
+                        location: {type: [string, 'null']}
+                        organizer: {type: [string, 'null']}
+                        attendees: {type: integer}
+                        provider: {type: string, enum: [google, microsoft]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: calendarSyncCallback
+      summary: Where the provider's consent page sends the browser back
+      description: 0.15.1620 (N-087). A signed-in browser redirect (not a webhook, no public route). `state` is signed, short lived and tied to the person who started it; a wrong or old state saves nothing. Answers 302 to the profile with `calendar_sync=connected|declined|failed`.
+      parameters:
+      - {name: code, in: query, schema: {type: string}}
+      - {name: state, in: query, schema: {type: string}}
+      - {name: error, in: query, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the profile.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/{provider}/connect:
+    post:
+      tags: [notifications]
+      operationId: connectMyCalendarSync
+      summary: Start connecting the caller's own calendar
+      description: 0.15.1620 (N-087). Returns the address of the provider's own consent page. 404 while the sync is off or the provider has no OAuth client.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/calendar-sync/{provider}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect the caller's calendar
+      description: 0.15.1620 (N-087). The token is wiped and the connection is marked revoked (the row stays). Events already in the provider calendar are left alone.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyCalendarSync'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/calendar-sync/apps/{provider}/test:
+    post:
+      tags: [settings]
+      operationId: testCalendarSyncApp
+      summary: Test a provider connection (9944)
+      description: 0.15.9944. `admin.settings` view. Checks configured, secret decrypts, redirect address set and the provider discovery document answers; the result is recorded (`calendar_sync_test`, short code only, never a secret).
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, checks, code, redirect_uri]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  checks: {type: object, additionalProperties: {type: boolean}}
+                  code: {type: [string, 'null']}
+                  redirect_uri: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /me/calendar-sync/{provider}/test:
+    post:
+      tags: [notifications]
+      operationId: testMyCalendarSync
+      summary: Test the caller's own calendar connection (9944)
+      description: 0.15.9944. Refreshes the caller's token and reads their calendars. 404 while not connected or the sync is off.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, code, checked_at]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  code: {type: [string, 'null']}
+                  checked_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/calendar-sync/{provider}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarSync
+      summary: Sync the caller's calendar now (9944)
+      description: 0.15.9944. Runs one sync of the caller's connected calendar at once instead of waiting for the poll.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The sync result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, code, synced_at]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  code: {type: [string, 'null']}
+                  synced_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112599,53 @@ components:
         recipe:
           type: array
           items: {type: string}
+    CalendarSyncState:
+      type: object
+      required: [enabled, locked, poll_minutes, push, pull, pull_days, meetings, invitees, reminder_minutes, conflict_policy, version, apps, redirect_uri]
+      properties:
+        enabled: {type: boolean}
+        locked: {type: boolean, description: 'The disable_export lock is on: nothing is synced.'}
+        poll_minutes: {type: integer}
+        push: {type: boolean}
+        pull: {type: boolean}
+        pull_days: {type: integer}
+        meetings: {type: boolean}
+        invitees: {type: boolean}
+        reminder_minutes: {type: integer}
+        conflict_policy: {type: string, enum: [workspace_wins]}
+        version: {type: integer}
+        redirect_uri: {type: [string, 'null']}
+        apps:
+          type: array
+          items:
+            type: object
+            required: [provider, configured]
+            properties:
+              provider: {type: string, enum: [google, microsoft]}
+              configured: {type: boolean}
+              client_id: {type: [string, 'null']}
+    MyCalendarSync:
+      type: object
+      required: [enabled, providers, accounts]
+      properties:
+        enabled: {type: boolean}
+        providers:
+          type: array
+          items:
+            type: object
+            required: [provider, configured]
+            properties:
+              provider: {type: string, enum: [google, microsoft]}
+              configured: {type: boolean}
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [provider, status]
+            properties:
+              provider: {type: string, enum: [google, microsoft]}
+              label: {type: [string, 'null']}
+              status: {type: string, enum: [active, needs_reconnect]}
+              connected_at: {type: string, format: date-time}
+              last_sync_at: {type: [string, 'null'], format: date-time}
+              last_error: {type: [string, 'null']}

@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1591,3 +1591,153 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: getMyCalendarSync
+      summary: The caller's calendar connections
+      description: 0.15.1620 (N-087). `enabled` is false until an admin turns the sync on. Never returns a token.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyCalendarSync'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2684
+  /me/calendar-sync/events:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSyncEvents
+      summary: The caller's own provider events (read only overlay)
+      description: 0.15.1620 (N-087). Only the caller's own events, read from the connected calendar; never another person's. Empty while the sync is off.
+      parameters:
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, starts_on, ends_on, starts_at, ends_at, location, organizer, attendees, provider]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        starts_on: {type: string, format: date}
+                        ends_on: {type: string, format: date}
+                        starts_at: {type: [string, 'null'], format: date-time}
+                        ends_at: {type: [string, 'null'], format: date-time}
+                        location: {type: [string, 'null']}
+                        organizer: {type: [string, 'null']}
+                        attendees: {type: integer}
+                        provider: {type: string, enum: [google, microsoft]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: calendarSyncCallback
+      summary: Where the provider's consent page sends the browser back
+      description: 0.15.1620 (N-087). A signed-in browser redirect (not a webhook, no public route). `state` is signed, short lived and tied to the person who started it; a wrong or old state saves nothing. Answers 302 to the profile with `calendar_sync=connected|declined|failed`.
+      parameters:
+      - {name: code, in: query, schema: {type: string}}
+      - {name: state, in: query, schema: {type: string}}
+      - {name: error, in: query, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the profile.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2686
+  /me/calendar-sync/{provider}/connect:
+    post:
+      tags: [notifications]
+      operationId: connectMyCalendarSync
+      summary: Start connecting the caller's own calendar
+      description: 0.15.1620 (N-087). Returns the address of the provider's own consent page. 404 while the sync is off or the provider has no OAuth client.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2687
+  /me/calendar-sync/{provider}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect the caller's calendar
+      description: 0.15.1620 (N-087). The token is wiped and the connection is marked revoked (the row stays). Events already in the provider calendar are left alone.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyCalendarSync'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2689
+  /me/calendar-sync/{provider}/test:
+    post:
+      tags: [notifications]
+      operationId: testMyCalendarSync
+      summary: Test the caller's own calendar connection (9944)
+      description: 0.15.9944. Refreshes the caller's token and reads their calendars. 404 while not connected or the sync is off.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, code, checked_at]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  code: {type: [string, 'null']}
+                  checked_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2690
+  /me/calendar-sync/{provider}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarSync
+      summary: Sync the caller's calendar now (9944)
+      description: 0.15.9944. Runs one sync of the caller's connected calendar at once instead of waiting for the poll.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, microsoft]}}
+      responses:
+        '200':
+          description: The sync result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, code, synced_at]
+                properties:
+                  provider: {type: string, enum: [google, microsoft]}
+                  ok: {type: boolean}
+                  code: {type: [string, 'null']}
+                  synced_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}

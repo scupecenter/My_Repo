@@ -235,6 +235,9 @@ import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogService } from './dashboard/change-log.service';
+import { CalendarSyncAdminController, CalendarSyncMeController } from './integrations/calendar-sync.controller';
+import { CalendarSyncService } from './integrations/calendar-sync.service';
+import { OutboundController } from './integrations/outbound.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { SlackService } from './integrations/slack.service';
 import { M365FilesService } from './integrations/m365-files.service'; // 99966 sharepoint/onedrive (own line)
@@ -642,6 +645,8 @@ GuestAccessController,
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       SsoAuthController, SamlProvidersController, // 9632 SSO + 9633 identity (own line); settings doors via SETTINGS_CONTROLLERS
       ErpOpsController, // 0.15.9569 (own line)
+      CalendarSyncAdminController, // 0.15.1620 (own line)
+      CalendarSyncMeController, // 0.15.1620 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
       ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
@@ -800,6 +805,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       MarketplaceService, UpdaterMarketplaceRemoteService,
+      ExternalIntegrationsService, // 4296 (own line)
+      CalendarSyncService, // 0.15.1620 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
