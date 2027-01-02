@@ -988,9 +988,9 @@ export const useUpdateAutomationFlow = () => {
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
 type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
 type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
-export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
-export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
-export type LinkRuleInput = import('./schema').components['schemas']['LinkRuleInput'];
+type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
+type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
+type LinkRuleInput = import('./schema').components['schemas']['LinkRuleInput'];
 export type LinkTriggerPreview = import('./schema').components['schemas']['LinkTriggerPreview'];
 type LinkProposal = import('./schema').components['schemas']['LinkProposal'];
 export const useLinkTriggers = () => useQuery({ queryKey: ['linkTriggers'], queryFn: () => api.get<LinkTriggersData>('/settings/link-triggers') });
