@@ -309,7 +309,7 @@ export class ReportsService {
   async saveBoardPackSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
-      enabled: z.boolean(), max_sections: z.number().int().min(1),
+      enabled: z.boolean(), max_sections: z.number().int().min(0), // 0 = no limit
       require_decisions_section: z.boolean(), require_exceptions_section: z.boolean(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);
@@ -794,7 +794,7 @@ export class ReportsService {
   private async columnsOf(register: string): Promise<Col[]> {
     const rf = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
       SELECT code, label_en, label_ar, field_type FROM register_fields
-      WHERE register_key = ${register} AND is_active AND in_list AND NOT derived ORDER BY sort_order, code LIMIT 12`);
+      WHERE register_key = ${register} AND is_active AND in_list AND NOT derived ORDER BY sort_order, code`); // every list column, never a top-N cut
     const extra = rf.map((f): Col => ({
       code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? f.label_en,
       kind: f.field_type === 'number' ? 'number' : f.field_type === 'date' ? 'date' : 'text',

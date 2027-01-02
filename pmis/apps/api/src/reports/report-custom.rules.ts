@@ -36,7 +36,7 @@ export const customDefinitionSchema = z.object({
     decimals: z.number().int().min(0).max(6).default(2), conditional: z.boolean().default(false),
     currency: z.string().max(8).default('') }).strict().default({ view:'table', decimals:2, conditional:false, currency:'' }),
   sort: z.object({ column: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), dir: z.enum(['asc','desc']).default('asc') }).strict().optional(),
-  limit: z.number().int().min(1).default(500),
+  limit: z.number().int().min(0).default(0), // 0 = no limit; a positive limit is the owner's display top-N, totals stay full
   period: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict().default({}),
   scope: z.object({ region_id: z.number().int().min(1).max(99).optional(),
@@ -66,7 +66,7 @@ export const CUSTOM_DEFAULTS: CustomSettings = {
   custom_enabled: true, ask_visible: true, ask_contextual: true,
   ask_position: 'auto', ask_size: 'standard', ask_shortcut: 'ctrl+/',
   ask_excluded_surfaces: [], ask_mobile_position: 'bottom', max_versions: 50,
-  max_definitions_per_owner: 100, max_rows: 5000, require_maker_checker: true, bulk_threshold: 10,
+  max_definitions_per_owner: 100, max_rows: 0, require_maker_checker: true, bulk_threshold: 10, // max_rows 0 = no limit
   data_change_enabled: false, share_enabled: true, schedule_enabled: true, export_appendix: true,
   snapshot_retention_days: 365, mobile_mini_rows: 20, mobile_mini_columns: 4,
   citation_required: true, qc_block_publish: true, sensitive_fields: [],
@@ -139,7 +139,10 @@ export function applyParameters(def: CustomDefinition,
   if (typeof params.region_id === 'number') out.scope.region_id = params.region_id;
   if (typeof params.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.from)) out.period.from = params.from;
   if (typeof params.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.to)) out.period.to = params.to;
-  if (typeof params.limit === 'number') out.limit = Math.min(5000, Math.max(1, Math.trunc(params.limit)));
+  if (typeof params.limit === 'number') {
+    const asked = Math.max(0, Math.trunc(params.limit));
+    out.limit = def.limit > 0 && asked > 0 ? Math.min(def.limit, asked) : asked || def.limit; // narrow only, no numeric cap
+  }
   return out;
 }
 /** One Ask round edits the same draft definition: columns replace, a filter
@@ -179,29 +182,31 @@ export function applyDefinition<T extends RunLike2>(run: T, def: CustomDefinitio
     rows = [...rows].sort((a, b) => { const x = a[column]; const y = b[column];
       const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''));
       return dir === 'desc' ? -c : c; }); }
-  const truncated = run.truncated || rows.length > def.limit;
-  rows = rows.slice(0, def.limit);
+  const truncated = run.truncated || (def.limit > 0 && rows.length > def.limit);
+  const full = rows; // totals, sums, groups and aggregates cover every
+  // filtered row; def.limit (when positive) cuts only the displayed rows.
+  rows = def.limit > 0 ? rows.slice(0, def.limit) : rows;
   const columns = def.columns.length
     ? def.columns.map((c) => run.columns.find((x) => x.code === c)).filter(Boolean) as T['columns'] : run.columns;
   const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
   const sums: Record<string, number> = {};
-  for (const code of numeric) sums[code] = rows.reduce((s, r) => s + (Number(r[code]) || 0), 0);
+  for (const code of numeric) sums[code] = full.reduce((s, r) => s + (Number(r[code]) || 0), 0);
   const groupsMap = new Map<string, { key: string; label: string; count: number;
     sums: Record<string, number>; aggregates: Record<string, number>; rows: Record<string, unknown>[] }>();
-  if (def.group_by) for (const r of rows) { const k = String(r[def.group_by] ?? '');
+  if (def.group_by) for (const r of full) { const k = String(r[def.group_by] ?? '');
     const g = groupsMap.get(k) ?? { key: k, label: k || '-', count: 0, sums: {}, aggregates: {}, rows: [] };
     g.count += 1; g.rows.push(r);
     for (const code of numeric) g.sums[code] = (g.sums[code] ?? 0) + (Number(r[code]) || 0);
     groupsMap.set(k, g); }
   const aggregates: Record<string, number> = {};
-  for (const a of def.aggregations) aggregates[aggregateKey(a)] = aggregateValue(rows, a.column, a.fn);
+  for (const a of def.aggregations) aggregates[aggregateKey(a)] = aggregateValue(full, a.column, a.fn);
   const groups = def.group_by
     ? [...groupsMap.values()].map(({ rows: groupRows, ...g }) => ({ ...g,
         aggregates: Object.fromEntries(def.aggregations.map((a) =>
           [aggregateKey(a), aggregateValue(groupRows, a.column, a.fn)])) }))
     : run.groups;
   return { ...run, rows, columns, truncated, groups,
-    totals: { count: rows.length, sums, aggregates },
+    totals: { count: full.length, sums, aggregates },
     chart: { type: 'bar', series: groups.map((g) => ({ label: g.label, value: g.count })) } };
 }
 export interface Citation {

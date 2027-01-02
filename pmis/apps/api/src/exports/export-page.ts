@@ -24,11 +24,14 @@ export function exportPage<R extends { created_at: Date; id: string }, D>(
   rows: R[],
   limit: number,
   toDto: (row: R) => D,
-): { items: D[]; page: { limit: number; next_cursor: string | null } } {
+  total: number,
+): { items: D[]; page: { limit: number; total: number; next_cursor: string | null } } {
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   return {
     items: page.map(toDto),
-    page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at.toISOString(), last.id]) : null },
+    // total is the full matching count: a page never hides how many
+    // records exist beyond it, and next_cursor reaches every one.
+    page: { limit, total, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at.toISOString(), last.id]) : null },
   };
 }

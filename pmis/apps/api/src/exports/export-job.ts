@@ -129,7 +129,7 @@ export abstract class ExportJobService {
   async list(
     auth: AuthContext,
     q: Record<string, unknown>,
-  ): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
+  ): Promise<{ items: unknown[]; page: { limit: number; total: number; next_cursor: string | null } }> {
     return this.listJobs(auth, q, (j) => this.jobDto(j));
   }
 
@@ -137,15 +137,18 @@ export abstract class ExportJobService {
     auth: AuthContext,
     q: Record<string, unknown>,
     toDto: (j: J) => Record<string, unknown>,
-  ): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
+  ): Promise<{ items: unknown[]; page: { limit: number; total: number; next_cursor: string | null } }> {
     const { limit: pageLimit, cursor } = exportPageQuery(q);
+    const scope = Prisma.sql`requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ${this.kind} AND purged_at IS NULL
+        AND (expires_at IS NULL OR expires_at > now() - interval '1 day')`;
     const rows = await this.db.tx.$queryRaw<J[]>(Prisma.sql`
       SELECT * FROM document_export_jobs
-      WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ${this.kind} AND purged_at IS NULL
-        AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
+      WHERE ${scope}
         ${exportCursorClause(cursor)}
       ORDER BY created_at DESC, id DESC LIMIT ${pageLimit + 1}`);
-    return exportPage(rows, pageLimit, toDto);
+    const counted = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM document_export_jobs WHERE ${scope}`);
+    return exportPage(rows, pageLimit, toDto, counted[0]?.n ?? 0);
   }
 
   /** The requester's own finished job only (anyone else: 404), before the audit and the first byte. */

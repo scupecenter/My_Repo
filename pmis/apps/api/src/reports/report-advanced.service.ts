@@ -73,14 +73,17 @@ export class ReportAdvancedService {
     const left = await this.reports.run(auth, key, b.left);
     const right = await this.reports.run(auth, key, b.right);
     const diff = diffRuns(left, right, b.key_column);
-    const cap = cfg.compare_max_rows;
+    const cap = cfg.compare_max_rows; // 0 = no limit; a positive cap is a
+    // display top-N only, with the full totals beside it and the full CSV.
+    const top = <T,>(rows: T[]): T[] => (cap > 0 ? rows.slice(0, cap) : rows);
     return {
       key, title_en: left.title_en, title_ar: left.title_ar,
       left: { as_of: left.as_of, params: left.params, totals: left.totals, layout: left.layout, definition_version: b.left.definition_version ?? null },
       right: { as_of: right.as_of, params: right.params, totals: right.totals, layout: right.layout, definition_version: b.right.definition_version ?? null },
       ...diff,
-      added: diff.added.slice(0, cap), removed: diff.removed.slice(0, cap), changed: diff.changed.slice(0, cap),
-      diff_truncated: diff.added.length > cap || diff.removed.length > cap || diff.changed.length > cap,
+      added: top(diff.added), removed: top(diff.removed), changed: top(diff.changed),
+      added_total: diff.added.length, removed_total: diff.removed.length, changed_total: diff.changed.length,
+      diff_truncated: cap > 0 && (diff.added.length > cap || diff.removed.length > cap || diff.changed.length > cap),
       // 8423 export: the same diff as CSV, one row per changed cell.
       ...(b.format === 'csv' ? { csv: diffCsv(diff) } : {}),
     };

@@ -112,7 +112,7 @@ export const advancedSettingsSchema = z.object({
   calculated_enabled: z.boolean(),
   max_calculated_fields: z.number().int().min(1),
   compare_enabled: z.boolean(),
-  compare_max_rows: z.number().int().min(100),
+  compare_max_rows: z.number().int().min(0), // 0 = no limit
   packs_enabled: z.boolean(),
   max_packs_per_owner: z.number().int().min(1),
   max_pack_sections: z.number().int().min(1),

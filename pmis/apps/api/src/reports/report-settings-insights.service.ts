@@ -98,12 +98,11 @@ export class ReportSettingsInsightsService {
     let hidden = 0;
     const all = await this.schedules();
     const matching = all.filter((s) => def.scheduleKinds.some((k) => this.scheduleKindsOf(s).includes(k)));
-    for (const s of matching.slice(0, 20)) {
+    for (const s of matching) { // the full list, never a top-20 cut
       uses.push({ kind: 'schedule', label: s.name, href: '/exports/schedules', detail: `Scheduled export (${s.spec?.pack === 'weekly' ? 'weekly pack' : s.spec?.view ? 'saved view' : 'Master'})${s.mail ? ', mails its owner' : ''}.` });
     }
-    if (matching.length > 20) hidden += matching.length - 20;
     if (isAdmin) {
-      const refs = await this.door.queryRows<{ key: string }[]>(Prisma.sql`SELECT key FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0 ORDER BY key LIMIT 20`);
+      const refs = await this.door.queryRows<{ key: string }[]>(Prisma.sql`SELECT key FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0 ORDER BY key`);
       for (const r of refs) uses.push({ kind: 'setting', label: r.key, href: null, detail: 'Another setting reads this key.' });
     } else {
       const refs = await this.door.queryRows<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0`);

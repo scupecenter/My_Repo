@@ -195,19 +195,22 @@ export class ExportDoorService {
    * `GET /exports`: the caller's own jobs across every async kind (the owner read of
    * `docs/spec/export-owner-checks.md`: own rows only), same purge, expiry and cursor paging as the Master list.
    */
-  async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: DoorJobDto[]; page: { limit: number; next_cursor: string | null } }> {
+  async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: DoorJobDto[]; page: { limit: number; total: number; next_cursor: string | null } }> {
     const { limit, cursor } = exportPageQuery(q);
     const kindFilter = typeof q.kind === 'string' ? (this.registry.kind(q.kind)?.job_kind ?? null) : null;
     const jobKinds = this.registry.jobKinds();
+    const scope = Prisma.sql`requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ANY (${jobKinds}::text[]) AND purged_at IS NULL
+        AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
+        ${kindFilter ? Prisma.sql`AND scope ->> 'kind' = ${kindFilter}` : Prisma.empty}`;
     const rows = await this.db.tx.$queryRaw<DoorJobRow[]>(Prisma.sql`
       SELECT id, scope, status, progress, file_count, size_bytes, error, created_at, finished_at, expires_at
       FROM document_export_jobs
-      WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ANY (${jobKinds}::text[]) AND purged_at IS NULL
-        AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
-        ${kindFilter ? Prisma.sql`AND scope ->> 'kind' = ${kindFilter}` : Prisma.empty}
+      WHERE ${scope}
         ${exportCursorClause(cursor)}
       ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`);
-    return exportPage(rows, limit, (j) => this.toDto(j));
+    const counted = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM document_export_jobs WHERE ${scope}`);
+    return exportPage(rows, limit, (j) => this.toDto(j), counted[0]?.n ?? 0);
   }
 
   /**

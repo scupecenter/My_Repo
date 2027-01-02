@@ -28,7 +28,7 @@ describe("board pack (11619)", () => {
 describe("board pack settings", () => {
   it("defaults off, clamps sections and honours the required-section switches", () => {
     expect(boardPackSettings(null).enabled).toBe(false);
-    expect(boardPackSettings({ enabled: true, max_sections: 999 }).max_sections).toBe(50);
+    expect(boardPackSettings({ enabled: true, max_sections: 999 }).max_sections).toBe(999); // no clamp; 0 = no limit
     const cfg = boardPackSettings({ enabled: true, max_sections: 3, require_decisions_section: false, require_exceptions_section: false });
     expect(boardPackSections(cfg)).toHaveLength(3);
     const relaxed = boardPackSections(boardPackSettings({ enabled: true, require_decisions_section: false, require_exceptions_section: false }));

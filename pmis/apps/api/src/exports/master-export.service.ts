@@ -651,14 +651,20 @@ export class MasterExportService extends ExportJobService {
     const head = masterHeaderRows([...cols, ...custom.map((f, i) => ({ group_top: i === 0 ? 'CUSTOM FIELDS' : null, group_mid: null, name: `${f.label_en} (${f.letter})` }))]);
     head.forEach((r, i) => sheet.write(i + 1, r, false));
     const union = unionRegions(parts.map((k) => regionsOf.get(k) ?? null));
-    const sites = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number; custom: Record<string, unknown> | null }[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.site_code, s.region_id, s.custom FROM sites s
-      WHERE s.is_active ${union === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${union}::int[])`}
-      ORDER BY s.site_code COLLATE "C"`);
     const ords = cols.filter((c) => c.owner !== BLANK_MASTER_OWNER).map((c) => c.ord);
     let rowNo = MASTER_FIRST_DATA_ROW;
-    for (let i = 0; i < sites.length; i += MASTER_ROW_BATCH) {
-      const batch = sites.slice(i, i + MASTER_ROW_BATCH);
+    // Keyset paging to completion: one internal batch in memory at a time,
+    // never the whole site list, and no row cap (the batch is not a limit).
+    let after: { site_code: string; id: string } | null = null;
+    let i = 0;
+    for (;;) {
+      const batch = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number; custom: Record<string, unknown> | null }[]>(Prisma.sql`
+        SELECT s.id::text AS id, s.site_code, s.region_id, s.custom FROM sites s
+        WHERE s.is_active ${union === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${union}::int[])`}
+          ${after ? Prisma.sql`AND (s.site_code COLLATE "C", s.id) > (${after.site_code}::text COLLATE "C", ${after.id}::uuid)` : Prisma.empty}
+        ORDER BY s.site_code COLLATE "C", s.id LIMIT ${MASTER_ROW_BATCH}`);
+      if (!batch.length) break;
+      after = { site_code: batch[batch.length - 1]!.site_code, id: batch[batch.length - 1]!.id };
       const region = new Map(batch.map((s) => [s.id, s.region_id]));
       const values = await this.masterValues(auth, batch.map((s) => s.id), ords, region);
       for (const [j, s] of batch.entries()) {
@@ -673,6 +679,8 @@ export class MasterExportService extends ExportJobService {
         for (const f of custom) row.push(inPart('sites') ? (s.custom ?? {})[f.code] : null);
         sheet.write(rowNo++, row);
       }
+      i += batch.length;
+      if (batch.length < MASTER_ROW_BATCH) break;
     }
     await sheet.commit();
     return { sheet: MASTER_SHEET, part: parts.join(','), rows: sheet.rows };

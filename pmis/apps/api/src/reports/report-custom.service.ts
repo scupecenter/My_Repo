@@ -27,7 +27,7 @@ const settingsBody = z.object({
   ask_excluded_surfaces: z.array(z.string().trim().min(1).max(60)).default([]),
   ask_mobile_position: z.enum(['bottom', 'navigation', 'hidden']).default('bottom'),
   max_versions: z.number().int().min(1), max_definitions_per_owner: z.number().int().min(1),
-  max_rows: z.number().int().min(10), require_maker_checker: z.boolean(),
+  max_rows: z.number().int().min(0), require_maker_checker: z.boolean(), // 0 = no limit
   bulk_threshold: z.number().int().min(1).max(10000), data_change_enabled: z.boolean(),
   share_enabled: z.boolean(), schedule_enabled: z.boolean(), export_appendix: z.boolean(),
   snapshot_retention_days: z.number().int().min(1).max(3650),
@@ -210,7 +210,9 @@ export class ReportCustomService {
         message: 'That definition version does not exist for this report.' }]);
     }
     const narrowed = applyParameters(b.definition, b.parameters ?? b.definition.parameters);
-    const def: CustomDefinition = { ...narrowed, limit: Math.min(narrowed.limit, cfg.max_rows) };
+    // 0 = no limit on either side; the effective display top-N is the
+    // smaller positive value, and totals always cover the full set.
+    const def: CustomDefinition = { ...narrowed, limit: narrowed.limit > 0 && cfg.max_rows > 0 ? Math.min(narrowed.limit, cfg.max_rows) : Math.max(narrowed.limit, cfg.max_rows) };
     const plan = queryPlan(def, b.version ?? null);
     const base = await this.reports.run(auth, def.report_key, {
       ...(def.scope.region_id ? { region_id: def.scope.region_id } : {}),
@@ -245,7 +247,9 @@ export class ReportCustomService {
     if (!cfg.custom_enabled) throw new ProblemException(403, 'action_forbidden',
       { detail: 'Customized reports are off in Settings > Reports.' });
     const narrowed = applyParameters(b.definition, b.parameters ?? b.definition.parameters);
-    const def: CustomDefinition = { ...narrowed, limit: Math.min(narrowed.limit, cfg.max_rows) };
+    // 0 = no limit on either side; the effective display top-N is the
+    // smaller positive value, and totals always cover the full set.
+    const def: CustomDefinition = { ...narrowed, limit: narrowed.limit > 0 && cfg.max_rows > 0 ? Math.min(narrowed.limit, cfg.max_rows) : Math.max(narrowed.limit, cfg.max_rows) };
     return { definition: def, plan: queryPlan(def, b.version ?? null), executed: false };
   }
   /** Drill-down: the records composing a cited total/group, in the caller's scope. */

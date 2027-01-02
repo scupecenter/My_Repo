@@ -26,7 +26,7 @@ export const BOARD_PACK_SETTINGS: BoardPackSettings & { labels: { en: string; ar
 export function boardPackSettings(raw: unknown): BoardPackSettings {
   const r = (raw ?? {}) as Partial<BoardPackSettings>;
   const max = typeof r.max_sections === "number" && Number.isFinite(r.max_sections)
-    ? Math.min(50, Math.max(1, Math.trunc(r.max_sections))) : BOARD_PACK_SETTINGS.max_sections;
+    ? Math.max(0, Math.trunc(r.max_sections)) : BOARD_PACK_SETTINGS.max_sections; // 0 = no limit, no clamp
   return {
     enabled: r.enabled === true,
     max_sections: max,
@@ -39,11 +39,11 @@ export function boardPackSettings(raw: unknown): BoardPackSettings {
  *  slot is required only when the admin requires it, and the pack never
  *  carries more than max_sections sections. */
 export function boardPackSections(cfg: BoardPackSettings): BoardPackSectionDef[] {
-  return BOARD_PACK_SECTIONS
+  const sections = BOARD_PACK_SECTIONS
     .map((s) => s.key === "exceptions"
       ? { ...s, required: cfg.require_decisions_section || cfg.require_exceptions_section }
-      : s)
-    .slice(0, cfg.max_sections);
+      : s);
+  return cfg.max_sections > 0 ? sections.slice(0, cfg.max_sections) : sections;
 }
 
 export interface BoardPackSectionDef {

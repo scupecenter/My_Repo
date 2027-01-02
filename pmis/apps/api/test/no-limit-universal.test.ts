@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { OPS_LIMIT_DEFAULTS, applyLimits, limit, resetLimits } from '../src/common/ops-limits';
 import { parseSiteSearch } from '../src/common/site-search';
 import { seatState } from '../src/sales-readiness/license-entitlements.rules';
+import { exportPage } from '../src/exports/export-page';
+import { boardPackSections, boardPackSettings, BOARD_PACK_SECTIONS } from '../src/reports/board-pack.rules';
+import { applyDefinition, customDefinitionSchema, type RunLike2 } from '../src/reports/report-custom.rules';
 
 /**
  * No limit on users, sites, companies, records, rows or list items
@@ -57,5 +60,41 @@ describe('no limit universal (202701021500)', () => {
     expect(seatState(10, 11, false).allowed).toBe(true);
     // only an explicit commercial cap with enforcement on can block
     expect(seatState(10, 11, true).allowed).toBe(false);
+  });
+
+  it('export job pages carry the full total beside the cursor', () => {
+    const rows = [1, 2, 3].map((n) => ({ id: `id-${n}`, created_at: new Date(2027, 0, n) }));
+    const page = exportPage(rows, 2, (r) => r.id, 41);
+    expect(page.items).toHaveLength(2);
+    expect(page.page.total).toBe(41);
+    expect(page.page.next_cursor).not.toBeNull();
+  });
+
+  it('board pack sections: 0 = no limit and no numeric clamp', () => {
+    expect(boardPackSettings({ max_sections: 0 }).max_sections).toBe(0);
+    expect(boardPackSettings({ max_sections: 999 }).max_sections).toBe(999);
+    expect(boardPackSections(boardPackSettings({ max_sections: 0 }))).toHaveLength(BOARD_PACK_SECTIONS.length);
+  });
+
+  it('custom report top-N cuts displayed rows only; totals cover the full set', () => {
+    const def = customDefinitionSchema.parse({
+      report_key: 'issues_overview', title_en: 'Issues', columns: ['site_code', 'done'],
+      aggregations: [{ column: 'done', fn: 'sum' }], limit: 1,
+    });
+    const run: RunLike2 = {
+      key: 'issues_overview', as_of: new Date().toISOString(), params: {},
+      columns: [{ code: 'site_code', label_en: 'Site', label_ar: 'Site', kind: 'text' },
+        { code: 'done', label_en: 'Done', label_ar: 'Done', kind: 'number' }],
+      rows: [{ site_code: 'A', done: 3 }, { site_code: 'B', done: 1 }, { site_code: 'C', done: 9 }],
+      truncated: false, groups: [], totals: { count: 3, sums: { done: 13 } },
+      chart: { type: 'bar', series: [] },
+    };
+    const applied = applyDefinition(run, def);
+    expect(applied.rows).toHaveLength(1);
+    expect(applied.truncated).toBe(true);
+    expect(applied.totals).toEqual({ count: 3, sums: { done: 13 }, aggregates: { sum_done: 13 } });
+    const all = applyDefinition(run, { ...def, limit: 0 });
+    expect(all.rows).toHaveLength(3);
+    expect(all.truncated).toBe(false);
   });
 });

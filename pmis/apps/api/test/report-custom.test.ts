@@ -169,7 +169,7 @@ describe('report custom rules (11720)', () => {
     const narrowed = applyParameters(def, { region_id: 3, from: '2026-12-05', limit: 99999, evil: 'x' });
     expect(narrowed.scope.region_id).toBe(3);
     expect(narrowed.period.from).toBe('2026-12-05');
-    expect(narrowed.limit).toBe(5000);
+    expect(narrowed.limit).toBe(10); // parameters narrow only (def limit 10), never a numeric cap
     const plan = queryPlan(def, 2);
     expect(plan).toMatchObject({ timezone: 'Africa/Tripoli', joins: [], executed: false, actual_rows: null });
     expect(plan.cost.max_rows).toBe(def.limit);
