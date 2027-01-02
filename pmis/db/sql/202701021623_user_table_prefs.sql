@@ -65,15 +65,15 @@ END $$;
 
 DO $$
 BEGIN
-  ALTER FUNCTION my_table_prefs() OWNER TO pmis_definer;
-  ALTER FUNCTION my_table_pref_save(text, jsonb) OWNER TO pmis_definer;
-  ALTER FUNCTION my_table_prefs_import(jsonb) OWNER TO pmis_definer;
+  ALTER FUNCTION my_table_prefs() OWNER TO sham_definer;
+  ALTER FUNCTION my_table_pref_save(text, jsonb) OWNER TO sham_definer;
+  ALTER FUNCTION my_table_prefs_import(jsonb) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION my_table_prefs(), my_table_pref_save(text, jsonb), my_table_prefs_import(jsonb) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION my_table_prefs(), my_table_pref_save(text, jsonb), my_table_prefs_import(jsonb) TO pmis_definer;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON user_table_prefs TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON user_table_prefs TO pmis_app;
-    GRANT EXECUTE ON FUNCTION my_table_prefs(), my_table_pref_save(text, jsonb), my_table_prefs_import(jsonb) TO pmis_app;
+  GRANT EXECUTE ON FUNCTION my_table_prefs(), my_table_pref_save(text, jsonb), my_table_prefs_import(jsonb) TO sham_definer;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON user_table_prefs TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT SELECT ON user_table_prefs TO sham_app;
+    GRANT EXECUTE ON FUNCTION my_table_prefs(), my_table_pref_save(text, jsonb), my_table_prefs_import(jsonb) TO sham_app;
   END IF;
 END $$;
 

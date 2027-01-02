@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/ux13-p1-card-notes`
 - Size: 17 files changed, 654 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1401_user_table_prefs.sql
+- Migration: 202701021623_user_table_prefs.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: unchanged
 
@@ -40,7 +40,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/1401_user_table_prefs/migration.sql`
+- `apps/api/prisma/migrations/202701021623_user_table_prefs/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/me/table-prefs.controller.ts`
 - `apps/api/src/me/table-prefs.schema.ts`
@@ -52,7 +52,7 @@ Code:
 - `apps/web/src/mocks/handlers.dashboard.ts`
 - `apps/web/src/mocks/realApi.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1401_user_table_prefs.sql`
+- `db/sql/202701021623_user_table_prefs.sql`
 Tests:
 - `apps/web/src/lib/tablePrefs.test.ts`
 - `apps/web/src/pages/localSignIn.test.tsx`

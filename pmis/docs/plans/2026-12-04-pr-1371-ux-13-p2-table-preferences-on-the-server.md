@@ -9,7 +9,7 @@ Extracted from the diff against `feat/ux13-p1-card-notes`. It adds no scope. Spe
 4. Land through the final review only, in stacked order where the base is another branch (`feat/ux13-p1-card-notes`).
 
 ## Rollback
-Revert the PR. The migration 1401_user_table_prefs.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021623_user_table_prefs.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
