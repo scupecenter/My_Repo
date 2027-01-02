@@ -84,6 +84,8 @@ jobs:
           node --test tools/checks/check-module-mounting.test.mjs
           node tools/checks/check-definer-owner.mjs
           node --test tools/checks/check-definer-owner.test.mjs
+          node tools/checks/check-project-isolation.mjs
+          node --test tools/checks/check-project-isolation.test.mjs
           node tools/checks/check-rls-signed-in-read.mjs
           node --test tools/checks/check-rls-signed-in-read.test.mjs
           node tools/checks/gen-manifests.mjs --check

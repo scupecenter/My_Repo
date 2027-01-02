@@ -309,6 +309,52 @@ describe("project isolation", () => {
     ).toEqual([]);
   });
 
+  it("the definer door guard refuses an outsider and admits a member, an admin and the off switch (EXC-2488)", async () => {
+    const guard = async (userId: string, fn: string, arg: string) =>
+      tryAs(userId, `SELECT ${fn}($1)`, [arg]);
+    await withConfig(ON, async () => {
+      expect(await guard(outsider, "app_project_isolation_require_project", projectA)).toMatchObject({ ok: false, code: "42501" });
+      expect(await guard(member, "app_project_isolation_require_project", projectA)).toMatchObject({ ok: true });
+      expect(await guard(adminId, "app_project_isolation_require_project", projectB)).toMatchObject({ ok: true });
+      expect(await guard(outsider, "app_project_isolation_require_site", siteA)).toMatchObject({ ok: false, code: "42501" });
+      expect(await guard(member, "app_project_isolation_require_site", siteA)).toMatchObject({ ok: true });
+      expect(await guard(outsider, "app_project_isolation_require_site", siteNone)).toMatchObject({ ok: true });
+    });
+    await withConfig({}, async () => {
+      expect(await guard(outsider, "app_project_isolation_require_project", projectA)).toMatchObject({ ok: true });
+    });
+  });
+
+  it("every RLS table bound by uuid project_id also has the restrictive policy, forced where a permissive policy exists (EXC-2488)", async () => {
+    const missing = await db.query(`
+      SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity AND c.relname NOT IN ('projects', 'project_members')
+        AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'project_id' AND a.atttypid = 'uuid'::regtype AND NOT a.attisdropped)
+        AND NOT EXISTS (SELECT 1 FROM pg_policies x WHERE x.schemaname = 'public' AND x.tablename = c.relname AND x.policyname = 'project_isolation')
+      ORDER BY 1`);
+    expect(missing.rows.map((r) => r.relname)).toEqual([]);
+    const unforced = await db.query(`
+      SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity AND NOT c.relforcerowsecurity
+        AND EXISTS (SELECT 1 FROM pg_policies x WHERE x.schemaname = 'public' AND x.tablename = c.relname AND x.policyname = 'project_isolation')
+        AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polpermissive)
+      ORDER BY 1`);
+    expect(unforced.rows.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("the definer inventory lists doors and their guard state, and PUBLIC cannot execute the new functions (EXC-2488)", async () => {
+    const report = await db.query(`SELECT door, guarded FROM definer_project_isolation_report()`);
+    expect(report.rowCount).toBeGreaterThan(0);
+    for (const r of report.rows) expect(typeof r.guarded).toBe("boolean");
+    const pub = await db.query(`
+      SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public'
+        AND proname IN ('app_project_isolation_require_project', 'app_project_isolation_require_site',
+                        'project_isolation_sweep', 'definer_project_isolation_report')
+        AND has_function_privilege('public', p.oid, 'EXECUTE')`);
+    expect(pub.rows).toEqual([]);
+  });
+
   it("the helpers are owned by sham_definer and the policy, not the helper, tests the seed path", async () => {
     const o = await db.query(
       `SELECT proname, pg_get_userbyid(proowner) AS owner, prosrc FROM pg_proc WHERE proname IN ('app_project_isolation_on', 'app_project_visible', 'app_site_project_visible', 'app_project_job_context')`,

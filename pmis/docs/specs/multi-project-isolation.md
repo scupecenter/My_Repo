@@ -31,21 +31,20 @@ so the signed session context (`app_begin`) is untouched.
 
 ## Stated limits
 
-- Definer doors (dashboard, portfolio, reports: owner `pmis_definer`) keep their own rules and are not isolated.
+- Definer doors keep their own caller rules; since migration 202701021830 (EXC-2488) a door that reads or writes a site/project-bound row must also call `app_project_isolation_require_site(uuid)` / `app_project_isolation_require_project(uuid)` first (no-op while isolation is off, refusal for a non-member while on), enforced for new doors by `tools/checks/check-project-isolation.mjs`. `definer_project_isolation_report()` inventories the existing doors and their guard state.
 - Sites with no project are visible to everyone while isolation is on.
 - A member can un-assign a site of theirs (set `project_id` to null); moving it to a project they do not belong to is refused.
 - `projects` and `project_members` are excluded (9183 already limits them).
 - Background jobs are exempt (owner decision EXC-M205-JOB-EXEMPT, job context only): a verified session context with no person, via `job` and a job name sees every site while isolation is on (`app_project_job_context()`). A session that names a person is never a job here, and a job context without a name does not count.
-- Tables without a `site_id` column are not covered.
+- Tables bound by neither a uuid `site_id` nor a uuid `project_id` are not covered; both bindings are covered since 202701021830, which re-applies the policy to every current table and forces RLS where a permissive policy exists.
 
 ## New site-bound tables
 
-A new RLS table with a uuid `site_id` column needs a `project_isolation` policy (copy the 9432 expression: `NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)`, in USING and WITH CHECK, AS RESTRICTIVE).
-`apps/api/test/project-isolation.test.ts` fails when such a table lacks it.
+A new RLS table with a uuid `site_id` or `project_id` column needs the `project_isolation` policy: call `SELECT public.project_isolation_sweep();` at the end of its migration (or create the restrictive policy directly). `tools/checks/check-project-isolation.mjs` and `apps/api/test/project-isolation.test.ts` fail when such a table lacks it.
 
 ## Later
 
 Performance: compute the visible project ids once per statement (an InitPlan) instead of one helper call per row.
 
 - The isolation switch itself can only be changed by a System Admin. A settings delegation can save the other Multi Project keys but gets a permission error if it changes `isolation`. A site id that points at no site is not visible while isolation is on.
-- SECURITY DEFINER doors (BYPASSRLS) are not isolated by this slice; they keep their own rules.
+- SECURITY DEFINER doors (BYPASSRLS) are isolated through the require-site/require-project guard above; doors written before 202701021830 are inventoried by `definer_project_isolation_report()` and take the guard when next touched.
