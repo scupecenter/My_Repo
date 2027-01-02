@@ -1,4 +1,4 @@
--- 999761_scan_connector_packages: packages 30/58 in carrier #4510.
+-- 202701021201_scan_connector_packages: packages 30/58 in carrier #4510.
 -- OCR/ClamAV activation from Settings (no env/daemon in the activation
 -- path) and VirusTotal/ICAP beside ClamAV. Unscanned stays pending_rescan
 -- (never clean) in download quarantine; inbound verdicts are applied to
@@ -8,7 +8,7 @@
 -- Test fingerprint enforced at enable and runtime. Zero parallel
 -- table/queue: retry/DLQ rows live in automation_event_outbox alone,
 -- verdicts on the attachment scan state, no verdict/secret table.
--- Mirror: db/sql/999761_scan_connector_packages.sql (byte-identical).
+-- Mirror: db/sql/202701021201_scan_connector_packages.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES

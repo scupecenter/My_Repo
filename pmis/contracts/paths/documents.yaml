@@ -161,3 +161,124 @@
         '204': { description: Saved. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2681
+  /documents/scan-connectors/read:
+    post:
+      operationId: scanConnectorRead
+      summary: Read scan connector config with secret_set and Test fingerprint gate state (never secret material)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses:
+        '200': { description: 'Config, secret_set, fingerprint and gate state' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2682
+  /documents/scan-connectors/save:
+    post:
+      operationId: scanConnectorSave
+      summary: Save scan connector config; API key sealed in vault, enable requires passed Test fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: 'Saved config without secrets' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2683
+  /documents/scan-connectors/deliveries:
+    post:
+      operationId: scanConnectorDeliveries
+      summary: Cursor-paginated scan delivery log in the database (retry/DLQ state)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: 'Page of deliveries with next_cursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2684
+  /documents/scan-connectors/deliveries/retry:
+    post:
+      operationId: scanConnectorDeliveriesRetry
+      summary: Retry due scan deliveries once (dead-letter through automation_event_outbox)
+      responses:
+        '200': { description: 'Retry outcome counts' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2685
+  /documents/scan-connectors/deliveries/requeue:
+    post:
+      operationId: scanConnectorDeliveriesRequeue
+      summary: Requeue a dead-letter scan delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: 'Requeued delivery' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2686
+  /documents/scan-connectors/test:
+    post:
+      operationId: scanConnectorTest
+      summary: Test Connection for OCR/ClamAV or VirusTotal/ICAP (fingerprint-bound)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses:
+        '200': { description: 'Test result with config fingerprint' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2687
+  /documents/scan-connectors/virustotal/lookup:
+    post:
+      operationId: scanConnectorVirusTotalLookup
+      summary: VirusTotal hash lookup, real-byte upload only when enabled (pinned-https, durable quota, verdict cache)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: 'Scan verdict' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2688
+  /documents/scan-connectors/icap/scan:
+    post:
+      operationId: scanConnectorIcapScan
+      summary: ICAP scan beside ClamAV (failure stays pending_rescan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: 'Scan verdict' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2689
+  /documents/scan-connectors/wipe:
+    post:
+      operationId: scanConnectorWipe
+      summary: Full delete of scan connector config, sealed secret, delivery ledger and verdict cache
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses:
+        '200': { description: 'Wiped, back to OFF' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }

@@ -200,7 +200,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1242 migration folders under `pmis/apps/api/prisma/migrations` on main
+Generated from the 1243 migration folders under `pmis/apps/api/prisma/migrations` on main
 (872 persistent tables counted at CREATE TABLE, temp tables and views excluded, 1383 foreign keys, 71 of them dynamic inside DO/EXECUTE/VALUES) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
@@ -628,5 +628,3 @@ under `initiation`. Spec `docs/specs/project-initiation.md`.
 **Report visibility (2026-12-22, migration 10140, contract 0.15.10140).** Role depth (`report_role_depth`), live PMO-type depth (`report_depth_for_type`, setting `pmo.type`) and the single-engine reconciliation registry (`report_engine_reconciliation` against `pmo_metrics_json`): `apps/api/src/reports/report-visibility.*`, migration `10140_report_visibility`, test `report-visibility.test.ts`, web client `apps/web/src/api/reportVisibility.ts`, panel `apps/web/src/pages/reports/ReportVisibilityPanel.tsx`. Membership reads the one portfolio model (`pmo_portfolio_members`); metric values read `pmo_metric_value_unified`. Consumes PMO-09 (9649) and the BI OData door already on main.
 
 **Updater/support surfaces (package 34, point 9).** `GET /settings/updater/mobile-summary` and `GET /settings/updater/report-center` are read-only whitelist projections of the existing updater feed and run totals for the Mobile and Report Center surfaces. They reuse the `updater_support` connector and `updater.feed` setting, add no table, column, grant, trigger or parallel ledger, and write nothing.
-
-**Scan connector packages (999761, packages 30/58).** Settings `documents.scan_connectors`/`documents.virustotal_icap` (OFF, Test-fingerprint gated, guard trigger on `settings`) drive ClamAV/OCR and VirusTotal/ICAP; the sealed key envelope lives in the settings row (never returned), verdicts on the attachment scan state, failures in `automation_event_outbox` alone (source `scan_connector`, no parallel table/queue); unscanned stays `pending_rescan` quarantine, never clean. Spec `docs/spec/scan-connector-packages.md`.
