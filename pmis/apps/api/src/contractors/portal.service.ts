@@ -16,10 +16,12 @@ import { DbDoorService, runDbDoor } from '../platform/db-door';
 import { Prisma } from '../generated/prisma/client';
 import { EntityRelatedService } from '../relations/entity-related.service';
 import {
-  classifyRelated, dateProposalErrors, normalizePortalSettings, portalFeatureOn,
+  classifyRelated, dateProposalErrors, flushDecision, normalizePortalSettings, portalFeatureOn,
   relatedInScope, relatedKindVisible, type PortalSettings, type PortalVisibleScope,
 } from './portal.rules';
+import { gatewayWriteRefusal, rejectSubmission } from './gateway-automation.rules';
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 type Json = Record<string, unknown>;
 
 const settingsBody = z.object({
@@ -47,6 +49,7 @@ const decideBody = z.object({
 }).strict();
 
 const flushBody = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   actions: z.array(z.object({
     id: z.string().min(1).max(120), kind: z.string().min(1).max(80),
     po_ref: z.string().max(200).nullable().optional(),
@@ -290,13 +293,23 @@ export class PortalService {
   /** The mobile queue asks before flushing; refused actions stay queued as attention. */
   async flushCheck(raw: unknown): Promise<Json> {
     const b = parse(flushBody, raw);
+    const [me, settings] = await Promise.all([this.me(), this.settings()]);
+    const local = flushDecision({ settings,
+      memberStatus: me ? (me.member_status === 'active' ? 'active' : 'suspended') : null,
+      companySuspended: me?.company_suspended === true,
+      today: new Date().toISOString().slice(0, 10) });
     const results = [];
     for (const a of b.actions) {
       const r = await this.door<Json>(
         Prisma.sql`SELECT portal_flush_guard(${a.po_ref ?? null}::text) AS r`, { allowed: false, reason: 'portal_off' });
       results.push({ id: a.id, kind: a.kind, allowed: r.allowed === true, reason: r.reason ?? null, ended_on: r.ended_on ?? null });
     }
-    return { results };
+    const mp = b.mirror_preview ?? {};
+    return { results, local_flush_decision: local,
+      mirror_preview: b.mirror_preview ? {
+        rejectSubmission: 'rejectSubmission' in mp ? mirrorOk(rejectSubmission(...(mp.rejectSubmission as never[]))) : null,
+        gatewayWriteRefusal: 'gatewayWriteRefusal' in mp ? mirrorOk(gatewayWriteRefusal(...(mp.gatewayWriteRefusal as never[]))) : null,
+      } : null };
   }
 
   // ---------------------------------------------------------------- internal

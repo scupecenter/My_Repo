@@ -5,7 +5,7 @@ import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
-import { getGroupValueBinding, getPmoWhereUsed, getSettingImpact, GROUP_VALUE_BINDINGS, SETTING_IMPACTS } from './setting-impact';
+import { assertBindingsComplete, getGroupValueBinding, getPmoWhereUsed, getSettingImpact, GROUP_VALUE_BINDINGS, SETTING_IMPACTS } from './setting-impact';
 import { groupValuesQuerySchema, whereUsedQuerySchema, type WhereUsedQuery } from './settings-live-values.schema';
 
 type Json = Record<string, unknown>;
@@ -50,6 +50,7 @@ export class SettingsLiveValuesService {
   async groupValues(auth: AuthContext, rawQuery: unknown): Promise<Record<string, unknown>> {
     const q = parse(groupValuesQuerySchema, rawQuery ?? {});
     const tabs = (q.tabs ?? Object.keys(GROUP_VALUE_BINDINGS)).filter((t) => GROUP_VALUE_BINDINGS[t]);
+    assertBindingsComplete(tabs);
     const canViewSettings = await this.access.hasGrant(auth, 'admin.settings', 'view');
     const out: Record<string, unknown> = {};
     for (const tab of tabs) {

@@ -16,6 +16,7 @@ import {
   parseCodeIntegritySettings,
   parseIntegrityAlertSettings,
   readManifest,
+  shouldAlert,
   verifyIntegrity,
 } from './code-integrity';
 
@@ -192,6 +193,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(() => undefined);
     if (!alert) return;
     const detail = {
+      should_alert_ts: shouldAlert(null, alertSettings.throttle_minutes),
       kind,
       reason,
       channels: alert.channels,

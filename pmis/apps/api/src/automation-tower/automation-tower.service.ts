@@ -15,7 +15,7 @@ import { gated } from '../jobs/job-gate';
 import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
-import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import { classifyConnector, classifyJob, healthWord, shouldNotify, type JobSubject } from './silent-failure';
 import { GatewayAutomationService } from '../contractors/gateway-automation.service';
 import { engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings } from '../jobs/event-coverage-registry';
 import {
@@ -162,6 +162,7 @@ export class AutomationTowerService {
     return {
       settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
       health: healthWord(settings, alerts.open),
+      notify_due: shouldNotify(null, settings, now),
       engines, jobs, connectors, escalation, silent_alerts: alerts,
       // Contractors/vendors gateway (carrier 3): outbox health read through the
       // existing tower scan — no gateway cron, no second store.
