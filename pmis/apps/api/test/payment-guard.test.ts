@@ -228,7 +228,7 @@ describe('payment guard canonical payable (SEC-VIDEO14-P4)', () => {
     expect(paid.status).toBe(200);
     const row = await db.query(
       `SELECT data->>'server_payable_amount' AS payable, data->>'payment_guard_status' AS status
-       FROM register_records WHERE entity_id = $1 AND is_current`, [created.body.entity_id]);
+       FROM register_records WHERE entity_id = $1 ORDER BY version_no DESC LIMIT 1`, [created.body.entity_id]);
     expect(Number(row.rows[0].payable)).toBe(1000);
     expect(row.rows[0].status).toBe('ok');
     const over = await createInvoice(1, { procurement_record_id: po });
@@ -270,23 +270,26 @@ describe('payment guard canonical payable (SEC-VIDEO14-P4)', () => {
     const unapproved = await mkPo({ state: 'in_review' });
     await mkBoq(unapproved, 10, 100);
     await mkReceipt(unapproved, 10);
+    // The invoice link rule (0407) already refuses, in entry, an order that
+    // is not an approved Procurement record of the same site, so these two
+    // invoices cannot even be entered against such an order; the payment
+    // guard canonical recalculation independently gives them no payable.
     const a = await createInvoice(100, { procurement_record_id: unapproved });
-    expect(a.status).toBe(201);
-    expect((await patch(requester.api, 'invoices', a.body.id, a.body.version,
-      { data: { invoice_state: 'Paid' } })).status).toBe(422);
+    expect(a.status).toBe(422);
+    expect(JSON.stringify(a.body)).toContain('order_not_found');
 
     const otherSitePo = await mkPo({ site: otherSiteId });
     await mkBoq(otherSitePo, 10, 100);
     await mkReceipt(otherSitePo, 10);
     const b = await createInvoice(100, { procurement_record_id: otherSitePo });
-    expect(b.status).toBe(201);
-    expect((await patch(requester.api, 'invoices', b.body.id, b.body.version,
-      { data: { invoice_state: 'Paid' } })).status).toBe(422);
+    expect(b.status).toBe(422);
+    expect(JSON.stringify(b.body)).toContain('order_other_site');
 
     const po = await mkPo();
     await mkBoq(po, 10, 100, 'in_review');
     await mkReceipt(po, 10);
     const c = await createInvoice(100, { procurement_record_id: po });
+    expect(c.status).toBe(201);
     expect((await patch(requester.api, 'invoices', c.body.id, c.body.version,
       { data: { invoice_state: 'Paid' } })).status).toBe(422);
   });
@@ -410,7 +413,7 @@ describe('payment guard exceptions (SEC-VIDEO14-P4)', () => {
     expect((await patch(requester.api, 'invoices', first.body.id, first.body.version,
       { data: { invoice_state: 'Paid' } })).status).toBe(200);
     const raised = await db.query(
-      `SELECT id, version FROM register_records WHERE entity_id = $1 AND is_current`, [first.body.entity_id]);
+      `SELECT id, version FROM register_records WHERE entity_id = $1 ORDER BY version_no DESC LIMIT 1`, [first.body.entity_id]);
     expect((await patch(requester.api, 'invoices', raised.rows[0].id, raised.rows[0].version,
       { data: { amount: 101 } })).status).toBe(422);
     const second = await createInvoice(100);
@@ -527,7 +530,7 @@ describe('payment guard WBS (SEC-VIDEO14-P4)', () => {
 describe('payment guard strict single use and stamp freshness (SEC-VIDEO14-P4)', () => {
   const current = async (entityId: string) => {
     const r = await db.query(
-      'SELECT id, version, data FROM register_records WHERE entity_id = $1 AND is_current',
+      'SELECT id, version, data FROM register_records WHERE entity_id = $1 ORDER BY version_no DESC LIMIT 1',
       [entityId]);
     return r.rows[0] as { id: string; version: number; data: Record<string, unknown> };
   };

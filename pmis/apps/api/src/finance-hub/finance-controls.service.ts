@@ -91,21 +91,28 @@ export class FinanceControlsService {
     const pct = cfg.payment_milestones && isPaymentMilestone(link) ? link.pct : null;
     const verdict = combinedPayableVerdict(cfg, claimed, textOrNull(data.currency), canonical, pct);
     const currency = canonical.currency ?? cfg.default_currency;
-    const stamp = (code: string, excId: string | null, excStatus: string | null) =>
-      this.stampPayable(rec, verdict.payable, currency, code, excId, excStatus);
-    if (invState === 'Paid' && data.payment_guard_status === 'exception'
-        && data.payment_guard_stamp_exception_status === 'used'
-        && textOrNull(data.payment_guard_exception_id) !== null
-        && numOrNull(data.payment_guard_stamp_amount) === claimed
-        && textOrNull(data.payment_guard_stamp_currency) === (textOrNull(data.currency) ?? currency)
-        && textOrNull(data.payment_guard_stamp_state) === 'Paid'
-        && textOrNull(data.payment_guard_stamp_order_id) === orderId
-        && textOrNull(data.payment_guard_stamp_contract_id) === contractId) {
+    // The stamp is written only by the database trigger at save time: the
+    // app role has no direct UPDATE on register_records (records change only
+    // through the reg_* doors), so this API check never stamps. The saved
+    // record handed back by the register read may omit derived stamp fields,
+    // so the continuous-Paid recognition reads the raw latest row.
+    const rawStamp = rec.entity_id ? (await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT data FROM public.register_records
+       WHERE register_key = 'invoices' AND entity_id::text = ${String(rec.entity_id)}
+       ORDER BY version_no DESC LIMIT 1`))[0]?.data : undefined;
+    const stampData = rawStamp ?? data;
+    if (invState === 'Paid' && stampData.payment_guard_status === 'exception'
+        && stampData.payment_guard_stamp_exception_status === 'used'
+        && textOrNull(stampData.payment_guard_exception_id) !== null
+        && numOrNull(stampData.payment_guard_stamp_amount) === claimed
+        && textOrNull(stampData.payment_guard_stamp_currency) === (textOrNull(data.currency) ?? currency)
+        && textOrNull(stampData.payment_guard_stamp_state) === 'Paid'
+        && textOrNull(stampData.payment_guard_stamp_order_id) === orderId
+        && textOrNull(stampData.payment_guard_stamp_contract_id) === contractId) {
       return;
     }
     if (!cfg.block_payment || verdict.ok
         || (!cfg.require_order_or_contract && verdict.code === 'no_canonical_record')) {
-      await stamp(verdict.code, null, null);
       return;
     }
     if (claimed !== null && rec.entity_id) {
@@ -113,14 +120,14 @@ export class FinanceControlsService {
         SELECT public.payment_guard_exception_cover_id(${String(rec.entity_id)}::uuid,
           ${claimed}::numeric, ${(textOrNull(data.currency) ?? currency)}::text) AS id`);
       if (covered[0]?.id) {
-        await stamp('exception', covered[0].id, 'approved');
+        // Approved cover only: consumption and stamping happen in the
+        // trigger at the Paid save, never here.
         return;
       }
     }
     if (invState === 'Approved') {
-      // Stamp the refusal code so checkout refuses; saving Approved itself
-      // is not blocked (blocking is the Paid save, by the trigger too).
-      await stamp(verdict.code, null, null);
+      // The trigger stamps the refusal code so checkout refuses; saving
+      // Approved itself is not blocked (blocking is the Paid save).
       return;
     }
     throw problems.validation([{
@@ -264,7 +271,9 @@ export class FinanceControlsService {
       SELECT (coalesce((SELECT sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
                                THEN (r.data ->> 'amount')::numeric ELSE 0 END)
         FROM public.register_records r
-       WHERE r.register_key = 'invoices' AND ${iv} AND r.is_current
+       WHERE r.register_key = 'invoices' AND ${iv}
+         AND NOT EXISTS (SELECT 1 FROM public.register_records n
+                          WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
          AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
          AND r.data ->> 'invoice_state' = 'Paid'
          AND ((${orderId}::text IS NOT NULL AND r.data ->> 'procurement_record_id' = ${orderId})
@@ -279,59 +288,6 @@ export class FinanceControlsService {
       already_paid: Number(paid?.total ?? 0),
       currency: currency ?? cfg.default_currency,
     };
-  }
-
-  /**
-   * Stamp the server-recalculated payable on the saved record, bound to
-   * every field the verdict read (state, claimed amount, currency, order,
-   * contract, acceptance, milestone, supplier, site) plus the covering
-   * exception when there is one; the claimed amount stays a claim. The
-   * database trigger recomputes or clears this stamp on any later bound
-   * change or state return, so a stale stamp can never pay at checkout.
-   */
-  private async stampPayable(
-    rec: Record<string, unknown>, payable: number | null, currency: string, code: string,
-    exceptionId: string | null, exceptionStatus: string | null,
-  ): Promise<void> {
-    if (!rec.entity_id) return;
-    const data = (rec.data ?? {}) as Record<string, unknown>;
-    const previouslyPaid = data.payment_guard_previously_paid === true
-      || textOrNull(data.invoice_state) === 'Paid';
-    await this.db.tx.$queryRaw(Prisma.sql`
-      UPDATE public.register_records
-         SET data = (data - 'server_payable_amount' - 'server_payable_currency'
-               - 'payment_guard_status' - 'payment_guard_stamp_state'
-               - 'payment_guard_stamp_amount' - 'payment_guard_stamp_currency'
-               - 'payment_guard_stamp_order_id' - 'payment_guard_stamp_contract_id'
-               - 'payment_guard_stamp_acceptance_id'
-               - 'payment_guard_stamp_milestone_code'
-               - 'payment_guard_stamp_milestone_pct'
-               - 'payment_guard_stamp_supplier_id' - 'payment_guard_stamp_site_id'
-               - 'payment_guard_exception_id'
-               - 'payment_guard_stamp_exception_status')
-             || jsonb_strip_nulls(jsonb_build_object(
-               'server_payable_amount', ${payable}::numeric,
-               'server_payable_currency', ${currency}::text,
-               'payment_guard_status', ${code}::text,
-               'payment_guard_stamp_state', ${textOrNull(data.invoice_state)}::text,
-               'payment_guard_stamp_amount', ${numOrNull(data.amount)}::numeric,
-               'payment_guard_stamp_currency',
-                 ${(textOrNull(data.currency) ?? currency)}::text,
-               'payment_guard_stamp_order_id',
-                 ${textOrNull(data.procurement_record_id)}::text,
-               'payment_guard_stamp_contract_id', ${textOrNull(data.contract_id)}::text,
-               'payment_guard_stamp_acceptance_id',
-                 ${textOrNull(data.acceptance_record_id)}::text,
-               'payment_guard_stamp_milestone_code',
-                 ${textOrNull(data.milestone_code)}::text,
-               'payment_guard_stamp_milestone_pct', ${numOrNull(data.payment_milestone_pct)}::numeric,
-               'payment_guard_stamp_supplier_id',
-                 ${textOrNull(data.supplier_party_id)}::text,
-               'payment_guard_stamp_site_id', ${textOrNull(rec.site_id as string | null)}::text,
-               'payment_guard_exception_id', ${exceptionId}::text,
-               'payment_guard_stamp_exception_status', ${exceptionStatus}::text,
-               'payment_guard_previously_paid', ${previouslyPaid ? true : null}::boolean))
-       WHERE register_key = 'invoices' AND entity_id::text = ${String(rec.entity_id)} AND is_current`);
   }
 
   private vis(key: string, alias: string): Promise<Prisma.Sql | null> {

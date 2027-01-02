@@ -72,6 +72,87 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
   description = EXCLUDED.description, updated_at = now();
 
+-- The one settings write door, restored: 99999984 replaced admin_save_setting
+-- from the 9640 text and silently dropped the 999600 semantics (owner-door
+-- refusal, registry schema check, integer version), leaving an epoch-only
+-- version check and no schema validation, so the dedicated payment-guard
+-- panel (integer If-Match) was refused 412 and a generic save could bypass
+-- the declared schema. This redefinition merges the 999600 door with the
+-- 99999984 audit masking and the 99999981 domain='' registry rows: owner-door
+-- refusal, settings_validate_value + settings_schema_check, integer version
+-- (epoch still accepted for older callers), version incremented on save.
+CREATE OR REPLACE FUNCTION public.admin_save_setting(p_key text, p_scope text, p_project text, p_user uuid, p_device text, p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE key_ text := btrim(coalesce(p_key, '')); reg public.settings_registry%ROWTYPE;
+        err jsonb; before jsonb; cur_version int; cur_epoch int; new_version int;
+        proj text := nullif(btrim(coalesce(p_project, '')), '');
+        dev text := nullif(btrim(coalesce(p_device, '')), '');
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM public.settings_scope_owner_check(p_scope, p_project, p_user, p_device);
+  SELECT * INTO reg FROM public.settings_registry WHERE key = key_;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'unregistered', 'this key is not declared in the settings registry; register it before setting it.')));
+  END IF;
+  IF reg.owner_door IS NOT NULL AND reg.owner_door <> 'admin_save_setting' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/key', 'use_owner_screen',
+        'this setting is changed only from its own screen: ' || coalesce(reg.screen, '/admin/settings/data/registry'))));
+  END IF;
+  IF NOT (p_scope = ANY (reg.scopes)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/scope', 'invalid', 'this key may not be set at the ' || p_scope || ' layer; its declared scopes are ' || array_to_string(reg.scopes, ', ') || '.')));
+  END IF;
+  err := public.settings_validate_value(key_, p_value);
+  IF err IS NULL THEN err := public.settings_schema_check(key_, p_value); END IF;
+  IF err IS NOT NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', err));
+  END IF;
+  IF p_scope = 'global' THEN
+    SELECT jsonb_build_object('value', value), version, coalesce(floor(extract(epoch FROM updated_at))::int, 0)
+      INTO before, cur_version, cur_epoch FROM public.settings WHERE key = key_;
+  ELSE
+    SELECT jsonb_build_object('value', value), version, coalesce(floor(extract(epoch FROM updated_at))::int, 0)
+      INTO before, cur_version, cur_epoch FROM public.settings_scoped
+     WHERE domain = '' AND key = key_ AND scope = p_scope AND scope_project IS NOT DISTINCT FROM proj
+       AND scope_user IS NOT DISTINCT FROM p_user AND scope_device IS NOT DISTINCT FROM dev;
+  END IF;
+  IF p_version IS NOT NULL AND p_version <> coalesce(cur_version, 0) AND p_version <> coalesce(cur_epoch, 0) THEN
+    PERFORM public.wf_err('precondition_failed');
+  END IF;
+  new_version := coalesce(cur_version, 0) + 1;
+  IF p_scope = 'global' THEN
+    INSERT INTO public.settings (key, value, description, updated_by, updated_at, version)
+    VALUES (key_, p_value, reg.description, public.app_actor(), clock_timestamp(), new_version)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,
+      updated_at = EXCLUDED.updated_at, version = EXCLUDED.version;
+  ELSE
+    INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, scope_device, value, updated_by, version)
+    VALUES (key_, p_scope, proj, p_user, dev, p_value, public.app_actor(), new_version) ON CONFLICT DO NOTHING;
+    UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(),
+      updated_at = clock_timestamp(), version = new_version
+     WHERE domain = '' AND key = key_ AND scope = p_scope AND scope_project IS NOT DISTINCT FROM proj
+       AND scope_user IS NOT DISTINCT FROM p_user AND scope_device IS NOT DISTINCT FROM dev;
+  END IF;
+  PERFORM public.log_audit_write('setting_update', 'setting', key_,
+    CASE WHEN before IS NULL THEN NULL ELSE jsonb_build_object('value', public.settings_audit_mask(before -> 'value', reg.sensitive)) END,
+    jsonb_build_object('key', key_, 'scope', p_scope, 'value', public.settings_audit_mask(p_value, reg.sensitive)),
+    btrim(p_reason));
+  PERFORM public.settings_changed_emit(key_, p_scope, 'update');
+  RETURN jsonb_build_object('key', key_, 'scope', p_scope, 'value', p_value,
+    'requires_step_up', coalesce((reg.audit_policy ->> 'step_up')::boolean, false),
+    'version', new_version);
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer) OWNER TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer) TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer) TO sham_app;
+  END IF;
+END $$;
+
 -- Sanitized settings read: every stored field is type/range/enum checked and
 -- a malformed field falls back to the secure default, so no stored value can
 -- crash a cast or silently widen the guard.
@@ -344,7 +425,10 @@ BEGIN
   SELECT coalesce((SELECT sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
                                     THEN (r.data ->> 'amount')::numeric ELSE 0 END)
                      FROM public.register_records r
-                    WHERE r.register_key = 'invoices' AND r.is_current
+                    WHERE r.register_key = 'invoices'
+                      AND NOT EXISTS (SELECT 1 FROM public.register_records n
+                                       WHERE n.entity_id = r.entity_id
+                                         AND n.version_no > r.version_no)
                       AND r.entity_id IS DISTINCT FROM p_entity
                       AND r.data ->> 'invoice_state' = 'Paid'
                       AND ((order_id IS NOT NULL AND r.data ->> 'procurement_record_id' = order_id)
@@ -480,8 +564,12 @@ BEGIN
     RAISE EXCEPTION 'a positive amount and a three-letter currency are required' USING ERRCODE = 'check_violation'; END IF;
   IF length(btrim(coalesce(p_reason, ''))) < (cfg ->> 'exception_reason_min_length')::int THEN
     RAISE EXCEPTION 'the exception reason is too short' USING ERRCODE = 'check_violation'; END IF;
+  -- is_current is the latest APPROVED version; an invoice entered through
+  -- the API is not current until its approval chain completes, so the
+  -- exception door reads the latest version of the invoice instead.
   SELECT site_id, data INTO inv FROM public.register_records r
-   WHERE r.register_key = 'invoices' AND r.entity_id = p_invoice AND r.is_current;
+   WHERE r.register_key = 'invoices' AND r.entity_id = p_invoice
+   ORDER BY r.version_no DESC LIMIT 1;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'the invoice does not exist' USING ERRCODE = 'foreign_key_violation'; END IF;
   IF coalesce(inv.data ->> 'invoice_state', '') IN ('Paid', 'Cancelled') THEN

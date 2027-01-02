@@ -181,7 +181,11 @@ describe('alert rules (0342)', () => {
     await ins('financial_advances', 'advance', { advance_state: 'disbursed', disbursed_date: '2031-03-18' });
     await ins('financial_advances', 'advance', { advance_state: 'settled', disbursed_date: '2031-03-01' });
     const dueInv = await ins('invoices', null, { invoice_no: 'INV-T1', invoice_state: 'Approved', due_date: '2031-03-23' });
-    await ins('invoices', null, { invoice_no: 'INV-T2', invoice_state: 'Paid', due_date: '2031-03-23' });
+    // INV-T2 is Cancelled, the other state invoice_due_soon excludes: a Paid
+    // invoice with no amount and no canonical order/contract is refused by
+    // the payment-guard trigger on every writer (SEC-VIDEO14-P4), so it can
+    // no longer be seeded directly as a due-soon exclusion fixture.
+    await ins('invoices', null, { invoice_no: 'INV-T2', invoice_state: 'Cancelled', due_date: '2031-03-23' });
     await ins('invoices', null, { invoice_no: 'INV-T3', invoice_state: 'Approved', due_date: '2031-04-30' });
     await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(adv.rows[0].j.id, 'week:2031-03-16', oldAdv.rows[0].id)).toBe(1);
