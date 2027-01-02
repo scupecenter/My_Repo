@@ -1,4 +1,4 @@
-import { Injectable, Logger, StreamableFile } from '@nestjs/common';
+import { Injectable, Logger, StreamableFile, type OnModuleInit } from '@nestjs/common';
 import { fileLimit } from '../file-limits/file-limits';
 import { Prisma } from '../generated/prisma/client';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
@@ -36,12 +36,12 @@ const batches = <T,>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length
 
 interface JobRow {
   id: string; requested_by: string; scope: { kind: 'media_export'; items: { kind: 'document_file' | 'snag_photo'; id: string }[] };
-  status: 'queued' | 'running' | 'done' | 'failed'; progress: string | number; file_count: number | null; size_bytes: bigint | null; storage_key: string | null;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; progress: string | number; file_count: number | null; size_bytes: bigint | null; storage_key: string | null;
   error: string | null; created_at: Date; finished_at: Date | null; expires_at: Date | null;
 }
 
 export interface MediaExportDto {
-  id: string; kind: 'media_export'; status: 'queued' | 'running' | 'done' | 'failed'; progress: number;
+  id: string; kind: 'media_export'; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; progress: number;
   result?: { export_id: string; file_count: number | null; size_bytes: number | null; expires_at: Date | null; download_path: string };
   error?: { title: string; status: number; code: string; detail?: string };
   created_at: Date; finished_at: Date | null;
@@ -62,7 +62,7 @@ const extOf = (r: MediaRow): string => {
  * zip actions (document_zip_start, document_zip_download) with entity media_export.
  */
 @Injectable()
-export class MediaExportService {
+export class MediaExportService implements OnModuleInit {
   private readonly log = new Logger('MediaExport');
   private readonly started = new Set<string>();
   private readonly running = new Set<Promise<void>>();
@@ -76,6 +76,21 @@ export class MediaExportService {
     private readonly stepUp: StepUpService,
   ) {}
 
+  /** Resumable: a job left queued/running by a stopped API process is picked
+   * up again at start-up (stale rows only, see media_export_pending_jobs);
+   * the selection is re-resolved under the requester's own context, so RLS
+   * and gallery visibility are revalidated exactly as at start. */
+  onModuleInit(): void {
+    void this.resumePending().catch((e) => this.log.warn(`media export resume: ${e instanceof Error ? e.message : String(e)}`));
+  }
+
+  async resumePending(): Promise<number> {
+    const rows = await this.db.client.$queryRaw<{ id: string; requested_by: string }[]>(
+      Prisma.sql`SELECT id::text AS id, requested_by::text AS requested_by FROM public.media_export_pending_jobs()`);
+    for (const r of rows) this.schedule(r.id, r.requested_by);
+    return rows.length;
+  }
+
   async idle(): Promise<void> {
     while (this.running.size > 0) await Promise.all([...this.running]);
   }
@@ -84,6 +99,7 @@ export class MediaExportService {
     const dto: MediaExportDto = { id: j.id, kind: 'media_export', status: j.status, progress: Number(j.progress), created_at: j.created_at, finished_at: j.finished_at };
     if (j.status === 'done') dto.result = { export_id: j.id, file_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes), expires_at: j.expires_at, download_path: `/media/exports/${j.id}/download` };
     if (j.status === 'failed') dto.error = { title: 'The export failed', status: 500, code: 'internal_error', detail: j.error ?? undefined };
+    if (j.status === 'cancelled') dto.error = { title: 'The export was cancelled', status: 409, code: 'cancelled' };
     return dto;
   }
 
@@ -120,7 +136,7 @@ export class MediaExportService {
   private schedule(jobId: string, userId: string): void {
     if (this.started.has(jobId)) return;
     this.started.add(jobId);
-    const p = this.work(jobId, userId).catch((e) => this.log.warn(`media export ${jobId}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
+    const p = this.work(jobId, userId).catch((e) => this.log.warn(`media export ${jobId}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { this.running.delete(p); this.started.delete(jobId); });
     this.running.add(p);
   }
 
@@ -141,10 +157,10 @@ export class MediaExportService {
     try {
       const job = await this.inContext(userId, async () => {
         const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${jobId}::uuid`);
-        if (rows[0]) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`);
+        if (rows[0] && rows[0].status !== 'cancelled') await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`);
         return rows[0];
       });
-      if (!job || job.scope?.kind !== 'media_export') throw new Error('job not found');
+      if (!job || job.scope?.kind !== 'media_export' || job.status === 'cancelled') return;
       tmp = join(tmpdir(), `pmis-media-${jobId}.zip`);
       const indexTmp = join(tmpdir(), `pmis-media-${jobId}-index.csv`);
       try {
@@ -199,6 +215,13 @@ export class MediaExportService {
         await fs.rm(indexTmp, { force: true }).catch(() => undefined);
       }
     } catch (e) {
+      // Cooperative cancellation: doc_job_update refuses to move a cancelled
+      // job, which aborts the batch loop; that is not a failure.
+      const cur = await this.inContext(userId, async () => {
+        const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${jobId}::uuid`);
+        return rows[0];
+      }).catch(() => undefined);
+      if (cur?.status === 'cancelled') return;
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(userId, async () => {
@@ -220,6 +243,20 @@ export class MediaExportService {
 
   async job(auth: AuthContext, rawId: string): Promise<MediaExportDto> {
     return this.toDto(await this.own(auth, rawId));
+  }
+
+  /** Cancellable by the requester only (own job, RLS + requested_by): a
+   * queued job never starts, a running job stops at its next batch update
+   * because doc_job_update refuses to move a cancelled (terminal) job. */
+  async cancel(auth: AuthContext, rawId: string): Promise<MediaExportDto> {
+    const j = await this.own(auth, rawId);
+    if (j.status === 'done' || j.status === 'failed' || j.status === 'cancelled') {
+      throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${j.id}::uuid, 'cancelled', NULL, NULL, NULL, NULL, NULL)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_zip_cancel', 'media_export', ${j.id}::text, NULL, NULL,
+      ${JSON.stringify({ kind: 'media_export' })}::jsonb)`);
+    return this.toDto({ ...j, status: 'cancelled', finished_at: new Date() });
   }
 
   async download(auth: AuthContext, rawId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {

@@ -143,8 +143,9 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
   // Proposal-only (hard, BUILD-B3): an advisory media-export selection. The
   // AI never exports: can_execute=false, suggest_only ceiling, citations
   // mandatory, explicit ai.view at the service door, and a human starts any
-  // export themselves through POST /media/exports (HITL). Items have no
-  // maximum: no user/site ceiling; count/size protections are the existing
+  // export themselves through POST /media/exports (HITL). Items and
+  // deterministic_inputs have no maximum: no user/site/entity ceiling;
+  // count/size protections are the existing
   // admin settings only (0 = unlimited by default).
   "media.export_proposal": z.object({
     title: shortText,
@@ -155,7 +156,7 @@ const AI_ACTION_PAYLOAD_SCHEMAS = {
     deterministic_inputs: z.array(z.object({
       source: shortText,
       value: z.string().trim().min(1).max(500),
-    }).strict()).max(50).optional(),
+    }).strict()).optional(),
   }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,

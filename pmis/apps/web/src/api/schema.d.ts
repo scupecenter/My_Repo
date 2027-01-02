@@ -23939,6 +23939,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/exports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one media export (BUILD-B3)
+         * @description Only the person who started the export can cancel it (404 otherwise). A queued job never starts; a running job stops at its next batch update. The cancelled state is terminal (409 `invalid_transition` for a done, failed or already cancelled job). Audited `document_zip_cancel` with entity `media_export`.
+         */
+        post: operations["cancelMediaExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity/logo": {
         parameters: {
             query?: never;
@@ -63436,7 +63456,7 @@ export interface components {
             /** @enum {string} */
             kind: "zip_export" | "audit_export" | "workflow_migration" | "import_parse" | "import_apply" | "sla_recalculation" | "pdf_generate" | "master_export" | "security_export" | "progress_recalculation";
             /** @enum {string} */
-            status: "queued" | "running" | "done" | "failed";
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
             progress?: number;
             /** Format: uuid */
             result_file_id?: string | null;
@@ -131338,6 +131358,31 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    cancelMediaExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     putUiLogo: {

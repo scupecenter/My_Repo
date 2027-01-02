@@ -125,4 +125,29 @@ describe('Media export', () => {
     expect((await admin.api.call('get', `/media/exports/${s.body.id}`)).status).toBe(404);
     expect((await admin.api.call('get', `/media/exports/${s.body.id}/download`)).status).toBe(404);
   });
+
+  it('cancels only the requester own queued job and refuses a finished one', async () => {
+    const queued = (await db.query(
+      `INSERT INTO document_export_jobs (requested_by, scope, status, created_at)
+       VALUES ($1, $2::jsonb, 'queued', now() - interval '10 minutes') RETURNING id`,
+      [docsQuality.user.id, JSON.stringify({ kind: 'media_export', items: [{ kind: 'document_file', id: ids.file }] })])).rows[0].id as string;
+    expect((await admin.api.call('post', `/media/exports/${queued}/cancel`)).status).toBe(404);
+    const c = await docsQuality.api.call('post', `/media/exports/${queued}/cancel`);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    expect(c.body).toMatchObject({ kind: 'media_export', status: 'cancelled' });
+    expect((await docsQuality.api.call('post', `/media/exports/${queued}/cancel`)).status).toBe(409);
+    const audit = await db.query(`SELECT action FROM audit_log WHERE entity_type = 'media_export' AND entity_id = $1`, [queued]);
+    expect(audit.rows.map((r) => r.action)).toEqual(['document_zip_cancel']);
+  });
+
+  it('resumes a stale queued job left by a stopped process', async () => {
+    const stale = (await db.query(
+      `INSERT INTO document_export_jobs (requested_by, scope, status, created_at)
+       VALUES ($1, $2::jsonb, 'queued', now() - interval '10 minutes') RETURNING id`,
+      [docsQuality.user.id, JSON.stringify({ kind: 'media_export', items: [{ kind: 'document_file', id: ids.file }, { kind: 'snag_photo', id: ids.photo }] })])).rows[0].id as string;
+    expect(await app.get(MediaExportService).resumePending()).toBeGreaterThanOrEqual(1);
+    await app.get(MediaExportService).idle();
+    const j = await docsQuality.api.call('get', `/media/exports/${stale}`);
+    expect(j.body).toMatchObject({ kind: 'media_export', status: 'done', result: { file_count: 2 } });
+  });
 });

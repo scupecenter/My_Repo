@@ -377,6 +377,9 @@ describe('change_control proposal-only: Impact Evaluation, Risk Review, Governan
   it('citations mandatory and confirm/execute refused at service, executor and DB layers', () => {
     const svc = read('ai/ai-actions.service.ts');
     expect(svc).toContain('proposal_only && !(b.citations?.length)');
+    // The ai.view refusal is the audited 403 hard-deny door, can_execute=false.
+    expect(svc).toContain('throw new ProblemException(403, "action_forbidden"');
+    expect(svc).toContain('extra: { can_execute: false, hard_denied: true }');
     expect(svc).toContain('requires citations from the registers/deterministic engine');
     expect(svc).toContain('confirm/auto can never be set');
     const exec = read('ai/ai-actions-executor.service.ts');
@@ -426,6 +429,11 @@ describe('BUILD-B3 media export proposal: advisory AI, HITL, no execution', () =
     const items = Array.from({ length: 6000 }, () => ({ kind: 'snag_photo', id: ITEM }));
     expect(parseAiActionPayload('media.export_proposal',
       { title: 'Export', summary: 'Selection for human review.', items })).toMatchObject({ title: 'Export' });
+    // deterministic_inputs carry no entity-count ceiling either (no .max(50)).
+    const inputs = Array.from({ length: 500 }, (_, i) => ({ source: 'gallery', value: String(i) }));
+    expect(parseAiActionPayload('media.export_proposal',
+      { title: 'Export', summary: 'Selection for human review.', items, deterministic_inputs: inputs }))
+      .toMatchObject({ title: 'Export' });
     expect(() => parseAiActionPayload('media.export_proposal',
       { title: 'x', summary: 'y', items: [{ kind: 'snag_photo', id: ITEM }], status: 'approved' })).toThrow();
     expect(aiActionHardDeny({ capability: 'media.export_proposal', roles: INTERNAL,
@@ -436,7 +444,7 @@ describe('BUILD-B3 media export proposal: advisory AI, HITL, no execution', () =
     expect(exec).not.toContain('case "media.export_proposal"');
     expect(exec).toContain('entry?.proposal_only');
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-      '202701021245_build_b3_media_export_no_caps', 'migration.sql'), 'utf8');
+      '202701021315_build_b3_media_export_no_caps', 'migration.sql'), 'utf8');
     expect(mig).toContain("'ai.actions.modes.media.export_proposal'");
     expect(mig).toContain('can never be confirmed into execution');
     expect(mig).toContain('is proposal-only and requires citations');
@@ -445,5 +453,22 @@ describe('BUILD-B3 media export proposal: advisory AI, HITL, no execution', () =
     expect(media).toContain('not_visible');
     expect(media).toContain('maxItems > 0');
     expect(media).toContain('cfg.export_max_mb > 0');
+  });
+  it('AI off never stops the export engine (separate human door)', () => {
+    const off = normalizeAiActionsSettings({ enabled: false,
+      modes: { 'media.export_proposal': 'suggest_only' } });
+    expect(resolveAiActionMode({ capability: 'media.export_proposal', settings: off,
+      envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 }))
+      .toMatchObject({ mode: 'off', auto: false });
+    // The export engine and its controller import no AI action code at all:
+    // a human starts, cancels and downloads exports with AI fully disabled.
+    const media = read('media/media-export.service.ts');
+    const ctrl = read('media/media.controller.ts');
+    expect(media).not.toContain('ai-actions');
+    expect(ctrl).not.toContain('ai-actions');
+    expect(ctrl).toContain("@Post('exports')");
+    expect(ctrl).toContain("@Post('exports/:id/cancel')");
+    expect(media).toContain('async cancel(');
+    expect(media).toContain('async resumePending(');
   });
 });

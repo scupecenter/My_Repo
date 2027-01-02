@@ -52,6 +52,12 @@ export class MediaController {
     return this.exports.start(auth, body, key, afterFinish(res));
   }
 
+  @Post('exports/:id/cancel')
+  @HttpCode(200)
+  cancelExport(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.exports.cancel(auth, id);
+  }
+
   @Get('exports/:id')
   exportJob(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.exports.job(auth, id);
