@@ -74,7 +74,6 @@ describe('Settings > shipped defaults (GET /settings/engine/defaults)', () => {
   });
 
   it('a changed setting reports its shipped value, its current value and source audit; saving it back clears the dot', async () => {
-    const before = await admin.api.call('get', '/settings/ui-features');
     const saved = await putUiFeatures(delegateAll, { sections: { avatars: AV }, reason: 'Square avatars in the lists' });
     expect(saved.status).toBe(200);
     const res = await admin.api.call('get', '/settings/engine/defaults');
@@ -83,7 +82,7 @@ describe('Settings > shipped defaults (GET /settings/engine/defaults)', () => {
     expect(row.section).toBe('screens/interface');
     expect(row.changed).toBe(true);
     expect(['audit', 'registry']).toContain(row.source);
-    if (before.body.sections?.avatars !== undefined) expect(row.shipped.sections.avatars).toEqual(before.body.sections.avatars);
+    expect(row.shipped.sections.avatars).toEqual(AV_SEED);
     expect(row.current.sections.avatars).toEqual(AV);
     expect(typeof row.changed_at).toBe('string');
     expect(typeof row.changes).toBe('number');

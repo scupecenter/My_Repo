@@ -26,7 +26,8 @@ function fixtureDir() {
 
 function run(dir, args = []) {
   try {
-    const out = execFileSync('node', [join(dir, 'check-ratchet.mjs'), ...args], { encoding: 'utf8' });
+    const out = execFileSync('node', [join(dir, 'check-ratchet.mjs'), ...args],
+      { encoding: 'utf8', env: { ...process.env, RATCHET_ANNOTATIONS: '0' } });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status, out: `${error.stdout ?? ''}${error.stderr ?? ''}` };
@@ -68,6 +69,10 @@ test('one new Knip export above baseline fails', () => {
   const { code, out } = run(dir);
   assert.equal(code, 1, out);
   assert.match(out, new RegExp(`knip\\.exports: measured=${baseline.knip.exports + 1} baseline=${baseline.knip.exports}`));
+  // The failure names the findings (file:name) and fixture runs emit no
+  // workflow annotations that would pollute the real check run.
+  assert.match(out, /pmis\/apps\/api\/src\/x\.ts:exports-0/);
+  assert.doesNotMatch(out, /::error::/);
 });
 
 test('one new unused devDependency above baseline fails (previously uncounted)', () => {

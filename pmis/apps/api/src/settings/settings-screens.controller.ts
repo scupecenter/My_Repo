@@ -15,6 +15,22 @@ export class SettingsScreensController {
     return this.screens.dlp();
   }
 
+  @Get('credential-rotation-health')
+  credentialRotationHealth() {
+    return this.screens.credentialRotationHealth();
+  }
+
+  @Get('security/preflight')
+  securityPreflight() {
+    return this.screens.securityPreflight();
+  }
+
+  @Post('credential-rotation/record')
+  @HttpCode(200)
+  recordCredentialRotation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.screens.recordCredentialRotation(auth, body);
+  }
+
   @Post('dlp/versions')
   @HttpCode(201)
   publishDlp(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -134,6 +150,35 @@ export class SettingsScreensController {
   @Put('notifications-module')
   async setNotificationsModule(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setNotificationsModule(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+  /** m209 (migration 10602): the committee policy link report settings (review cadence, change notice, mobile); System Admin only. */
+  @Get('committee-policy-links')
+  async committeePolicyLinks(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.committeePolicyLinks();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('committee-policy-links')
+  async setCommitteePolicyLinks(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setCommitteePolicyLinks(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** m205 (migration 10602): the multi-project layer settings (mobile, link notice); System Admin only. */
+  @Get('project-register-links')
+  async projectRegisterLinks(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.projectRegisterLinks();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('project-register-links')
+  async setProjectRegisterLinks(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setProjectRegisterLinks(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

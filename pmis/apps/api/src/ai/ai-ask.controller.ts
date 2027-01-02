@@ -19,8 +19,8 @@ export class AiAskController {
   @ExternalCall()
   @Post("ai/ask")
   @HttpCode(200)
-  async ask(@Body() body: unknown): Promise<AskAnswer> {
-    return this.svc.ask(body);
+  async ask(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AskAnswer> {
+    return this.svc.ask(auth, body);
   }
 
   @Post("ai/ask/convert")

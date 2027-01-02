@@ -19,6 +19,7 @@ const SEARCH14_OUT_OF_SCOPE = ['no answer from unauthorised data or documents','
 export class AiSearch14Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'search14', route: 'ai/search-knowledge', items: SEARCH14_ITEMS,
       settingsKey: SEARCH14_SETTINGS_KEY, defaults: SEARCH14_DEFAULTS,
       operations: SEARCH14_OPS, outOfScope: SEARCH14_OUT_OF_SCOPE, run: runSearch14,

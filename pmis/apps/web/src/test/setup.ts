@@ -66,6 +66,18 @@ beforeAll(async () => {
 // The settings change preview is a per-device personal switch, on by default in production: every settings
 // save would wait for its confirm dialog, so screen tests would each have to confirm a preview they do not
 // test. Default it off here; settingsChangePreview.test.tsx turns it on and covers both states.
-beforeEach(() => { localStorage.setItem('sham.settingsPreview', 'off'); });
+beforeEach(() => { localStorage.setItem('workspace.settingsPreview', 'off'); });
 afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetDailyPlanMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
+
+// Radix primitives (Select/Tabs/Dropdown/Switch, DS-4) call browser APIs jsdom does
+// not implement: scrollIntoView for the highlighted option, pointer capture for
+// menu/select presses, ResizeObserver for popper sizing. The tests assert roles,
+// keyboard behaviour and values, never scroll or capture, so no-op stubs are exact.
+Element.prototype.scrollIntoView = () => undefined;
+if (!Element.prototype.hasPointerCapture) Element.prototype.hasPointerCapture = () => false;
+if (!Element.prototype.setPointerCapture) Element.prototype.setPointerCapture = () => undefined;
+if (!Element.prototype.releasePointerCapture) Element.prototype.releasePointerCapture = () => undefined;
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+}

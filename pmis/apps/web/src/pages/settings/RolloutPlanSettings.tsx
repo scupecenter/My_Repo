@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useRolloutSettings, useRolloutSettingsSave } from "@/api/rolloutPlan";
+import { Select } from '@/components/ui/Select';
 
 /**
  * ISDP-01 rollout settings (9799): the whole pmo.rollout document with a toggle per
@@ -78,11 +79,11 @@ export function RolloutPlanSettings() {
         {num("max_lines", t("rolloutPlan.max_lines"), s.import?.max_lines)}
         {num("keep_versions", t("rolloutPlan.keep_versions"), s.retention?.keep_versions)}
         <label className="block text-sm">{t("rolloutPlan.duplicate_policy")}
-          <select name="duplicate_policy" defaultValue={s.import?.duplicate_policy ?? "reject"}
+          <Select name="duplicate_policy" defaultValue={s.import?.duplicate_policy ?? "reject"}
             className="input mt-1 block w-full" data-testid="rollout-set-duplicate_policy">
             <option value="reject">{t("rolloutPlan.duplicate_reject")}</option>
             <option value="skip">{t("rolloutPlan.duplicate_skip")}</option>
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">{t("rolloutPlan.reason")}
           <input name="reason" required minLength={3} className="input mt-1 block w-full"

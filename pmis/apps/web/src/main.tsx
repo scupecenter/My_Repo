@@ -3,8 +3,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { ToastProvider } from './components/Toast';
-import { applyLocale, applyTheme, currentLocale, currentTheme, scheduleFullLocale } from './i18n';
+import { api } from './api/client';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetMarketplacePackage, savedLanguageCode, savedMarketplacePackage, scheduleFullLocale } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -12,7 +14,10 @@ import { applyMobilePerfProfile } from './lib/mobilePerf';
 import './styles/index.css';
 import './styles/motion.css';
 
-applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
+const savedPack = savedLanguageCode();
+const savedPackage = savedMarketplacePackage();
+if (savedPack && savedPackage) document.documentElement.lang = savedPack;
+else void applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
 applyTheme(currentTheme());
 applyBrand(savedBrand());
 applyMotion(currentMotion());
@@ -33,6 +38,17 @@ async function boot() {
     // Hybrid (VITE_REAL_API=auth-users): every API route goes to the real server or answers 501 not_available (mocks/realApi.ts); no demo
     // session is created for the real user any more (P0 of the 2026-11-17 audit).
   }
+  if (savedPack && savedPackage) {
+    try {
+      const pack = await api.get<{ code: string; dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(
+        `/settings/marketplace/packages/${savedPackage}/translations`);
+      await applyLanguagePack(pack.code, pack.dir, pack.translations);
+    } catch (e) {
+      // A wiped or disabled package is forgotten; a transient or signed-out failure keeps the choice for the next start.
+      if ((e as { status?: number }).status === 404) { forgetMarketplacePackage(); void applyLocale(currentLocale(), false); }
+      else { document.documentElement.lang = currentLocale(); document.documentElement.dir = currentLocale() === 'ar' ? 'rtl' : 'ltr'; }
+    }
+  }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -41,7 +57,7 @@ async function boot() {
           {/* StepUp/ChangePreview providers mount inside App's Gate (signed-in only, lazy):
               a /login visitor does not download the dialog/two-factor code they wrap. */}
           <ToastProvider>
-            <App />
+            <AppErrorBoundary><App /></AppErrorBoundary>
           </ToastProvider>
         </BrowserRouter>
       </QueryClientProvider>

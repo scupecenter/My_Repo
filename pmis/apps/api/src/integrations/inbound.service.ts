@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
@@ -9,11 +10,13 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { gated } from "../jobs/job-gate";
 import { applyContext, jobContext } from "../common/context";
-import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
+import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetryPolicySchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
 import { removeStreamed, spoolBuffer } from "../common/stream-upload";
 
@@ -75,8 +78,6 @@ export async function pullJsonBody(url: string, token: string | null): Promise<u
 @Injectable()
 export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("inbound");
-  private timer: NodeJS.Timeout | undefined;
-  private pullTimer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
@@ -89,17 +90,13 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.retryDue(), RETRY_EVERY_MS);
-    this.timer.unref();
-    this.pullTimer = setInterval(() => void this.pullDue(), PULL_EVERY_MS);
-    this.pullTimer.unref();
+    unifiedScheduler.register('inbound_retry', RETRY_EVERY_MS, () => gated(this.db, "inbound_retry", () => this.retryDue()));
+    unifiedScheduler.register('inbound_pull', PULL_EVERY_MS, () => gated(this.db, 'inbound_pull', () => this.pullDue()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    this.pullTimer = undefined;
+    unifiedScheduler.unregister('inbound_retry');
+    unifiedScheduler.unregister('inbound_pull');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -175,6 +172,19 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const rid = parse(uuidSchema, id);
     const b = parse(inboundRetrySchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_retry(${rid}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/integrations/inbound/sources/:id/retry-policy (migration 9901, A9): the complete retry/backoff/jitter/dead-letter/alert policy, off by default. */
+  async saveRetryPolicy(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const sid = parse(uuidSchema, id);
+    const b = parse(inboundRetryPolicySchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
+      SELECT admin_save_inbound_retry(${sid}::uuid, ${b.retry_policy_enabled}::boolean, ${b.retry_max_attempts}::int,
+        ${b.retry_backoff_base_seconds}::int, ${b.retry_backoff_multiplier}::numeric, ${b.retry_backoff_max_seconds}::int,
+        ${b.retry_jitter_percent}::int, ${b.retry_dead_letter_enabled}::boolean, ${b.retry_alert_enabled}::boolean,
+        ${b.retry_alert_on}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
@@ -302,9 +312,9 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const ts = String(Math.floor(Date.now() / 1000));
     const nonce = randomBytes(12).toString("hex");
     const r = await this.receive(m.code, null, {
-      "x-sham-key": m.key_id, "x-sham-timestamp": ts, "x-sham-nonce": nonce,
-      "x-sham-event": "test", "x-sham-test": "1",
-      "x-sham-signature": `sha256=${signInbound(secret, ts, nonce, body)}`,
+      "x-workspace-key": m.key_id, "x-workspace-timestamp": ts, "x-workspace-nonce": nonce,
+      "x-workspace-event": "test", "x-workspace-test": "1",
+      "x-workspace-signature": `sha256=${signInbound(secret, ts, nonce, body)}`,
     }, Buffer.from(body, "utf8"));
     return { status: r.http === 200 ? "ok" : "failed", http: r.http, detail: r.body };
   }
@@ -360,18 +370,18 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
-    const keyId = legacyHeaders ? h("x-sham-key") ?? h("x-gsdn-key") : h("x-sham-key");
-    const ts = legacyHeaders ? h("x-sham-timestamp") ?? h("x-gsdn-timestamp") : h("x-sham-timestamp");
-    const nonce = legacyHeaders ? h("x-sham-nonce") ?? h("x-gsdn-nonce") : h("x-sham-nonce");
-    const sig = legacyHeaders ? h("x-sham-signature") ?? h("x-gsdn-signature") : h("x-sham-signature");
+    // The `x-workspace-*` headers are read first; when one is missing, the alternate header of the same name is read.
+    const keyId = legacyHeaders ? h("x-workspace-key") ?? h("x-gsdn-key") : h("x-workspace-key");
+    const ts = legacyHeaders ? h("x-workspace-timestamp") ?? h("x-gsdn-timestamp") : h("x-workspace-timestamp");
+    const nonce = legacyHeaders ? h("x-workspace-nonce") ?? h("x-gsdn-nonce") : h("x-workspace-nonce");
+    const sig = legacyHeaders ? h("x-workspace-signature") ?? h("x-gsdn-signature") : h("x-workspace-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled || src.connection_enabled === false) return { ok: false, result: unauthorised };
     if (bodyBytes > (src.max_body_bytes ?? 262144)) {
       await this.reject(src.id, keyId, ip, "body_too_large");
       return { ok: false, result: { http: 413, body: { code: "payload_too_large", detail: "Body over the source limit." } } };
     }
-    const event = h("x-sham-event");
+    const event = h("x-workspace-event");
     if (scope !== "inbound:test" && src.allowed_events?.length && (!event || !src.allowed_events.includes(event))) {
       await this.reject(src.id, keyId, ip, "event_not_allowed");
       return { ok: false, result: unauthorised };
@@ -408,7 +418,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
    * old timestamp and an address outside the allowlist all answer 401. Checks run cheapest first; only a request that is signed correctly reaches the draft step.
    */
   async receive(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined): Promise<InboundResult> {
-    const isTest = (Array.isArray(headers["x-sham-test"]) ? headers["x-sham-test"][0] : headers["x-sham-test"]) === "1";
+    const isTest = (Array.isArray(headers["x-workspace-test"]) ? headers["x-workspace-test"][0] : headers["x-workspace-test"]) === "1";
     const auth = await this.authenticate(code, ip, headers, true, Boolean(rawBody && rawBody.length > 0), isTest ? "inbound:test" : "inbound:push", rawBody?.length ?? 0);
     if (!auth.ok) return auth.result;
     const { src, keyId, ts, nonce, sig, secret } = auth;
@@ -438,8 +448,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * POST /inbound/:code/files (migration 4086). One file as raw bytes (at most 8 MB, application/octet-stream). Headers: X-Sham-Key, X-Sham-Timestamp, X-Sham-Nonce,
-   * X-Sham-Signature = sha256= + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`, X-Inbound-Request (the nonce of an accepted push of
+   * POST /inbound/:code/files (migration 4086). One file as raw bytes (at most 8 MB, application/octet-stream). Headers: X-Workspace-Key, X-Workspace-Timestamp, X-Workspace-Nonce,
+   * X-Workspace-Signature = sha256= + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`, X-Inbound-Request (the nonce of an accepted push of
    * this source, at most a day old), X-Inbound-Filename, X-Inbound-Sha256 (must equal the hash of the bytes). The file is only HELD; a person attaches or discards it.
    */
   async receiveFile(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, bytes: Buffer | undefined): Promise<InboundResult> {

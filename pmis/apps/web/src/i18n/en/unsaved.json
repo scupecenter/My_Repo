@@ -1,0 +1,14 @@
+{
+  "unsaved": {
+    "title": "Unsaved changes",
+    "body": "You have changes that are not saved. What do you want to do?",
+    "stay": "Stay",
+    "stay_hint": "Go back to your changes",
+    "discard": "Discard and leave",
+    "discard_hint": "Leave without saving: the changes are lost",
+    "save": "Save and leave",
+    "save_hint": "Save the changes, then leave",
+    "reason_note": "Saving a setting needs a reason (3 characters at least).",
+    "save_failed": "The changes could not be saved, so you are still here."
+  }
+}

@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CLEARING, DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
+import { CLEARING, DashboardCacheService, configureDashboardCacheTtl } from '../src/dashboard/dashboard-cache.service';
 import { startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
@@ -20,8 +20,7 @@ let site1: Awaited<ReturnType<typeof makeSite>>;
 const G = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view']] as [string, string][];
 
 beforeAll(async () => {
-  process.env.DASHBOARD_CACHE_TTL_MS = '30000';
-  app = await startApp();
+  app = await startApp({ dashboardCacheTtlMs: 30_000 });
   db = await superDb();
   site1 = await makeSite(db, 1);
   await makeSite(db, 2);
@@ -31,7 +30,6 @@ beforeAll(async () => {
   none = await actor(app, db, { regions: [1], grants: [['sites', 'view']] });
 });
 afterAll(async () => {
-  delete process.env.DASHBOARD_CACHE_TTL_MS;
   await db.end();
   await app.close();
 });
@@ -87,12 +85,8 @@ describe('GET /dashboard cache', () => {
 
 describe('DashboardCacheService', () => {
   const make = (ttl: string) => {
-    const old = process.env.DASHBOARD_CACHE_TTL_MS;
-    process.env.DASHBOARD_CACHE_TTL_MS = ttl;
-    const c = new DashboardCacheService();
-    if (old === undefined) delete process.env.DASHBOARD_CACHE_TTL_MS;
-    else process.env.DASHBOARD_CACHE_TTL_MS = old;
-    return c;
+    configureDashboardCacheTtl(Number(ttl));
+    return new DashboardCacheService();
   };
   const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 

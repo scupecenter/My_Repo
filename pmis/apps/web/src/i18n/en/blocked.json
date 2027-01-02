@@ -1,0 +1,13 @@
+{
+  "blocked": {
+    "title": "Blocked by",
+    "kind_predecessor_not_approved": "Earlier task",
+    "kind_gate_closed": "Gate",
+    "kind_stop_work": "Stop work",
+    "kind_suspension": "Suspension",
+    "kind_open_snags": "Open snags",
+    "kind_condition_not_met": "Condition",
+    "kind_admin_lock": "Admin lock",
+    "kind_other": "Other"
+  }
+}

@@ -8,12 +8,12 @@ import { api } from './client';
  */
 export type StampType = 'reviewed' | 'approved' | 'rejected' | 'commented';
 
-export interface ReviewStamp {
+interface ReviewStamp {
   id: string; file_id: string; review_id: string | null; reviewer_id: string;
   stamp_type: StampType; note: string | null; position: Record<string, unknown>;
   round: number; created_at: string;
 }
-export interface StampsSummary {
+interface StampsSummary {
   file_id: string; min_reviewers: number; approved_reviewers: number; rejected_reviewers: number;
   state: 'pending' | 'approved' | 'rejected'; items: ReviewStamp[];
 }

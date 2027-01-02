@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { forecastMethodPutSchema } from "./forecast-method.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -18,13 +18,13 @@ interface MethodJson {
  */
 @Injectable()
 export class ForecastMethodService extends VersionedSettingService<MethodJson, typeof forecastMethodPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: forecastMethodPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: MethodJson }[]>`SELECT forecast_method_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: MethodJson }[]>(Prisma.sql`
-        SELECT admin_save_forecast_method(${b.method}::text, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<MethodJson>(Prisma.sql`SELECT forecast_method_json() AS j`),
+      save: async (db, b, version) => await db.json<MethodJson>(Prisma.sql`
+        SELECT admin_save_forecast_method(${b.method}::text, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ method: j.method }),
     });
   }
