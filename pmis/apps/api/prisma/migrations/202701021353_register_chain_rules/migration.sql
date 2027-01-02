@@ -28,9 +28,11 @@ COMMENT ON TABLE register_chain_rules IS '4116 (REG-PROP-8): on approval, open a
 ALTER TABLE register_chain_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE register_chain_rules FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON register_chain_rules;
-CREATE POLICY rls_select ON register_chain_rules FOR SELECT USING (true);
+CREATE POLICY rls_select ON register_chain_rules FOR SELECT TO sham_app, pmis_app
+  USING (true);
 DROP POLICY IF EXISTS rls_seed_write ON register_chain_rules;
-CREATE POLICY rls_seed_write ON register_chain_rules FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON register_chain_rules FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE TABLE IF NOT EXISTS register_chain_log (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -48,9 +50,11 @@ COMMENT ON TABLE register_chain_log IS '4116: one row per chain-opened draft; th
 ALTER TABLE register_chain_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE register_chain_log FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON register_chain_log;
-CREATE POLICY rls_select ON register_chain_log FOR SELECT USING (true);
+CREATE POLICY rls_select ON register_chain_log FOR SELECT TO sham_app, pmis_app
+  USING (true);
 DROP POLICY IF EXISTS rls_seed_write ON register_chain_log;
-CREATE POLICY rls_seed_write ON register_chain_log FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON register_chain_log FOR ALL TO sham_app, pmis_app
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION reg_link_fills_apply() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -247,8 +251,8 @@ BEGIN
   ALTER FUNCTION admin_save_register_chain_rules(jsonb, text, integer) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) TO sham_definer;
-  GRANT SELECT, UPDATE ON public.register_chain_rules TO pmis_reset_owner;
-  GRANT SELECT, DELETE ON public.register_chain_log TO pmis_reset_owner;
+  GRANT SELECT, UPDATE ON public.register_chain_rules TO sham_reset_owner;
+  GRANT SELECT, DELETE ON public.register_chain_log TO sham_reset_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) TO sham_app;
   END IF;
