@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 
 /** Packages 15 point 9: SharePoint/OneDrive read-only Mobile + Report Center surfaces (no secrets). */
-export type M365Kind = "sharepoint" | "onedrive";
-export interface M365MobileSummary {
+type M365Kind = "sharepoint" | "onedrive";
+interface M365MobileSummary {
   surface: "mobile"; connector: M365Kind; read_only: true; enabled: boolean;
   last_test_ok: boolean | null; last_test_at: string | null;
   events_total: number; events_ok: number; events_failed: number; links_total: number; last_event_at: string | null;
 }
-export interface M365ReportCenter {
+interface M365ReportCenter {
   surface: "report_center"; connector: M365Kind; read_only: true; enabled: boolean;
   last_test_ok: boolean | null; last_test_at: string | null;
   totals: { events: number; ok: number; failed: number; links: number };

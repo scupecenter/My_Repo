@@ -79,6 +79,7 @@ CREATE OR REPLACE FUNCTION public.outbound_delivery_outbox_track()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE j jsonb := to_jsonb(NEW); v_status text;
 BEGIN
+  PERFORM public.arc19_caller_check('outbound_delivery_outbox_track');
   IF to_regclass('public.automation_event_outbox') IS NULL THEN RETURN NEW; END IF;
   v_status := CASE j ->> 'status'
     WHEN 'sent' THEN 'done' WHEN 'delivered' THEN 'done' WHEN 'read' THEN 'done'
@@ -116,6 +117,7 @@ CREATE OR REPLACE FUNCTION public.m365_decision_outbox_track()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_status text;
 BEGIN
+  PERFORM public.arc19_caller_check('m365_decision_outbox_track');
   IF to_regclass('public.automation_event_outbox') IS NULL THEN RETURN NEW; END IF;
   v_status := CASE NEW.status WHEN 'done' THEN 'done'
     WHEN 'failed' THEN 'dead' ELSE 'pending' END;
@@ -255,11 +257,12 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                      AND tablename = t AND policyname = 'rls_seed_write') THEN
-      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t,
+      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t,
         (SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord)
-           FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                             'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                             'sham_identity_owner', 'pmis_identity_owner'])
+           FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                             'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                             'sham_identity_owner', 'sham_identity_owner'])
                 WITH ORDINALITY AS want(rolname, ord)
           WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname)));
     END IF;

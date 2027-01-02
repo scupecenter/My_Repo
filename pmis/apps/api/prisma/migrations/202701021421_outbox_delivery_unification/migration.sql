@@ -453,7 +453,7 @@ ALTER TABLE public.automation_event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_event_outbox FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.automation_event_outbox FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_event_outbox TO sham_definer;
-GRANT SELECT, UPDATE, DELETE ON public.automation_event_outbox TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON public.automation_event_outbox TO sham_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
