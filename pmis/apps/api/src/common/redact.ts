@@ -20,7 +20,7 @@ export function redact<T>(value: T): T {
   return value;
 }
 
-const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
+const CALENDAR_FEED_SECRET = /(\/(?:calendar-feed|public\/reports)\/)[^/\s'"]+/g;
 
 /**
  * A request path as it may appear in a log line or a problem body: the query string is dropped (reset

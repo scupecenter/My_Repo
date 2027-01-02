@@ -248,6 +248,8 @@ import { UiIdentityService } from './settings/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { ReportsController } from './reports/reports.controller';
+import { ReportSharesController } from './reports/report-shares.controller';
+import { ReportSharesService } from './reports/report-shares.service';
 import { ReportsService } from './reports/reports.service';
 import { ReportSchedulesService } from './reports/report-schedules.service';
 import { LoginPageController } from './settings/login-page.controller';
@@ -406,7 +408,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
-      ReportsController,
+      ReportsController, ReportSharesController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -495,7 +497,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
-      ReportsService, ReportSchedulesService,
+      ReportsService, ReportSchedulesService, ReportSharesService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

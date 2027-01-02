@@ -240,6 +240,8 @@ Generated from `pg_constraint`; the part in brackets is the referencing column(s
 - **weight_activities**: `weight_items` (activity_id)
 - **weight_sets**: `progress_snapshots` (weight_set_id), `site_snapshots` (weight_set_id), `weight_activities` (weight_set_id)
 - **wh_movements**: `wh_movement_lines` (movement_id)
+
+**Report public link (1022).** `ReportSharesService.create` runs the report as the caller (`ReportsService.run`: grants, regions, row rules), saves the figures in `report_shares` with the hash of a random secret and an expiry. `GET /public/reports/{token}` (public, rate limited) reads only that saved snapshot through `report_share_open`; it answers 404 for a wrong, revoked or expired secret and while the switch `reports.public_share` is OFF (default). Making a link is an `ExportAction`, so the export lock applies. No live data, no permission change.
 - **work_calendars**: `holidays` (calendar_id), `sla_rule_set_items` (calendar_id), `sla_rules` (calendar_id)
 - **workflow_definitions**: `phase_gate_rules` (workflow_id), `scenario_task_rules` (workflow_id), `site_workflow_migrations` (from_version_id), `site_workflow_migrations` (to_version_id), `sites` (workflow_version_id), `stage_definitions` (workflow_id), `task_definitions` (workflow_id), `workflow_streams` (workflow_id), `workflow_views` (workflow_id)
 - **workflow_streams**: `stage_definitions` (workflow_id,stream_code)
