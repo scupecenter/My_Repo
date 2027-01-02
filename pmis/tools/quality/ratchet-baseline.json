@@ -1,8 +1,8 @@
 {
   "jscpd": {
-    "clones": 9,
-    "duplicatedLines": 87,
-    "duplicatedPercentage": 0.0235
+    "clones": 3,
+    "duplicatedLines": 30,
+    "duplicatedPercentage": 0.0081
   },
   "knip": {
     "binaries": 0,
@@ -39,7 +39,7 @@
     "totalIssues": 0,
     "vulnerabilities": 0
   },
-  "source": "Measured on main 2737fac88eb5 (quality-tools push run 49756137568, code-quality-reports artifact) and SonarQube re-measurement on the #4046 head 044dd40f5dd7 (run 49738256473, sonarqube-reports artifact). Every Knip issue type in the JSON report is baselined, including devDependencies=1 (tailwindcss in pmis/apps/web/package.json, referenced from CSS that Knip does not parse), so no type passes uncounted; a report key with no baseline entry fails the gate. Shrink-only: a count above its baseline fails the job; when a fix lowers a count, lower the baseline in the same pull request. Never raise a baseline to make a run pass. Spectral info (severity 2) and hint (severity 3) findings are baselined at 0 alongside errors/warnings. Sonar coverage floor minimumCoverage=70 was set 2026-12-16 against the 72.9 measured from the real API + web lcov on carrier #4048 (run 49815370787); raise the floor as coverage improves, never lower it.",
+  "source": "Measured on main 2737fac88eb5 (quality-tools push run 49756137568, code-quality-reports artifact) and SonarQube re-measurement on the #4046 head 044dd40f5dd7 (run 49738256473, sonarqube-reports artifact). Every Knip issue type in the JSON report is baselined, including devDependencies=1 (tailwindcss in pmis/apps/web/package.json, referenced from CSS that Knip does not parse), so no type passes uncounted; a report key with no baseline entry fails the gate. Shrink-only: a count above its baseline fails the job; when a fix lowers a count, lower the baseline in the same pull request. Never raise a baseline to make a run pass. Spectral info (severity 2) and hint (severity 3) findings are baselined at 0 alongside errors/warnings. Sonar coverage floor minimumCoverage=70 was set 2026-12-16 against the 72.9 measured from the real API + web lcov on carrier #4048 (run 49815370787); raise the floor as coverage improves, never lower it. Duplication ruling (2027-01-02, base main 9d4d2e15): six of the nine jscpd clones extracted to shared code (service header, export-start response, circuit gate fail-open, Day0 settings dialog, ExternalIntegrations message list); the three remaining clones are the documented intentional settings patterns (settings PUT door, settings screen header, PMO settings save dialog). Re-measured with jscpd 5.4.3 on api/src + web/src: 3 clones, 30 duplicated lines, 0.008014% (2463 sources); baseline lowered to match, never raised.",
   "spectral": {
     "errors": 0,
     "hints": 0,

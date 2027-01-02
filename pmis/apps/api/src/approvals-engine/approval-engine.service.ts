@@ -1,14 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
-import { z } from 'zod';
-import { AccessService } from '../access/access.service';
-import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
-import { oneParam, type Query } from '../common/query';
-import { parse } from '../common/zod';
-import { DbDoorService } from '../platform/db-door';
+import {
+  AccessService, type AuthContext, DbDoorService, Injectable, oneParam, parse, parseIfMatch,
+  Prisma, problems, type Query, StepUpService, z,
+} from '../platform/service-header';
 
 /**
  * Engine F (migration 9920, contract 0.15.9920): one state/approval engine surface.

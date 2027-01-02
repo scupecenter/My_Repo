@@ -1,14 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
-import { z } from 'zod';
-import { AccessService } from '../access/access.service';
-import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
-import { oneParam, type Query } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import {
+  AccessService, type AuthContext, DbService, Injectable, oneParam, parse, parseIfMatch,
+  Prisma, problems, type Query, StepUpService, uuidSchema, z,
+} from '../platform/service-header';
 
 const putBody = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 

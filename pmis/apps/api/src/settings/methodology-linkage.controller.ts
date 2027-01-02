@@ -21,6 +21,10 @@ export class MethodologyLinkageController {
     return r;
   }
 
+  // Intentional settings-door pattern (duplication ruling, clone 5, kept):
+  // every settings PUT takes If-Match + body, delegates to its own service
+  // and answers with the new version as ETag. The doors stay separate so
+  // each settings document keeps its own route, service and audit trail.
   @Put('settings/methodology-linkage')
   async saveSettings(@Auth() auth: AuthContext,
     @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,

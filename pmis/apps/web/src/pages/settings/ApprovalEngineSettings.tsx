@@ -1,3 +1,6 @@
+// Intentional settings-screen header (duplication ruling, clone 6, kept):
+// each settings screen declares its own imports (query/mutation, FormDialog,
+// toast, unsaved guard, Select) so its dependencies stay explicit per screen.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

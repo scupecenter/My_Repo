@@ -1,13 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
-import { z } from 'zod';
-import { AccessService } from '../access/access.service';
-import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from '../common/etag';
-import { parse } from '../common/zod';
-import { DbDoorService } from '../platform/db-door';
-import { MethodologyDoor, methodologyReason, type Versioned } from './methodology-door';
+import {
+  AccessService, type AuthContext, DbDoorService, Injectable, MethodologyDoor, methodologyReason,
+  parse, parseIfMatch, Prisma, StepUpService, type Versioned, z,
+} from '../platform/service-header';
 
 /**
  * Multi-methodology delivery (97033 + 202612302100): Waterfall keeps

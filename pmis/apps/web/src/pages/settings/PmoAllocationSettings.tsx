@@ -221,6 +221,9 @@ function PmoAllocationCarrierSettings() {
           <button type="button" className="btn" data-testid="pmoAllocSet-discard" disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="pmoAllocSet-readonly">{t('tstd.settings_read_only')}</p>}
+      {/* Intentional PMO settings pattern (duplication ruling, clone 9, kept):
+          each section saves its own document section with version + reason
+          through its own dialog/testid; not extracted across sections. */}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmoAllocSet-dialog" title={t('pmoAllocSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
