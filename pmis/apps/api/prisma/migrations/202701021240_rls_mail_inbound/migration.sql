@@ -1,7 +1,7 @@
 -- 202701021240_rls_mail_inbound (V2-4 / #3054): row-level security on tables that were closed by grants only.
 --
--- WHY. These tables are written and read only through SECURITY DEFINER doors (owners sham_definer, pmis_identity_owner
--- and pmis_reset_owner, all BYPASSRLS). They were kept out of check-rls by the allowlist and relied on one REVOKE.
+-- WHY. These tables are written and read only through SECURITY DEFINER doors (owners sham_definer, sham_identity_owner
+-- and sham_reset_owner, all BYPASSRLS). They were kept out of check-rls by the allowlist and relied on one REVOKE.
 -- app_grants.sql re-runs a blanket GRANT on every deploy, so one missed REVOKE would open them to sham_app.
 --
 -- WHAT THIS CHANGES. Nothing a person can do changes.

@@ -183,6 +183,7 @@ CREATE OR REPLACE FUNCTION mail_inbound_claim(p_address_id uuid, p_message_id te
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.mail_inbound_messages%ROWTYPE;
 BEGIN
+  PERFORM public.arc19_caller_check('mail_inbound_claim');
   -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; sham_app cannot forge it), which the API starts after the token check.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   -- Only a mail for an address that exists and is switched on can be claimed (the door has no signed-in caller; the API has checked the token).
@@ -198,6 +199,7 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_mark(p_id uuid, p_status text, p_record_id uuid, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('mail_inbound_mark');
   -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; sham_app cannot forge it), which the API starts after the token check.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('created', 'failed', 'rejected', 'duplicate') THEN RAISE EXCEPTION 'unknown mail inbound status' USING ERRCODE = 'check_violation'; END IF;
@@ -212,6 +214,7 @@ CREATE OR REPLACE FUNCTION mail_inbound_attachment_add(p_message_id uuid, p_file
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE id uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('mail_inbound_attachment_add');
   -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; sham_app cannot forge it), which the API starts after the token check.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_messages m WHERE m.id = p_message_id AND m.status = 'received') THEN
@@ -256,27 +259,25 @@ END $$;
 
 -- Data reset coverage (0152): the addresses are configuration (KEEP) and the received mail with its files is
 -- append-only evidence with the logs (KEEP). data_reset_plan() is patched in place, once for each anchor, and raises when the anchor is gone.
-DO $$
-DECLARE def text; marker text := '''ui_assets'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('mail_inbound_addresses' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no ui_assets row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''mail_inbound_addresses'', ');
-  END IF;
-END $$;
-DO $$
-DECLARE def text; marker text := '''mail_outbox'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('mail_inbound_messages' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no mail_outbox row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''mail_inbound_messages'', ''mail_inbound_attachments'', ');
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021239_mail_inbound).
+SELECT public.cat_reset_table_upsert('mail_inbound_addresses', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021239_mail_inbound)');
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021239_mail_inbound).
+SELECT public.cat_reset_table_upsert('mail_inbound_messages', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021239_mail_inbound)');
+SELECT public.cat_reset_table_upsert('mail_inbound_attachments', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021239_mail_inbound)');
 GRANT SELECT, UPDATE ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments TO sham_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('mail_inbound_applied', 'workflow', NULL,
         jsonb_build_object('migration', 4267, 'tables', jsonb_build_array('mail_inbound_addresses', 'mail_inbound_messages', 'mail_inbound_attachments')),
         'Email-in: per-register inbound addresses create register records from mail (migration 4267, contract 0.15.4267).');
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021239_mail_inbound); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.mail_inbound_addresses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mail_inbound_addresses FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.mail_inbound_addresses FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.mail_inbound_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mail_inbound_messages FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.mail_inbound_messages FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
+ALTER TABLE public.mail_inbound_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mail_inbound_attachments FORCE ROW LEVEL SECURITY;
+CREATE POLICY arc08_signed_in_read ON public.mail_inbound_attachments FOR SELECT TO sham_app, pmis_app USING (public.app_actor() IS NOT NULL);
