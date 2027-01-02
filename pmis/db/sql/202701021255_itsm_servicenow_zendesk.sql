@@ -43,6 +43,7 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_ticket uuid; v_ref text; v_created boolean := false;
 BEGIN
+  PERFORM public.arc19_caller_check('itsm_link_apply');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_provider NOT IN ('servicenow','zendesk')
@@ -107,6 +108,7 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE removed integer;
 BEGIN
+  PERFORM public.arc19_caller_check('itsm_links_delete');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_provider NOT IN ('servicenow','zendesk')
@@ -150,6 +152,7 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_ticket uuid; v_ref text; v_created boolean := false;
 BEGIN
+  PERFORM public.arc19_caller_check('itsm_link_record');
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_provider NOT IN ('servicenow','zendesk')
