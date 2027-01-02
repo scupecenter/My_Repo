@@ -1,0 +1,26 @@
+{
+  "step": {
+    "start": "بدأت",
+    "submit": "أُرسلت",
+    "review": "روجعت",
+    "approve": "اعتُمدت",
+    "reject": "أُعيدت",
+    "auto_skip": "تجاوز تلقائي",
+    "claim": "استُلمت",
+    "release": "أُفرجت",
+    "create": "أُنشئ",
+    "edit": "عُدّل",
+    "new_version": "إصدار جديد",
+    "void": "أُلغي",
+    "reassign": "أُعيد إسنادها",
+    "admin_override": "تجاوز إداري",
+    "override_revert": "تراجع عن التجاوز",
+    "reopen": "أُعيد فتحها",
+    "migrate": "نُقلت",
+    "transfer": "نُقل",
+    "triage_accept": "قُبل عند الفرز",
+    "triage_reject": "رُفض عند الفرز",
+    "triage_merge": "دُمج كمكرر",
+    "triage_defer": "أُجل عند الفرز"
+  }
+}

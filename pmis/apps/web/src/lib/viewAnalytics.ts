@@ -2,11 +2,11 @@
  * Free analytics on any view (item 8 of the improvement report): a count breakdown and number totals computed from the rows the view has
  * already loaded, so it adds no request, no permission and no hidden field. Pure functions, tested in viewAnalytics.test.ts.
  */
-export type Slice = { key: string; label: string; count: number; share: number };
-export type NumberStats = { n: number; sum: number; avg: number; min: number; max: number };
+type Slice = { key: string; label: string; count: number; share: number };
+type NumberStats = { n: number; sum: number; avg: number; min: number; max: number };
 
 /** Largest number of slices drawn; the rest are merged into one "Other" slice by the caller's label. */
-export const MAX_SLICES = 8;
+const MAX_SLICES = 8;
 
 /** Counts the rows by `valueOf` (empty value = `emptyLabel`), largest first, ties by label; at most `max` slices, the tail merged into `otherLabel`. */
 export function breakdown<T>(rows: readonly T[], valueOf: (r: T) => string, emptyLabel: string, otherLabel: string, max = MAX_SLICES): Slice[] {
