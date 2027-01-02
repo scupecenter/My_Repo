@@ -110,8 +110,8 @@ describe('SCIM test-before-enable + outbox (package 14)', () => {
       .toEqual({ ...cfg, secret_fingerprint: 'a'.repeat(16) });
   });
   it('migration: one outbox, delivery log, tab-3 seed, mirror identical', () => {
-    const mig = readFileSync(new URL('../prisma/migrations/999696_scim_complete/migration.sql', import.meta.url), 'utf8');
-    const mirror = readFileSync(new URL('../../../db/sql/999696_scim_complete.sql', import.meta.url), 'utf8');
+    const mig = readFileSync(new URL('../prisma/migrations/202701021319_scim_complete/migration.sql', import.meta.url), 'utf8');
+    const mirror = readFileSync(new URL('../../../db/sql/202701021319_scim_complete.sql', import.meta.url), 'utf8');
     expect(mirror).toBe(mig);
     for (const needle of ['scim_event_emit', 'scim_delivery_log_json', 'scim_test_counts',
       'automation_event_outbox', 'FORCE ROW LEVEL SECURITY',

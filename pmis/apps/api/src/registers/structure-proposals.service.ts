@@ -14,7 +14,7 @@ import { DbService } from '../db/db.service';
 import { DbDoorService } from '../platform/db-door';
 import { openWorkbook } from '../imports/import-runner';
 import { excelAuditContext } from '../imports/excel-security';
-import { verifyTemplateIdentity } from '../imports/excel-identity';
+import { verifyTemplateIdentityRouted } from '../imports/excel-identity';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
@@ -124,7 +124,7 @@ export class StructureProposalsService {
       if (e instanceof StructureSheetError) return this.reject(auth, requestId, e.code, e.message, { ...ctx, template_id: templateId });
       throw e;
     }
-    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
     if (identity.status === 'invalid' || identity.status === 'missing') {
       return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status });
     }
@@ -155,7 +155,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = createExcelWorkbook('structure-proposals');
-    wb.creator = 'Sham EPM';
+    wb.creator = 'Workspace';
     writeDifferences(wb, p.items);
     const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
     await auditExcelSurface(this.dbDoor, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);

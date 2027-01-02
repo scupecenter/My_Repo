@@ -3,8 +3,8 @@
 The web app in this directory is packaged as-is with [Capacitor](https://capacitorjs.com/)
 into two real native apps from one codebase (no rewrite):
 
-- **Android app file — APK / AAB** (`android/`, bundle id `app.sham.connect`)
-- **iOS app file — IPA** (`ios/`, bundle id `app.sham.connect`)
+- **Android app file — APK / AAB** (`android/`, bundle id `app.workspace.connect`)
+- **iOS app file — IPA** (`ios/`, bundle id `app.workspace.connect`)
 
 Both app files are distributed only as downloadable files from the
 in-system App Marketplace. The admin enters the notification files/keys
@@ -93,7 +93,7 @@ settings level; `src/lib/mobile.ts` is the Capacitor implementation.
 
 ## Before the first Marketplace release
 
-- Confirm the bundle id `app.sham.connect` for the two Marketplace cards.
+- Confirm the bundle id `app.workspace.connect` for the two Marketplace cards.
 - Android push needs Firebase: enter `google-services.json` and the FCM
   service-account key in Settings > Connect > Mobile; the build receives
   the file from the sealed inventory. Without it, push stays off and the
@@ -124,7 +124,7 @@ iOS WKWebView shell held is carried here; nothing was dropped silently:
 
 | Retired wrapper item | Carried in Capacitor |
 | --- | --- |
-| Bundle/application id `app.sham.connect`, Android APK/AAB + iOS IPA, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios` | `capacitor.config.ts`, `android/app/build.gradle`, `ios/`, settings contract `distribution` |
+| Bundle/application id `app.workspace.connect`, Android APK/AAB + iOS IPA, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios` | `capacitor.config.ts`, `android/app/build.gradle`, `ios/`, settings contract `distribution` |
 | Start path `/connect/chat`, standalone portrait, theme `#12545c`, icons from `connect-1024.png` | Bundled web app + `public/connect-mobile.webmanifest` (same start/scope/icons/theme); native splash/launcher generated from the same source |
 | Android App Links `https://<host>/connect` (autoVerify) + `assetlinks.json` placeholder fingerprint | `android/app/src/main/AndroidManifest.xml` intent-filter + `asset_statements` string; `public/.well-known/assetlinks.json` kept — replace host and `sha256_cert_fingerprints` placeholder with the production origin and the Android release signing fingerprint (`keytool -list -v -keystore connect-mobile.keystore -alias connect-mobile`) |
 | Release signing from environment (`CONNECT_STORE_PASSWORD` / `CONNECT_KEY_PASSWORD`, keystore never committed, alias `connect-mobile`) | `android/app/build.gradle` signing config reads `CONNECT_KEYSTORE_PATH`, `CONNECT_STORE_PASSWORD`, `CONNECT_KEY_PASSWORD`, `CONNECT_KEY_ALIAS` (default `connect-mobile`); unsigned when unset. First keystore, made once and kept by the owner: `keytool -genkeypair -v -keystore connect-mobile.keystore -alias connect-mobile -keyalg RSA -keysize 4096 -validity 10000` |

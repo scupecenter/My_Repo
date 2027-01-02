@@ -44,6 +44,7 @@ import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { Marketplace } from './Marketplace';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
@@ -110,6 +111,7 @@ import { Identity } from './Identity';
 import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { TrustSettings } from './TrustSettings';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
@@ -206,6 +208,8 @@ import { SettingsBundle } from './SettingsBundle';
 import { SettingsSystem } from './SettingsSystem';
 import { RowWhereUsed } from './RowWhereUsed';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
+import { GovernanceTailoringSettings } from '../governance/GovernanceTailoringSettings';
+import { MethodologySettings } from '../agile/MethodologySettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
@@ -668,6 +672,7 @@ export function SettingsRoutes() {
           <Route path="voice" element={<VoiceSettings />} />
           <Route path="projects" element={<MultiProjectSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
+          <Route path="marketplace" element={<Marketplace />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
@@ -685,6 +690,7 @@ export function SettingsRoutes() {
           <Route path="reports" element={<PmoReportsSettings />} />
           <Route path="advanced" element={<PmoAdvancedSettings />} />
           <Route path="cycle" element={<PmoCycleSettings />} />
+          <Route path="methodology-agile" element={<MethodologySettings />} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
@@ -712,6 +718,7 @@ export function SettingsRoutes() {
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
           <Route path="approval-engine" element={<ApprovalEngineSettings />} />
+          <Route path="governance-tailoring" element={<GovernanceTailoringSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
@@ -828,6 +835,7 @@ export function SettingsRoutes() {
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
+          <Route path="trust" element={<RequireSecurity><TrustSettings /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />

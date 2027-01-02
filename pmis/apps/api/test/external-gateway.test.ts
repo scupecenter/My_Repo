@@ -148,7 +148,7 @@ describe('identity, roles and the signed invitation', () => {
     expect((await invite(p, 'supplier', to)).status).toBe(201);
     const signed = signedTokenOf(to);
     const pub = new Api(app);
-    const tampered = signed.slice(0, -2) + (signed.endsWith('AA') ? 'BB' : 'AA');
+    const tampered = signed.slice(0, -10) + (signed.at(-10) === 'A' ? 'B' : 'A') + signed.slice(-9); // flip inside the signature: the last base64url chars carry padding bits, so 'AA' can decode identically
     expect((await pub.call('post', '/external-gateway/invitations/accept', { token: tampered, password: PASSWORD })).status).toBe(404);
     const acc2 = await pub.call('post', '/external-gateway/invitations/accept', { token: signed, password: PASSWORD });
     expect(acc2.status, JSON.stringify(acc2.body)).toBe(201);
@@ -363,7 +363,7 @@ describe('the route list and the signed token', () => {
     const token = 'A'.repeat(43);
     const signed = svc.signInvite(id, new Date(Date.now() + 3_600_000), token);
     expect(svc.verifyInvite(signed)).toEqual({ id, token });
-    expect(svc.verifyInvite(signed.slice(0, -2) + 'AA')).toBeNull();
+    expect(svc.verifyInvite(signed.slice(0, -10) + (signed.at(-10) === 'A' ? 'B' : 'A') + signed.slice(-9))).toBeNull();
     expect(svc.verifyInvite(signed, Date.now() + 7_200_000)).toBeNull();
     expect(svc.verifyInvite(token)).toBeNull();
   });

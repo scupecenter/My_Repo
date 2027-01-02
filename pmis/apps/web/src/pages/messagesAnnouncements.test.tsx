@@ -164,6 +164,8 @@ describe('announcement pop-up', () => {
     expect(send).toBeEnabled();
     await u.click(send);
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
+    // The settled-empty marker proves the pending read answered with nothing blocking.
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
     // recorded for the sender
     await signIn('pm');
     const rows = await api.get<{ items: { user: { employee_id: string }; decision: string; note: string }[] }>(`/announcements/${A1}/responses`, { query: { decision: 'disagree' } });
@@ -183,6 +185,7 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-body').className).toContain('whitespace-pre-wrap');
     await u.click(screen.getByTestId('ann-popup-agree'));
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
   });
 
   it('keeps the announcement and shows a message when the server answers note_required', async () => {
@@ -198,11 +201,11 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-note')).toHaveValue('Not workable');
   });
 
-  it('polls with X-Sham-Live, and shows for a pending-assignment account too', async () => {
+  it('polls with X-Workspace-Live, and shows for a pending-assignment account too', async () => {
     await signIn('pending');
     const seen: (string | null)[] = [];
     server.use(http.get(`${API_BASE}/me/announcements/pending`, ({ request }) => {
-      seen.push(request.headers.get('X-Sham-Live'));
+      seen.push(request.headers.get('X-Workspace-Live'));
       return HttpResponse.json({ items: [{ id: A1, title: 'For everyone', body: 'Body', created_at: '2026-10-27T08:00:00Z', created_by: { id: uid('1001'), display_name: 'Demo User 01', employee_id: '1001' } }] });
     }));
     renderApp(<App />, { route: '/' });
