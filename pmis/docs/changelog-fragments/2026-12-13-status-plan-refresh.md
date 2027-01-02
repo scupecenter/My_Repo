@@ -1,0 +1,3 @@
+## 2026-12-13 (status and plan refresh)
+**Changed**
+- `docs/STATUS.md` status and plan summary regenerated from the current Master facts (Master Decisions: 260; Master Review record: 224/24/0), verified against `main` `a549ef9ea609a58b52cf60a13b41dbb5b8210ed8` with 4040 pull requests in total, 1254 merged, 2457 open and 329 closed unmerged. The dated 7401-entry item table is retained as a labelled baseline, not presented as a live completion report. The six end-phase plan items remain plan only, with neutral names throughout. Documentation only; no code, migration, contract, or permission change.

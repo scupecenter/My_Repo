@@ -1,0 +1,8 @@
+{
+  "dpr": {
+    "title": "Dashboard print and export",
+    "note": "Printing and exporting follow the filter of the dashboard. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
+    "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
+  }
+}

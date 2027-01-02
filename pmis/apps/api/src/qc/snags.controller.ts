@@ -6,7 +6,7 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
 
 const photoUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
@@ -58,7 +58,6 @@ export class SnagsController {
   @Put('settings/documents-qc')
   async saveSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.snags.saveSettings(auth, ifMatch, body));
-  }
 
   // U-22 (4480): the read switch of the snag photo files (row of 0046 or document slots)
   @Get('settings/snag-photos-storage')
@@ -66,14 +65,10 @@ export class SnagsController {
     const r = await this.snags.storageRead(auth);
     res.setHeader('ETag', etagHeader(Number(r.version)));
     return r;
-  }
 
   @Put('settings/snag-photos-storage')
   async saveStorageRead(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.snags.saveStorageRead(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
 
   @Get('sites/:id/snags')
   list(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {

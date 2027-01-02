@@ -1,0 +1,21 @@
+{
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
+  }
+}

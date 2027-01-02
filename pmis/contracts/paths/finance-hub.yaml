@@ -1,0 +1,74 @@
+# arc20-order: 752
+  /finance-hub/controls:
+    get:
+      tags: [finance]
+      operationId: getFinanceControls
+      summary: Finance controls over the existing registers (0.15.1065)
+      description: 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
+      responses:
+        '200':
+          description: The controls.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceControls'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 753
+  /finance-hub/payment-milestones:
+    get:
+      tags: [finance]
+      operationId: getFinancePaymentMilestones
+      summary: Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
+      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+      responses:
+        '200':
+          description: The payment-milestone summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancePaymentMilestones'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 754
+  /finance-hub/summary:
+    get:
+      tags: [templates]
+      operationId: getFinanceHubSummary
+      summary: The Finance hub landing page, in one call (0.15.361)
+      description: 0.15.361. Read-only summary cards over the two separate registers `financial_advances` and `invoices` - open advances (count, overdue count, and the open balance total where `fin_amounts_visible` shows the caller amounts - null otherwise), and open invoices (count by state, aging buckets over the received date, count past due). Each card is null when the caller cannot view that register's module, and every row counted is a row the register screen would show the caller (same module and region visibility, latest version only). The thresholds come from the `finance_hub` section of ui.features.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceHubSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 755
+  /finance-hub/budget:
+    get:
+      tags: [templates]
+      operationId: getFinanceBudget
+      summary: Planned versus actual cost per site and per contractor (0.15.673)
+      description: |
+        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 756
+  /finance-hub/outstanding:
+    get:
+      tags: [templates]
+      operationId: getFinanceHubOutstanding
+      summary: The outstanding-advances money tile of the Finance hub (0.15.1004, B4)
+      description: |
+        0.15.1004 (B4). Read only. The open (unsettled) advances of the `financial_advances` register grouped by custodian and site: the count of open advances and the money still in the field (the open balance of each). The counted rows are exactly the rows the register screen would show the caller (same module and region visibility, latest version only); each row's `open_amount` covers only the advances whose amounts `fin_amounts_visible` shows the caller and is null when there is no such advance in the row, so the tile never leaks an amount. `rows` is null when the caller cannot view the register's module. It writes nothing.
+      responses:
+        '200':
+          description: The tile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
+        '401': {$ref: '#/components/responses/Unauthorized'}

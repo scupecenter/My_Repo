@@ -7,7 +7,7 @@ type S = components["schemas"];
 /** 0.15.1366 (GR-4): the default warranty months by contractor and scope. Kept in the setting warranty.default_months. */
 export type WarrantyDefaultMonths = S["WarrantyDefaultMonths"];
 export type WarrantyMonthsRow = WarrantyDefaultMonths["rows"][number];
-export type WarrantyMonthsLookup = S["WarrantyDefaultMonthsLookup"];
+type WarrantyMonthsLookup = S["WarrantyDefaultMonthsLookup"];
 
 export const useWarrantyDefaultMonths = () =>
   useQuery({

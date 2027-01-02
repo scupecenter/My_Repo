@@ -5,9 +5,9 @@ import type { SiteDetail } from './types';
 
 type S = components['schemas'];
 export type Snag = S['Snag'];
-export type SnagPhoto = S['SnagPhoto'];
+type SnagPhoto = S['SnagPhoto'];
 export type SnagType = S['SnagType'];
-export type SnagInput = S['SnagInput'];
+type SnagInput = S['SnagInput'];
 export type SiteCustomField = S['SiteCustomField'];
 export type SnagPhotosStorage = S['SnagPhotosStorage'];
 export type SnagPhotosStorageInput = S['SnagPhotosStorageInput'];
@@ -38,7 +38,7 @@ export function useUpdateSite(siteId: string) {
 }
 
 // ------------------------------------------------------------------------------------------------- Q225 (contract 0.12.10): a rule-affecting site field is proposed; Q473 (0.14.1): so is the identity
-export type SiteChangeProposalResult = S['SiteChangeProposalResult'];
+type SiteChangeProposalResult = S['SiteChangeProposalResult'];
 /** Contract 0.14.1 (Q473): the identity of the site, proposed as Change Control drafts (region and cluster for a System Admin only; the Site ID is never changed). */
 export type SiteIdentityProposal = S['SiteIdentityProposal'];
 export function useProposeSiteChange(siteId: string) {
@@ -99,14 +99,6 @@ export type DocumentsQcSettings = S['DocumentsQcSettings'];
 export const useSnagSeverities = () =>
   useQuery({ queryKey: ['snag-severities'], staleTime: 300_000, queryFn: () => api.get<SnagSeverityList>('/snag-severities') });
 
-export function useSaveSnagSeverities() {
-  const qc = useQueryClient();
-  return useMutation<SnagSeverityList, ApiError, { version: number; reason: string; items: { code: string; name_en: string; name_ar?: string | null; blocks: boolean; is_active?: boolean }[] }>({
-    mutationFn: ({ version, ...body }) => api.put('/snag-severities', { version, body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['snag-severities'] }),
-  });
-}
-
 export const useDocumentsQcSettings = () => useQuery({ queryKey: ['documents-qc-settings'], queryFn: () => api.get<DocumentsQcSettings>('/settings/documents-qc') });
 
 export function useSaveDocumentsQcSettings() {
@@ -126,7 +118,7 @@ export function useDecideEvidence(siteId: string) {
   });
 }
 
-export type SnagOp = 'submit' | 'approve' | 'reject';
+type SnagOp = 'submit' | 'approve' | 'reject';
 export function useSnagOp(siteId: string) {
   const refresh = useSnagRefresh(siteId);
   return useMutation<Snag, ApiError, { snag: Snag; op: SnagOp; note?: string }>({
