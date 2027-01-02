@@ -42,6 +42,17 @@ describe('critical path method (GAP2-03)', () => {
     expect(r.ok && r.finish).toBe(1);
     expect(computeCpm([]).ok).toBe(true);
   });
+  it('is an adapter over the one graph engine: repeated predecessor keeps the largest lag, cycle names downstream tasks', () => {
+    const r = computeCpm([{ id: 'A', duration: 2, preds: [] }, { id: 'B', duration: 1, preds: [{ id: 'A', lag: 1 }, { id: 'A', lag: 4 }] }]);
+    expect(r.ok && r.rows.B!.es).toBe(6);
+    const cyc = topoOrder([
+      { id: 'A', duration: 1, preds: [{ id: 'B' }] },
+      { id: 'B', duration: 1, preds: [{ id: 'A' }] },
+      { id: 'C', duration: 1, preds: [{ id: 'A' }] },
+      { id: 'D', duration: 1, preds: [] },
+    ]);
+    expect('cycle' in cyc && cyc.cycle).toEqual(['A', 'B', 'C']);
+  });
 });
 
 describe('dependency types, lag, baseline variance and what-if (GAP2-03 extras, N-057)', () => {

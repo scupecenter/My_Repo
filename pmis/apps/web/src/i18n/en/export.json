@@ -1,0 +1,33 @@
+{
+  "export": {
+    "open": "Export",
+    "centre": "Exports centre",
+    "title": "Export",
+    "body": "Spreadsheet file in the Site Master layout, limited to your regions and modules.",
+    "whole": "Whole project (full Master)",
+    "parts": "Choose parts",
+    "regions": "Regions",
+    "as_of": "Data as of",
+    "start": "Start export",
+    "started": "Export started.",
+    "view": "Export current view",
+    "view_started": "Export of the current view started. Find it under Export.",
+    "pack": "Site pack",
+    "pack_hint": "Download this site as a zip: one workbook for each part you may export, with only the columns you may read.",
+    "pack_started": "Site pack started. Find it under Export.",
+    "kind_site_pack": "Site pack",
+    "mine": "My exports",
+    "none": "No exports yet.",
+    "download": "Download",
+    "kind_full": "Whole project",
+    "kind_partial": "Parts",
+    "kind_view": "Current view",
+    "status_queued": "Queued",
+    "status_running": "Running",
+    "status_done": "Ready",
+    "status_failed": "Failed",
+    "status_expired": "Expired",
+    "denied": "You may not export: {{parts}}.",
+    "invalid": "The export request is not valid ({{fields}})."
+  }
+}

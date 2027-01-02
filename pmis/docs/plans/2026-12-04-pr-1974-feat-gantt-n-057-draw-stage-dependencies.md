@@ -9,7 +9,7 @@ Extracted from the diff against `gantt/n057-stage-editing`. It adds no scope. Sp
 4. Land through the final review only, in stacked order where the base is another branch (`gantt/n057-stage-editing`).
 
 ## Rollback
-Revert the PR. The migration 2740_gantt_stage_links.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021606_gantt_stage_links.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

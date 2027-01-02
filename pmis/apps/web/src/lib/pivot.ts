@@ -3,7 +3,7 @@
  * the sum of a number field. Pure: the screen gives the key and the label of a record on each axis, this builds the grid with its totals.
  */
 export type PivotAxisValue = { key: string; label: string; raw: unknown };
-export type PivotHead = { key: string; label: string; raw: unknown };
+type PivotHead = { key: string; label: string; raw: unknown };
 export type Pivot = {
   rows: PivotHead[];
   cols: PivotHead[];

@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 26 files changed, 867 insertions(+), 26 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1740_gantt_stage_date_proposal.sql, 839_gantt_date_proposal.sql
+- Migration: 202701021244_gantt_stage_date_proposal.sql, 839_gantt_date_proposal.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -43,8 +43,8 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/0839_gantt_date_proposal/migration.sql`
-- `apps/api/prisma/migrations/1740_gantt_stage_date_proposal/migration.sql`
+- `apps/api/prisma/migrations/202701021243_gantt_date_proposal/migration.sql`
+- `apps/api/prisma/migrations/202701021244_gantt_stage_date_proposal/migration.sql`
 - `apps/api/src/sites/sites.controller.ts`
 - `apps/api/src/sites/sites.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -57,7 +57,7 @@ Code:
 - `apps/web/src/mocks/handlers.qc.ts`
 - `apps/web/src/mocks/realApi.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1740_gantt_stage_date_proposal.sql`
+- `db/sql/202701021244_gantt_stage_date_proposal.sql`
 - `db/sql/839_gantt_date_proposal.sql`
 Tests:
 - `apps/web/src/components/SiteGantt.test.tsx`

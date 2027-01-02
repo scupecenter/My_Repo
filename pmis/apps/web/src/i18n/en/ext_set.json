@@ -1,0 +1,22 @@
+{
+  "ext_set.bridge": "Email bridge",
+  "ext_set.bridge_note": "Guests receive channel mail and answer it by replying to the email.",
+  "ext_set.confirm": "The change is audited with who, when and the reason.",
+  "ext_set.digest": "Digest frequency",
+  "ext_set.digest_daily": "Daily",
+  "ext_set.digest_hourly": "Hourly",
+  "ext_set.digest_immediate": "Immediate",
+  "ext_set.digest_note": "How often channel mail goes out to guests.",
+  "ext_set.enabled": "Enable external channels",
+  "ext_set.enabled_note": "Off by default. While off, no channel is external and no guest account is created.",
+  "ext_set.inviter_channel_admin": "The channel admin",
+  "ext_set.inviter_system_admin": "A System Admin",
+  "ext_set.inviters": "Who may invite guests",
+  "ext_set.max_guests": "Guest limit per channel",
+  "ext_set.max_guests_note": "At most this many guests and pending invites per external channel (1-500).",
+  "ext_set.note": "Channels that open to guests from outside the organization by email invitation. While off, nothing external exists.",
+  "ext_set.options": "Options",
+  "ext_set.session_days": "Guest access (days)",
+  "ext_set.session_days_note": "A guest's access ends this many days after they accept (1-365); a fresh invite reopens it.",
+  "ext_set.title": "External channels"
+}

@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `gantt/n057-stage-editing`
 - Size: 24 files changed, 876 insertions(+), 12 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2740_gantt_stage_links.sql, app_grants.sql
+- Migration: 202701021606_gantt_stage_links.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -42,7 +42,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2740_gantt_stage_links/migration.sql`
+- `apps/api/prisma/migrations/202701021606_gantt_stage_links/migration.sql`
 - `apps/api/src/sites/sites.controller.ts`
 - `apps/api/src/sites/sites.service.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -54,7 +54,7 @@ Code:
 - `apps/web/src/mocks/handlers.qc.ts`
 - `apps/web/src/mocks/realApi.ts`
 - `contracts/openapi.yaml`
-- `db/sql/2740_gantt_stage_links.sql`
+- `db/sql/202701021606_gantt_stage_links.sql`
 - `db/sql/app_grants.sql`
 Tests:
 - `apps/api/test/register-feeds.test.ts`

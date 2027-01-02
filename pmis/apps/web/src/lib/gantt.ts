@@ -3,6 +3,9 @@ import { computeCpm, type CpmTask } from './cpm';
 
 type Node = components['schemas']['PipelineNode'];
 
+interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null }
+interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
+interface GanttCritical {
 export interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null; /** the stage bar: from the date of the stage before it to this stage's own date (actual, else planned, else baseline); `days` is its length */ bar: { from: number; to: number; days: number } | null }
 export interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
 export interface GanttCritical {
@@ -81,7 +84,7 @@ export function buildGantt(pipeline: Node[] | undefined, todayIso?: string): Gan
  * move the finish, and every dated stage still open can. The slip of a stage is its date minus its baseline; what it added is its slip minus the
  * slip of the dated stage before it. Display only: nothing is saved and no date changes.
  */
-export function criticalPath(rows: GanttRow[]): GanttCritical {
+function criticalPath(rows: GanttRow[]): GanttCritical {
   const dated = rows.filter((r) => rowDay(r) !== null);
   const last = dated[dated.length - 1];
   const codes = dated.filter((r) => r.actual === null).map((r) => r.code);
@@ -107,53 +110,10 @@ export function pos(model: GanttModel, d: number): number {
   return ((d - model.min) / span) * 100;
 }
 
-export interface WhatIf {
-  code: string;
-  delta: number;
-  /** New day of every row that moves (the chosen stage and the open stages after it). */
-  moved: Record<string, number>;
-  /** The finish day after the move, the days it shifted, and the variance against the last baseline after the move. */
-  finish: number | null;
-  finishShift: number;
-  varianceDays: number | null;
-  /** Codes dated before the stage they wait for after the move (a new order conflict). */
-  conflicts: string[];
-}
-
-/**
- * What if this stage moved by `delta` days? The stage and every open stage after it move by the same days (each keeps its own duration); a stage that
- * already has an actual date stays where it is and ends the push. Only a picture on the screen: nothing is saved and no date is changed.
- */
-export function whatIf(model: GanttModel, code: string, delta: number): WhatIf | null {
-  const i = model.rows.findIndex((r) => r.code === code);
-  const start = model.rows[i];
-  if (!start || rowDay(start) === null || start.actual !== null) return null;
-  const moved: Record<string, number> = {};
-  for (let k = i; k < model.rows.length; k += 1) {
-    const r = model.rows[k]!;
-    const d = rowDay(r);
-    if (d === null) continue;
-    if (r.actual !== null) break;
-    moved[r.code] = d + delta;
-  }
-  const dayOf = (r: GanttRow): number | null => moved[r.code] ?? rowDay(r);
-  const dated = model.rows.filter((r) => dayOf(r) !== null);
-  const last = dated[dated.length - 1];
-  const finish = last ? dayOf(last) : null;
-  const conflicts: string[] = [];
-  for (let k = 1; k < dated.length; k += 1) if (dayOf(dated[k]!)! < dayOf(dated[k - 1]!)!) conflicts.push(dated[k]!.code);
-  const base = model.critical.baselineFinish;
-  return {
-    code, delta, moved, finish,
-    finishShift: finish !== null && model.critical.finish !== null ? finish - model.critical.finish : 0,
-    varianceDays: finish !== null && base !== null ? finish - base : null,
-    conflicts,
-  };
-}
-
 /** GAP2-03: the settings of the critical path method (ui.features, section cpm). */
 export interface CpmSettings { enabled: boolean; show_float: boolean; near_days: number; deadline: 'baseline' | 'none'; deadline_offset_days: number; min_duration_days: number }
 export const CPM_DEFAULTS: CpmSettings = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
+interface StageFloat { code: string; es: number; ef: number; totalFloat: number; state: 'critical' | 'near' | 'ok' }
 export interface StageFloat { code: string; es: number; ef: number; totalFloat: number; freeFloat: number; state: 'critical' | 'near' | 'ok' }
 
 /**
@@ -189,3 +149,11 @@ export function stageFloats(model: GanttModel, cfg: CpmSettings = CPM_DEFAULTS, 
   }
   return out;
 }
+
+/** Item 80: the settings of the what-if scenarios (ui.features, section whatif). Off by default; an admin enables them in Settings. */
+export interface WhatIfSettings { enabled: boolean; max_delta_days: number; max_moves: number; show_float_impact: boolean }
+export const WHATIF_DEFAULTS: WhatIfSettings = { enabled: false, max_delta_days: 365, max_moves: 5, show_float_impact: false };
+
+export interface WhatIfMove { code: string; delta: number }
+/** No parallel what-if calculation in the client (137): scenario dates,
+ * A/B deltas and float impact come from the server compare card only. */

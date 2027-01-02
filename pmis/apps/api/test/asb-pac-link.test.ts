@@ -17,6 +17,7 @@ let admin: Actor;
 let flow: DocFlow;
 let itemId: string;
 let asbCode: string;
+let pacTemplateId: string;
 
 const boq = async (): Promise<{ item_code: string; qty: string; remark: string }[]> =>
   (await db.query(`SELECT lib_cw_boq($1::uuid) AS b`, [flow.site.id])).rows[0].b;
@@ -42,6 +43,22 @@ beforeAll(async () => {
   await move('cw_dn', 10);
   await move('cw_rn', 2);
   asbCode = `PACLINK_${TAG}`;
+  // Own approved PAC template: a shard subset may not contain cw-forms, the
+  // suite that used to upload one into the shared documents database, and
+  // lib_cw_pac_asb_warnings(null, site) is [] by design.
+  await db.query(`UPDATE document_types SET is_active = true, updated_at = now() WHERE code = 'B13_PAC'`);
+  const save = admin.api.call('post', '/library/form-templates');
+  save.field('code', `${TAG}-PAC`);
+  save.field('name_en', `${TAG}-PAC form`);
+  save.field('doc_code', 'B13_PAC');
+  save.field('trigger_task_code', 'A2');
+  save.field('numbering_pattern', 'PAC-CW-{REGION}-{YYYY}-{SEQ:4}');
+  save.field('reason', 'As-Built PAC link test');
+  const created = await save.attach('file', Buffer.from('<html><body><h1>PAC {{doc.ref_no}}</h1>{{#each boq}}{{item_code}}={{qty}};{{/each}}</body></html>', 'utf8'), { filename: 'form.html', contentType: 'text/html' });
+  expect(created.status, JSON.stringify(created.body.errors ?? '')).toBe(201);
+  pacTemplateId = created.body.id as string;
+  const approved = await admin.api.call('post', `/library/form-templates/${pacTemplateId}/approve`, { reason: 'Approved for the test' });
+  expect(approved.status).toBe(200);
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '"net"'::jsonb WHERE key = 'forms.pac_qty_source'`);
@@ -56,16 +73,18 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
 
   it('the default source is net: an As-Built quantity does not change the printed row, and the warning line names the difference (Q33)', async () => {
     expect((await db.query(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'forms.pac_qty_source'`)).rows[0].v).toBe('net');
-    await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order) VALUES ($1, 'cw', $2, 'pcs', $3, 999)`, [asbCode, `As-built ${TAG}`, itemId]);
+    await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order, is_active) VALUES ($1, 'cw', $2, 'pcs', $3, 999, true) ON CONFLICT (code) DO UPDATE SET section = 'cw', name_en = EXCLUDED.name_en, unit = 'pcs', warehouse_item_id = EXCLUDED.warehouse_item_id, is_active = true`, [asbCode, `As-built ${TAG}`, itemId]);
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), 'as_built', 'cw_part', $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb)`,
       [flow.site.id, R, admin.user.id, JSON.stringify({ [`q_${asbCode.toLowerCase()}`]: 5 })]);
     expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
-    const w = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
+    await db.query(`UPDATE as_built_items SET is_active = true WHERE code = $1`, [asbCode]);
+    await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id]);
+    const w = (await db.query(`SELECT lib_cw_pac_asb_warnings($1::uuid, $2::uuid) AS j`, [pacTemplateId, flow.site.id])).rows[0].j;
     expect(w).toEqual([`IT-${TAG}: As-Built 5, net DN - RN 8`]);
     await db.query(`UPDATE register_records SET data = jsonb_build_object($2::text, 8) WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id, `q_${asbCode.toLowerCase()}`]);
-    const same = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
+    const same = (await db.query(`SELECT lib_cw_pac_asb_warnings($1::uuid, $2::uuid) AS j`, [pacTemplateId, flow.site.id])).rows[0].j;
     expect(same).toEqual([]);
     await db.query(`DELETE FROM register_records WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id]);
     await db.query(`DELETE FROM as_built_items WHERE code = $1`, [asbCode]);
@@ -73,7 +92,7 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
 
   it('with the setting as_built, a linked As-Built item with an approved CW record above 0 replaces the net quantity and says so', async () => {
     await db.query(`UPDATE settings SET value = '"as_built"'::jsonb WHERE key = 'forms.pac_qty_source'`);
-    await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order) VALUES ($1, 'cw', $2, 'pcs', $3, 999)`, [asbCode, `As-built ${TAG}`, itemId]);
+    await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order, is_active) VALUES ($1, 'cw', $2, 'pcs', $3, 999, true) ON CONFLICT (code) DO UPDATE SET section = 'cw', name_en = EXCLUDED.name_en, unit = 'pcs', warehouse_item_id = EXCLUDED.warehouse_item_id, is_active = true`, [asbCode, `As-built ${TAG}`, itemId]);
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), 'as_built', 'cw_part', $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb)`,

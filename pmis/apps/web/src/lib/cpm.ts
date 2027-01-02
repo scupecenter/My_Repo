@@ -1,8 +1,15 @@
 /**
- * GAP2-03: the critical path method. A small, pure engine: tasks with a duration and predecessors (finish to start, with an optional lag in days),
- * a forward pass (earliest start and finish), a backward pass from a finish date (latest start and finish), the total float and the free float of
- * each task, the critical tasks (float at or below a limit) and the longest path. Day numbers are whole days. Nothing here is saved or sent anywhere.
+ * GAP2-03: the critical path method view for the web Gantt. This is an
+ * adapter, not a second engine: the one dependency graph engine
+ * (apps/api/src/engines/graph.ts, the same code behind
+ * POST /engines/graph/validate) does the topological order and the
+ * forward/backward CPM pass; here tasks (finish-to-start predecessors with
+ * an optional lag in whole days, an optional not-before day) are mapped to
+ * its nodes/edges and its schedule rows are mapped back. Day numbers are
+ * whole days. Nothing here is saved or sent anywhere.
  */
+import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../../packages/contracts/src/shared/graph';
+
 /** Dependency type: FS finish to start (default), SS start to start, FF finish to finish, SF start to finish. */
 export type CpmDepType = 'FS' | 'SS' | 'FF' | 'SF';
 export interface CpmTask {
@@ -16,10 +23,15 @@ export interface CpmTask {
   /** The baseline finish day, for the variance report: the row then carries `baselineVarianceDays` (early finish minus baseline finish). */
   baselineFinish?: number | null;
 }
+interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
+interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
+interface CpmCycle { ok: false; cycle: string[] }
 export interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean; baselineVarianceDays: number | null }
 export interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
 export interface CpmCycle { ok: false; cycle: string[] }
 
+/** Map tasks to the one graph engine: unknown predecessors are ignored, a repeated predecessor keeps its largest lag. */
+function toGraph(tasks: CpmTask[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
 
 type DepLike = { lag?: number; type?: CpmDepType };
 const lagOf = (d: DepLike) => d.lag ?? 0;
@@ -34,45 +46,36 @@ function imposedStart(d: DepLike, pred: { es: number; ef: number }, sd: number):
 }
 /** The latest finish a dependency allows its predecessor (lasting `pd` days), given the successor's late dates. */
 function imposedFinish(d: DepLike, succ: { ls: number; lf: number }, _sd: number, pd: number): number {
-  switch (d.type) {
     case 'SS': return succ.ls - lagOf(d) + pd;
     case 'FF': return succ.lf - lagOf(d);
     case 'SF': return succ.lf - lagOf(d) + pd;
     default: return succ.ls - lagOf(d);
-  }
-}
 /** The slack a dependency leaves its predecessor at the early dates (free float). */
 function depSlack(d: DepLike, pred: { es: number; ef: number }, succ: { es: number; ef: number }): number {
-  switch (d.type) {
     case 'SS': return succ.es - lagOf(d) - pred.es;
     case 'FF': return succ.ef - lagOf(d) - pred.ef;
     case 'SF': return succ.ef - lagOf(d) - pred.es;
     default: return succ.es - lagOf(d) - pred.ef;
-  }
-}
 
 /** Topological order; a cycle returns the ids that could not be ordered. */
 export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: string[] } {
   const ids = new Set(tasks.map((t) => t.id));
-  const indeg = new Map<string, number>();
-  const next = new Map<string, string[]>();
-  for (const t of tasks) { indeg.set(t.id, 0); next.set(t.id, []); }
+  const nodes = tasks.map((t) => ({ id: t.id, duration: Math.max(0, Math.trunc(t.duration)), notBefore: t.notBefore }));
+  const byPair = new Map<string, GraphEdge>();
   for (const t of tasks) for (const p of t.preds) {
     if (!ids.has(p.id)) continue;
-    indeg.set(t.id, (indeg.get(t.id) ?? 0) + 1);
-    next.get(p.id)!.push(t.id);
+    const k = `${p.id}->${t.id}`;
+    const prev = byPair.get(k);
+    if (!prev || (p.lag ?? 0) > (prev.lag ?? 0)) byPair.set(k, { from: p.id, to: t.id, type: 'FS', lag: p.lag ?? 0 });
   }
-  const queue = tasks.filter((t) => (indeg.get(t.id) ?? 0) === 0).map((t) => t.id);
-  const order: string[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
-    order.push(id);
-    for (const n of next.get(id) ?? []) {
-      indeg.set(n, (indeg.get(n) ?? 0) - 1);
-      if (indeg.get(n) === 0) queue.push(n);
-    }
-  }
-  return order.length === tasks.length ? { order } : { cycle: tasks.map((t) => t.id).filter((id) => !order.includes(id)) };
+  return { nodes, edges: [...byPair.values()] };
+}
+
+/** Topological order; a cycle returns the ids that could not be ordered. */
+export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: string[] } {
+  const { nodes, edges } = toGraph(tasks);
+  const { order, unordered } = topologicalOrder(nodes, edges);
+  return unordered.length ? { cycle: unordered } : { order };
 }
 
 /**
@@ -80,6 +83,11 @@ export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: stri
  * float of 0). `criticalAt` is the float at or below which a task is critical (default 0). A predecessor id that is not a task is ignored.
  */
 export function computeCpm(tasks: CpmTask[], opts: { deadline?: number; criticalAt?: number } = {}): CpmResult | CpmCycle {
+  const { nodes, edges } = toGraph(tasks);
+  const sched = scheduleGraph(nodes, edges, opts);
+  if (!sched) {
+    const topo = topoOrder(tasks);
+    return { ok: false, cycle: 'cycle' in topo ? topo.cycle : [] };
   const topo = topoOrder(tasks);
   if ('cycle' in topo) return { ok: false, cycle: topo.cycle };
   const by = new Map(tasks.map((t) => [t.id, t]));
@@ -98,7 +106,6 @@ export function computeCpm(tasks: CpmTask[], opts: { deadline?: number; critical
   const deadline = opts.deadline ?? finish;
   const limit = opts.criticalAt ?? 0;
   for (const id of [...topo.order].reverse()) {
-    const t = by.get(id)!;
     const r = rows[id]!;
     let lf = deadline;
     for (const s of succ.get(id) ?? []) lf = Math.min(lf, imposedFinish(s, rows[s.id]!, dur(by.get(s.id)!), dur(t)));
@@ -109,7 +116,6 @@ export function computeCpm(tasks: CpmTask[], opts: { deadline?: number; critical
     for (const s of succ.get(id) ?? []) free = Math.min(free, depSlack(s, r, rows[s.id]!));
     r.freeFloat = Number.isFinite(free) ? free : 0;
     r.critical = r.totalFloat <= limit;
-  }
   // the longest path: from the task that finishes last, back through the predecessor that sets its start
   const path: string[] = [];
   let cur = tasks.length ? tasks.reduce((a, b) => (rows[b.id]!.ef > rows[a.id]!.ef ? b : a)).id : '';
@@ -121,7 +127,7 @@ export function computeCpm(tasks: CpmTask[], opts: { deadline?: number; critical
     for (const p of t.preds) { const r = rows[p.id]; const at = r ? imposedStart(p, r, dur(t)) : -Infinity; if (r && at > best) { best = at; pick = p.id; } }
     cur = pick && best >= rows[t.id]!.es ? pick : '';
   }
-  return { ok: true, rows, order: topo.order, finish, deadline, path };
+  return { ok: true, rows: sched.rows, order: sched.order, finish: sched.finish, deadline: sched.deadline, path: sched.path };
 }
 
 /** What if this task took `deltaDays` longer (negative: shorter)? Analysis only; nothing is saved. */

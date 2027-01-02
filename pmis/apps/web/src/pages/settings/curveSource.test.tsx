@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Contract 0.15.1190: where the progress curve reads its figures, editable in Settings > Dashboard with its own reason and audit. */
@@ -17,9 +17,9 @@ describe('curve source', () => {
     open();
     const sel = await screen.findByTestId('curve-source-source');
     expect(sel).toHaveValue('snapshots');
-    expect(sel.querySelectorAll('option')).toHaveLength(3);
+    expect(await readSelectOptions(u, sel)).toHaveLength(3);
     expect(screen.getByTestId('curve-source-save')).toBeDisabled();
-    await u.selectOptions(sel, 'tasks');
+    await pickSelect(u, sel, 'tasks');
     await u.click(screen.getByTestId('curve-source-save'));
     await u.type(await screen.findByTestId('curve-source-dialog-reason'), 'Curve reads task data');
     await u.click(screen.getByTestId('curve-source-dialog-submit'));
