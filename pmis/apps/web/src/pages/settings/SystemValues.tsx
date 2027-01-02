@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/Select';
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
 const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "search_engine", "scoring_engine", "contract_engine", "label_engine", "attachment_engine", "pmo", "jira", "erp"] as const;
+export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "jira"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 

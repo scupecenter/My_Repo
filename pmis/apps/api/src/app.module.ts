@@ -287,6 +287,8 @@ import { MapsGoogleSettingsController } from './settings/maps-google-settings.co
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WeatherSettingsController } from './settings/weather-settings.controller';
+import { JiraSyncController } from './jira-sync/jira-sync.controller';
+import { JiraSyncService } from './jira-sync/jira-sync.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
@@ -678,6 +680,11 @@ GuestAccessController,
       // 0.15.2772 (own line)
       PasskeyController, // S4
       // 0.15.893 (own line: N-050 security settings role access)
+      WeatherController, // 0.15.2770 (own line)
+      JiraSyncController, // 0.15.7230 (own line)
+      SchedulesController, // 0.15.2772 (own line)
+      PasskeySettingController, PasskeyController, // S4
+      SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       PmoDashboardsController, // C1-8 (10285-10286) + hub tabs (12413)
       CspReportController, // SEC-3
@@ -820,6 +827,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SettingsSystemService, SettingsChangesService, PmoSettingsDigestService, // C2-6 (own line)
       // 0.15.10182 (own line)
       ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
+      WeatherService, // 0.15.2770 (own line)
+      JiraSyncService, // 0.15.7230 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       AskModelHostsService, // SET-18 (202612310702): security.ask_model_host_allowlist consumer
