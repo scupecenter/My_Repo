@@ -13806,7 +13806,9 @@
     "kind_teams": "Microsoft Teams",
     "format_slack": "Slack",
     "format_teams": "Microsoft Teams",
-    "format_signed": "ويب هوك موقّع"
+    "format_signed": "ويب هوك موقّع",
+    "event_meeting_scheduled": "اجتماع مجدول (معرّفات فقط، مطفأ ما لم يُدرج)",
+    "event_meeting_cancelled": "اجتماع ملغى (معرّفات فقط، مطفأ ما لم يُدرج)"
   },
   "override": {
     "badge": "تجاوز إداري",

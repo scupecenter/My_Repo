@@ -41,6 +41,8 @@ export const OUTBOUND_EVENT_KINDS = [
   "gate_passed",
   "attendance_punched",
   "steering_decision",
+  "meeting_scheduled",
+  "meeting_cancelled",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
