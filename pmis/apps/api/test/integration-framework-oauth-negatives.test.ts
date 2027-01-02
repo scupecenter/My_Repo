@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authorizeUrl, hashState, newPkce, newState, tokenExpired } from '../src/integrations/framework/oauth';
-import { makeVault } from '../src/integrations/framework/secret-vault';
+import { makeVault } from '../src/common/secret-vault';
 
 /**
  * Generic Connect framework, negative paths (9991): PKCE/state are fresh per

@@ -10,6 +10,9 @@ import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "
 import { jiraRunSchema } from "./jira-sync.schema";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../common/pinned-https";
+import { privateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -121,9 +124,22 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
         method: "GET",
         timeoutMs: TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
         headers: { accept: "application/json", authorization: jiraAuthHeader(j.email ?? '', j.token), "user-agent": USER_AGENT },
+      // INT-04: pinned transport (no bare fetch); an on-premise Jira opens
+      // only through an admin-approved security.private_destinations row
+      // (kind 'jira', optional CA/mTLS), metadata/link-local always refused.
+      const pd = await this.db.rows<{ value: unknown }>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]);
+      const transport = privateDestinationTransport(pd[0]?.value, url, "jira", new Date(),
+        (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } });
+      const resolved = await resolveWebhookUrl(url, transport);
+        method: "GET", timeoutMs: TIMEOUT_MS, maxResponseBytes: 4_000_000,
+        ca: transport?.ca, mtls: transport?.mtls,
+        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
       return parseJiraSearch(JSON.parse(res.body.toString("utf8")), j.projectKey);
+      return parseJiraSearch(JSON.parse(res.body.toString("utf8")) as unknown, j.projectKey);
     } catch {
       return null;
     }

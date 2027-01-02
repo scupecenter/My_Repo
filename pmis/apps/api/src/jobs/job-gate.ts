@@ -29,12 +29,14 @@ export const JOB_REGISTRY_CODES = [
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
   'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'field_assignment_lifecycle', 'plc_governance', 'pmo_control_tower', 'asset_decommission', 'material_replenishment',
   'teams_dispatch', 'slack_dispatch', 'mobile_push', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled',
+  'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'slo_evaluator', 'field_assignment_lifecycle', 'material_replenishment',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
 const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
 const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus', 'automation_reliability', 'asset_decommission', 'inbound_pull', 'om_connector', 'connector_retry', 'itsm_sync', 'mailbox_sync', 'ai_eval_scheduled']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus', 'automation_reliability', 'slo_evaluator']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a

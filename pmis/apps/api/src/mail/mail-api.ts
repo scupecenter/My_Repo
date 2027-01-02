@@ -1,4 +1,4 @@
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from '../common/pinned-https';
 const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
 /**
@@ -18,6 +18,8 @@ export interface MailApiConfig {
   /** Optional https base override (Mailgun EU / regional); official host otherwise. */
   apiBase: string;
   timeoutMs: number;
+  /** INT-04 admin row transport (kind 'mail') for an on-premise API base. */
+  transport?: PinnedTransportOptions;
 }
 const MAIL_API_DEFAULT_BASE: Record<MailApiProvider, string> = {
   resend: 'https://api.resend.com',
@@ -33,7 +35,8 @@ export function mailApiHostProblem(cfg: MailApiConfig): string | null {
   const base = cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider];
   let host: string;
   try { host = new URL(base).hostname; } catch { return 'The mail API base URL is not a valid URL.'; }
-  if (!OFFICIAL_HOSTS[cfg.provider].includes(host)) {
+  const rowNamesHost = (cfg.transport?.allowPrivateHosts ?? []).some((e) => e.toLowerCase() === host.toLowerCase());
+  if (!OFFICIAL_HOSTS[cfg.provider].includes(host) && !rowNamesHost) {
     return `The ${cfg.provider} key is only sent to ${OFFICIAL_HOSTS[cfg.provider].join(' or ')}; ${host} was refused.`;
   }
   if (cfg.provider === 'mailgun' && !cfg.domain) return 'Mailgun needs its sending domain.';
@@ -115,11 +118,12 @@ export class MailApiError extends Error {
 async function call(cfg: MailApiConfig, c: MailApiCall, method: string): Promise<{ status: number; text: string }> {
   const problem = mailApiHostProblem(cfg);
   if (problem) throw new MailApiError(problem, true);
-  const resolved = await resolveWebhookUrl(`${c.base}${c.path}`);
+  const resolved = await resolveWebhookUrl(`${c.base}${c.path}`, cfg.transport);
   if ('error' in resolved) throw new MailApiError(`address refused: ${resolved.error}`, true);
   const r = await requestPinnedHttpsBody(resolved.target,
     { method, headers: c.headers, body: method === 'GET' ? undefined : c.body,
-      timeoutMs: cfg.timeoutMs, maxResponseBytes: 1_000_000 });
+      timeoutMs: cfg.timeoutMs, maxResponseBytes: 1_000_000,
+      ca: cfg.transport?.ca, mtls: cfg.transport?.mtls });
   return { status: r.status, text: r.body.toString('utf8') };
 }
 

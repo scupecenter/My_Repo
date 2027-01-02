@@ -12,7 +12,10 @@ import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { signPayload } from "./outbound.service";
-import { requestPinnedHttps, resolveWebhookUrl } from "./pinned-https";
+import { ErpSyncPort } from "../common/erp-sync.port";
+import { requestPinnedHttps, resolveWebhookUrl } from "../common/pinned-https";
+import { privateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,
@@ -38,8 +41,9 @@ type J = Record<string, unknown>;
  * The Integration backend (migrations 9569-9579, docs/spec/erp-linkage.md). Every rule lives in the database doors; this service is the
  * transport: admin gates (admin.integrations), zod at the edge, If-Match on the versioned saves, the outbound sender (pinned https,
  * HMAC signature, delivery id), and the one-minute scheduler tick. Identity and subscription secrets are encrypted with the existing
- * key and shown once. Certified per-ERP connector packs ship later as data; a pull/reconciliation run without a certified connector is
- * finished failed with connector_not_certified, never silently skipped.
+ * key and shown once. A pull/reconciliation run executes through the one ERP sync engine (native SAP/Oracle
+ * adapters and the generic REST pack, sealed secret, pinned https) and finishes with its named result,
+ * never silently skipped.
  */
 @Injectable()
 export class ErpIntegrationService extends TickingJobService {
@@ -49,6 +53,7 @@ export class ErpIntegrationService extends TickingJobService {
     dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
+    private readonly erpSync: ErpSyncPort,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     super(db, dbDoor, "erp-integrations", config, TICK_MS);
@@ -424,8 +429,11 @@ export class ErpIntegrationService extends TickingJobService {
     await this.drain();
   }
 
-  /** What a run does. push = the outbound drain; health = refresh the link's health snapshot; pull and reconciliation wait for a
-   * certified connector pack (they ship as data later) and are finished failed with connector_not_certified, loudly, never skipped. */
+  /** What a run does. push = the outbound drain; health = refresh the link's health snapshot; pull re-reads the ERP
+   * item master through the one ERP sync engine (native SAP/Oracle or generic REST, sealed secret, pinned https,
+   * field mapping and conflict policy from Settings) and applies it to the mirror; reconciliation is the same
+   * certified read with the mirror conflict count as its result (register-snapshot reconciliation stays the admin
+   * door POST /integration/links/:id/reconcile). A run finishes failed with the engine's named error, never skipped. */
   private async executeRun(run: { id: string; link_id: string; kind: string }): Promise<void> {
     try {
       if (run.kind === "push") {
@@ -442,8 +450,18 @@ export class ErpIntegrationService extends TickingJobService {
           await tx.$queryRaw(Prisma.sql`SELECT integration_link_health_store(${run.link_id}::uuid, ${JSON.stringify(h)}::jsonb) AS stored`);
         });
         await this.finish(run.id, "ok", { health: true }, null);
+      } else if (run.kind === "pull" || run.kind === "reconciliation") {
+        const r = await this.erpSync.sync(true, true);
+        if (r.error) {
+          await this.finish(run.id, "failed",
+            { fetched: r.fetched, stored: r.stored, skipped: r.skipped, conflicts: r.conflicts }, r.error);
+        } else {
+          await this.finish(run.id, "ok",
+            { fetched: r.fetched, stored: r.stored, skipped: r.skipped, conflicts: r.conflicts,
+              provider: r.provider, protocol: r.protocol }, null);
+        }
       } else {
-        await this.finish(run.id, "failed", {}, "connector_not_certified");
+        await this.finish(run.id, "failed", {}, `unknown_run_kind:${run.kind}`);
       }
     } catch (e) {
       await this.finish(run.id, "failed", {}, e instanceof Error ? e.message.split("\n")[0] ?? "error" : "error");
@@ -556,7 +574,14 @@ export class ErpIntegrationService extends TickingJobService {
   private async post(d: { id: string; target: string | null; secret_enc: string | null; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
       if (!d.target) return { ok: false, http: null, error: "no_target" };
-      const resolved = await resolveWebhookUrl(d.target);
+      // INT-04: an admin-approved private destination row (Settings > Security)
+      // opens exactly that on-premise ERP host/CIDR; otherwise public-only.
+      const pd = await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]);
+      const transport = privateDestinationTransport(pd[0]?.value, d.target, "erp", new Date(),
+        (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } });
+      const resolved = await resolveWebhookUrl(d.target, transport);
       if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
       const body = JSON.stringify(d.payload);
       const headers: Record<string, string> = { "content-type": "application/json", "x-delivery-id": d.id };
@@ -566,7 +591,7 @@ export class ErpIntegrationService extends TickingJobService {
         headers["x-integration-timestamp"] = ts;
         headers["x-integration-signature"] = `sha256=${signPayload(secret, ts, body)}`;
       }
-      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body });
+      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body, ca: transport?.ca, mtls: transport?.mtls });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.message.split("\n")[0] ?? "error" : "error" };

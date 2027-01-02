@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { callModel } from '../src/ask/ask-model';
 import { askModelHostAllowlisted, setAskModelHostsFromSettings } from '../src/common/host-allowlist';
+import { modelPayload, parseModelReply } from '../src/ask/ask-model';
 
-describe('Ask model outbound SSRF guard', () => {
-  it('refuses a non-https, private, metadata, credentialled or non-443 endpoint before any request', async () => {
-    const payload = { task: 'sham_ask_query' };
-    await expect(callModel('http://llm.example/ask', payload)).rejects.toThrow('ask model: url not allowed');
-    await expect(callModel('https://127.0.0.1/ask', payload)).rejects.toThrow('ask model: host not allowed');
-    await expect(callModel('https://169.254.169.254/latest/meta-data', payload)).rejects.toThrow('ask model: host not allowed');
-    await expect(callModel('https://[::1]/ask', payload)).rejects.toThrow('ask model: host not allowed');
-    await expect(callModel('https://localhost/ask', payload)).rejects.toThrow('ask model: host not allowed');
-    await expect(callModel('https://user:pass@llm.example/ask', payload)).rejects.toThrow('ask model: url not allowed');
-    await expect(callModel('https://llm.example:8443/ask', payload)).rejects.toThrow('ask model: port not allowed');
+describe('Ask model contract (INT-04: no env allowlist, no direct model call)', () => {
+  it('payload carries the question and screen fields only', () => {
+    const p = modelPayload('sites in Tripoli?', [{ key: 'city', type: 'string', label_en: 'City' }]);
+    expect(p.task).toBe('workspace_ask_query');
+    expect(JSON.stringify(p)).toContain('Tripoli');
+  });
+  it('parses a strict contract reply and refuses anything else', () => {
+    expect(parseModelReply('{"none":true,"note":"no"}')).toEqual({ kind: 'none', note: 'no' });
+    expect(() => parseModelReply('{"screen":"sites"}')).toThrow();
   });
 });
 

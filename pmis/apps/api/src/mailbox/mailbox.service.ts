@@ -12,6 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
 import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import { privateDestinationHostsForKind } from '../common/private-destinations';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -66,6 +67,14 @@ export class MailboxService extends TickingJobService {
       }
     }
     return out;
+  }
+
+  /** INT-04: admin-approved on-prem mail hosts (kind 'mail'). */
+  private async privateMailHosts(): Promise<string[]> {
+    const rows = await this.db.client.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+      .catch(() => [] as { value: unknown }[]);
+    return privateDestinationHostsForKind(rows[0]?.value, 'mail');
   }
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
@@ -147,7 +156,7 @@ export class MailboxService extends TickingJobService {
   /** An on-demand sync: fetch from the provider, sanitize every body, store through the door, record the outcome. */
   async sync() {
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.privateMailHosts());
     try {
       await provider.check();
       const f = await provider.fetch(null, 50);
@@ -212,7 +221,7 @@ export class MailboxService extends TickingJobService {
     const refused = await this.call<string | null>(Prisma.sql`SELECT public.mail_send_guard(${to}::text) AS j`);
     if (refused) throw problems.validation([{ path: '/to', code: 'mail_policy', message: `The mail policy refuses this address: ${refused}` }]);
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.privateMailHosts());
     try {
       const detail = await provider.send(to, subject, bodyText);
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text) AS j`);

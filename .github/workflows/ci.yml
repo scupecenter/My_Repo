@@ -778,6 +778,14 @@ jobs:
         run: |
           node --test pmis/tools/checks/merge-batches.test.mjs pmis/tools/checks/hot-files.test.mjs
           node pmis/tools/checks/hot-files.mjs --self-check
+      # Item 39 (#4414): PMO/O&M/AI/Reporting module axes + Offline/On-Prem
+      # guard (no mandatory external provider, OTel ships OFF with an empty
+      # endpoint) run on the pull request itself, not only in quality-tools
+      # after merge to main. Same gate + unit tests as quality-tools.
+      - name: Architecture axes and offline/on-prem guard (item 39)
+        run: |
+          node pmis/tools/quality/architecture/check-architecture.mjs
+          node --test pmis/tools/quality/architecture/module-boundaries.test.mjs
       # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
       # never above tools/checks/eslint-disables-baseline.json.
       # server_url allowlist for the mobile build workflows (99985):

@@ -14,6 +14,7 @@ import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { checkWebhookUrl } from '../common/pinned-https';
 import { PdfService } from '../pdf/pdf.service';
 import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';

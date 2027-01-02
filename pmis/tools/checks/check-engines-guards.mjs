@@ -83,6 +83,9 @@ export const BASELINES = {
   distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
   controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
   // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
+  settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
+  distinctTriggers: 794, // recounted on the #4414 union with main 9eedca3a (793): +1 automation_event_outbox_otel_retry_partition (999698 otel retry partition); was: 790 base + 3 in #4526 (zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg: the automation-expansion emitters through automation_emit_event); measured 793 by RLS heavy job 162026989145; delete down in the union with #4529 (-374 settings guard triggers)
+  controllerRoutes: 3076, // recounted on the #4414 union with main 9eedca3a (3065): +8 settings/observability doors and +3 settings/security/private-destinations doors (item 79 / INT-04); was: measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

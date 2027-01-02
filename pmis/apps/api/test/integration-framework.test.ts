@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, type Api } from './helpers';
-import { makeVault } from '../src/integrations/framework/secret-vault';
+import { makeVault } from '../src/common/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
 import { previewFieldMap } from '../src/integrations/framework/integration-framework.service';
@@ -765,6 +765,7 @@ describe('integration framework doors (9991, database)', () => {
     expect(templates.body.items).toHaveLength(23);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
+    expect(templates.body.items).toHaveLength(21) // + otel_monitoring (item 79);
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {

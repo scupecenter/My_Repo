@@ -15,7 +15,7 @@ import {
   sapDescriptionSetUrl, sapEntitySetUrl, sapServiceUrl, sapUpdatePayload, type ErpNativeConfig,
 } from "../common/erp-native-adapters";
 import type { ErpItem } from "../common/erp-providers";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from "../common/pinned-https";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -30,13 +30,15 @@ interface NativeResponse {
 async function nativeRequest(
   url: string | null, method: string, authHeaders: Record<string, string>,
   extraHeaders: Record<string, string> = {}, body?: unknown,
+  transport?: PinnedTransportOptions,
 ): Promise<NativeResponse | null> {
   if (!url) return null;
-  const resolved = await resolveWebhookUrl(url);
+  // INT-04: an on-premise SAP/Oracle host opens only through an admin row.
+  const resolved = await resolveWebhookUrl(url, transport);
   if ("error" in resolved) return null;
   try {
     const res = await requestPinnedHttpsBody(resolved.target, {
-      method,
+      method, ca: transport?.ca, mtls: transport?.mtls,
       timeoutMs: TIMEOUT_MS,
       maxResponseBytes: MAX_BODY_BYTES,
       headers: {
@@ -66,10 +68,11 @@ function jsonOf(res: NativeResponse | null): unknown {
  */
 export async function probeNativeErp(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
+  transport?: PinnedTransportOptions,
 ): Promise<{ ok: boolean; status: string; http_status: number | null; detail: string; protocol: string }> {
   const url = cfg.provider === "sap" ? sapMetadataUrl(baseUrl, cfg) : oracleItemsUrl(baseUrl, cfg, 1, 0);
   const res = await nativeRequest(url, "GET", authHeaders,
-    cfg.provider === "sap" ? { accept: "application/xml" } : {});
+    cfg.provider === "sap" ? { accept: "application/xml" } : {}, undefined, transport);
   const classified = classifyErpProbe(res?.status ?? null);
   return { ok: classified.ok, status: classified.status, http_status: res?.status ?? null, detail: classified.detail, protocol: cfg.protocol };
 }
@@ -77,7 +80,7 @@ export async function probeNativeErp(
 /** Paged native read of the item master (SAP $top/$skip, Oracle limit/offset), delta-filtered in delta mode. */
 export async function fetchNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
-  maxItems: number, sinceIso?: string | null,
+  maxItems: number, sinceIso?: string | null, transport?: PinnedTransportOptions,
 ): Promise<ErpItem[] | null> {
   const out: ErpItem[] = [];
   for (let offset = 0; offset < maxItems; offset += PAGE_SIZE) {
@@ -85,7 +88,7 @@ export async function fetchNativeErpItems(
     const url = cfg.provider === "sap"
       ? sapItemsUrl(baseUrl, cfg, pageSize, offset, sinceIso)
       : oracleItemsUrl(baseUrl, cfg, pageSize, offset, sinceIso);
-    const payload = jsonOf(await nativeRequest(url, "GET", authHeaders));
+    const payload = jsonOf(await nativeRequest(url, "GET", authHeaders, {}, undefined, transport));
     // Any failed page fails the whole read: a partial item master must never
     // be stored as a successful sync (it would advance the delta watermark
     // past items that were never read). The caller dead-letters and retries.
@@ -100,8 +103,8 @@ export async function fetchNativeErpItems(
 interface SapSession { csrf: string | null; cookie: string | null }
 
 /** SAP CSRF fetch: GET the service root with X-CSRF-Token: Fetch, keep token + session cookie for writes. */
-async function sapSession(cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>): Promise<SapSession> {
-  const res = await nativeRequest(sapServiceUrl(baseUrl, cfg), "GET", authHeaders, { "x-csrf-token": "Fetch" });
+async function sapSession(cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, transport?: PinnedTransportOptions): Promise<SapSession> {
+  const res = await nativeRequest(sapServiceUrl(baseUrl, cfg), "GET", authHeaders, { "x-csrf-token": "Fetch" }, undefined, transport);
   if (!res) return { csrf: null, cookie: null };
   const token = res.headers["x-csrf-token"];
   const cookies = res.headers["set-cookie"];
@@ -115,36 +118,36 @@ const ok2xx = (s: number) => s >= 200 && s < 300;
 
 async function pushSapItem(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
-  session: SapSession, item: ErpItem,
+  session: SapSession, item: ErpItem, transport?: PinnedTransportOptions,
 ): Promise<string | null> {
   const writeHeaders: Record<string, string> = {
     ...(session.csrf ? { "x-csrf-token": session.csrf } : {}),
     ...(session.cookie ? { cookie: session.cookie } : {}),
   };
-  const existing = await nativeRequest(sapItemUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, writeHeaders);
+  const existing = await nativeRequest(sapItemUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, writeHeaders, undefined, transport);
   if (!existing) return `SAP unreachable for ${item.item_code}`;
   if (existing.status === 404) {
     const created = await nativeRequest(
-      sapEntitySetUrl(baseUrl, cfg), "POST", authHeaders, writeHeaders, sapCreatePayload(item, cfg));
+      sapEntitySetUrl(baseUrl, cfg), "POST", authHeaders, writeHeaders, sapCreatePayload(item, cfg), transport);
     return created && ok2xx(created.status) ? null : `SAP create ${item.item_code} answered ${created?.status ?? "unreachable"}`;
   }
   if (existing.status !== 200) return `SAP read ${item.item_code} answered ${existing.status}`;
   const etag = existing.headers.etag;
   const patched = await nativeRequest(sapItemUrl(baseUrl, cfg, item.item_code), "PATCH", authHeaders,
-    { ...writeHeaders, ...(typeof etag === "string" ? { "if-match": etag } : {}) }, sapUpdatePayload(item));
+    { ...writeHeaders, ...(typeof etag === "string" ? { "if-match": etag } : {}) }, sapUpdatePayload(item), transport);
   if (!patched || !ok2xx(patched.status)) return `SAP update ${item.item_code} answered ${patched?.status ?? "unreachable"}`;
-  const descRead = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, writeHeaders);
+  const descRead = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, writeHeaders, undefined, transport);
   if (!descRead) return `SAP description ${item.item_code} unreachable`;
   if (descRead.status === 404) {
     const made = await nativeRequest(
       sapDescriptionSetUrl(baseUrl, cfg),
-      "POST", authHeaders, writeHeaders, sapDescriptionPayload(item, cfg));
+      "POST", authHeaders, writeHeaders, sapDescriptionPayload(item, cfg), transport);
     if (!made || !ok2xx(made.status)) return `SAP description ${item.item_code} answered ${made?.status ?? "unreachable"}`;
   } else if (descRead.status === 200) {
     const descEtag = descRead.headers.etag;
     const desc = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "PATCH", authHeaders,
       { ...writeHeaders, ...(typeof descEtag === "string" ? { "if-match": descEtag } : {}) },
-      { ProductDescription: item.name });
+      { ProductDescription: item.name }, transport);
     if (!desc || !ok2xx(desc.status)) return `SAP description ${item.item_code} answered ${desc?.status ?? "unreachable"}`;
   } else {
     return `SAP description ${item.item_code} answered ${descRead.status}`;
@@ -154,18 +157,19 @@ async function pushSapItem(
 
 async function pushOracleItem(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, item: ErpItem,
+  transport?: PinnedTransportOptions,
 ): Promise<string | null> {
-  const lookup = await nativeRequest(oracleItemLookupUrl(baseUrl, cfg, item.item_code), "GET", authHeaders);
+  const lookup = await nativeRequest(oracleItemLookupUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, {}, undefined, transport);
   if (!lookup) return `Oracle unreachable for ${item.item_code}`;
   if (lookup.status !== 200) return `Oracle lookup ${item.item_code} answered ${lookup.status}`;
   const itemId = oracleItemIdOf(jsonOf(lookup));
   if (itemId) {
-    const patched = await nativeRequest(oracleItemUrl(baseUrl, cfg, itemId), "PATCH", authHeaders, {}, oracleUpdatePayload(item));
+    const patched = await nativeRequest(oracleItemUrl(baseUrl, cfg, itemId), "PATCH", authHeaders, {}, oracleUpdatePayload(item), transport);
     return patched && ok2xx(patched.status) ? null : `Oracle update ${item.item_code} answered ${patched?.status ?? "unreachable"}`;
   }
   const created = await nativeRequest(
     oracleCollectionUrl(baseUrl, cfg),
-    "POST", authHeaders, {}, oracleCreatePayload(item, cfg));
+    "POST", authHeaders, {}, oracleCreatePayload(item, cfg), transport);
   return created && ok2xx(created.status) ? null : `Oracle create ${item.item_code} answered ${created?.status ?? "unreachable"}`;
 }
 
@@ -174,13 +178,14 @@ export interface NativePushResult { pushed: number; failed: number; errors: stri
 /** Native upsert of mirror items, one entity call per item; failures are named, never swallowed. */
 export async function pushNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, items: ErpItem[],
+  transport?: PinnedTransportOptions,
 ): Promise<NativePushResult> {
   const out: NativePushResult = { pushed: 0, failed: 0, errors: [] };
-  const session = cfg.provider === "sap" ? await sapSession(cfg, baseUrl, authHeaders) : null;
+  const session = cfg.provider === "sap" ? await sapSession(cfg, baseUrl, authHeaders, transport) : null;
   for (const item of items) {
     const error = cfg.provider === "sap"
-      ? await pushSapItem(cfg, baseUrl, authHeaders, session!, item)
-      : await pushOracleItem(cfg, baseUrl, authHeaders, item);
+      ? await pushSapItem(cfg, baseUrl, authHeaders, session!, item, transport)
+      : await pushOracleItem(cfg, baseUrl, authHeaders, item, transport);
     if (error) { out.failed += 1; out.errors.push(error); }
     else out.pushed += 1;
   }
@@ -194,7 +199,7 @@ export async function pushNativeErpItems(
  */
 export async function pushNativeErpPayload(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
-  payload: Record<string, unknown>,
+  payload: Record<string, unknown>, transport?: PinnedTransportOptions,
 ): Promise<string | null> {
   const raw = Array.isArray(payload.items) ? payload.items : [payload];
   const items: ErpItem[] = [];
@@ -217,6 +222,6 @@ export async function pushNativeErpPayload(
   if (!items.length) {
     return `The ${cfg.provider === "sap" ? "SAP OData" : "Oracle Fusion REST"} adapter syncs the item master; this link payload carries no item_code.`;
   }
-  const r = await pushNativeErpItems(cfg, baseUrl, authHeaders, items);
+  const r = await pushNativeErpItems(cfg, baseUrl, authHeaders, items, transport);
   return r.failed ? r.errors[0]! : null;
 }

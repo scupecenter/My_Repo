@@ -16,6 +16,8 @@ export interface ScanConfig {
   timeoutMs: number;
   onFailure: 'fail_closed' | 'fail_open';
 }
+/** Structural twin of config/config ScanConfig (kept local so common/
+ * never imports config/ and no import cycle forms). */
 
 let scan: ScanConfig = { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 120_000, onFailure: 'fail_closed' };
 

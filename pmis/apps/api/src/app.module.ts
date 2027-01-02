@@ -57,6 +57,9 @@ import {
   METHODOLOGY_LINKAGE_PROVIDERS,
   METHODOLOGY_PROVIDERS,
 } from './modules.generated';
+import { OBSERVABILITY_CONTROLLERS, OBSERVABILITY_PROVIDERS, OtelInterceptor, SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
+import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
+import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -608,6 +611,8 @@ CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, ...METHODOLOGY_CONTROLLERS, WeeklyDraftController, 
 LinkTriggersController, AutomationTowerController, 
+      ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
+LinkTriggersController, AutomationTowerController, ...OBSERVABILITY_CONTROLLERS,
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -761,7 +766,7 @@ StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, ...METHODOLOGY_LINKAGE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
-LinkTriggersService, AutomationTowerService, 
+LinkTriggersService, AutomationTowerService, ...OBSERVABILITY_PROVIDERS,
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
@@ -868,7 +873,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },
-      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
+      { provide: APP_INTERCEPTOR, useClass: OtelInterceptor }, // item 79 outermost: trace covers perf measurement and the whole request; pass-through while the flag is OFF
+      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 measures the whole request including its transaction
       { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
       { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

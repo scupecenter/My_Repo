@@ -138,5 +138,6 @@
     "pmis/apps/api/prisma/migrations/9999990_automation_actor_gate/migration.sql",
     "pmis/db/sql/999606_automation_core.sql",
     "pmis/apps/api/prisma/migrations/999606_automation_core/migration.sql"
+    "pmis/apps/api/prisma/migrations/9999990_automation_actor_gate/migration.sql"
   ]
 }

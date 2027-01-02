@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useAutomationTower, useRetryTowerJob, useSaveTowerSettings, useSilentScan, useToggleTowerJob,
+  useAutomationTower, useDeleteObservabilityExporter, useEvaluateSlo, useRetryTowerJob, useSaveObservabilityExporterSecret,
+  useSaveObservabilitySettings, useTestObservabilityConnection,
+  useSaveTowerSettings, useSilentScan, useToggleTowerJob,
 } from '@/api/automationTower';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { ObservabilityMobilePanel } from '@/components/mobile/ObservabilityMobilePanel';
 
 /**
  * Automation Control Tower (99962): loops, jobs, connectors, escalation,
@@ -25,8 +28,17 @@ export function AutomationControlTower() {
   const toggle = useToggleTowerJob();
   const retry = useRetryTowerJob();
   const scan = useSilentScan();
+  const saveOtel = useSaveObservabilitySettings();
+  const evaluateSlo = useEvaluateSlo();
+  const testOtel = useTestObservabilityConnection();
+  const saveOtelSecret = useSaveObservabilityExporterSecret();
+  const deleteOtelExporter = useDeleteObservabilityExporter();
+  const [otelSecret, setOtelSecret] = useState('');
+  const [otelTest, setOtelTest] = useState('');
   const [reason, setReason] = useState('');
   const [draft, setDraft] = useState<Record<string, number | boolean>>({});
+  const [otelDraft, setOtelDraft] = useState<{ endpoint?: string; exporterEnabled?: boolean; sampleRate?: number;
+    allowPrivate?: boolean; authHeader?: string; maxAttempts?: number }>({});
   const ar = i18n.language === 'ar';
   if (!tower.data) {
     return <section className="card p-4" data-testid="page-automation-tower"><QueryFallback queries={[tower]} testid="at-loading" /></section>;
@@ -172,6 +184,129 @@ export function AutomationControlTower() {
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-slo">
+        <h3 className="font-semibold">{t('automationTower.slo')}</h3>
+        <p className="text-sm text-mute">{t('automationTower.slo_note')}</p>
+        <ObservabilityMobilePanel />
+        <p className="text-sm">
+          {d.slo.enabled ? t('automationTower.on') : t('automationTower.off')}
+          {' · '}{t('automationTower.slo_open')}: {d.slo.open_alerts}
+          {d.slo.readiness.problems.length > 0 && <> {' · '}{d.slo.readiness.problems.join(', ')}</>}
+        </p>
+        {d.slo.slo.length === 0 && <p className="text-sm text-mute">{t('automationTower.empty')}</p>}
+        <ul className="space-y-1 text-sm">
+          {d.slo.slo.map((x) => (
+            <li key={x.key} data-testid={`at-slo-${x.key}`}>
+              <strong>{x.key}</strong> · {x.state}
+              {' · '}{t('automationTower.slo_target')}: {x.target_percent}%
+              {' · '}{t('automationTower.slo_value')}: {x.value ?? t('automationTower.unknown')}
+              {' · '}{t('automationTower.slo_burn_fast')}: {x.burn_rate_fast ?? '—'}
+              {' · '}{t('automationTower.slo_burn_slow')}: {x.burn_rate_slow ?? '—'}
+              {x.last_event ? ` · ${x.last_event}` : ''}
+            </li>
+          ))}
+        </ul>
+        {d.can_edit && (
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="text-sm">
+              <input type="checkbox" data-testid="at-otel-exporter-enabled"
+                checked={otelDraft.exporterEnabled ?? d.slo.exporter.enabled}
+                onChange={(e) => setOtelDraft({ ...otelDraft, exporterEnabled: e.target.checked })} />
+              {' '}{t('automationTower.otel_exporter')}
+            </label>
+            <label className="text-sm">{t('automationTower.otel_endpoint')}
+              <input className="input ms-2 w-80 max-w-full" data-testid="at-otel-endpoint" dir="ltr"
+                placeholder="https://collector:4318"
+                value={otelDraft.endpoint ?? d.slo.exporter.endpoint}
+                onChange={(e) => setOtelDraft({ ...otelDraft, endpoint: e.target.value })} />
+            </label>
+            <label className="text-sm">{t('automationTower.otel_sample_rate')}
+              <input className="input ms-2 w-24" type="number" min={0} max={100} data-testid="at-otel-sample-rate"
+                value={otelDraft.sampleRate ?? d.slo.sample_rate_percent}
+                onChange={(e) => setOtelDraft({ ...otelDraft, sampleRate: Number(e.target.value) })} />
+            </label>
+            <label className="text-sm">
+              <input type="checkbox" data-testid="at-otel-allow-private"
+                checked={otelDraft.allowPrivate ?? d.slo.exporter.allow_private_endpoint}
+                onChange={(e) => setOtelDraft({ ...otelDraft, allowPrivate: e.target.checked })} />
+              {' '}{t('automationTower.otel_allow_private')}
+            </label>
+            <label className="text-sm">{t('automationTower.otel_auth_header')}
+              <input className="input ms-2 w-44" data-testid="at-otel-auth-header" dir="ltr"
+                value={otelDraft.authHeader ?? d.slo.exporter.auth_header_name}
+                onChange={(e) => setOtelDraft({ ...otelDraft, authHeader: e.target.value })} />
+            </label>
+            <label className="text-sm">{t('automationTower.otel_max_attempts')}
+              <input className="input ms-2 w-20" type="number" min={1} max={10} data-testid="at-otel-max-attempts"
+                value={otelDraft.maxAttempts ?? d.slo.exporter.max_attempts}
+                onChange={(e) => setOtelDraft({ ...otelDraft, maxAttempts: Number(e.target.value) })} />
+            </label>
+            <button className="btn" data-testid="at-otel-save"
+              onClick={() => act(() => saveOtel.mutateAsync({ reason, settings: {
+                sample_rate_percent: otelDraft.sampleRate ?? d.slo.sample_rate_percent,
+                exporter: {
+                  enabled: otelDraft.exporterEnabled ?? d.slo.exporter.enabled,
+                  endpoint: (otelDraft.endpoint ?? d.slo.exporter.endpoint).trim(),
+                  allow_private_endpoint: otelDraft.allowPrivate ?? d.slo.exporter.allow_private_endpoint,
+                  auth_header_name: (otelDraft.authHeader ?? d.slo.exporter.auth_header_name).trim().toLowerCase(),
+                  max_attempts: otelDraft.maxAttempts ?? d.slo.exporter.max_attempts,
+                },
+              } }).then(() => setOtelDraft({})))}>
+              {t('automationTower.save')}
+            </button>
+            <label className="text-sm">{t('automationTower.otel_secret')}
+              <input className="input ms-2 w-64 max-w-full" type="password" autoComplete="new-password"
+                data-testid="at-otel-secret" dir="ltr" value={otelSecret}
+                placeholder={d.slo.exporter_secret_configured
+                  ? t('automationTower.otel_secret_configured') : ''}
+                onChange={(e) => setOtelSecret(e.target.value)} />
+            </label>
+            <button className="btn" data-testid="at-otel-secret-save"
+              onClick={() => act(() => saveOtelSecret.mutateAsync({ reason, secret: otelSecret })
+                .then(() => setOtelSecret('')))}>
+              {t('automationTower.otel_secret_save')}
+            </button>
+            {d.slo.exporter_secret_configured && (
+              <button className="btn" data-testid="at-otel-secret-clear"
+                onClick={() => act(() => saveOtelSecret.mutateAsync({ reason, clear: true })
+                  .then(() => setOtelSecret('')))}>
+                {t('automationTower.otel_secret_clear')}
+              </button>
+            )}
+            <button className="btn" data-testid="at-otel-exporter-delete"
+              onClick={() => { if (window.confirm(t('automationTower.otel_exporter_delete_confirm'))) act(() => deleteOtelExporter.mutateAsync({ reason }).then(() => { setOtelDraft({}); setOtelSecret(''); })); }}>
+              {t('automationTower.otel_exporter_delete')}
+            </button>
+            <button className="btn" data-testid="at-otel-test-connection"
+              onClick={() => act(() => testOtel.mutateAsync({
+                reason,
+                endpoint: (otelDraft.endpoint ?? d.slo.exporter.endpoint).trim(),
+                allow_private_endpoint: otelDraft.allowPrivate ?? d.slo.exporter.allow_private_endpoint,
+                ...(otelSecret ? { secret: otelSecret } : {}),
+              }).then((r) => {
+                const x = r as { status?: string; detail?: string };
+                setOtelTest(`${x.status ?? ''} ${x.detail ?? ''}`.trim());
+              }))}>
+              {t('automationTower.otel_test_connection')}
+            </button>
+            {otelTest && <span className="text-sm" data-testid="at-otel-test-result">{otelTest}</span>}
+          </div>
+        )}
+        <p className="text-sm text-mute">{t('automationTower.otel_exporter_note')}</p>
+        {d.can_edit && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" data-testid="at-slo-toggle"
+              onClick={() => act(() => saveOtel.mutateAsync({ reason, settings: { enabled: !d.slo.enabled } }))}>
+              {d.slo.enabled ? t('automationTower.disable') : t('automationTower.enable')}
+            </button>
+            <button className="btn" data-testid="at-slo-evaluate"
+              onClick={() => act(() => evaluateSlo.mutateAsync({ reason }))}>
+              {t('automationTower.slo_evaluate')}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card space-y-2 p-4" data-testid="at-escalation">

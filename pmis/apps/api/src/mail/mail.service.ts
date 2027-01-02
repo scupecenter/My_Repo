@@ -18,6 +18,8 @@ import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
 import { MailApiError, mailApiSend, type MailApiConfig } from './mail-api';
+import { loadPrivateDestinationTransport } from '../common/private-destinations';
+import { makeVault } from '../common/secret-vault';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { redactString } from '../common/redact';
 
@@ -82,6 +84,15 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   async effectiveMail(): Promise<{ smtp: MailConfig; api: MailApiConfig | null }> {
     const rt = await runtimeTransport(this.db, this.config, 'smtp');
     const api = mailApiFromTransport(rt);
+    if (api?.apiBase) {
+      // INT-04: an on-premise mail API base opens only through an admin row.
+      api.transport = await loadPrivateDestinationTransport({
+        read: async () => (await this.db.client.$queryRaw<{ value: unknown }[]>(
+          Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+          .catch(() => [] as { value: unknown }[]))[0]?.value,
+        openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+      }, api.apiBase, 'mail');
+    }
     return { smtp: smtpFromTransport(rt) ?? this.cfg, api };
   }
 

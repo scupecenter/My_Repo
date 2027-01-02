@@ -26,7 +26,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries } from './module-boundaries.mjs';
+import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries, validateOfflineOnPremGuard } from './module-boundaries.mjs';
 import { CONFORMANCE_ITEMS, validateConformance } from './architecture-conformance.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -201,6 +201,11 @@ for (const f of [...apiFiles, ...webFiles]) {
   const bounds = validateModuleBoundaries(modules, edges, baseline.moduleCycleCeilings);
   failures.push(...bounds.failures);
   warnings.push(...bounds.warnings);
+  // Item 39: no external provider may become a condition for operating
+  // offline/on-prem (shipped defaults, boot throws, OTel OFF + no endpoint).
+  failures.push(...validateOfflineOnPremGuard(
+    apiFiles.map((f) => ({ path: rel(f), text: read(f) }))));
+
   const modelBlocks = [...schemaPrisma.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
   const mappedTables = [];
   for (const [, name, body] of modelBlocks) {

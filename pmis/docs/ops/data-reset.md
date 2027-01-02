@@ -716,6 +716,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
+| otel_spans | KEEP | OpenTelemetry spans (migration 999698): operational trace records, retention-purged by the flush job; a reset never deletes them. |
+| slo_state | KEEP | Current SLO burn state (migration 999698): one row per SLO; a reset never deletes it. |
+| slo_evaluations | KEEP | SLO evaluation history (migration 999698); a reset never deletes it. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |

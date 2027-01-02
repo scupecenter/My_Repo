@@ -8,8 +8,8 @@ import { ExternalIntegrationsService } from '../src/integrations/external-integr
 import { unifiedScheduler } from '../src/jobs/unified-scheduler';
 // pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
 // routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
-vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/integrations/pinned-https')>();
+vi.mock('../src/common/pinned-https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/common/pinned-https')>();
   return {
     ...actual,
     resolveWebhookUrl: async (raw: string) => {

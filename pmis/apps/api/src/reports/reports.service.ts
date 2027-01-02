@@ -86,7 +86,7 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
-      const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
+      const mod = r.source === 'company_score' ? 'contractors' : r.source === 'observability' ? 'admin.settings' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
@@ -339,6 +339,7 @@ export class ReportsService {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
     const module = def.source === 'company_score' ? 'contractors'
+      : def.source === 'observability' ? 'admin.settings'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
     if (!module) throw problems.notFound();
@@ -495,6 +496,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'observability') base = await this.observabilityRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -677,6 +679,36 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /**
+   * OpenTelemetry SLO burn rate (package 40, point 9 Report Center): rows are
+   * the live slo_state read model behind the admin-settings definer door
+   * (otel_dashboard_json), the same figures the Automation screen shows.
+   * No second store, no secret, no span body.
+   */
+  private async observabilityRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const data = await this.door.queryRows<{ r: { slo?: Item[]; counts?: Item } }[]>(
+      Prisma.sql`SELECT otel_dashboard_json() AS r`);
+    const slo = data[0]?.r.slo ?? [];
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'SLO', label_ar: 'مستوى الخدمة', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+      { code: 'target_percent', label_en: 'Target %', label_ar: 'الهدف %', kind: 'number' },
+      { code: 'burn_rate_fast', label_en: 'Burn (fast)', label_ar: 'الاحتراق السريع', kind: 'number' },
+      { code: 'burn_rate_slow', label_en: 'Burn (slow)', label_ar: 'الاحتراق البطيء', kind: 'number' },
+      { code: 'samples_fast', label_en: 'Samples (fast)', label_ar: 'عينات سريعة', kind: 'number' },
+      { code: 'samples_slow', label_en: 'Samples (slow)', label_ar: 'عينات بطيئة', kind: 'number' },
+      { code: 'last_event', label_en: 'Last event', label_ar: 'آخر حدث', kind: 'text' },
+    ];
+    const rows: Item[] = slo.map((s) => ({
+      metric: s.key ?? '', state: s.state ?? '', value: s.value ?? null,
+      target_percent: s.target_percent ?? null, burn_rate_fast: s.burn_rate_fast ?? null,
+      burn_rate_slow: s.burn_rate_slow ?? null, samples_fast: s.samples_fast ?? null,
+      samples_slow: s.samples_slow ?? null, last_event: s.last_event ?? '',
+    }));
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

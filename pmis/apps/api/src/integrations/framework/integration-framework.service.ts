@@ -10,9 +10,12 @@ import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
 import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
+import { makeVault, type Vault } from '../../common/secret-vault';
+import { vaultForConfig } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../../common/pinned-https';
+import { loadPrivateDestinationTransport } from '../../common/private-destinations';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
   templateForProvider, webhookRenewalDue,
@@ -1083,7 +1086,17 @@ export class IntegrationFrameworkService extends TickingJobService {
     const renewing = Boolean(subscriptionId) && template?.webhook?.renewMethod === 'PATCH';
     const url = new URL(renewing ? `${registerPath}/${subscriptionId}` : registerPath,
       baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).toString();
-    const resolved = await resolveWebhookUrl(url);
+    // INT-04: an on-premise ITSM/provider host opens only through an admin row
+    // (kind = provider, or 'itsm'); metadata/link-local stay refused.
+    const transport = await loadPrivateDestinationTransport({
+      read: () => this.door(Prisma.sql`SELECT value AS j FROM settings WHERE key = 'security.private_destinations'`),
+      openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+    }, url, typeof c.provider === 'string' && c.provider ? c.provider : 'itsm')
+      ?? await loadPrivateDestinationTransport({
+        read: () => this.door(Prisma.sql`SELECT value AS j FROM settings WHERE key = 'security.private_destinations'`),
+        openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+      }, url, 'itsm');
+    const resolved = await resolveWebhookUrl(url, transport);
     if ('error' in resolved) {
       throw problems.validation([{
         path: '/config/webhook', code: 'invalid',
@@ -1105,7 +1118,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     let responseBody: string;
     try {
       const r = await requestPinnedHttpsBody(resolved.target, {
-        method: renewing ? 'PATCH' : 'POST',
+        method: renewing ? 'PATCH' : 'POST', ca: transport?.ca, mtls: transport?.mtls,
         headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body, timeoutMs: 10_000, maxResponseBytes: 65_536,
       });

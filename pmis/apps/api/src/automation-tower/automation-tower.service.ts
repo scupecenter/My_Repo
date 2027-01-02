@@ -16,6 +16,7 @@ import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import { ObservabilityService } from '../platform/observability.service';
 import { GatewayAutomationService } from '../contractors/gateway-automation.service';
 import { engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings } from '../jobs/event-coverage-registry';
 import {
@@ -69,6 +70,7 @@ export class AutomationTowerService {
     private readonly runs: JobRunsService,
     private readonly jobs: JobsService,
     private readonly flows: AutomationFlowsService,
+    private readonly observability: ObservabilityService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly gateway: GatewayAutomationService,
   ) {}
@@ -158,10 +160,13 @@ export class AutomationTowerService {
       Prisma.sql`SELECT automation_silent_alerts_json() AS j`).catch(() => ({ open: 0, items: [] }));
     const engines = [];
     for (const a of orderedEngines(settings)) engines.push(await this.engineRules(a.key, settings));
+    // Item 79: SLO burn-rate alerts live in the tower read model beside the
+    // silent-failure alerts (same screen, no second alert store).
+    const slo = await this.observability.towerSection();
     return {
       settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
       health: healthWord(settings, alerts.open),
-      engines, jobs, connectors, escalation, silent_alerts: alerts,
+      engines, jobs, connectors, escalation, silent_alerts: alerts, slo,
       // Contractors/vendors gateway (carrier 3): outbox health read through the
       // existing tower scan — no gateway cron, no second store.
       contractors_gateway: await this.gateway.towerSummary(),
@@ -179,6 +184,7 @@ export class AutomationTowerService {
         rules_effective: engines.reduce((n, e) => n + e.effective, 0),
         open_silent_alerts: alerts.open,
         engines_unavailable: engines.filter((e) => e.error !== null).length,
+        open_slo_alerts: Number(slo.open_alerts ?? 0),
       },
     };
   }
@@ -245,6 +251,7 @@ export class AutomationTowerService {
       : b.code === 'log_purge' ? await this.runs.purgeAll().then(() => 1)
       : b.code === 'daily_plan' ? await this.runs.dailyPlanTick()
       : b.code === 'historical_waiver_expire' ? await this.runs.expireHistoricalWaiver()
+      : b.code === 'slo_evaluator' ? await this.observability.evaluate('manual')
       : await this.scanNow();
     return { code: b.code, result: result ?? null, ok: result !== null && result !== undefined };
   }

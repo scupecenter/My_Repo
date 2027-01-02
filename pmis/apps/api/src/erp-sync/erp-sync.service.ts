@@ -1,12 +1,17 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { unifiedScheduler } from '../jobs/unified-scheduler';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
+import type { ErpSyncPort } from "../common/erp-sync.port";
 import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from "../common/pinned-https";
+import { loadPrivateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
+import { APP_CONFIG, AppConfig } from "../config/config";
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "../common/erp-providers";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
@@ -27,6 +32,8 @@ export interface ErpRunResult {
   conflicts: number;
   pushed: number;
   push_status: "skipped" | "sent" | "failed";
+  /** Named failure of the run, or null. Callers (link pull/reconciliation) finish on this, never on counts. */
+  error: string | null;
 }
 
 interface ErpApplyResult {
@@ -60,7 +67,7 @@ interface ErpApplyResult {
  * full state (fetch re-reads the item master, push re-sends the whole mirror).
  */
 @Injectable()
-export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
+export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy, ErpSyncPort {
   private readonly log = new Logger("erp-sync");
   private lastRunAt = 0;
   private busy: Promise<ErpRunResult> | null = null;
@@ -70,7 +77,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     private readonly ext: ExternalIntegrationsService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** INT-04: admin-approved private destination row for this ERP (kind 'erp'). */
+  private privateTransport(url: string): Promise<PinnedTransportOptions | undefined> {
+    return loadPrivateDestinationTransport({
+      read: () => this.door.jobDoorJ<unknown>("erp_sync",
+        Prisma.sql`SELECT value AS j FROM settings WHERE key = 'security.private_destinations'`),
+      openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } },
+    }, url, "erp");
+  }
 
   onApplicationBootstrap(): void {
     unifiedScheduler.register('erp_sync', TICK_MS, () => this.runs.gatedPass("erp_sync", () => this.tick()));
@@ -150,7 +167,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const probe = cfg && isNativeErpProvider(cfg.provider)
       ? cfg.baseUrl && cfg.secret && cfg.authType !== "none"
         ? await probeNativeErp(cfg.native, cfg.baseUrl,
-            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+            await this.privateTransport(cfg.baseUrl))
         : { ok: false, status: "not_configured", http_status: null,
             detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
             protocol: cfg.native.protocol }
@@ -231,16 +249,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-        cfg.maxItemsPerRun, since);
+        cfg.maxItemsPerRun, since, await this.privateTransport(cfg.baseUrl));
       return items ? { items, companyMismatch: false } : null;
     }
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
     if (!url) return null;
-    const resolved = await resolveWebhookUrl(url);
+    const transport = await this.privateTransport(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ("error" in resolved) return null;
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: cfg.readMethod,
+        method: cfg.readMethod, ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
         headers: {
@@ -271,16 +290,18 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items,
+        await this.privateTransport(cfg.baseUrl));
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
-    const resolved = await resolveWebhookUrl(url);
+    const transport = await this.privateTransport(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: "POST",
+        method: "POST", ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
         headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)" },
@@ -326,27 +347,28 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** The job: apply the saved direction and conflict policy. One job_runs row (`erp_sync`) per run. Never throws. */
-  sync(job = false): Promise<ErpRunResult> {
+  sync(job = false, pullOnly = false): Promise<ErpRunResult> {
     if (this.busy) return this.busy;
-    const p = this.drain(job).finally(() => {
+    const p = this.drain(job, pullOnly).finally(() => {
       this.busy = null;
     });
     this.busy = p;
     return p;
   }
 
-  private async drain(job: boolean): Promise<ErpRunResult> {
+  private async drain(job: boolean, pullOnly = false): Promise<ErpRunResult> {
     const cfg = await this.ext.erpConnection(job).catch(() => null);
     const out: ErpRunResult = {
       provider: cfg?.provider ?? "generic",
       protocol: cfg?.native.protocol ?? "generic_rest",
       push_errors: [],
       direction: cfg?.direction ?? "inbound",
-      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
+      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", error: null,
     };
     const run = await this.runs.start("erp_sync");
     if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)
       || (isNativeErpProvider(cfg.provider) && (!cfg.secret || cfg.authType === "none"))) {
+      out.error = cfg && !cfg.enabled ? "erp_integration_off" : "erp_not_configured_or_unreachable";
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
@@ -356,6 +378,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!gate.allowed) {
       // Open circuit: fail fast, touch nothing, and do not retry on the next minute tick.
       this.lastRunAt = Date.now();
+      out.error = "erp_circuit_open";
       await this.runs.finish(run, "failed", 0, `ERP circuit open; retry after ${gate.retryAfter}s`, {
         ...out,
         circuit: "open",
@@ -366,9 +389,10 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     let snapshot!: ErpItem[];
     try {
-      if (erpAllowsInbound(cfg.direction)) {
+      if (pullOnly || erpAllowsInbound(cfg.direction)) {
         const items = await this.fetchItems(job, cfg);
         if (!items) {
+          out.error = "erp_fetch_failed";
           await this.circuitRecord(circuitKey, circuitCfg, false, "ERP fetch failed");
           this.lastRunAt = Date.now();
           await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", {
@@ -396,6 +420,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split("\n")[0]! : "unknown";
+      out.error = "erp_apply_failed";
       await this.circuitRecord(circuitKey, circuitCfg, false, msg);
       this.lastRunAt = Date.now();
       await this.runs.finish(run, "failed", 0, msg, {
@@ -404,12 +429,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       });
       return out;
     }
-    if (erpAllowsOutbound(cfg.direction)) {
+    if (!pullOnly && erpAllowsOutbound(cfg.direction)) {
       const sent = await this.pushItems(cfg, snapshot);
       out.push_status = sent.ok ? "sent" : "failed";
       out.pushed = sent.pushed;
       out.push_errors = sent.errors;
       if (!sent.ok) {
+        out.error = "erp_push_failed";
         await this.circuitRecord(circuitKey, circuitCfg, false, "ERP push failed");
         this.lastRunAt = Date.now();
         await this.runs.finish(run, "failed", out.stored, "ERP push failed", {

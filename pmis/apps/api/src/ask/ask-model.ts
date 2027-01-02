@@ -1,8 +1,5 @@
-import { request as httpsRequest } from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
 import { z } from 'zod';
 import { redactSensitive } from './ai-interface';
-import { askModelHostAllowlisted } from '../common/host-allowlist';
 
 /**
  * N-140 "Ask" stage B (migration 3220, contract 0.15.3220; unified 3240): the local-model tier's
@@ -10,8 +7,10 @@ import { askModelHostAllowlisted } from '../common/host-allowlist';
  * ai-interface.ts): Ask holds no model endpoint of its own, so provider, sealed key, egress lock,
  * DLP redaction, registry/routing governance and the ai_calls audit all apply. The model answers
  * with strict JSON: a filter tree of one list screen (validated against the filter catalogue before
- * anything runs) or an explicit "no reliable answer". The guardedHttps/callModel pair below is kept
- * only as the SSRF-guard reference implementation under test; AskService no longer calls it.
+ * anything runs) or an explicit "no reliable answer". INT-04: the dead
+ * guardedHttps/callModel pair and its ASK_MODEL_HOST_ALLOWLIST env are deleted;
+ * a private model host is opened only by a security.private_destinations row
+ * of kind 'ai' through the AI system transport, never by an env allowlist.
  */
 const MODEL_SCREENS = ['sites'] as const;
 
@@ -60,7 +59,6 @@ function isPrivateAddress(address: string): boolean {
     || (h[0]! & 0xfe00) === 0xfc00 || (h[0]! & 0xffc0) === 0xfe80 || (h[0]! & 0xff00) === 0xff00
     || (h[0] === 0x2001 && h[1] === 0x0db8) || (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0)
     || (h[0] === 0x0064 && h[1] === 0xff9b);
-}
 
 /**
  * SSRF guard for an operator-configured URL (same shape as the mailbox guard on #1917): https only, no URL
@@ -77,7 +75,6 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
   if (u.port && u.port !== '443' && !allowlisted) throw new Error('ask model: port not allowed');
   if (!allowlisted && (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal'))) {
     throw new Error('ask model: host not allowed');
-  }
   const { lookup } = await import('node:dns/promises');
   const addrs = isIP(host)
     ? [{ address: host, family: isIP(host) }]
@@ -114,7 +111,6 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
     req.on('error', reject);
     req.end(init.body);
   });
-}
 
 /** The prompt body: the question plus the semantic layer the model may use (built-in catalogue fields of the screen). */
 export function modelPayload(question: string, fields: { key: string; type: string; label_en: string }[]): Record<string, unknown> {
@@ -143,15 +139,4 @@ function contractReply(raw: unknown): ModelReply {
 export function parseModelReply(text: string): ModelReply {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/([^`\s])\s*```$/, '$1');
   return contractReply(JSON.parse(cleaned));
-}
-
-/** One https call. Throws on transport failure (the caller maps it to 503 ask_model_unavailable); a 2xx with a body that is not the contract's JSON throws SyntaxError. */
-export async function callModel(endpoint: string, payload: Record<string, unknown>): Promise<ModelReply> {
-  const res = await guardedHttps(endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
-  return contractReply(JSON.parse(res.text));
 }

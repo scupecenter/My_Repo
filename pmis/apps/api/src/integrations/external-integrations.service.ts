@@ -6,6 +6,10 @@ import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { makeVault } from '../common/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { vaultForConfig } from './framework/secret-vault';
+import { integrationEncKeys } from '../config/enc-keys';
+export { integrationEncKeys } from '../config/enc-keys';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -16,7 +20,8 @@ import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type PinnedTransportOptions, type ResolvedWebhookUrl } from '../common/pinned-https';
+import { loadPrivateDestinationTransport } from '../common/private-destinations';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
@@ -614,9 +619,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
+  /** INT-04: admin-approved private destination row for one kind, if any. */
+  private privateTransport(url: string, kind: string): Promise<PinnedTransportOptions | undefined> {
+    return loadPrivateDestinationTransport({
+      read: async () => (await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]))[0]?.value,
+      openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+    }, url, kind);
+  }
+
   private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
-    const resolved = await resolveWebhookUrl(url);
+    // Public first; only a refused (private) address consults the INT-04 rows
+    // (kinds 'integration'/'itsm'), metadata/link-local stay refused either way.
+    let transport: PinnedTransportOptions | undefined;
+    let resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      transport = await this.privateTransport(url, 'integration')
+        ?? await this.privateTransport(url, 'itsm');
+      if (transport) resolved = await resolveWebhookUrl(url, transport);
+    }
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
     // honoured, bounded; a long window returns the 429 to the caller and
@@ -624,6 +647,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+      ca: transport?.ca, mtls: transport?.mtls,
     });
     for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
       const wait = adaptiveBackoffSeconds(
@@ -634,6 +658,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       res = await requestPinnedHttpsBody(resolved.target, {
         method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
         timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+        ca: transport?.ca, mtls: transport?.mtls,
       });
     }
     const text = res.body.toString('utf8');
@@ -1539,7 +1564,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (!s.secret || erpAuthFromConfig(s.config).type === 'none') {
           return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
         }
-        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
+        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload,
+          await this.privateTransport(s.config.base_url as string, 'erp'));
       }
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;

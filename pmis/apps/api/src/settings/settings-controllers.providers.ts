@@ -128,6 +128,11 @@ import { ContractorsPortalSettingsController } from './contractors-portal.contro
 import { GovernanceTailoringSettingsController } from './governance-tailoring.controller';
 import { MethodologySettingsController } from './methodology.controller';
 import { MethodologyLinkageController } from './methodology-linkage.controller';
+import { ObservabilityController } from './observability.controller';
+import { PrivateDestinationsController } from './private-destinations.controller';
+import { PrivateDestinationsService } from './private-destinations.service';
+import { ObservabilityService } from '../platform/observability.service';
+import { OtelInterceptor } from '../platform/otel.interceptor';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
@@ -181,3 +186,17 @@ export const SETTINGS_CONTROLLERS = [
  */
 export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController, ArchitectureOpsController];
 export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService, ArchitectureOpsService];
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];
+
+/**
+ * OpenTelemetry + SLO (999698, item 39/79) wired through this list at the
+ * exact positions its direct registrations held in app.module.ts, so the
+ * app.module import ceiling holds (521) without changing route, provider
+ * or interceptor order. The controller stays confined under settings/;
+ * the service and interceptor stay in observability/ (settings-automation
+ * layer, same as settings/ and automation-tower/).
+ */
+export const OBSERVABILITY_CONTROLLERS = [ObservabilityController, PrivateDestinationsController];
+export const OBSERVABILITY_PROVIDERS = [ObservabilityService, PrivateDestinationsService];
+export { OtelInterceptor };
