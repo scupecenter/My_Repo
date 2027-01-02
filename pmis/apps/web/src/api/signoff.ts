@@ -6,17 +6,17 @@ export type SignoffCorner = 'bottom_right' | 'bottom_left';
 export type SignoffPage = 'first' | 'last';
 export type SignoffDocKind = 'file' | 'generated';
 export interface SignoffPublic { enabled: boolean; steps: 1 | 2 }
-export interface SignoffSetting extends SignoffPublic {
+interface SignoffSetting extends SignoffPublic {
   corner: SignoffCorner; page: SignoffPage; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null;
 }
-export interface Signoff {
+interface Signoff {
   id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; level: 1 | 2; revokes_id: string | null;
   assurance?: number; frozen_sha256?: string | null; target_id?: string | null; policy_source?: string | null; state?: string;
   signer_name: string; signer_employee_id: string | null; reason: string | null; expires_at?: string | null;
   copy_kind: 'stamped' | 'certificate' | null; created_at: string;
 }
 export interface SignoffListItem extends Signoff { revoked: boolean; may_revoke: boolean }
-export type SignoffList = { enabled: false } | { enabled: true; steps: number; can_sign: boolean; current?: boolean; next_level: 1 | 2 | null; signoffs: SignoffListItem[] };
+type SignoffList = { enabled: false } | { enabled: true; steps: number; can_sign: boolean; current?: boolean; next_level: 1 | 2 | null; signoffs: SignoffListItem[] };
 
 /** The switch, for any signed-in user. While it is off (or not loaded) the screens show nothing. */
 export const useSignoffSwitch = () => useQuery({ queryKey: ['signoff-settings'], retry: false, staleTime: 60_000, queryFn: () => api.get<SignoffPublic>('/signoff-settings') });

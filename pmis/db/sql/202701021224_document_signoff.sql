@@ -506,6 +506,7 @@ CREATE OR REPLACE FUNCTION trust_expire_due() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record; n int := 0;
 BEGIN
+  PERFORM public.arc19_caller_check('trust_expire_due');
   IF NOT public.app_actor_is_system_admin() AND public.app_ctx_get('job_name') IS NULL THEN
     RAISE EXCEPTION 'expire due: System Admin or job only' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -607,8 +608,10 @@ END $$;
 
 ALTER TABLE document_signoffs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_signoffs FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON document_signoffs FOR SELECT USING (app_region_check(region_id) AND signoff_doc_visible(doc_kind, doc_ref));
-CREATE POLICY rls_insert ON document_signoffs FOR INSERT WITH CHECK (signer_id = app_actor() AND app_region_check(region_id) AND (event <> 'sign' OR signoff_actor_may(doc_kind, doc_ref, region_id)));
+CREATE POLICY rls_select ON document_signoffs FOR SELECT TO sham_app, pmis_app
+  USING (app_region_check(region_id) AND signoff_doc_visible(doc_kind, doc_ref));
+CREATE POLICY rls_insert ON document_signoffs FOR INSERT TO sham_app, pmis_app
+  WITH CHECK (signer_id = app_actor() AND app_region_check(region_id) AND (event <> 'sign' OR signoff_actor_may(doc_kind, doc_ref, region_id)));
 -- The expiry door inserts as the definer, expire rows only, under a signed job
 -- or a System Admin actor; the guard re-checks that the sign-off is due.
 GRANT SELECT, INSERT ON document_signoffs TO sham_definer;
@@ -647,17 +650,9 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): document_signoffs is KEEP (insert-only sign-off evidence). data_reset_plan() is patched in place (0361 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''document_signoffs''' IN def) = 0 THEN
-    IF position('''company_score_config''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor company_score_config was not found'; END IF;
-    def := replace(def, '''company_score_config''', '''company_score_config'', ''document_signoffs''');
-    EXECUTE def;
-  END IF;
-END $$;
-GRANT SELECT, UPDATE ON public.document_signoffs TO pmis_reset_owner;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021224_document_signoff).
+SELECT public.cat_reset_table_upsert('document_signoffs', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021224_document_signoff)');
+GRANT SELECT, UPDATE ON public.document_signoffs TO sham_reset_owner;
 
 -- Settings registry (9640): docs.signoff declared once with its seed default, owner door, screen and consumers,
 -- so the registry completeness check stays empty and an admin edits it in one place.

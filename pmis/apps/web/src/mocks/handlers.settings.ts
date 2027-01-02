@@ -441,6 +441,17 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+
+// ENG-15 (1453): electronic document sign-off, off by default. The mock rows keep the document and the signer for the order rules; the answer strips them.
+const SO = { enabled: false, steps: 2 as 1 | 2, corner: 'bottom_right', page: 'last', version: 0 };
+const soPublic = () => ({ enabled: SO.enabled, steps: SO.steps });
+const soJson = () => ({ ...soPublic(), corner: SO.corner, page: SO.page, version: SO.version, updated_at: null, updated_by: null });
+interface SoRow { id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
+const SO_ROWS: SoRow[] = [];
+/** The mock document that is an older version: listed read-only (`current: false`), nothing to sign. */
+const SO_OLD_REF = '99999999-0000-4000-8000-000000000001';
+const soRow = (r: SoRow) => ({ id: r.id, event: r.event, level: r.level, revokes_id: r.revokes_id, signer_name: r.signer_name, signer_employee_id: r.signer_employee_id, reason: r.reason, copy_kind: r.copy_kind, created_at: r.created_at });
+const SO_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),

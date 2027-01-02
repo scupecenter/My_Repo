@@ -726,7 +726,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT ON %I TO sham_definer', t);
     EXECUTE format('GRANT SELECT ON %I TO sham_app', t);
-    EXECUTE format('GRANT SELECT, UPDATE ON %I TO pmis_reset_owner', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON %I TO sham_reset_owner', t);
   END LOOP;
 END $$;
 GRANT UPDATE ON trust_exceptions TO sham_definer;  -- the second approver's decision, through its door only
@@ -804,3 +804,19 @@ BEGIN
 ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
+
+-- ARC-08: row-level security on the new table(s) in the same migration (202701021223_trust_core); signed-in read policy follows 99999992, writes stay through the definer doors.
+ALTER TABLE public.trust_key_purposes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_key_purposes FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_key_purpose_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_key_purpose_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_event_catalog ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_event_catalog FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_evidence_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_evidence_log FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_assurance_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_assurance_policies FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_exceptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_exceptions FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_subject_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trust_subject_links FORCE ROW LEVEL SECURITY;
