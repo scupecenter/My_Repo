@@ -3,6 +3,7 @@
 # and no policy is closed to every role except a superuser). Tables named here are exempt from both.
 # These tables are instead closed by grants: sham_app has no direct access, or read-only access to global reference
 # rows; writes go through SECURITY DEFINER functions owned by sham_definer / sham_identity_owner / sham_reset_owner.
+# Every other table must have RLS enabled (a table with RLS and no policy is closed to every non-owner role).
 
 # Append-only logs and their chains: REVOKE ALL from sham_app, written only by definer functions (0045, 0055)
 audit_log # append-only audit; REVOKE ALL from sham_app, writes through definer functions (0045_logs_core)

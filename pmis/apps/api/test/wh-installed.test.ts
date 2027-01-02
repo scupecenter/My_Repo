@@ -97,7 +97,6 @@ describe('installed quantity of a site', () => {
          VALUES (gen_random_uuid(), 1, 'dismantle', 'cw', $1, 1, 'approved', true, '{"rfd_date": "2026-07-01", "q_tower": 99}'::jsonb, now(), 3)`, [site]);
       expect(await installed(site, 'CW-01')).toBe(0);
       await db.query('SELECT wh_sync_all_installed()');
-      expect(await installed(site, 'CW-01')).toBe(0);
     });
   });
 

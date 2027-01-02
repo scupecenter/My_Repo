@@ -269,7 +269,7 @@ export function SlaBulkAdmin() {
             )}
             {rules.isSuccess && !rows.length && (
               <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-empty">{t("sla_admin.none")}</td></tr>
-            )}
+              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" role="status" data-testid="sla-admin-loading">{t("common.loading")}</td></tr>
             {rows.map((r) => (
               <tr
                 key={r.task_code}

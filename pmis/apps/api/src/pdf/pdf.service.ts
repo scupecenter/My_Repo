@@ -36,6 +36,10 @@ export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): bool
 const PDF_NO_SANDBOX_WARNING =
   'PDF_CHROMIUM_NO_SANDBOX=1: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; remove it everywhere else.';
 
+
+
+export const PDF_NO_SANDBOX_WARNING =
+
 @Injectable()
 export class PdfService {
   private running = 0;
@@ -119,9 +123,9 @@ export class PdfService {
     if (!this.warnedNoSandbox) {
       this.warnedNoSandbox = true;
       this.logger.warn(PDF_NO_SANDBOX_WARNING);
-    }
     return ['--no-sandbox'];
-  }
+
+
 
   private wrap(body: string, opts: PdfOptions): string {
     const size = opts.orientation === 'landscape' ? 'A4 landscape' : 'A4';

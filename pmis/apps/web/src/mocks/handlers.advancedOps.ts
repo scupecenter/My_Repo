@@ -117,6 +117,9 @@ const stageGatesHandlers = [
   }),
 ];
 
+let stampSeq = 0;
+const stamps: Record<string, unknown>[] = [];
+
 export const advancedOpsHandlers = [
   http.post(`${B}/approval-quorum/policies`, async ({ request }) => {
     const b = (await request.json()) as Record<string, unknown>;
@@ -137,7 +140,6 @@ export const advancedOpsHandlers = [
       added_words: 1, removed_words: 1, text_available: true,
       created_by: 'user-pm', created_at: '2026-12-07T10:00:00Z',
     });
-  }),
   http.post(`${B}/document-review/stamps`, async ({ request }) => {
     const b = (await request.json()) as { file_id: string; stamp_type: string; note?: string; round?: number };
     if (b.stamp_type === 'approved' && b.file_id === 'own-file') {
@@ -151,26 +153,19 @@ export const advancedOpsHandlers = [
     };
     stamps.push(stamp);
     const items = stamps.filter((x) => x.file_id === b.file_id);
-    return HttpResponse.json({
       stamp,
       summary: {
         file_id: b.file_id, min_reviewers: 2,
         approved_reviewers: items.filter((x) => x.stamp_type === 'approved').length,
         rejected_reviewers: items.filter((x) => x.stamp_type === 'rejected').length,
         state: items.some((x) => x.stamp_type === 'rejected') ? 'rejected' : 'pending', items,
-      },
       min_reviewers: 2,
-    });
-  }),
   http.get(`${B}/document-review/files/:fileId/stamps`, ({ params }) => {
     const items = stamps.filter((x) => x.file_id === params.fileId);
-    return HttpResponse.json({
       file_id: params.fileId, min_reviewers: 2,
       approved_reviewers: items.filter((x) => x.stamp_type === 'approved').length,
       rejected_reviewers: items.filter((x) => x.stamp_type === 'rejected').length,
       state: items.some((x) => x.stamp_type === 'rejected') ? 'rejected' : 'pending', items,
-    });
-  }),
   http.get(`${B}/settings/advanced-ops`, () => HttpResponse.json(body())),
   http.put(`${B}/settings/advanced-ops`, async ({ request }) => {
     const b = (await request.json()) as { config: typeof config };

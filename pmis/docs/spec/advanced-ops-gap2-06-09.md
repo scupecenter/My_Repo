@@ -108,3 +108,7 @@ number does not match a banded policy). The most specific policy wins.
 - `document_review_stamp` needs the `sites.documents` edit right on the file's slot region, in addition to the view right. A view-only user cannot stamp. System Admin and global editors are unchanged.
 - `vendor_sla_assess` accepts client measured values only for the metrics of the party's active rules (the declared set), each a number from 0 to 1000000. An unknown metric, a non-object, a non-number or an out-of-range value is refused. `late_tasks` is still counted on the server and a sent value is ignored.
 - Tighten only: no table, no grant, no permission key.
+
+
+
+

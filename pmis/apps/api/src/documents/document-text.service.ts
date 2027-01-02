@@ -10,6 +10,8 @@ import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { DbCallService } from '../db/db-call.service';
+import { JobRunsService } from '../logs/job-runs.service';
+import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';

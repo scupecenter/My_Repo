@@ -391,6 +391,7 @@ if (listOnly) {
 }
 
 console.log(`Sham EPM database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham PMIS database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 

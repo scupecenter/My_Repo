@@ -10,6 +10,11 @@ import * as argon2 from 'argon2';
  *   2. copies it for every suite database (default sham_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
  *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
  *   4. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
+ *   1. creates a fresh database (default sham_api_test) as the superuser,
+ *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
+ *   3. applies db/sql/app_grants.sql (the deployment step that narrows sham_app),
+ *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
+ *   5. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
@@ -58,6 +63,8 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${tplName}`);
   const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
+  await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  await admin.query(`CREATE DATABASE ${dbName}`);
   if (role.rowCount === 0) {
     await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
   }
@@ -157,6 +164,12 @@ async function cloneDatabase(adminUrl: string, dbName: string, appPassword: stri
     await db.end();
   }
   return { appUrl: urlFor(adminUrl, dbName, { name: 'sham_app', password: appPassword }), superUrl };
+
+  const app = new URL(adminUrl);
+  app.username = 'sham_app';
+  app.password = appPassword;
+  app.pathname = `/${dbName}`;
+  return { appUrl: app.toString(), superUrl };
 }
 
 /**

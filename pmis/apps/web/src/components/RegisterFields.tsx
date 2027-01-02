@@ -6,6 +6,9 @@ import { type Person } from './fieldTypeLibrary';
 import { EntitySearch, useSiteSearch } from './EntityPicker';
 
 export { FieldInput } from './fieldTypeLibrary';
+import { api } from '@/api/client';
+import type { Page, RegisterField, SiteListItem } from '@/api/types';
+
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 

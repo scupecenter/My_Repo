@@ -86,6 +86,7 @@ export function MyLabels() {
         const w = (whItems.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const total = s.length + r.length + k.length + d.length + g.length + iss.length + w.length;
         const editing = renaming === l.id;
+        const total = s.length + r.length + k.length + d.length;
         return (
           <div key={l.id} className="card space-y-2 p-3" data-testid={`labels-group-${l.name}`}>
             <h3 className="flex flex-wrap items-center gap-2 font-semibold">

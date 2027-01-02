@@ -143,6 +143,19 @@ export class MasterImportService extends DoorService {
       extract: { sheets: ['Master', 'Setting'], maxRow: Math.max(limit('master_import.max_rows') + 10, 2000), maxCol: 400 },
     });
     const wb = new OoxmlWorkbook(extracted.read);
+    const guard = guardXlsx(file.originalname, file.buffer);
+    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
+
+    // a file with prefixed SpreadsheetML is rewritten to the plain form, and the rewrite passes the same guard before it is read
+    const repacked = normalizeSpreadsheetPrefixes(file.buffer);
+    const source = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : file.buffer;
+    let wb: OoxmlWorkbook;
+    try {
+      wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
+    } catch (e) {
+      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
+      throw e;
+    }
     if (wb.sheetNames.includes(TPL_SHEET)) {
       return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham EPM (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
@@ -483,6 +496,14 @@ export class MasterImportService extends DoorService {
     });
     const wb = new OoxmlWorkbook(extracted.read);
     return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), maxRows) };
+    let wb: OoxmlWorkbook;
+    try {
+      wb = new OoxmlWorkbook(source, registerSheetNames(maps));
+    } catch (e) {
+      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
+      throw e;
+    }
+    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
   }
 
   async resolve(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {

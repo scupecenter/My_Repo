@@ -180,20 +180,15 @@ export function InterfaceSettings() {
         </label>
         <label className="block text-sm font-semibold">{t('ui.cw_min_late')}
           <input type="number" min={0} max={1000} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-late" value={v.contractor_watch?.min_late_tasks ?? 3} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_late_tasks: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
-        </label>
         <FieldErr errs={errs} path="/sections/contractor_watch" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-comment-engine">
-        <div>
           <h2 className="font-bold">{t('ui.ce_title')}</h2>
           <p className="text-sm text-mute">{t('ui.ce_note')}</p>
-        </div>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" disabled={!can} data-testid="ui-ce-enabled" checked={v.comment_engine?.enabled === true} onChange={(e) => set('comment_engine', { enabled: e.target.checked })} />
           {t('ui.ce_enabled')}
-        </label>
         <FieldErr errs={errs} path="/sections/comment_engine" />
-      </section>
       <section className="card space-y-3 p-4" data-testid="ui-triage">
         <div>
           <h2 className="font-bold">{t('ui.triage_title')}</h2>

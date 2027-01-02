@@ -34,6 +34,7 @@ export type ErrorCode =
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off'
   | 'ask_model_unavailable' | 'service_unavailable';
+  | 'mail_off';
 
 export interface FieldError {
   path: string;

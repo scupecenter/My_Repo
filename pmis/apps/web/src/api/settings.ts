@@ -988,31 +988,22 @@ export const useSaveExternalIntegration = () => {
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
 export const useTeamsNotify = () => {
-  const qc = useQueryClient();
   return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
     onSettled: () => refresh(qc, 'teams-messages'),
-  });
-};
 
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {
-  const qc = useQueryClient();
   return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
-  });
-};
 export const useEmailInDrafts = (status: string | null) => useQuery({
   queryKey: ['email-in-drafts', status],
   queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
 });
 export const useReviewEmailInDraft = () => {
-  const qc = useQueryClient();
   return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
     mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
-  });
-};
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }

@@ -35,6 +35,7 @@ later-sorting migration creates (`to_regclass`, `record` row types, dynamic
 SQL, foreign keys late-bound in a later-sorting migration). Never flip one
 sort to numeric on its own, and never renumber or rename a migration that has
 been applied on any server. For each one that is not in `sham_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `sham_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `sham_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
+The installer reads `pmis/apps/api/prisma/migrations/0*/migration.sql` in name order. For each one that is not in `sham_admin.migrations` it runs one transaction: `BEGIN`, the migration, the insert of its name into `sham_admin.migrations`, `COMMIT`. The script runs `psql` with `ON_ERROR_STOP`, so the first error stops the update. The record and the migration commit together or not at all. `sham_admin` is outside the `public` schema, so the application role cannot see it. The full picture, including the mirror files in `pmis/db/sql`, is in `pmis/db/README.md`.
 
 ## 3. A migration failed
 

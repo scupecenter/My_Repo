@@ -105,6 +105,21 @@ export class StructureProposalsService {
       onGateVerdict: (v) => { Object.assign(ctx, { scan_status: v.scan_status }); },
       unreadable: 'The file could not be read as a spreadsheet workbook.',
     });
+    const guard = guardXlsx(file.originalname, file.buffer);
+    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
+    let wb = new ExcelJS.Workbook();
+    try {
+      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
+    } catch {
+      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
+      try {
+        if (!repacked || !guardXlsx(file.originalname, repacked).ok) throw new Error('unreadable');
+        wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
+      } catch {
+        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
+      }
+    }
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();

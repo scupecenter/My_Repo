@@ -6,6 +6,10 @@
 #   - PostgreSQL 16 with the PMO/PMIS database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service $SYSTEM_API_UNIT: local sign-in, users and groups
 
+
+#   - PostgreSQL 16 with the Sham PMIS database, the sham_app role and every migration not applied yet
+#   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
+
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
@@ -421,6 +425,9 @@ Summary
   Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role sham_app
   API:            127.0.0.1:$API_PORT (service $SYSTEM_API_UNIT)
 
+
+  API:            127.0.0.1:$API_PORT (service sham-api)
+
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
@@ -592,6 +599,9 @@ echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in $SYSTEM_ENV_FILE_NAME);
 # the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
 
+
+# Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
+
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
 [[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $SYSTEM_ENV_FILE is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
@@ -719,12 +729,14 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
 KEEP_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$SYSTEM_ENV_FILE" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$CONF_DIR/sham.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in $SYSTEM_ENV_FILE_NAME
 # (only for a host that runs the API as root); the explicit choice above is kept, the default is written as 0.
 grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }PDF_CHROMIUM_NO_SANDBOX=0"
+# The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in sham.env
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$SYSTEM_ENV_FILE" || true )
@@ -748,6 +760,8 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
+ANCHOR_DIR=$( [[ -r $CONF_DIR/sham.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/sham.env" || true )
+ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/sham/log-anchors}
 service_dir "$ANCHOR_DIR" 750
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
@@ -889,6 +903,7 @@ say "Configuring nginx"
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
@@ -907,6 +922,20 @@ fi
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
   TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
+  TILES_LOCATION=$(cat <<TILES_EOF
+  location /tiles/ {
+    alias ${TILES_DIR%/}/;
+    expires 7d;
+    add_header Cache-Control "public";
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
+    $CSP_DIRECTIVE
+    try_files \$uri =404;
+  }
+TILES_EOF
+)
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
@@ -914,6 +943,77 @@ if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE";
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
+cat > "$SITE" <<EOF
+server {
+  listen $HTTP_PORT;
+  server_name $SERVER_NAME;
+  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
+  location / { return 301 https://$REDIRECT_HOST\$request_uri; }
+}
+
+  listen $HTTPS_PORT ssl;
+  http2 on;
+
+  ssl_certificate     $CERT_PATH;
+  ssl_certificate_key $KEY_PATH;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
+  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
+  ssl_prefer_server_ciphers off;
+  ssl_session_timeout 1d;
+  ssl_session_cache shared:SHAMSSL:10m;
+  ssl_session_tickets off;
+  server_tokens off;
+  $STAPLING
+  root $WEB_ROOT;
+  index index.html;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy same-origin always;
+  add_header Strict-Transport-Security "$HSTS_VALUE" always;
+  $CSP_DIRECTIVE
+
+  # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
+  # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
+  location /api/v1/auth/ {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
+  location /api/v1/email-in {
+    client_max_body_size 25m;
+  location /api/v1/public/ {
+  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+  location /api/ {
+    proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
+  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
+  # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
+    $CSP_DIRECTIVE
+    try_files \$uri =404;
+  location = /sw.js {
+    add_header Cache-Control "no-cache";
+  location = /manifest.webmanifest {
+  location = /mockServiceWorker.js {
+  location = /index.html {
+  location / { try_files \$uri /index.html; }
+EOF
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.

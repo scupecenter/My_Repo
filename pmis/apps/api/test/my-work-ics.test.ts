@@ -40,6 +40,9 @@ describe('iCalendar writer', () => {
     expect(ics).toContain('UID:a@gsdn-workspace');
     expect(TASK_UID_SUFFIX).toBe('@gsdn-workspace');
   });
+  it('uses the Sham name in the calendar header and keeps the event UID spelling', () => {
+    expect(ics).toContain('PRODID:-//Sham PMIS//My Work//EN');
+    expect(ics).toContain('X-WR-CALNAME:Sham My Work');
   it('folds long lines at 75 octets', () => {
     const folded = foldLine(`SUMMARY:${'x'.repeat(200)}`);
     for (const l of folded.split('\r\n')) expect(Buffer.byteLength(l)).toBeLessThanOrEqual(75);

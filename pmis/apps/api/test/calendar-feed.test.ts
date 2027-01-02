@@ -26,6 +26,8 @@ describe('feed writer', () => {
     expect(ics).toContain('PRODID:-//Sham EPM//Personal feed//EN');
     expect(ics).toContain('X-WR-CALNAME:Sham EPM My dates');
     expect(ics).toContain('UID:task-1@gsdn-feed');
+    expect(ics).toContain('PRODID:-//Sham PMIS//Personal feed//EN');
+    expect(ics).toContain('X-WR-CALNAME:Sham My dates');
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 });

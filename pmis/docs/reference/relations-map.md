@@ -402,6 +402,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Dashboard number size (DB-P2, web only).** `dashPrefs.number_size` (browser storage, with density) sets `data-dash-numsize` on the Dashboard page; `appearance.css` scales the `tnum` figures of cards. No API, table, setting or permission.
 
+**Dashboard TV mode (DB-P3, web only).** `dashPrefs.tv_zoom`, `tv_rotate`, `tv_rotate_seconds` (browser storage) drive the `?tv=1` zoom in Shell and the tab rotation in Dashboard.tsx. No API, table, setting or permission.
 
 **Acceptance tests follow-ups (Settings > Registers > Acceptance tests, migration 1421).** No table, column, endpoint, grant or trigger. `ui.features.acceptance` holds three switches, off by default. A failed `acceptance_tests` record opens a snag through `qc_raise_snag` (rights of the saving person) and stores its id in `snag_record_id` (link to the Quality snag). `gate_eval` reads `register_records` of `acceptance_tests` (site, approved, current, result Pass) for the gates in `gate_codes`. The contractor performance report reads the same records through `contractor_record_id` (the contractors register entity, which is `external_parties.id`) and adds `acceptance` to each item.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
