@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -7,19 +8,12 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
-
-/** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
-function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
-  }
-  const { reason, ...rest } = raw as Record<string, unknown>;
-  if (reason !== undefined && typeof reason !== 'string') {
-    throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
-  }
-  return { reason: typeof reason === 'string' ? reason : null, rest };
-}
+import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
+import { splitSettingsBody as split } from './settings-system.service';
+import { redactError, redactSecrets } from './redaction';
+import { readCurrentKek, runSecurityPreflight, type PreflightReport } from './security-preflight';
 
 
 /** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
@@ -80,8 +74,67 @@ function parseSource(name: string, v: unknown, toggles: string[], current: Recor
  * the cross-field rules, the versions, the step-up and the audit rows. The service only shapes the call and keeps the step-up method of the session.
  */
 @Injectable()
-export class SettingsScreensService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+export class SettingsScreensService implements OnModuleInit {
+  private readonly logger = new Logger(SettingsScreensService.name);
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly stepUp: StepUpService, private readonly access: AccessService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  /** SET-05 (decision 806): security preflight at startup. Metadata only,
+   * strictly redacted; a failure is logged loudly, never with material. */
+  async onModuleInit(): Promise<void> {
+    try {
+      const report = await this.runPreflight();
+      const line = `security preflight ${report.ok ? 'PASS' : 'FAIL'}: ${report.checks.map((c) => `${c.name}=${c.status}`).join(' ')}`;
+      if (report.ok) this.logger.log(line); else this.logger.warn(line);
+    } catch (e) {
+      this.logger.warn(`security preflight could not run: ${redactError(e)}`);
+    }
+  }
+
+  private async kekConfig(): Promise<{ provider: string; path: string; name: string }> {
+    const rows = await this.dbDoor.queryRows<{ j: unknown }[]>(
+      Prisma.sql`SELECT value AS j FROM settings WHERE key = 'trust.kek_provider'`).catch(() => []);
+    const v = (rows[0]?.j ?? {}) as Record<string, unknown>;
+    return {
+      provider: typeof v.provider === 'string' ? v.provider : 'local-file',
+      path: typeof v.path === 'string' && v.path ? v.path : '/etc/pmis/trust-kek.json',
+      name: typeof v.name === 'string' && v.name ? v.name : 'trust-kek',
+    };
+  }
+
+  private async runPreflight(): Promise<PreflightReport> {
+    const cfg = await this.kekConfig();
+    const kekPath = cfg.provider === 'local-file' ? cfg.path
+      : cfg.provider === 'docker-secret' ? `/run/secrets/${cfg.name}`
+      : cfg.provider === 'systemd-credential' && this.config.credentialsDirectory
+        ? `${this.config.credentialsDirectory}/${cfg.name}` : null;
+    return runSecurityPreflight({
+      kekPath,
+      loadKek: () => (kekPath ? readCurrentKek(kekPath) : null),
+      externalKek: cfg.provider === 'vault-transit',
+      trustBundle: async () => {
+        let envelopes = 0; let unreadable = 0;
+        for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys']) {
+          const rows = await this.dbDoor.queryRows<{ j: string | null }[]>(
+            Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => null);
+          if (!rows) continue;
+          const enc = rows[0]?.j;
+          if (!enc) continue;
+          envelopes += 1;
+          if (!/^(v2:|v3:)/.test(enc)) unreadable += 1;
+        }
+        return { envelopes, unreadable };
+      },
+    });
+  }
+
+  /** GET /settings/security/preflight (SET-05 manager request): view
+   * permission only, metadata report, audited without any material. */
+  async securityPreflight(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    const report = await this.runPreflight();
+    await this.dbDoor.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(() => []);
+    return redactSecrets(report);
+  }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
@@ -109,6 +162,31 @@ export class SettingsScreensService {
   async dlp(): Promise<unknown> {
     await this.access.requireSecuritySettingsView();
     return this.one(Prisma.sql`SELECT dlp_settings_json() AS j`);
+  }
+
+  /** GET /settings/credential-rotation-health (SET-05: admin.settings in the
+   * database door; id/time/action/key only, never a value, audit rows are
+   * append-only and are not rewritten). */
+  async credentialRotationHealth(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    // SET-05: metadata only (name/status/kek_version/last rotation),
+    // strictly redacted before it leaves the API.
+    return redactSecrets(await this.one(Prisma.sql`SELECT settings_credential_rotation_status() AS j`));
+  }
+
+  /** POST /settings/credential-rotation/record (SET-05: after rotating the
+   * credential in its own door, record it so the health list closes; the
+   * database door requires admin.settings and never touches audit rows). */
+  async recordCredentialRotation(auth: AuthContext, raw: unknown): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    await this.stepUp.require(auth);
+    const body = (raw ?? {}) as { key?: unknown; note?: unknown; kek_version?: unknown };
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!key) throw problems.validation([{ path: '/key', code: 'required', message: 'key is required' }]);
+    const note = typeof body.note === 'string' ? body.note : '';
+    const kekVersion = typeof body.kek_version === 'number' && Number.isInteger(body.kek_version) && body.kek_version >= 1
+      ? body.kek_version : null;
+    return redactSecrets(await this.one(Prisma.sql`SELECT settings_credential_rotation_record(${key}::text, ${note}::text, ${kekVersion}::int) AS j`));
   }
 
   /** POST /settings/dlp/versions (step-up) */
@@ -194,10 +272,119 @@ export class SettingsScreensService {
   }
 
   /** PUT /settings/ui-features (If-Match) */
-  setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  async setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
+    await this.assertSiteHubIdentifiersExist(rest);
+    await this.assertFieldRegisters(rest);
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  /**
+   * Site Hub slice 1: a list identifier must name a real thing, not merely match a pattern. The database
+   * validator (migration 12414) checks the shape; here, before the save door, register_key/field_codes are
+   * checked against the one register catalogue (register_definitions/register_fields, active rows), stage_code
+   * against the PLC template stages (#3916) and package_code against live WBS work packages (#3873, through
+   * the definer door of migration 12414 because the application role holds no grant on pmo_wbs_nodes).
+   * An unknown identifier is refused 422 at /sections/site_hub/names, the same path the shape validator uses.
+   */
+  private async assertSiteHubIdentifiersExist(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const hub = sections?.site_hub as Record<string, unknown> | undefined;
+    const names = Array.isArray(hub?.names) ? (hub.names as Record<string, unknown>[]) : [];
+    const rows = names.filter((n) => n && typeof n === 'object');
+    if (!rows.some((n) => n.register_key !== undefined || n.stage_code !== undefined || n.package_code !== undefined)) return;
+    const errs: FieldError[] = [];
+    const bad = (what: string) => errs.push({ path: '/sections/site_hub/names', code: 'invalid', message: `Site Hub list identifier ${what} does not exist.` });
+    const regKeys = [...new Set(rows.map((n) => n.register_key).filter((v): v is string => typeof v === 'string'))];
+    if (regKeys.length) {
+      const found = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
+        SELECT register_key FROM register_definitions WHERE register_key = ANY(${regKeys}::text[]) AND is_active`);
+      const known = new Set(found.map((r) => r.register_key));
+      for (const k of regKeys) if (!known.has(k)) bad(`register_key ${k}`);
+      const fieldPairs = rows.flatMap((n) => (typeof n.register_key === 'string' && Array.isArray(n.field_codes)
+        ? n.field_codes.filter((f): f is string => typeof f === 'string').map((f) => ({ reg: n.register_key as string, field: f }))
+        : []));
+      if (fieldPairs.length) {
+        const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+          SELECT register_key, code FROM register_fields
+          WHERE register_key = ANY(${[...new Set(fieldPairs.map((p) => p.reg))]}::text[])
+            AND code = ANY(${[...new Set(fieldPairs.map((p) => p.field))]}::text[]) AND is_active`);
+        const knownFields = new Set(fields.map((f) => `${f.register_key}\u0000${f.code}`));
+        for (const p of fieldPairs) if (!knownFields.has(`${p.reg}\u0000${p.field}`)) bad(`field_code ${p.field} of register ${p.reg}`);
+      }
+    }
+    const stages = new Set(PLC_TELECOM_TEMPLATE.map((s) => s.code));
+    for (const n of rows) if (typeof n.stage_code === 'string' && !stages.has(n.stage_code)) bad(`stage_code ${n.stage_code}`);
+    const pkgs = [...new Set(rows.map((n) => n.package_code).filter((v): v is string => typeof v === 'string'))];
+    for (const code of pkgs) {
+      const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
+      if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
+    if (errs.length) throw problems.validation(errs);
+  }
+
+  /**
+   * Field mode (item 67, migration 999711): field_registers.keys defaults to [] (off).
+   * The database validator (1502) checks only the shape/regex; here every key must
+   * name a register that exists, is active and enabled, is allowed offline (not a
+   * matrix-only/scope row, rules.offline_allowed not false) and can actually be
+   * filled without a connection: every required writable field is a simple type,
+   * a list with values, or a list_code whose catalogue has an active value.
+   * A required user/file/multi/child/warehouse field needs a live picker/upload,
+   * so such a register is refused at save time instead of failing in the field.
+   */
+  private async assertFieldRegisters(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const fr = sections?.field_registers as Record<string, unknown> | undefined;
+    if (!fr || fr.keys === undefined) return;
+    const path = '/sections/field_registers/keys';
+    const errs: FieldError[] = [];
+    const bad = (message: string) => errs.push({ path, code: 'invalid', message });
+    if (!Array.isArray(fr.keys)) { bad('A list of register keys.'); throw problems.validation(errs); }
+    const keys = fr.keys as unknown[];
+    if (keys.length > 20) bad('Up to 20 registers.');
+    for (const k of keys) {
+      if (typeof k !== 'string' || !/^[a-z0-9_]{2,40}$/.test(k)) bad(`Register key ${String(k)}: lower case letters, digits and underscore.`);
+    }
+    const strs = keys.filter((k): k is string => typeof k === 'string');
+    if (new Set(strs).size !== strs.length) bad('Each register once.');
+    if (errs.length) throw problems.validation(errs);
+    if (!strs.length) return;
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; enabled: boolean; is_active: boolean; rules: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT register_key, enabled, is_active, rules FROM register_definitions WHERE register_key = ANY(${strs}::text[])`);
+    const byKey = new Map(defs.map((d) => [d.register_key, d]));
+    for (const k of strs) {
+      const d = byKey.get(k);
+      if (!d) { bad(`Register ${k} does not exist.`); continue; }
+      if (!d.is_active || !d.enabled) bad(`Register ${k} is not enabled.`);
+      const rules = d.rules ?? {};
+      if (rules.offline_allowed === false || rules.matrix_only === true || typeof rules.scope_of === 'string') {
+        bad(`Register ${k} is not allowed for offline Field mode entry.`);
+      }
+    }
+    const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; field_type: string; options: unknown; list_catalogue: string | null; catalogue_values: number }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.field_type, f.options, f.list_catalogue,
+             (SELECT count(*)::int FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.is_active) AS catalogue_values
+        FROM register_fields f
+       WHERE f.register_key = ANY(${strs}::text[]) AND f.is_active AND f.required AND NOT f.derived`);
+    const simple = new Set(['text', 'number', 'date', 'yes_no', 'external_team', 'currency', 'percentage']);
+    for (const f of fields) {
+      if (simple.has(f.field_type)) continue;
+      if (f.field_type === 'list') {
+        const opts = f.options;
+        const hasValues = (Array.isArray(opts) && opts.length > 0)
+          || (opts !== null && typeof opts === 'object' && (opts as { source?: string }).source === 'permit_types');
+        if (!hasValues) bad(`Register ${f.register_key} field ${f.code} is a list with no values to choose offline.`);
+        continue;
+      }
+      if (f.field_type === 'list_code') {
+        if (!f.list_catalogue || f.catalogue_values < 1) bad(`Register ${f.register_key} field ${f.code} is a list_code with no active catalogue value offline.`);
+        continue;
+      }
+      bad(`Register ${f.register_key} field ${f.code} (${f.field_type}) cannot be filled offline; user/file and live-picker fields need a connection.`);
+    }
+    if (errs.length) throw problems.validation(errs);
   }
 
   // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
@@ -278,5 +465,31 @@ export class SettingsScreensService {
       throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
     }
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ committee policy links (m209, migration 10602)
+  /** GET /settings/committee-policy-links (view on admin.settings) */
+  committeePolicyLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT committee_policy_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/committee-policy-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setCommitteePolicyLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_committee_policy_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ multi-project layer (m205, migration 10602)
+  /** GET /settings/project-register-links (view on admin.settings) */
+  projectRegisterLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT project_register_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/project-register-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setProjectRegisterLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_project_register_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 }

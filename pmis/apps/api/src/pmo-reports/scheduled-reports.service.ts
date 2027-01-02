@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -44,19 +45,17 @@ const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 @Injectable()
 export class ScheduledReportsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('ScheduledReports');
-  private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly jobRuns: JobRunsService, private readonly access: AccessService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'pmo_report_schedules', async () => { await this.runUnattended(); await this.purgeRuns(); }), UNATTENDED_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('pmo_report_schedules', UNATTENDED_EVERY_MS, () => gated(this.db, 'pmo_report_schedules', async () => { await this.runUnattended(); await this.purgeRuns(); }));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister('pmo_report_schedules');
   }
 
   async list(): Promise<{ items: unknown[] }> {
@@ -147,7 +146,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   private async unattendedPass(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('pmo_report_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.pmo_report_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.pmo_report_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT pmo_report_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });

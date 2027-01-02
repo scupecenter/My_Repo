@@ -1,3 +1,3 @@
-## 2026-11-27 (TestNames): أسماء محايدة في الاختبارات
+## 2026-11-27 (TestNames): Neutral names in tests
 
-**تعديل.** استبدال أسماء أشخاص في ملفي اختبار (`avatar.test.ts`، `interfaceSettings.test.tsx`) وبيانات معاينة الصورة الرمزية في `InterfaceSettings.tsx` وتعليق في `Templates.tsx` بأسماء تركيبية محايدة (Demo Person A/B). اختبارات وتعليق فقط؛ لا تغيير في السلوك ولا البيانات ولا العقد.
+**Changed.** Replacing person names in two test files (`avatar.test.ts`, `interfaceSettings.test.tsx`), the avatar preview data in `InterfaceSettings.tsx` and a comment in `Templates.tsx` with neutral synthetic names (Demo Person A/B). Tests and a comment only; no change to behaviour, data or contract.

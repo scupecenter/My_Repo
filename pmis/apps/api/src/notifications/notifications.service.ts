@@ -139,14 +139,27 @@ export class NotificationsService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService,
     @Optional() private readonly center?: NotificationCenterService) {}
 
-  /** The notifications of `me` that the caller may still see (personal ones have no module). */
+  /**
+   * The notifications of `me` that the caller may still see (personal ones have no module):
+   * module right AND region AND project scope (12312) -- a notice pointing at a project
+   * outside the caller's (module, view) project filter is absent from the list, the unread
+   * count and every change door alike, so an excluded project leaks neither title nor link.
+   * A notice with no project_id is personal/global and stays visible as before.
+   */
   private async visible(me: string): Promise<Prisma.Sql> {
     const mods = await this.db.tx.$queryRaw<{ m: string }[]>(Prisma.sql`SELECT DISTINCT n.module_key AS m FROM notifications n WHERE n.user_id = ${me}::uuid AND n.module_key IS NOT NULL`);
-    const parts: Prisma.Sql[] = [Prisma.sql`n.module_key IS NULL`];
+    // NULL project_id alone is personal/global (12312): a notice carrying a project but
+    // no module is not personal and stays hidden from everyone but the System Admin,
+    // whose project filter is unrestricted for every module below.
+    const admin = await this.access.isSystemAdmin();
+    const parts: Prisma.Sql[] = [admin ? Prisma.sql`n.module_key IS NULL` : Prisma.sql`(n.module_key IS NULL AND n.project_id IS NULL)`];
     for (const { m } of mods) {
       const regs = await this.access.regions(m, 'view');
-      if (regs === null) parts.push(Prisma.sql`n.module_key = ${m}`);
-      else if (regs.length > 0) parts.push(Prisma.sql`(n.module_key = ${m} AND (n.region_id IS NULL OR n.region_id = ANY(${regs}::int[])))`);
+      if (regs !== null && regs.length === 0) continue;
+      const projs = await this.access.projects(m, 'view');
+      const region = regs === null ? Prisma.sql`true` : Prisma.sql`(n.region_id IS NULL OR n.region_id = ANY(${regs}::int[]))`;
+      const project = projs === null ? Prisma.sql`true` : Prisma.sql`(n.project_id IS NULL OR n.project_id = ANY(${projs}::uuid[]))`;
+      parts.push(Prisma.sql`(n.module_key = ${m} AND ${region} AND ${project})`);
     }
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
   }

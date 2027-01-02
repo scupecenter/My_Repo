@@ -7,7 +7,8 @@ import { plainAdmin } from "./wf-helpers";
 /**
  * Dashboard site health list (contract 0.15.9999, migration 9999): the list needs dashboard.view, every colour is one of the shared
  * thresholds store colours (green, amber, red) or null, the counts reconcile, the list is worst first, and the card is in the
- * dashboard catalogue. There is no site-health setting of its own: the thresholds live in Settings > RAG thresholds.
+ * dashboard catalogue. The list has no setting of its own: the thresholds live in Settings > RAG thresholds. The score detail and
+ * its weights are the second reading (0.15.0884, migration 0884, site-health.test.ts) and never colour this list.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -46,10 +47,10 @@ describe("dashboard site health list (contract 0.15.9999)", () => {
     }
   });
 
-  it("the card is in the dashboard catalogue and there is no site-health weights setting", async () => {
+  it("the card is in the dashboard catalogue and the score weights setting answers", async () => {
     const admin = await plainAdmin(app, db);
     const cards = ((await admin.api.call("get", "/settings/dashboard")).body.catalogue.cards as { code: string }[]).map((c) => c.code);
     expect(cards).toContain("site_health");
-    expect((await admin.api.call("get", "/settings/dashboard/site-health-weights")).status).toBe(404);
+    expect((await admin.api.call("get", "/settings/dashboard/site-health-weights")).status).toBe(200);
   });
 });

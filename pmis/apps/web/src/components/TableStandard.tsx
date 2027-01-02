@@ -173,7 +173,7 @@ export function bareHeader(c: { header: string; group_top?: string | null; group
   return h || c.header;
 }
 
-export type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
+type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
 /**
  * Adjacent columns with the same value merge into one header cell (W8 item 2). Frozen columns never merge with the columns after them, so the
  * merged cell can stay frozen with them. `level` reads the section (row 1) or the group (row 2) of a column id; null = no value.
@@ -210,10 +210,10 @@ export function GroupBands({ cols, sel, section, group, selW, testid = 'list-ban
   // a frozen run sticks where its first column sticks: after the select box and the frozen columns before it
   const at = (id: string) => { let x = sel ? selW : 0; for (const c of cols) { if (c.id === id) break; if (c.pinned) x += c.px; } return x; };
   const row = (runs: HeaderRun[], kind: 'section' | 'group') => (
-    <div role="row" className={`gx-head grid items-stretch text-xs font-semibold ${kind === 'section' ? 'text-mute' : ''}`} style={{ gridTemplateColumns: tracksCss, minWidth, height: 26 }} data-testid={`${testid}-${kind}`}>
+    <div role="presentation" className={`gx-head grid items-stretch text-xs font-semibold ${kind === 'section' ? 'text-mute' : ''}`} style={{ gridTemplateColumns: tracksCss, minWidth, height: 26 }} data-testid={`${testid}-${kind}`}>
       {sel && <div className="sticky start-0 z-10 bg-inherit" aria-hidden />}
       {runs.map((r) => (
-        <div key={r.key} role="columnheader" aria-colspan={r.span} data-testid={`${testid}-${kind}-cell`} data-span={r.span}
+        <div key={r.key} role="presentation" data-colspan={r.span} data-testid={`${testid}-${kind}-cell`} data-span={r.span}
           className={`truncate border-e border-line px-2 leading-[26px] ${r.label || kind === 'section' ? 'border-b' : ''} ${r.pinned ? 'sticky z-10 bg-inherit' : ''}`}
           style={{ gridColumn: `span ${r.span}`, ...(r.pinned ? { insetInlineStart: at(r.ids[0]!) } : {}) }} title={r.label || undefined}>
           {r.label}

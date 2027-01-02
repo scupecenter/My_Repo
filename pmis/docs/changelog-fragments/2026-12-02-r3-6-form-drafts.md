@@ -1,5 +1,5 @@
-## مسودة على الخادم لما تكتبه في النوافذ وصفحات الإعدادات (R3-6)
+## A server draft for what you type in windows and settings pages (R3-6)
 
-- ما كتبته في نافذة أو لوحة مضمّنة أو صفحة إعدادات (عدا الأمان) يُحفظ كمسودة على الخادم لك وحدك بعد توقفك عن الكتابة، ويُعرض عليك الاستعادة أو التجاهل عند فتحه مرة أخرى، ويُحذف عند الحفظ. لا يُحفظ شيء في المتصفح ولا تُحفظ كلمات المرور.
-- يتبع مفتاح حارس التغييرات غير المحفوظة في الإعدادات > الشاشات > الواجهة.
-- وكذلك صفحات الإدخال المستقلة: موقع جديد، الرقم الوظيفي، مراجعة الإدخال، وتخطيط القوالب (مفتاح «الصفحات الكاملة» ضمن حارس التغييرات غير المحفوظة). لا تشمل صفحات الدخول أو الأمان أبداً.
+- What you typed in a window, embedded panel or settings page (except Security) is saved as a draft on the server for you alone after you stop typing, and you are offered restore or ignore when opening it again, and it is deleted on save. Nothing is saved in the browser and passwords are not saved.
+- It follows the unsaved-changes guard key in Settings > Screens > Interface.
+- And likewise standalone entry pages: new site, employee number, entry review, and template layout (the "full pages" key within the unsaved-changes guard). Never includes sign-in or security pages.

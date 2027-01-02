@@ -1,0 +1,21 @@
+{
+  "presence": {
+    "editing_record_one": "{{names}} is editing this record",
+    "editing_record_other": "{{names}} are editing this record",
+    "editing_task_one": "{{names}} is editing this task",
+    "editing_task_other": "{{names}} are editing this task",
+    "editing_join": ", ",
+    "title": "Your status",
+    "available": "Available",
+    "busy": "Busy",
+    "away": "Away",
+    "dnd": "Do not disturb",
+    "message": "Status message (optional)",
+    "duration": "Clear after",
+    "duration_none": "Until I change it",
+    "duration_30": "30 minutes",
+    "duration_60": "1 hour",
+    "duration_240": "4 hours",
+    "duration_480": "8 hours"
+  }
+}

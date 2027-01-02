@@ -1,3 +1,3 @@
-## 2026-12-06: اختبارات المهمة اليومية واللقطات لا تتوقف على تاريخ التشغيل
-**تعديل**
-- اختبارات المهمة اليومية (Q84) تسجّل لقطات لوحة المتابعة المستحقة مسبقًا فتبقى خطوة اللقطات فيها بلا عمل على أي يوم، واختبار جدولة اللقطات (Q127) يأخذ لقطة واحدة مهما اجتمع من تواريخ مستحقة في نافذة اللحاق (نهاية شهر بجوار أحد)، واختبارات اللقطات الثقيلة تنال مهلة أطول. لا يتغيّر سلوك النظام نفسه.
+## 2026-12-06: Daily-job and snapshot tests do not depend on the run date
+**Changed**
+- The daily-job tests (Q84) pre-record the due dashboard snapshots, so the snapshot step in them stays idle on any day; the snapshot-scheduling test (Q127) takes one snapshot however many due dates meet in the catch-up window (a month end beside a Sunday); and the heavy snapshot tests get a longer timeout. The system's own behaviour does not change.

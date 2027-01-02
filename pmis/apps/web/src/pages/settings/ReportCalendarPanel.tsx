@@ -9,6 +9,7 @@ import {
 } from '@/api/exportSchedules';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Scheduling calendar and delivery subscriptions (11712, completed 8424):
@@ -72,7 +73,7 @@ export function ReportCalendarPanel() {
   });
   const occurrenceActions = (o: CalendarOccurrence) => {
     const hour = (
-      <select className="input ms-2" value={o.send_time} aria-label={t('exportSchedules.calendar_reschedule')}
+      <Select className="input ms-2" value={o.send_time} aria-label={t('exportSchedules.calendar_reschedule')}
         data-testid={`es-cal-hour-${o.item_id}-${o.date}`}
         onChange={(e) => {
           const send_time = Number(e.target.value);
@@ -85,7 +86,7 @@ export function ReportCalendarPanel() {
           }
         }}>
         {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-      </select>
+      </Select>
     );
     if (o.kind.startsWith('subscription:')) {
       const sub = (subs.data ?? []).find((x) => x.id === o.item_id);
@@ -193,26 +194,26 @@ export function ReportCalendarPanel() {
           <label>{t('exportSchedules.sub_name')}<input className="input block" value={form.name} data-testid="es-sub-name"
             onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label>{t('exportSchedules.sub_target_kind')}
-            <select className="input block" value={form.target_kind} data-testid="es-sub-kind"
+            <Select className="input block" value={form.target_kind} data-testid="es-sub-kind"
               onChange={(e) => setForm({ ...form, target_kind: e.target.value as DeliverySubscriptionInput['target_kind'] })}>
               <option value="report">{t('exportSchedules.sub_target_report')}</option>
               <option value="design">{t('exportSchedules.sub_target_design')}</option>
               <option value="pack">{t('exportSchedules.sub_target_pack')}</option>
-            </select></label>
+            </Select></label>
           <label>{t('exportSchedules.sub_target_key')}<input className="input block" value={form.target_key} data-testid="es-sub-key"
             onChange={(e) => setForm({ ...form, target_key: e.target.value })} /></label>
           <label>{t('exportSchedules.when')}
-            <select className="input block" value={form.cadence} data-testid="es-sub-cadence"
+            <Select className="input block" value={form.cadence} data-testid="es-sub-cadence"
               onChange={(e) => setForm({ ...form, cadence: e.target.value as DeliverySubscriptionInput['cadence'] })}>
               <option value="daily">{t('exportSchedules.cad_daily')}</option>
               <option value="weekly">{t('exportSchedules.cad_weekly')}</option>
               <option value="monthly">{t('exportSchedules.cad_monthly')}</option>
-            </select></label>
+            </Select></label>
           {form.cadence === 'weekly' && (
-            <select className="input" value={form.weekday} data-testid="es-sub-weekday" aria-label={t('exportSchedules.when')}
+            <Select className="input" value={form.weekday} data-testid="es-sub-weekday" aria-label={t('exportSchedules.when')}
               onChange={(e) => setForm({ ...form, weekday: Number(e.target.value) })}>
               {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{t(`exportSchedules.weekday_${n}`)}</option>)}
-            </select>
+            </Select>
           )}
           {form.cadence === 'monthly' && (
             <input className="input w-20" type="number" min={1} max={28} value={form.day_of_month ?? 1} data-testid="es-sub-dom"
@@ -221,15 +222,15 @@ export function ReportCalendarPanel() {
           <label>{t('exportSchedules.send_time')}<input className="input block w-20" type="number" min={0} max={23} value={form.send_time} data-testid="es-sub-time"
             onChange={(e) => setForm({ ...form, send_time: Number(e.target.value) })} /></label>
           <label>{t('exportSchedules.sub_format')}
-            <select className="input block" value={form.format} data-testid="es-sub-format"
+            <Select className="input block" value={form.format} data-testid="es-sub-format"
               onChange={(e) => setForm({ ...form, format: e.target.value as DeliverySubscriptionInput['format'] })}>
               {(cfg?.allowed_formats ?? ['csv', 'pdf', 'xlsx']).map((f) => <option key={f} value={f}>{f.toUpperCase()}</option>)}
-            </select></label>
+            </Select></label>
           <label>{t('exportSchedules.sub_channel')}
-            <select className="input block" value={form.channel} data-testid="es-sub-channel"
+            <Select className="input block" value={form.channel} data-testid="es-sub-channel"
               onChange={(e) => setForm({ ...form, channel: e.target.value as DeliverySubscriptionInput['channel'] })}>
               {(cfg?.allowed_channels ?? ['in_app', 'mail', 'both']).map((c) => <option key={c} value={c}>{t(`exportSchedules.channels_${c}`)}</option>)}
-            </select></label>
+            </Select></label>
           <label className="flex items-center gap-1">
             <input type="checkbox" checked={form.digest} disabled={!cfg?.digest_enabled} data-testid="es-sub-digest"
               onChange={(e) => setForm({ ...form, digest: e.target.checked })} />
@@ -267,18 +268,18 @@ export function ReportCalendarPanel() {
             <label>{t('exportSchedules.cal_setting_default_time')}<input className="input block w-24" type="number" min={0} max={23} value={draft.default_send_time} data-testid="es-cal-default-time"
               onChange={(e) => setDraft({ ...draft, default_send_time: Number(e.target.value) })} /></label>
             <label>{t('exportSchedules.cal_setting_holiday_policy')}
-              <select className="input block" value={draft.holiday_policy} data-testid="es-cal-holiday-policy"
+              <Select className="input block" value={draft.holiday_policy} data-testid="es-cal-holiday-policy"
                 onChange={(e) => setDraft({ ...draft, holiday_policy: e.target.value as CalendarSettings['holiday_policy'] })}>
                 <option value="flag">{t('exportSchedules.cal_policy_flag')}</option>
                 <option value="skip">{t('exportSchedules.cal_policy_skip')}</option>
                 <option value="next_working_day">{t('exportSchedules.cal_policy_next')}</option>
-              </select></label>
+              </Select></label>
             <label>{t('exportSchedules.cal_setting_version_mode')}
-              <select className="input block" value={draft.schedule_version_mode} data-testid="es-cal-version-mode"
+              <Select className="input block" value={draft.schedule_version_mode} data-testid="es-cal-version-mode"
                 onChange={(e) => setDraft({ ...draft, schedule_version_mode: e.target.value as CalendarSettings['schedule_version_mode'] })}>
                 <option value="follow">{t('exportSchedules.cal_mode_follow')}</option>
                 <option value="pin">{t('exportSchedules.cal_mode_pin')}</option>
-              </select></label>
+              </Select></label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span>{t('exportSchedules.cal_setting_weekend')}</span>

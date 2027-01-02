@@ -25,12 +25,12 @@ interface SearchGroup {
   items: SearchHit[];
 }
 
-export interface SearchResponse {
+interface SearchResponse {
   q: string;
   groups: SearchGroup[];
 }
 
-export interface SiteIdLookup {
+interface SiteIdLookup {
   found: { id: string; site_code: string; name: string; region_id: number; href: string }[];
   not_found: string[];
 }

@@ -25,13 +25,16 @@ export class BiODataController {
     } catch (e) { this.fail(res, e); }
   }
 
+  @Get('$metadata')
+  async metadata(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    try {
+      res.status(200).setHeader('Content-Type', 'application/xml').setHeader('OData-Version', '4.0').send(await this.svc.metadata(auth));
+    } catch (e) { this.fail(res, e); }
+  }
+
   @Get(':set')
   async entitySet(@Auth() auth: AuthContext, @Param('set') set: string, @Query() query: Record<string, unknown>, @Req() req: Request, @Res() res: Response): Promise<void> {
     try {
-      if (set === '$metadata') {
-        res.status(200).setHeader('Content-Type', 'application/xml').setHeader('OData-Version', '4.0').send(await this.svc.metadata(auth));
-        return;
-      }
       this.json(res, await this.svc.entitySet(auth, set, query ?? {}, this.base(req)));
     } catch (e) { this.fail(res, e); }
   }

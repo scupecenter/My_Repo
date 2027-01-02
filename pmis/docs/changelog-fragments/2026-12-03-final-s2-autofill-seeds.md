@@ -1,5 +1,5 @@
-## 2026-12-03 (إضافة): مجموعة قواعد التعبئة التلقائية الافتراضية (FINAL-S2)
-**إضافة**
-- تحميل مجموعة قواعد التعبئة التلقائية الافتراضية وتشغيلها. الهجرة 1761 ومرآتها في db/sql مطابقة بايتاً.
-**مفتوح**
-- يعتمد على الطلب السابق في السلسلة (FINAL-R2) الذي يحمل المحرك.
+## 2026-12-03 (addition): default autofill rule set (FINAL-S2)
+**Addition**
+- Loading and running the default autofill rule set. Migration 1761 and its mirror in db/sql are byte-identical.
+**Open**
+- Depends on the previous request in the chain (FINAL-R2), which carries the engine.

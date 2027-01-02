@@ -43,5 +43,7 @@ export function applyJobHours(values: Record<string, unknown>): void {
 }
 
 export function resetJobHours(): void {
+  const changed = JOB_HOUR_KEYS.some((k) => jobHour(k) !== JOB_HOUR_DEFAULTS[k]);
   current = {};
+  if (changed) for (const cb of listeners) cb();
 }
