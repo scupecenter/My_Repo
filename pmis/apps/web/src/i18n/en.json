@@ -8971,6 +8971,13 @@
     "add": "Add goal",
     "save_title": "Save the goals"
   },
+  "goalsVisibility": {
+    "title": "Who reads goals",
+    "note": "By default only the goal owner, the people linked to it and administrators read a goal.",
+    "org_wide": "Everyone signed in can read goals",
+    "org_wide_hint": "Turn on to show all goals to the whole company. Changing it is audited.",
+    "admin_only": "Only a System Administrator can change this."
+  },
   "governanceTailoring": {
     "title": "Governance tailoring",
     "note": "Project Board, CCB and fallback authority per org, portfolio, program and project. Inheritance: Project, then Program, then Portfolio, then Organization.",
@@ -13032,7 +13039,8 @@
     "incidents": "Incidents & Security",
     "mail": "Mail",
     "knowledge_base": "Knowledge Base",
-    "integration": "Integration"
+    "integration": "Integration",
+    "goals": "Goals"
   },
   "navEdit": {
     "edit": "Edit menu",
@@ -13450,6 +13458,48 @@
     "ni_quiet_end": "Quiet hours end (hour)",
     "ni_conflict_notify": "Notify record owner on offline conflict resolution",
     "ni_suggested_send": "Suggested send {{at}}"
+  },
+  "okr": {
+    "title": "Goals",
+    "subtitle": "Company goals and their key results. A key result is counted from its register, never typed.",
+    "new": "New goal",
+    "empty": "No goals yet",
+    "saved": "Saved",
+    "progress": "Progress",
+    "kr": "Key result",
+    "metric": "Measure",
+    "current": "Now",
+    "target": "Target",
+    "refresh": "Recount",
+    "links": "Linked",
+    "add_kr": "Add a key result",
+    "add_link": "Link an item",
+    "read_only": "You can read this goal but not change it.",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "period": "Period",
+    "status": "Status",
+    "source_register": "Source register",
+    "source_field": "Source field",
+    "source_filter": "Filter (field=value, comma separated)",
+    "link_kind": "Kind",
+    "link_id": "Item id",
+    "kr_count": "{{n}} key results",
+    "link_count": "{{n}} links",
+    "health_on_track": "On track",
+    "health_at_risk": "At risk",
+    "health_off_track": "Off track",
+    "health_no_results": "No key results",
+    "status_draft": "Draft",
+    "status_active": "Active",
+    "status_closed": "Closed",
+    "metric_count": "Count",
+    "metric_sum": "Sum",
+    "metric_avg": "Average",
+    "metric_pct": "Percent",
+    "kind_project": "Project",
+    "kind_task": "Task",
+    "kind_record": "Record"
   },
   "oldVersions": {
     "archived_title": "Deleted versions (archived)",
@@ -17045,6 +17095,21 @@
     "system": "the system",
     "reason": "Reason"
   },
+  "recordPage": {
+    "title": "Page",
+    "empty": "This record has no page yet.",
+    "add": "Add a block",
+    "add_item": "Add an item",
+    "remove": "Remove the block",
+    "discard": "Discard changes",
+    "saved": "Page saved",
+    "type_heading": "Heading",
+    "type_paragraph": "Paragraph",
+    "type_checklist": "Checklist",
+    "type_image": "Image",
+    "type_embed": "Embed",
+    "type_divider": "Divider"
+  },
   "records": {
     "pin": "Pin",
     "unpin": "Unpin",
@@ -19667,7 +19732,8 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace"
+    "section_screens_marketplace": "App Marketplace",
+    "section_registers_goals-visibility": "Who reads goals"
   },
   "settings.section_pmo_cycle": "PMO cycle",
   "settings.section_pmo_methodology-agile": "Methodology and Agile",

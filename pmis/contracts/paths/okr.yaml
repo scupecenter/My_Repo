@@ -1,0 +1,169 @@
+# arc20-order: 2681
+  /okr/goals:
+    get:
+      tags: [registers]
+      operationId: listOkrGoals
+      summary: The goals with progress and health (0.15.5004, I-7)
+      description: |
+        0.15.5004 (migrations 4245, 4228). Every goal with its owner, period, parent, status, progress (the mean of its key results, 0 to 100) and health (`on_track` at 70 or more, `at_risk` at 40 or more, else `off_track`, `no_results` without key results). Any signed-in user reads.
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/OkrGoal'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [registers]
+      operationId: createOkrGoal
+      summary: Create a goal (reason, audited)
+      description: 0.15.5004. A System Admin or a delegate of `settings` edit, or any user for a goal they own. 422 on a bad period (`YYYY` or `YYYY-Qn`), status or parent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /okr/goals/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getOkrGoal
+      summary: One goal with its key results and links
+      description: 0.15.5004. `can_edit` tells whether the caller may change it.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: updateOkrGoal
+      summary: Change a goal (reason, audited)
+      description: 0.15.5004. Same rights and errors as the create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /okr/goals/{id}/key-results:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: createOkrKeyResult
+      summary: Add a key result to a goal
+      description: 0.15.5004. `current` is recomputed from the source register (count, pct, sum, avg), never typed. `sum` and `avg` need a number field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /okr/goals/{id}/key-results/{kid}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [registers]
+      operationId: updateOkrKeyResult
+      summary: Change a key result
+      description: 0.15.5004. The value is recomputed after the change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /okr/goals/{id}/key-results/{kid}/refresh:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: refreshOkrKeyResult
+      summary: Recompute a key result from its source register
+      description: 0.15.5004. Counts only current, non-voided records in the regions the caller may read.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2686
+  /okr/goals/{id}/links:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: linkOkrGoal
+      summary: Link a goal to a project, a task or a record
+      description: 0.15.5004. Linking twice is a no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalLinkInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,250 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /okr/goals:
+    get:
+      tags: [registers]
+      operationId: listOkrGoals
+      summary: The goals with progress and health (0.15.5004, I-7)
+      description: |
+        0.15.5004 (migrations 4245, 4228). Every goal with its owner, period, parent, status, progress (the mean of its key results, 0 to 100) and health (`on_track` at 70 or more, `at_risk` at 40 or more, else `off_track`, `no_results` without key results). Any signed-in user reads.
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/OkrGoal'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [registers]
+      operationId: createOkrGoal
+      summary: Create a goal (reason, audited)
+      description: 0.15.5004. A System Admin or a delegate of `settings` edit, or any user for a goal they own. 422 on a bad period (`YYYY` or `YYYY-Qn`), status or parent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getOkrGoal
+      summary: One goal with its key results and links
+      description: 0.15.5004. `can_edit` tells whether the caller may change it.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: updateOkrGoal
+      summary: Change a goal (reason, audited)
+      description: 0.15.5004. Same rights and errors as the create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: createOkrKeyResult
+      summary: Add a key result to a goal
+      description: 0.15.5004. `current` is recomputed from the source register (count, pct, sum, avg), never typed. `sum` and `avg` need a number field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results/{kid}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [registers]
+      operationId: updateOkrKeyResult
+      summary: Change a key result
+      description: 0.15.5004. The value is recomputed after the change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results/{kid}/refresh:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: refreshOkrKeyResult
+      summary: Recompute a key result from its source register
+      description: 0.15.5004. Counts only current, non-voided records in the regions the caller may read.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /okr/goals/{id}/links:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: linkOkrGoal
+      summary: Link a goal to a project, a task or a record
+      description: 0.15.5004. Linking twice is a no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalLinkInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/records/{entity}/page:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: entity, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getRecordPage
+      summary: The record's own page (blocks)
+      description: |
+        0.15.5004 (migration 4245). `entity` is the record's `entity_id`. Anyone who may read the record reads its page. `version` 0 means no page yet.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: saveRecordPage
+      summary: Save the record's own page (whole page, reason, audited)
+      description: |
+        0.15.5004. At most 200 blocks of the types heading, paragraph, checklist, image, embed, divider (422 otherwise). An entry holder of the record or an admin writes. Not the wiki and not rich documents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordPageInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/goals-visibility:
+    get:
+      tags: [settings]
+      operationId: getGoalsVisibility
+      summary: Who reads goals (0.15.5004, I-7)
+      description: |
+        0.15.5004 (migration 4245). `org_wide` false (default): a goal is read by an admin, its owner, the owners of the goals above it and the owners of the goals below it. True: every signed-in user reads every goal. `can_edit` is true for a System Admin.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GoalsVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setGoalsVisibility
+      summary: Change who reads goals (System Admin, reason, If-Match, audited)
+      description: 0.15.5004. 403 for anyone but a System Admin, 412 on a stale version, 409 `invalid_transition` when the value does not change.
+      x-db-path: admin_set_goals_visibility
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GoalsVisibilityInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GoalsVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -112352,3 +112571,128 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OkrGoal:
+      type: object
+      required: [id, title_en, period, status, progress_pct, health, key_results, links]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        period: { type: string, description: 'YYYY or YYYY-Qn.' }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        progress_pct: { type: number }
+        health: { type: string, enum: [on_track, at_risk, off_track, no_results] }
+        key_results: { type: integer }
+        links: { type: integer }
+    OkrKeyResult:
+      type: object
+      required: [id, title_en, metric, target, current, progress_pct]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        metric: { type: string, enum: [count, sum, avg, pct] }
+        target: { type: number }
+        current: { type: number }
+        source_register: { type: [string, 'null'] }
+        source_field: { type: [string, 'null'] }
+        source_filter: { type: object, additionalProperties: true }
+        updated_at: { type: string, format: date-time }
+        progress_pct: { type: number }
+    OkrGoalDetail:
+      type: object
+      required: [id, title_en, period, status, can_edit, health, key_results, links]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        period: { type: string }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        can_edit: { type: boolean }
+        health:
+          type: object
+          required: [id, progress_pct, status]
+          properties:
+            id: { type: string, format: uuid }
+            progress_pct: { type: number }
+            status: { type: string, enum: [on_track, at_risk, off_track] }
+            key_results: { type: array, items: { type: object, additionalProperties: true } }
+        key_results: { type: array, items: {$ref: '#/components/schemas/OkrKeyResult'} }
+        links:
+          type: array
+          items:
+            type: object
+            required: [id, kind, ref_id]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [project, task, record] }
+              ref_id: { type: string, format: uuid }
+    OkrGoalInput:
+      type: object
+      additionalProperties: false
+      required: [title_en, period, status, reason]
+      properties:
+        title_en: { type: string, maxLength: 200 }
+        title_ar: { type: [string, 'null'], maxLength: 200 }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        period: { type: string, pattern: '^\d{4}(-Q[1-4])?$' }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        reason: { $ref: '#/components/schemas/Reason' }
+    OkrKeyResultInput:
+      type: object
+      additionalProperties: false
+      required: [title_en, metric, target, reason]
+      properties:
+        title_en: { type: string, maxLength: 200 }
+        title_ar: { type: [string, 'null'], maxLength: 200 }
+        metric: { type: string, enum: [count, sum, avg, pct] }
+        target: { type: number, minimum: 0 }
+        source_register: { type: [string, 'null'] }
+        source_field: { type: [string, 'null'] }
+        source_filter: { type: [object, 'null'], additionalProperties: true, description: 'Equality pairs on the record data.' }
+        reason: { $ref: '#/components/schemas/Reason' }
+    OkrGoalLinkInput:
+      type: object
+      additionalProperties: false
+      required: [kind, ref_id, reason]
+      properties:
+        kind: { type: string, enum: [project, task, record] }
+        ref_id: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/Reason' }
+    RecordPage:
+      type: object
+      required: [entity_id, blocks, version]
+      properties:
+        entity_id: { type: string, format: uuid }
+        blocks: { type: array, items: { type: object, additionalProperties: true, description: 'type is heading, paragraph, checklist, image, embed or divider.' } }
+        version: { type: integer }
+    RecordPageInput:
+      type: object
+      additionalProperties: false
+      required: [blocks, reason]
+      properties:
+        blocks: { type: array, maxItems: 200, items: { type: object, additionalProperties: true } }
+        reason: { $ref: '#/components/schemas/Reason' }
+    GoalsVisibility:
+      type: object
+      required: [org_wide, version, can_edit]
+      properties:
+        org_wide: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'], additionalProperties: true }
+        version: { type: integer, description: 'ETag (If-Match).' }
+        can_edit: { type: boolean }
+    GoalsVisibilityInput:
+      type: object
+      additionalProperties: false
+      required: [org_wide, reason]
+      properties:
+        org_wide: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }

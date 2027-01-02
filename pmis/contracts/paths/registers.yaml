@@ -2738,3 +2738,44 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /registers/{key}/records/{entity}/page:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: entity, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getRecordPage
+      summary: The record's own page (blocks)
+      description: |
+        0.15.5004 (migration 4245). `entity` is the record's `entity_id`. Anyone who may read the record reads its page. `version` 0 means no page yet.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: saveRecordPage
+      summary: Save the record's own page (whole page, reason, audited)
+      description: |
+        0.15.5004. At most 200 blocks of the types heading, paragraph, checklist, image, embed, divider (422 otherwise). An entry holder of the record or an admin writes. Not the wiki and not rich documents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordPageInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
