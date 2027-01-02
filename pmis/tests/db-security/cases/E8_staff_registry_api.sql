@@ -129,6 +129,7 @@ SELECT CASE
 
 -- @case SR-14
 -- @title Control: the shape of the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only the ten doors granted to sham_app), the four tables closed to sham_app, and the no-delete triggers
+-- @title Control: the shape of the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only the five doors granted to sham_app), the four tables closed to sham_app, and the no-delete triggers
 -- @category staff-registry
 -- @expect output ok
 WITH f AS (
@@ -150,6 +151,7 @@ SELECT CASE
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN (SELECT array_agg(proname ORDER BY proname) FROM f WHERE app)
        <> ARRAY['people_create_staff', 'people_import_staff', 'people_save_staff', 'people_save_staff_visibility', 'people_set_staff_status', 'people_staff_bulk_audit', 'people_staff_can_admin', 'people_staff_card', 'people_staff_list', 'people_staff_visibility_get']::name[] THEN 'granted to sham_app'
+       <> ARRAY['people_save_staff', 'people_save_staff_visibility', 'people_staff_can_admin', 'people_staff_card', 'people_staff_visibility_get']::name[] THEN 'granted to sham_app'
   WHEN (SELECT count(*) FROM t) <> 4 THEN 'tables'
   WHEN EXISTS (SELECT 1 FROM t WHERE has_table_privilege('sham_app', 'public.' || relname, 'SELECT') OR has_table_privilege('sham_app', 'public.' || relname, 'INSERT')
                OR has_table_privilege('sham_app', 'public.' || relname, 'UPDATE') OR has_table_privilege('sham_app', 'public.' || relname, 'DELETE')) THEN 'table rights'

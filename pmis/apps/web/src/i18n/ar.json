@@ -13475,5 +13475,19 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+  },
+  "recordfiles": {
+    "title": "الملفات",
+    "open": "الملفات",
+    "empty": "لا توجد ملفات مخزنة على هذا السجل.",
+    "error": "تعذّر تحميل الملفات.",
+    "hidden": "{{count}} ملف إضافي لا يحق لك فتحه.",
+    "source_document_file": "ملف مستند",
+    "source_snag_photo": "صورة ملاحظة",
+    "source_company_document": "مستند شركة",
+    "scan_clean": "تم الفحص، سليم",
+    "scan_pending_rescan": "الفحص قيد الانتظار",
+    "scan_infected": "مصاب",
+    "scan_legacy": "غير مفحوص (ملف أقدم)"
   }
 }

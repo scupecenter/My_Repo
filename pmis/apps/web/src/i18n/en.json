@@ -13354,5 +13354,19 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "recordfiles": {
+    "title": "Files",
+    "open": "Files",
+    "empty": "No files are stored on this record.",
+    "error": "The files could not be loaded.",
+    "hidden": "{{count}} more file(s) you may not open.",
+    "source_document_file": "Document file",
+    "source_snag_photo": "Snag photo",
+    "source_company_document": "Company document",
+    "scan_clean": "Scanned, clean",
+    "scan_pending_rescan": "Scan pending",
+    "scan_infected": "Infected",
+    "scan_legacy": "Not scanned (older file)"
   }
 }

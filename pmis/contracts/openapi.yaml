@@ -45605,3 +45605,15 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    RecordFile:
+      type: object
+      required: [source, id, name, mime_type, size_bytes, sha256, uploaded_at, scan_status]
+      properties:
+        source: {type: string}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        mime_type: {type: string}
+        size_bytes: {type: integer}
+        sha256: {type: string}
+        uploaded_at: {type: string, format: date-time}
+        scan_status: {type: string, enum: [clean, pending_rescan, infected, legacy]}
