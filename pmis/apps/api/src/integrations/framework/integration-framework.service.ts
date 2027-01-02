@@ -191,6 +191,13 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  // CON-04 embedded/settings-page tile fields (explicit entry, no defaults).
+  max_file_mb: z.number().int().min(1).max(1024).optional(),
+  retention_days: z.number().int().min(0).max(3650).optional(),
+  scope: z.enum(['dms_and_groups', 'dms', 'groups', 'all']).optional(),
+  job_code: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/).optional(),
+  vapid_public_key: z.string().trim().regex(/^[A-Za-z0-9_-]{80,100}$/).optional(),
+  vapid_subject: z.string().trim().min(3).max(320).optional(),
   // Central connector contract (package 1) + KMS/HSM template fields: the
   // template defaults must round-trip through this strict schema on save.
   imposed: z.boolean().optional(),
@@ -405,8 +412,33 @@ export class IntegrationFrameworkService extends TickingJobService {
     return this.door(Prisma.sql`SELECT intfw_events_json(${key}::text) AS j`);
   }
 
+  /** CON-04: the one tile for a connection, however it was saved: explicit
+   * template_key, activation template id, connection key, or provider. */
+  private tileFor(cfg: Json, key: string, provider?: unknown) {
+    const byTemplateKey = typeof cfg.template_key === 'string' ? connectorTemplate(cfg.template_key) : null;
+    const byTemplate = typeof cfg.template === 'string' ? connectorTemplate(cfg.template) : null;
+    return byTemplateKey ?? byTemplate ?? connectorTemplate(key)
+      ?? CONNECTOR_TEMPLATES.find((t) => t.provider === provider) ?? null;
+  }
+
+  /** CON-04: settings-page tiles store nothing here; no-engine tiles are hidden. */
+  private assertTileActivatable(key: string, templateKey?: string, cfg?: Json, provider?: unknown): void {
+    const t = (templateKey ? connectorTemplate(templateKey) : null)
+      ?? this.tileFor(cfg ?? {}, key, provider);
+    if (!t) return;
+    if (t.engine === null) {
+      throw problems.validation([{ path: '/enabled', code: 'no_engine',
+        message: `${t.display_name} has no registered engine in this system and cannot be enabled.` }]);
+    }
+    if (t.activation_mode === 'settings_page') {
+      throw problems.validation([{ path: '/enabled', code: 'settings_page',
+        message: `${t.display_name} is activated on its own settings page: ${t.settings_route}. Nothing is stored on this tile.` }]);
+    }
+  }
+
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
+    if (b.enabled) this.assertTileActivatable(b.key, b.config.template_key, b.config as Json, b.provider);
     // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
@@ -793,6 +825,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     }).strict(), raw);
     const template = connectorTemplate(b.template_key);
     if (!template) throw problems.notFound();
+    this.assertTileActivatable(key, template.key);
     const mode = b.deployment_mode ?? template.deployment_modes[0]!;
     if (!template.deployment_modes.includes(mode)) {
       throw problems.validation([{ path: '/deployment_mode', code: 'invalid',
@@ -832,8 +865,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (ext && this.extConfigured(ext)) await this.adoptExt(key, b.reason);
     const c = await this.connectionFor(key);
     const cfg = (c.config as Json | null) ?? {};
-    const template = connectorTemplate(typeof cfg.template_key === 'string' ? cfg.template_key : key)
-      ?? connectorTemplate(key);
+    const template = this.tileFor(cfg, key, c.provider);
     const checks: SmokeCheck[] = [];
     if (template) {
       const secretNames = typeof c.secret_enc === 'string' && c.secret_enc ? template.secret_fields : [];
@@ -842,11 +874,31 @@ export class IntegrationFrameworkService extends TickingJobService {
         detail: missing.join(', ') || 'complete' });
     }
     const test = await this.test(key, { reason: b.reason });
-    checks.push({ name: 'connection', ok: test.status === 'ok',
-      detail: String(test.detail ?? test.status ?? '') });
-    if (template?.smoke_checks.includes('oauth_token')) {
-      checks.push({ name: 'oauth_token', ok: test.status === 'ok',
-        detail: test.status === 'ok' ? 'provider accepted the credential' : String(test.detail ?? '') });
+    // CON-04: emit EVERY check the template declares; a declared check that
+    // never runs is a gate failure (evaluateSmokeGate), never a silent pass.
+    const granted = new Set<string>([
+      ...(typeof c.oauth_scope === 'string' ? c.oauth_scope.split(/\s+/) : []),
+      ...(Array.isArray(cfg.granted_scopes) ? cfg.granted_scopes.filter((x): x is string => typeof x === 'string') : []),
+      ...(Array.isArray(cfg.scopes) ? cfg.scopes.filter((x): x is string => typeof x === 'string') : []),
+    ].filter(Boolean));
+    for (const name of template?.smoke_checks ?? ['connection']) {
+      if (name === 'settings_complete') continue;
+      if (name.startsWith('scope:')) {
+        const scope = name.slice('scope:'.length);
+        checks.push({ name, ok: granted.has(scope),
+          detail: granted.has(scope) ? 'granted' : `scope ${scope} is not granted` });
+      } else if (name === 'webhook_secret') {
+        const ok = typeof c.secret_enc === 'string' && c.secret_enc.length > 0
+          && typeof cfg.webhook_notification_url === 'string' && cfg.webhook_notification_url.length > 0;
+        checks.push({ name, ok, detail: ok ? 'webhook secret sealed and callback set' : 'seal the webhook secret and set the callback URL' });
+      } else if (name === 'policies_valid') {
+        checks.push({ name, ok: test.status === 'ok', detail: String(test.detail ?? test.status ?? '') });
+      } else {
+        // connection, oauth_token, account, calendar: the provider probe
+        // (or the real engine health door) is the proof for each.
+        checks.push({ name, ok: test.status === 'ok',
+          detail: test.status === 'ok' ? String(test.detail ?? 'ok') : String(test.detail ?? test.status ?? '') });
+      }
     }
     const expiry = expiryState(typeof cfg.secret_expires_at === 'string' ? cfg.secret_expires_at : null);
     checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
@@ -905,14 +957,22 @@ export class IntegrationFrameworkService extends TickingJobService {
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
-    // Embedded / credential-free connectors test internally: ready means the
-    // settings are stored; there is no external endpoint to probe.
-    if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
-      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
-        ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
-      return { status: 'ok', httpStatus: null, latencyMs: 0,
-        detail: 'Embedded connector is configured and ready.',
-        checkedAt: new Date().toISOString(), connection: saved };
+    // CON-04: no embedded shortcut. Embedded/settings-page connectors ask
+    // their own engine store for a real health answer; an empty form or a
+    // switched-off engine records not_configured, never ok.
+    const tile = this.tileFor(cfg, key, c.provider);
+    if (cfg.hosting_mode === 'embedded' || tile?.test_kind === 'engine_health'
+      || tile?.test_kind === 'settings_page' || (authType === 'none' && !cfg.base_url)) {
+      const engineKey = tile?.key ?? key;
+      const health = await this.door(Prisma.sql`SELECT connector_engine_health_json(${engineKey}::text) AS j`)
+        .catch((e: unknown) => { this.log.error(`connector engine health door failed for ${engineKey}: ${e instanceof Error ? e.message : 'error'}`); return { healthy: false, detail: 'Engine health door is unavailable.' } as Json; });
+      const ok = health.healthy === true;
+      const detail = String(health.detail ?? (ok ? 'Engine is configured and healthy.' : 'Engine is not configured.'));
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text,
+        ${ok ? 'ok' : 'not_configured'}::text, ${detail}::text, ${b.reason}::text) AS j`);
+      if (ok) await this.touchConnectorSeen(key);
+      return { status: ok ? 'ok' : 'not_configured', httpStatus: null, latencyMs: 0,
+        detail, checkedAt: new Date().toISOString(), engine_health: health, connection: saved };
     }
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
     const credential = authType === 'oauth2' ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
@@ -1019,6 +1079,16 @@ export class IntegrationFrameworkService extends TickingJobService {
   async enable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    const before = await this.listedConnection(key);
+    this.assertTileActivatable(key, undefined, (before.config as Json | null) ?? {}, before.provider);
+    const templateGate = await this.smoke(key, { reason: b.reason });
+    if (templateGate.ok !== true) {
+      throw problems.validation([{
+        path: '/enabled', code: 'smoke_gate',
+        message: 'Smoke Test Gate failed: '
+          + [...(templateGate.failed_checks as string[]), ...(templateGate.missing_checks as string[])].join(', '),
+      }]);
+    }
     const smoke = await this.smokeTest(key, { reason: b.reason });
     if (smoke.passed !== true) {
       const checks = (smoke.smoke as Json).checks as { status: string; detail: string }[];

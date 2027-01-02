@@ -162,22 +162,22 @@ describe('unified connector activation framework (points 11-12)', () => {
     config: {
       template: 'microsoft-teams', hosting_mode: 'cloud', smoke_gate: 'enforce',
       base_url: 'https://graph.microsoft.com', test_path: '/v1.0/me',
-      tenant_id: 'tenant-1', client_id: 'client-1', cloud_type: 'global',
-      scopes: ['Calendars.ReadWrite', 'OnlineMeetings.ReadWrite', 'ChannelMessage.Send'],
+      tenant_id: 'tenant-1', client_id: 'client-1', cloud_type: 'global', organizer_upn: 'organizer@example.com', team_id: 'team-1', channel_id: 'channel-1', channel: 'general',
+      scopes: ['Calendars.ReadWrite', 'OnlineMeetings.ReadWrite.All', 'ChannelMessage.Send'],
       webhook: { callback_url: 'https://app.example/webhooks/teams', subscription_id: 'sub-1', expires_at: '2027-01-25T12:00:00.000Z' },
     },
     has_secret: true, oauth_connected: true,
     oauth_expires_at: '2027-01-22T12:00:00.000Z',
-    oauth_scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite ChannelMessage.Send',
+    oauth_scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite.All ChannelMessage.Send',
     last_test_status: 'ok', last_test_at: '2026-12-22T11:00:00.000Z', last_test_detail: null,
   };
 
-  it('ships one template for each of the fourteen connectors with hosting modes and provider probes', () => {
-    expect(CONNECTOR_TEMPLATES).toHaveLength(14);
+  it('ships the one CON-04 registry: engine-backed tiles only, no LiveKit/calendar tile', () => {
     expect(CONNECTOR_TEMPLATES.map((t) => t.id)).toEqual([
-      'microsoft-teams', 'zoom', 'google-meet', 'connect', 'livekit', 'e2e-encryption',
-      'ai-assistant', 'ai-providers', 'voice-translation', 'sharepoint-onedrive',
-      'push-notifications', 'smtp-email', 'calendar-sync', 'background-jobs',
+      'microsoft-teams', 'zoom', 'google-meet', 'connect', 'slack', 'jira', 'erp', 'scim',
+      'esign', 'release', 'e2e-encryption', 'ai-assistant', 'ai-providers',
+      'voice-translation', 'sharepoint-onedrive', 'push-notifications', 'smtp-email',
+      'kms-hsm', 'background-jobs', 'servicenow', 'zendesk',
     ]);
     for (const t of CONNECTOR_TEMPLATES) {
       expect(t.hostingModes.length).toBeGreaterThan(0);
@@ -212,7 +212,7 @@ describe('unified connector activation framework (points 11-12)', () => {
       circuit: { state: 'open', consecutive_failures: 5, last_error: 'provider down' },
     }, now);
     expect(v.smoke.passed).toBe(false);
-    expect(v.scopes.missing).toEqual(['OnlineMeetings.ReadWrite', 'ChannelMessage.Send']);
+    expect(v.scopes.missing).toEqual(['OnlineMeetings.ReadWrite.All', 'ChannelMessage.Send']);
     expect(v.expiry_alerts).toContainEqual(expect.objectContaining({ field: 'secret_expires_at', level: 'expired' }));
     expect(v.health.status).toBe('unhealthy');
     expect(v.health.last_error).toContain('rejected');
@@ -239,7 +239,7 @@ describe('unified connector activation framework (points 11-12)', () => {
   it('embedded connectors need no address or secret; OAuth ready-to-connect only warns', () => {
     const embedded = evaluateActivation({
       key: 'connect-main', provider: 'connect', enabled: true, auth_type: 'none',
-      config: { template: 'connect', hosting_mode: 'embedded', smoke_gate: 'enforce' },
+      config: { template: 'connect', hosting_mode: 'embedded', smoke_gate: 'enforce', max_file_mb: 25, retention_days: 0 },
       has_secret: false, oauth_connected: false,
       last_test_status: 'ok', last_test_at: '2026-12-22T11:30:00.000Z',
     }, now);
@@ -760,21 +760,21 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    // INT-06: ServiceNow + Zendesk ITSM templates join the catalogue; union with
-    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23.
-    expect(templates.body.items).toHaveLength(23);
+    // CON-04: one registry, engine-backed tiles only (LiveKit and calendar
+    // sync have no registered engine and are hidden): 23 - 2 = 21 visible.
+    expect(templates.body.items).toHaveLength(21);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
-    expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.activation_templates).toHaveLength(21);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
-      auth_type: 'none', config: { template: 'connect' }, reason,
+      auth_type: 'none', config: { template: 'connect', max_file_mb: 25, retention_days: 365 }, reason,
     });
     expect(gated.status).toBe(422);
     const saved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: false,
-      auth_type: 'none', config: { template: 'connect' }, reason,
+      auth_type: 'none', config: { template: 'connect', max_file_mb: 25, retention_days: 365 }, reason,
     });
     expect(saved.status).toBe(200);
     expect(saved.body.enabled).toBe(false);
@@ -802,7 +802,7 @@ describe('integration framework doors (9991, database)', () => {
     const mine = (list.body.items as { key: string; config: unknown; activation: { health: { status: string } } }[])
       .find((c) => c.key === akey);
     expect(mine?.activation.health.status).toBe('healthy');
-    expect(list.body.templates).toHaveLength(14);
+    expect(list.body.templates).toHaveLength(21);
     const resaved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
       auth_type: 'none', config: mine?.config, reason,

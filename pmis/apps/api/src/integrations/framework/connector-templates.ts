@@ -18,8 +18,6 @@ export interface ConnectorTemplate {
   /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
   catalog_tab?: string;
   default_enabled?: boolean;
-  label_ar?: string;
-  label_en?: string;
   provider: string;
   display_name: string;
   auth_type: 'api_key' | 'oauth2' | 'webhook' | 'none';
@@ -40,11 +38,36 @@ export interface ConnectorTemplate {
   smoke_checks: string[];
   /** INT-05: a tile is visible/available only when this runtime resolves. */
   runtime?: { settings_route: string; test_route: string; job_code: string | null };
+  /** CON-04: the ONE registry row. Every tile declares where its real
+   * settings live, how it activates, which engine consumes it (null = no
+   * engine is registered, so the tile is hidden and cannot be enabled),
+   * and how Test Connection proves it. activation.ts derives its view
+   * from this table; there is no second registry. */
+  label_ar: string;
+  label_en: string;
+  settings_route: string;
+  activation_mode: 'framework' | 'settings_page' | 'embedded_engine';
+  engine: string | null;
+  test_kind: 'provider_probe' | 'engine_health' | 'settings_page';
+  probe_base_url: string | null;
+  probe_path: string;
+  probe_method: 'GET' | 'POST';
+  probe_auth_header: string | null;
+  /** Secret fields that must ALL be sealed before Enable (default: first). */
+  required_secret_fields?: string[];
 }
 
-const T = (t: ConnectorTemplate): ConnectorTemplate => t;
+type TileMeta = Pick<ConnectorTemplate,
+  'label_ar' | 'label_en' | 'settings_route' | 'activation_mode' | 'engine'
+  | 'test_kind' | 'probe_base_url' | 'probe_path' | 'probe_method' | 'probe_auth_header'
+  | 'required_secret_fields'>;
+/** A registry row before TILE_META is merged in below (throws if missing). */
+type TemplateSeed = Omit<ConnectorTemplate, keyof TileMeta> & Partial<TileMeta>;
+const T = (t: TemplateSeed): ConnectorTemplate => t as ConnectorTemplate;
 
-export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
+export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = ([
+  // Tile metadata (label/settings_route/engine/probe) is merged from
+  // TILE_META below into every row before any consumer reads the table.
   T({
     key: 'teams', provider: 'microsoft_teams', display_name: 'Microsoft Teams', auth_type: 'oauth2',
     deployment_modes: ['cloud'],
@@ -91,8 +114,8 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'connect', provider: 'connect', display_name: 'Connect', auth_type: 'none',
     deployment_modes: ['embedded', 'self_hosted'],
-    config_defaults: { max_file_mb: 25, retention_days: 0, link_previews: true, push_notifications: true },
-    required_config: [],
+    config_defaults: {},
+    required_config: ['max_file_mb', 'retention_days'],
     secret_fields: [],
     scopes: [],
     webhook_events: [],
@@ -172,7 +195,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'livekit', provider: 'livekit', display_name: 'LiveKit', auth_type: 'api_key',
     deployment_modes: ['embedded', 'self_hosted', 'cloud'],
     config_defaults: { deployment_mode: 'embedded' },
-    required_config: [],
+    required_config: ['base_url'],
     secret_fields: ['api_key', 'api_secret'],
     scopes: [{ name: 'room:create', purpose: 'Create meeting rooms.' }, { name: 'room:join', purpose: 'Join meeting rooms.' }, { name: 'room:record', purpose: 'Record meetings.' }],
     webhook_events: ['room_started', 'room_finished', 'participant_joined'],
@@ -182,9 +205,9 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'e2e', provider: 'e2e-encryption', display_name: 'End-to-end encryption', auth_type: 'none',
     deployment_modes: ['embedded'],
-    config_defaults: { scope: 'dms_and_groups' },
-    required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
-    smoke_checks: ['settings_complete'],
+    config_defaults: {},
+    required_config: ['scope'], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'ai_assistant', provider: 'ai-assistant', display_name: 'AI assistant', auth_type: 'api_key',
@@ -219,9 +242,9 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'push', provider: 'push-notifications', display_name: 'Push / Web Push', auth_type: 'none',
     deployment_modes: ['embedded', 'cloud'],
-    config_defaults: { push_notifications: true },
-    required_config: [], secret_fields: ['vapid_private_key'], scopes: [], webhook_events: [],
-    expiry_fields: [], smoke_checks: ['settings_complete'],
+    config_defaults: {},
+    required_config: ['vapid_public_key', 'vapid_subject'], secret_fields: ['vapid_private_key'], scopes: [], webhook_events: [],
+    expiry_fields: [], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'smtp', provider: 'smtp-email', display_name: 'Email sending (SMTP / API)', auth_type: 'api_key',
@@ -270,8 +293,8 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},
-    required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
-    smoke_checks: ['settings_complete'],
+    required_config: ['job_code'], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'servicenow', provider: 'servicenow', display_name: 'ServiceNow', auth_type: 'api_key',
@@ -294,9 +317,46 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
   }),
 
-];
+] as unknown as ConnectorTemplate[]);
 
+const INTEGRATIONS_ROUTE = '/admin/settings/security/integrations';
+const probe = (base: string | null, path = '/', method: 'GET' | 'POST' = 'GET'): Pick<TileMeta, 'probe_base_url' | 'probe_path' | 'probe_method' | 'probe_auth_header'> =>
+  ({ probe_base_url: base, probe_path: path, probe_method: method, probe_auth_header: null });
+/** CON-04 tile metadata, keyed by template key, merged into the one table.
+ * settings_page tiles only open the real settings page that owns the engine
+ * (SMTP, push, AI, KMS, SharePoint, SCIM); they store no second secret here.
+ * engine:null tiles (LiveKit, calendar sync) have no registered consumer in
+ * this codebase and are hidden until an engine registers. */
+const TILE_META: Record<string, TileMeta> = {
+  teams: { label_ar: 'مايكروسوفت تيمز', label_en: 'Microsoft Teams', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.teams', test_kind: 'provider_probe', ...probe('https://graph.microsoft.com', '/v1.0/me') },
+  zoom: { label_ar: 'زوم', label_en: 'Zoom', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.zoom', test_kind: 'provider_probe', ...probe('https://api.zoom.us', '/v2/users/me') },
+  google_meet: { label_ar: 'جوجل ميت', label_en: 'Google Meet', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.google-meet', test_kind: 'provider_probe', ...probe('https://www.googleapis.com', '/oauth2/v3/userinfo') },
+  connect: { label_ar: 'الاتصال الداخلي', label_en: 'Connect', settings_route: '/admin/settings/connect/advanced', activation_mode: 'embedded_engine', engine: 'connect-advanced', test_kind: 'engine_health', ...probe(null) },
+  slack: { label_ar: 'سلاك', label_en: 'Slack', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'integrations.slack', test_kind: 'provider_probe', ...probe('https://slack.com/api', '/auth.test', 'POST') },
+  jira: { label_ar: 'جيرا', label_en: 'Jira', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.jira', test_kind: 'provider_probe', ...probe(null, '/rest/api/3/myself') },
+  erp: { label_ar: 'نظام تخطيط الموارد', label_en: 'ERP / OData', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'integrations.erp', test_kind: 'provider_probe', ...probe(null) },
+  scim: { label_ar: 'تزويد المستخدمين SCIM', label_en: 'SCIM provisioning', settings_route: '/admin/settings/security/sso', activation_mode: 'settings_page', engine: 'external-integrations.scim', test_kind: 'settings_page', ...probe(null) },
+  esign: { label_ar: 'التوقيع الإلكتروني', label_en: 'E-signature', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.esign', test_kind: 'provider_probe', ...probe(null) },
+  release: { label_ar: 'نشر الإصدارات', label_en: 'Release publishing', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'external-integrations.release', test_kind: 'provider_probe', ...probe(null) },
+  livekit: { label_ar: 'لايف كيت', label_en: 'LiveKit', settings_route: '/admin/settings/data/external-services', activation_mode: 'framework', engine: null, test_kind: 'provider_probe', ...probe(null), required_secret_fields: ['api_key', 'api_secret'] },
+  e2e: { label_ar: 'التشفير من الطرف إلى الطرف', label_en: 'End-to-end encryption', settings_route: '/admin/settings/connect/advanced', activation_mode: 'embedded_engine', engine: 'connect-advanced.e2e', test_kind: 'engine_health', ...probe(null) },
+  ai_assistant: { label_ar: 'مساعد الذكاء الاصطناعي', label_en: 'AI assistant', settings_route: '/admin/settings/ai/config', activation_mode: 'settings_page', engine: 'ai.service', test_kind: 'settings_page', ...probe('https://openrouter.ai', '/api/v1/models') },
+  ai_providers: { label_ar: 'مزودو الذكاء الاصطناعي', label_en: 'AI providers', settings_route: '/admin/settings/ai/config', activation_mode: 'settings_page', engine: 'ai.service', test_kind: 'settings_page', ...probe('https://api.openai.com', '/v1/models') },
+  voice_translation: { label_ar: 'صوت الاجتماعات والترجمة', label_en: 'Meeting voice and translation', settings_route: '/admin/settings/ai/config', activation_mode: 'settings_page', engine: 'ai.meeting-transcription', test_kind: 'settings_page', ...probe(null) },
+  sharepoint: { label_ar: 'شيربوينت / ون درايف', label_en: 'SharePoint / OneDrive', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'settings_page', engine: 'integrations.m365-files', test_kind: 'settings_page', ...probe('https://graph.microsoft.com', '/v1.0/me/drive') },
+  push: { label_ar: 'إشعارات الدفع', label_en: 'Push / Web Push', settings_route: '/admin/settings/alerts/push', activation_mode: 'settings_page', engine: 'push.service', test_kind: 'settings_page', ...probe(null) },
+  smtp: { label_ar: 'إرسال البريد', label_en: 'Email sending (SMTP / API)', settings_route: '/admin/settings/alerts/mail', activation_mode: 'settings_page', engine: 'mail.service', test_kind: 'settings_page', ...probe(null) },
+  calendar_sync: { label_ar: 'مزامنة التقويم', label_en: 'Calendar sync (Google / Outlook)', settings_route: '/admin/settings/ai/config', activation_mode: 'framework', engine: null, test_kind: 'provider_probe', ...probe('https://www.googleapis.com', '/calendar/v3/users/me/calendarList') },
+  kms_hsm: { label_ar: 'إدارة المفاتيح / وحدة أمن العتاد', label_en: 'KMS / HSM / PKCS#11', settings_route: '/admin/settings/security/trust', activation_mode: 'settings_page', engine: 'trust.kms-provider', test_kind: 'settings_page', ...probe(null) },
+  background_jobs: { label_ar: 'المهام الخلفية والأتمتة', label_en: 'Background jobs / automation', settings_route: '/admin/settings/alerts/automation', activation_mode: 'embedded_engine', engine: 'jobs.durable-jobs', test_kind: 'engine_health', ...probe(null) },
+  servicenow: { label_ar: 'سيرفس ناو', label_en: 'ServiceNow', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'integrations.itsm', test_kind: 'provider_probe', ...probe(null, '/api/now/table/incident?sysparm_limit=1') },
+  zendesk: { label_ar: 'زندسك', label_en: 'Zendesk', settings_route: INTEGRATIONS_ROUTE, activation_mode: 'framework', engine: 'integrations.itsm', test_kind: 'provider_probe', ...probe(null, '/api/v2/tickets.json?page[size]=1') },
+};
 for (const t of CONNECTOR_TEMPLATES) {
+  const meta = TILE_META[t.key];
+  if (!meta) throw new Error(`connector template ${t.key} has no CON-04 tile metadata`);
+  Object.assign(t, meta);
+  t.label_en = t.label_en || t.display_name;
   t.runtime ??= { settings_route: `/settings/integrations/connections/${t.key}`,
     test_route: `/settings/integrations/connections/${t.key}/test`,
     job_code: ({ teams: 'teams_dispatch', slack: 'slack_dispatch', jira: 'jira_sync', erp: 'ext_sync', push: 'mobile_push', background_jobs: 'durable_jobs' } as Record<string, string>)[t.key] ?? null };
@@ -305,7 +365,8 @@ export const connectorTemplate = (key: string): ConnectorTemplate | null =>
   CONNECTOR_TEMPLATES.find((t) => t.key === key) ?? null;
 /** INT-05: only entries whose runtime resolves are shown; no disabled tiles. */
 export const visibleConnectorTemplates = (): ConnectorTemplate[] =>
-  CONNECTOR_TEMPLATES.filter((t) => Boolean(t.runtime?.settings_route && t.runtime?.test_route));
+  CONNECTOR_TEMPLATES.filter((t) => t.engine !== null
+    && Boolean(t.runtime?.settings_route && t.runtime?.test_route));
 
 export interface SmokeCheck { name: string; ok: boolean; detail: string }
 export interface SmokeResult {
@@ -343,12 +404,15 @@ export function templateMissing(
   const missing: string[] = [];
   for (const f of template.required_config) {
     const v = config[f];
-    if (v === undefined || v === null || v === '') missing.push(f);
+    if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) missing.push(f);
   }
-  // The first secret field is the credential activation cannot proceed
-  // without; the rest are feature credentials proved by their own checks.
-  const primary = template.secret_fields[0];
-  if (primary && !secretFieldNames.includes(primary)) missing.push(primary);
+  // Every required secret field must be sealed (LiveKit needs key AND
+  // secret); templates that do not list them require their first secret.
+  const requiredSecrets = template.required_secret_fields
+    ?? (template.secret_fields[0] ? [template.secret_fields[0]] : []);
+  for (const f of requiredSecrets) {
+    if (!secretFieldNames.includes(f)) missing.push(f);
+  }
   return missing;
 }
 

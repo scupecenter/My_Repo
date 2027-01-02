@@ -19,6 +19,8 @@
  * and returns verdicts. All writes stay in the audited database doors.
  */
 
+import { visibleConnectorTemplates } from './connector-templates';
+
 type HostingMode = 'embedded' | 'self_hosted' | 'cloud';
 type ActivationAuthType = 'api_key' | 'oauth2' | 'webhook' | 'none';
 
@@ -44,6 +46,12 @@ export interface ConnectorTemplate {
   requiredFields: string[];
   /** Secret fields the admin enters once; sealed in the vault, never shown. */
   secretFields: string[];
+  settings_route: string;
+  activation_mode: 'framework' | 'settings_page' | 'embedded_engine';
+  engine: string | null;
+  test_kind: 'provider_probe' | 'engine_health' | 'settings_page';
+  label_ar: string;
+  label_en: string;
   webhook: {
     /** Provider path that registers/renews a subscription, when supported. */
     registerPath: string | null;
@@ -55,108 +63,50 @@ export interface ConnectorTemplate {
 }
 
 /**
- * The fourteen connectors (points 13-26) as ready-made connection
- * templates. Each connector's own carrier adds its feature logic; the
- * activation contract above is shared by all of them.
+ * CON-04: ONE registry. The activation view is derived from
+ * connector-templates.ts (the single table); tiles whose engine is not
+ * registered are hidden, and settings-page tiles only open their real page.
  */
-export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
-  {
-    id: 'microsoft-teams', provider: 'microsoft-teams', displayName: 'Microsoft Teams',
-    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://graph.microsoft.com', testPath: '/v1.0/me', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['Calendars.ReadWrite', 'OnlineMeetings.ReadWrite', 'ChannelMessage.Send'],
-    requiredFields: ['tenant_id', 'client_id', 'cloud_type'], secretFields: ['client_secret'],
-    webhook: { registerPath: '/v1.0/subscriptions', renewMethod: 'PATCH', renewBeforeHours: 12, events: ['created', 'updated', 'deleted'] },
-  },
-  {
-    id: 'zoom', provider: 'zoom', displayName: 'Zoom',
-    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://api.zoom.us', testPath: '/v2/users/me', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['meeting:write', 'meeting:read', 'user:read'],
-    requiredFields: ['account_id', 'client_id'], secretFields: ['client_secret', 'webhook_secret'],
-    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24, events: ['meeting.created', 'meeting.updated', 'meeting.deleted'] },
-  },
-  {
-    id: 'google-meet', provider: 'google-meet', displayName: 'Google Meet',
-    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://www.googleapis.com', testPath: '/oauth2/v3/userinfo', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/meetings.space.created'],
-    requiredFields: ['client_id'], secretFields: ['client_secret'],
-    webhook: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['sync'] },
-  },
-  {
-    id: 'connect', provider: 'connect', displayName: 'Connect',
-    authType: 'none', hostingModes: ['embedded'], defaultHostingMode: 'embedded',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
-  },
-  {
-    id: 'livekit', provider: 'livekit', displayName: 'LiveKit',
-    authType: 'api_key', hostingModes: ['embedded', 'self_hosted', 'cloud'], defaultHostingMode: 'embedded',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['room:create', 'room:join', 'room:record'],
-    requiredFields: [], secretFields: ['api_key', 'api_secret'],
-    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24, events: ['room_started', 'room_finished', 'participant_joined'] },
-  },
-  {
-    id: 'e2e-encryption', provider: 'e2e-encryption', displayName: 'End-to-end encryption',
-    authType: 'none', hostingModes: ['embedded'], defaultHostingMode: 'embedded',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
-  },
-  {
-    id: 'ai-assistant', provider: 'ai-assistant', displayName: 'AI assistant',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://openrouter.ai', testPath: '/api/v1/models', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
-  },
-  {
-    id: 'ai-providers', provider: 'ai-providers', displayName: 'AI providers',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://api.openai.com', testPath: '/v1/models', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
-  },
-  {
-    id: 'voice-translation', provider: 'voice-translation', displayName: 'Meeting voice and translation',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
-  },
-  {
-    id: 'sharepoint-onedrive', provider: 'sharepoint-onedrive', displayName: 'SharePoint / OneDrive',
-    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://graph.microsoft.com', testPath: '/v1.0/me/drive', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['Files.ReadWrite.All', 'Sites.ReadWrite.All'],
-    requiredFields: ['tenant_id', 'client_id'], secretFields: ['client_secret'],
-    webhook: { registerPath: '/v1.0/subscriptions', renewMethod: 'PATCH', renewBeforeHours: 12, events: ['updated'] },
-  },
-  {
-    id: 'push-notifications', provider: 'push-notifications', displayName: 'Push / Web Push',
-    authType: 'none', hostingModes: ['embedded', 'cloud'], defaultHostingMode: 'embedded',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: [], secretFields: ['vapid_private_key'], webhook: null,
-  },
-  {
-    id: 'smtp-email', provider: 'smtp-email', displayName: 'Email sending (SMTP / API)',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['from_address'], secretFields: ['api_key_or_password'], webhook: null,
-  },
-  {
-    id: 'calendar-sync', provider: 'calendar-sync', displayName: 'Calendar sync (Google / Outlook)',
-    authType: 'oauth2', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://www.googleapis.com', testPath: '/calendar/v3/users/me/calendarList', testMethod: 'GET', authHeader: null,
-    requiredScopes: ['https://www.googleapis.com/auth/calendar'],
-    requiredFields: ['client_id'], secretFields: ['client_secret'],
-    webhook: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['sync'] },
-  },
-  {
-    id: 'background-jobs', provider: 'background-jobs', displayName: 'Background jobs / automation',
-    authType: 'none', hostingModes: ['embedded'], defaultHostingMode: 'embedded',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
-  },
-];
+const ACTIVATION_ID: Record<string, string> = {
+  teams: 'microsoft-teams', google_meet: 'google-meet', e2e: 'e2e-encryption',
+  ai_assistant: 'ai-assistant', ai_providers: 'ai-providers',
+  voice_translation: 'voice-translation', sharepoint: 'sharepoint-onedrive',
+  push: 'push-notifications', smtp: 'smtp-email', calendar_sync: 'calendar-sync',
+  background_jobs: 'background-jobs', kms_hsm: 'kms-hsm',
+};
+const WEBHOOK_REGISTER: Record<string, { registerPath: string | null; renewMethod: 'POST' | 'PATCH'; renewBeforeHours: number }> = {
+  teams: { registerPath: '/v1.0/subscriptions', renewMethod: 'PATCH', renewBeforeHours: 12 },
+  google_meet: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24 },
+  sharepoint: { registerPath: '/v1.0/subscriptions', renewMethod: 'PATCH', renewBeforeHours: 12 },
+  calendar_sync: { registerPath: '/calendar/v3/users/me/calendarList/watch', renewMethod: 'POST', renewBeforeHours: 24 },
+};
+export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = visibleConnectorTemplates().map((t) => ({
+  id: ACTIVATION_ID[t.key] ?? t.key,
+  provider: t.provider,
+  displayName: t.display_name,
+  authType: t.auth_type,
+  hostingModes: t.deployment_modes as HostingMode[],
+  defaultHostingMode: (t.deployment_modes[0] ?? 'cloud') as HostingMode,
+  baseUrl: t.probe_base_url,
+  testPath: t.probe_path,
+  testMethod: t.probe_method,
+  authHeader: t.probe_auth_header,
+  requiredScopes: t.scopes.map((x) => x.name),
+  requiredFields: [...t.required_config],
+  secretFields: [...t.secret_fields],
+  settings_route: t.settings_route,
+  activation_mode: t.activation_mode,
+  engine: t.engine,
+  test_kind: t.test_kind,
+  label_ar: t.label_ar,
+  label_en: t.label_en,
+  webhook: t.webhook_events.length > 0 ? {
+    registerPath: WEBHOOK_REGISTER[t.key]?.registerPath ?? null,
+    renewMethod: WEBHOOK_REGISTER[t.key]?.renewMethod ?? 'POST',
+    renewBeforeHours: WEBHOOK_REGISTER[t.key]?.renewBeforeHours ?? 24,
+    events: [...t.webhook_events],
+  } : null,
+}));
 
 export function templateById(id: unknown): ConnectorTemplate | null {
   if (typeof id !== 'string') return null;
@@ -303,9 +253,16 @@ export function evaluateActivation(conn: ActivationConnection, now: Date = new D
   const authType = asString(conn.auth_type) || template?.authType || 'api_key';
   const checks: SmokeCheck[] = [];
   const add = (id: string, status: SmokeCheck['status'], detail: string) => checks.push({ id, status, detail });
+  if (template && template.activation_mode === 'settings_page') {
+    add('settings_page', 'fail',
+      `This connector is activated on its own settings page (${template.settings_route}), not from this tile.`);
+  }
+  if (template && template.engine === null) {
+    add('engine', 'fail', 'No engine is registered for this connector; it cannot be enabled.');
+  }
 
   // Configuration: template required fields + a reachable provider address.
-  const missingFields = (template?.requiredFields ?? []).filter((f) => !asString(cfg[f]));
+  const missingFields = (template?.requiredFields ?? []).filter((f) => cfg[f] === undefined || cfg[f] === null || (typeof cfg[f] === 'string' && !asString(cfg[f])));
   if (missingFields.length > 0) {
     add('configuration', 'fail', `Missing required setting(s): ${missingFields.join(', ')}.`);
   } else if (!embedded && authType !== 'none' && !asString(cfg.base_url) && !template?.baseUrl) {
@@ -319,7 +276,10 @@ export function evaluateActivation(conn: ActivationConnection, now: Date = new D
   const oauthConnected = conn.oauth_connected === true;
   const oauthReady = authType === 'oauth2' && !oauthConnected
     && Boolean(asString(cfg.client_id)) && hasSecret;
-  if (embedded || authType === 'none') {
+  if ((template?.requiredFields.length ?? 0) > 0 && embedded
+    && template!.requiredFields.some((f) => !asString(cfg[f]) && typeof cfg[f] !== 'number')) {
+    add('credential', 'fail', 'Enter the required settings before enabling; an empty form cannot activate this connector.');
+  } else if (embedded || authType === 'none') {
     add('credential', 'pass', 'No external credential is required.');
   } else if (authType === 'oauth2') {
     if (oauthConnected) add('credential', 'pass', 'OAuth tokens are sealed in the Secret Vault.');

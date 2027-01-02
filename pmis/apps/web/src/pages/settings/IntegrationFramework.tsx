@@ -46,6 +46,8 @@ interface ConnectorTemplate {
   key: string; provider: string; display_name: string; auth_type: string;
   deployment_modes: string[]; required_config: string[]; secret_fields: string[];
   scopes: { name: string; purpose: string }[]; webhook_events: string[]; smoke_checks: string[];
+  label_ar?: string; label_en?: string; settings_route?: string;
+  activation_mode?: 'framework' | 'settings_page' | 'embedded_engine'; engine?: string | null;
 }
 interface WebhookSubscription {
   id: string; connection_key: string; provider: string; resource: string;
@@ -299,7 +301,7 @@ export function IntegrationFramework() {
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
               <button className="btn" data-testid={`intfw-smoke-btn-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke' })}>{t('intfw.smoke')}</button>
-              <button className="btn" data-testid={`intfw-smoke-test-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke-test' })}>{t('intfw.smoke')}</button>
+              <button className="btn" data-testid={`intfw-smoke-test-btn-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke-test' })}>{t('intfw.smoke_gate_test')}</button>
               <button className="btn" data-testid={`intfw-enable-${c.key}`} disabled={act.isPending || c.enabled} onClick={() => act.mutate({ key: c.key, action: 'activation' })}>{t('intfw.enable')}</button>
               {c.activation?.webhook.configured && (
                 <button className="btn" data-testid={`intfw-webhook-renew-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'webhook/renew' })}>{t('intfw.webhook_renew')}</button>
@@ -323,14 +325,22 @@ export function IntegrationFramework() {
         <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-templates">
           <h4 className="font-semibold">{t('intfw.templates')}</h4>
           <div className="mt-2 flex flex-wrap gap-2">
-            {templates.data!.items.map((tpl) => (
-              <button key={tpl.key} type="button" className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
-                disabled={applyTemplate.isPending}
-                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}`}
-                onClick={() => applyTemplate.mutate(tpl)}>
-                {t('intfw.apply_template')}: {tpl.display_name}
-              </button>
-            ))}
+            {templates.data!.items.map((tpl) => {
+              const label = (document.documentElement.lang === 'ar' ? tpl.label_ar : tpl.label_en) || tpl.display_name;
+              return tpl.activation_mode === 'settings_page' && tpl.settings_route ? (
+                <a key={tpl.key} className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
+                  href={tpl.settings_route}>
+                  {t('intfw.open_settings')}: {label}
+                </a>
+              ) : (
+                <button key={tpl.key} type="button" className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
+                  disabled={applyTemplate.isPending}
+                  title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}`}
+                  onClick={() => applyTemplate.mutate(tpl)}>
+                  {t('intfw.apply_template')}: {label}
+                </button>
+              );
+            })}
             <button type="button" className="btn text-sm" data-testid="intfw-expiry-check"
               disabled={expiryCheck.isPending} onClick={() => expiryCheck.mutate()}>{t('intfw.expiry_check')}</button>
           </div>

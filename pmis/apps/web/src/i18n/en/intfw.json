@@ -11,6 +11,7 @@
     "webhook_callback": "Webhook callback URL (https)",
     "secret_expires": "Secret expiry date (ISO)",
     "smoke": "Smoke test",
+    "smoke_gate_test": "Smoke gate test",
     "smoke_failed": "smoke gate failed",
     "enable": "Enable",
     "missing_scopes": "Missing scopes",
@@ -86,6 +87,7 @@
     "subscriptions": "Webhook subscriptions",
     "expiry_check": "Check expiries",
     "expiring": "Expiring within 30 days",
-    "no_subscriptions": "No webhook subscriptions registered yet."
+    "no_subscriptions": "No webhook subscriptions registered yet.",
+    "open_settings": "Open settings"
   }
 }

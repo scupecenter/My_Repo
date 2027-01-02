@@ -11,6 +11,7 @@
     "webhook_callback": "رابط استقبال webhook (https)",
     "secret_expires": "تاريخ انتهاء السر (ISO)",
     "smoke": "اختبار الدخان",
+    "smoke_gate_test": "اختبار بوابة الدخان",
     "smoke_failed": "فشلت بوابة الدخان",
     "enable": "تفعيل",
     "missing_scopes": "نطاقات ناقصة",
@@ -86,6 +87,7 @@
     "subscriptions": "اشتراكات webhook",
     "expiry_check": "فحص الانتهاء",
     "expiring": "ينتهي خلال 30 يومًا",
-    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد."
+    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد.",
+    "open_settings": "فتح الإعدادات"
   }
 }

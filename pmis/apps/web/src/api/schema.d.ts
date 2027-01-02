@@ -3938,8 +3938,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Ready-made connection templates for the fourteen connectors
-         * @description Unified activation framework (points 11-12). System Admin. Each template declares hosting modes (embedded, self-hosted, cloud), the provider Test Connection probe, required scopes and fields, secret fields sealed in the Secret Vault, and the webhook subscription that registers and renews automatically. `Cache-Control: no-store`.
+         * Connector tile registry (one table, CON-04)
+         * @description System Admin. Each visible tile declares settings_route, activation_mode (framework, settings_page or embedded_engine), engine (tiles with no registered engine are hidden), test_kind, ar/en labels, required fields and secret fields. Settings-page tiles (SMTP, push, AI, KMS, SharePoint, SCIM) only open their real settings page and store no secret here. Enable requires every declared smoke check to run and pass; embedded tiles prove health through their engine store, never an empty-form shortcut. `Cache-Control: no-store`.
          */
         get: operations["listConnectorTemplates"];
         put?: never;
