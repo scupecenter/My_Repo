@@ -1,0 +1,46 @@
+# HOLD-ZAP (m102): OWASP ZAP automation plan for the local demo of Sham PMIS.
+# Runs at end of work against the local demo build, never against production.
+# Usage: docs/ops/zap-scan.md
+env:
+  contexts:
+    - name: sham-pmis-local-demo
+      urls:
+        - ${ZAP_TARGET}
+      includePaths:
+        - ${ZAP_TARGET}.*
+      authentication:
+        method: manual
+      sessionManagement:
+        method: cookie
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+  vars:
+    ZAP_TARGET: http://localhost:3000
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: sham-pmis-local-demo
+      maxDuration: 10
+  - type: spiderAjax
+    parameters:
+      context: sham-pmis-local-demo
+      maxDuration: 10
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: activeScan
+    parameters:
+      context: sham-pmis-local-demo
+      policy: Default Policy
+      maxScanDurationInMins: 60
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: ${ZAP_REPORT_DIR:-/tmp}
+      reportTitle: Sham PMIS local demo ZAP scan
