@@ -51,7 +51,7 @@ import { EmailChannelSettings } from './EmailChannelSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
-import { PrivacyRequestsPage } from './PrivacyRequests';
+import { PrivacyRequestsPage } from '../privacy/PrivacyRequests';
 import { useMe } from '@/api/hooks';
 import { useChangedSections } from '@/api/settingsDefaults';
 import { readLastSettingsSection, useSettingsPrefs, writeLastSettingsSection } from '@/lib/settingsPrefs';
