@@ -799,7 +799,7 @@
       responses:
         '200': { description: Hidden acknowledgement. }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2507 blank-after: 1
+# arc20-order: 2507
   /sites/what-if/completion:
     get:
       tags: [sites]
@@ -817,3 +817,35 @@
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2681
+  /sites/{site_id}/handover-engineer:
+    post:
+      operationId: setSiteHandoverEngineer
+      summary: Delegate the site's HOTO to a handover engineer
+      description: '0.15.9613 (migration 9613, dismantle plan 2d). HOTO is owned by the TE Team Lead; the TE lead of the site''s region (or a System Admin) delegates it to a handover engineer per site. `user_id` null clears the delegation. A reason is required (422 `reason_required`); the change is audited with before and after (`site.handover_engineer`). 403 `forbidden` for any other caller; 422 `unknown_user` when the engineer is not an active user; 404 `not_found` for an unknown site.'
+      parameters:
+        - { $ref: '#/components/parameters/SiteId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, reason]
+              properties:
+                user_id: { type: [string, 'null'], format: uuid }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: The delegation after the call.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  site_id: { type: string, format: uuid }
+                  handover_engineer_id: { type: [string, 'null'], format: uuid }
+                  changed: { type: boolean }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

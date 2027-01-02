@@ -82,6 +82,13 @@ export class SitesController {
     return this.sites.adminEdits(auth, id);
   }
 
+  /** Contract 0.15.9613 (migration 9613, dismantle plan 2d): the TE lead of the site's region or a System Admin delegates the site's HOTO to a handover engineer (user_id null clears). */
+  @Post(':id/handover-engineer')
+  @HttpCode(200)
+  setHandoverEngineer(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.sites.setHandoverEngineer(auth, id, body);
+  }
+
   @Get(':id/tasks')
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);

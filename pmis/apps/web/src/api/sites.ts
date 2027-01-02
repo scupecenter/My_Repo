@@ -52,6 +52,13 @@ export const useStageCodes = () => useFirstSite((s) => s?.rail.map((r) => r.code
 /** The view tabs (0.4.7), from the same call. */
 export const useViews = () => useFirstSite((s) => s?.views as ViewRef[] | undefined);
 
+/** 0.15.9613 (migration 9613, dismantle plan 2d): the TE lead of the site's region or a System Admin delegates the site's HOTO to a handover engineer (null clears). */
+export const useSetHandoverEngineer = (id: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ site_id: string; handover_engineer_id: string | null; changed: boolean }, ApiError, { user_id: string | null; reason: string }>({
+    mutationFn: (body) => api.post(`/sites/${id}/handover-engineer`, { body }), onSettled: () => settleTask(qc, id),
+  });
+};
 export const useSite = (id: string) => useQuery({ queryKey: ['site', id], queryFn: () => api.get<SiteDetail>(`/sites/${id}`) });
 /** `filter` (W8): the + Filter tree of the site's task list, compiled by the server against the `site-tasks` whitelist. */
 export const useSiteTasks = (id: string, stream?: string | null, enabled = true, view?: string | null, filter?: string | null) =>

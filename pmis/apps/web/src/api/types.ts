@@ -133,6 +133,8 @@ export type FieldFormQcState = S['FieldFormQcState'];
 export type FieldFormQcPoint = FieldFormQcState['points'][number];
 export type FieldFormQcDecision = S['FieldFormQcDecision'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
+export type OmTeamAssigned = S['OmTeamAssigned'];
+export type OmTeamAssignedInput = S['OmTeamAssignedInput'];
 export type CapacityPlan = S['CapacityPlan'];
 /** PMO-04 (0.15.9669, migration 9669): dated resource allocation, request-and-commit, conflicts and simulation. */
 export type PmoWorkforceState = S['PmoWorkforceState'];

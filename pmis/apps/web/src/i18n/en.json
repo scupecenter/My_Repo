@@ -9277,6 +9277,17 @@
     "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
     "default": "Default for my role"
   },
+  "hotoEng": {
+    "title": "Handover engineer",
+    "note": "HOTO is owned by the TE Team Lead. The TE lead can delegate a handover engineer for this site.",
+    "current": "Delegated to {{name}}.",
+    "none": "No handover engineer: the TE Team Lead keeps HOTO.",
+    "search": "Search a user to delegate",
+    "clear": "Clear the delegation",
+    "empty": "No user matches.",
+    "confirm_set": "HOTO of this site is delegated to {{name}}.",
+    "confirm_clear": "The delegation is cleared; the TE Team Lead keeps HOTO."
+  },
   "hw": {
     "title": "Historical load: accept without documents",
     "note": "A one-time, time-boxed override for loading the history of the project. The tasks that the owner's Master records as done have no documents, and a task cannot be submitted without its mandatory documents. While this is open, a System Admin may mark a batch \"historical load\".",
@@ -13468,6 +13479,16 @@
     "hint": "The version, its milestones, gates, tasks, links, SLA rules and views are archived as one snapshot, then removed. Nothing a site uses is touched; the server refuses the delete if a site, a site task or a site migration still depends on it.",
     "confirm": "Type v{{version}} to confirm",
     "deleted": "Version deleted; its snapshot is archived."
+  },
+  "omset": {
+    "title": "O&M team",
+    "note": "Whether the operations and maintenance team is assigned. While off, the TE final acceptance (D18) shows in the TE view; once the O&M team is assigned, it shows in the O&M view instead. CW DLP and CW FAC always stay in the CW view.",
+    "on": "The O&M team is assigned: TE FAC shows in the O&M view.",
+    "off": "The O&M team is not assigned: TE FAC shows in the TE view.",
+    "turn_on": "Mark the O&M team as assigned",
+    "turn_off": "Mark the O&M team as not assigned",
+    "confirm_on": "TE FAC (D18) moves from the TE view to the O&M view for every site.",
+    "confirm_off": "TE FAC (D18) moves back from the O&M view to the TE view for every site."
   },
   "onairboard": {
     "title": "On-Air board of the regions",
