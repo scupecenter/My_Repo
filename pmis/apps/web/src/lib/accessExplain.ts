@@ -1,12 +1,12 @@
 /** N-047: explain, from data the server already returns, why a person can or cannot see a module in a region. Display only; the server stays the judge. */
-export type ExplainAssignment = {
+type ExplainAssignment = {
   is_active_now?: boolean;
   region_ids: 'all' | number[];
   module_keys: 'all' | string[];
   profile_ids: string[];
 };
-export type ExplainProfile = { id: string; grants?: { module_key: string; action: string }[] };
-export type ExplainReason = 'no_assignment' | 'ended' | 'module_not_in_assignment' | 'region_not_in_assignment' | 'profile_lacks_grant' | 'profile_unknown' | 'ok';
+type ExplainProfile = { id: string; grants?: { module_key: string; action: string }[] };
+type ExplainReason = 'no_assignment' | 'ended' | 'module_not_in_assignment' | 'region_not_in_assignment' | 'profile_lacks_grant' | 'profile_unknown' | 'ok';
 
 export function explainAccess(rows: ExplainAssignment[], moduleKey: string, regionId: number | null, profiles: ExplainProfile[], action = 'view'): ExplainReason {
   if (!rows.length) return 'no_assignment';

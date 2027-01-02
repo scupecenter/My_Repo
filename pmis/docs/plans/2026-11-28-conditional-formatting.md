@@ -1,6 +1,6 @@
 # Conditional formatting rules (2026-11-28)
 
-Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 A person's own rules per table: "when this column meets this condition, colour the cell (or the whole row)". Example: due date more than 7 days past, red.
 

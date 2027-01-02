@@ -1,0 +1,50 @@
+# arc20-order: 2685
+  /relation-shifts:
+    get:
+      tags: [settings]
+      operationId: listRelationShifts
+      summary: Proposed new dates for blocked records (0.15.5000)
+      description: '0.15.5000. The caller sees proposals for registers where they hold the entry right (or all, for a settings admin). `status` open (default), applied, dismissed or all.'
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, applied, dismissed, all]}}
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RelationShiftProposal'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2686
+  /relation-shifts/{id}/close:
+    post:
+      tags: [settings]
+      operationId: closeRelationShift
+      summary: Close a proposal as applied (with your new version) or dismissed
+      description: '0.15.5000. `applied` needs `new_record`: your own entry version of the blocked record that carries the proposed date. Writes no record itself. Audited.'
+      x-db-path: relation_shift_proposal_close
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [applied, dismissed]}
+                new_record: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: Closed.
+          content:
+            application/json:
+              schema: {type: object, required: [id, status], properties: {id: {type: string, format: uuid}, status: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -29,7 +29,7 @@ function apply(ids: string[], locked: boolean, reason: unknown) {
 }
 
 /** The status rows of a list of mock site indexes (the run and batch pages). */
-export function importSites(idx: number[], gapsOnly: boolean): SiteImportStatus[] {
+function importSites(idx: number[], gapsOnly: boolean): SiteImportStatus[] {
   return idx.map((i) => {
     const m = siteMeta(i), id = m.id;
     return { site_id: id, site_code: m.code, name: m.name, region_id: m.region_id as SiteImportStatus['region_id'], overall_status: m.status as SiteImportStatus['overall_status'], workflow_locks: locksOf(id),

@@ -1,0 +1,11 @@
+{
+  "relations": {
+    "title": "Relations",
+    "none": "No relations yet.",
+    "remove": "Remove",
+    "add": "Add relation",
+    "type": "Relation type",
+    "register": "Register of the other record",
+    "entity": "Entity ID of the other record"
+  }
+}

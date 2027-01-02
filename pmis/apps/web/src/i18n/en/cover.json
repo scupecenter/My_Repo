@@ -1,0 +1,32 @@
+{
+  "cover": {
+    "absent": "Absent",
+    "idle_days": "Idle {{count}} working days",
+    "alerts_absent": "Tasks of absent people",
+    "alerts_idle": "Idle tasks",
+    "none": "Nothing needs a decision.",
+    "decision_keep": "Keep",
+    "decision_reassign": "Reassign",
+    "decision_act_on_behalf": "Act on behalf",
+    "do_keep": "Keep the person",
+    "do_reassign": "Reassign",
+    "do_act_on_behalf": "Act on behalf",
+    "scope": "Applies to",
+    "scope_task": "This task",
+    "scope_site": "All of this person's tasks on this site",
+    "scope_person": "All open tasks of this person",
+    "to": "Reassign to",
+    "eligible_only": "Only eligible people are listed.",
+    "sla_note": "The SLA is not reset or paused. Data, documents and comments stay.",
+    "done_one": "{{count}} task updated.",
+    "done_other": "{{count}} tasks updated.",
+    "action": "Action at this level",
+    "action_submit": "Submit",
+    "action_review": "Review",
+    "action_approve": "Approve",
+    "action_reject": "Reject",
+    "note": "Rejection note",
+    "on_behalf_note": "Logged as lead on behalf of the assignee. The SLA is not reset and data stays. Approval needs step-up.",
+    "alerts_holder_deactivated": "Deactivated or deleted holders"
+  }
+}

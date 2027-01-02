@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDeleteVersion, useRestoreVersion, useVersionArchive, useWorkflowVersion, useWorkflowVersions, type ArchivedVersion, type WorkflowVersionSummary } from "@/api/workflowEditor";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { QueryFallback } from "@/components/States";
 
 /**
  * Workflow Studio, old versions (contract 0.15.436): a small isolated card under the Studio. It lists the published versions that are not the one in force and lets a
@@ -18,6 +19,15 @@ export function OldVersions() {
   const [restore, setRestore] = useState<ArchivedVersion | null>(null);
   const old = (q.data?.items ?? []).filter((v) => v.status === "published" && !v.is_current);
   const archived = (arch.data?.items ?? []).filter((a) => !a.restored_at);
+  if (!q.data || !arch.data) {
+    if (q.isError || arch.isError || q.isLoading || arch.isLoading)
+      return (
+        <section className="card space-y-2 p-3">
+          <QueryFallback queries={[q, arch]} testid="old-versions-loading" />
+        </section>
+      );
+    return null;
+  }
   if (old.length === 0 && archived.length === 0) return null;
   return (
     <section className="card space-y-2 p-3" data-testid="old-versions" aria-label={t("oldVersions.title")}>

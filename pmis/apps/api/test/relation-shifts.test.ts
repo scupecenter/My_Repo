@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** I-3 stage 3 (migration 4209): the shape of relation scheduling, read from the migration itself (no database). */
-const sql = readFileSync(join(__dirname, '../../../db/sql/4209_relation_shifts.sql'), 'utf8');
-const mirror = readFileSync(join(__dirname, '../prisma/migrations/4209_relation_shifts/migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '../../../db/sql/202701021236_relation_shifts.sql'), 'utf8');
+const mirror = readFileSync(join(__dirname, '../prisma/migrations/202701021236_relation_shifts/migration.sql'), 'utf8');
 const grants = readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8');
 
 describe('4209 relation shifts', () => {
