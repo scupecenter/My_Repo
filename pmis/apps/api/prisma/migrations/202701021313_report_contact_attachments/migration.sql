@@ -170,6 +170,7 @@ CREATE OR REPLACE FUNCTION report_contact_send(p_party uuid, p_contact_ids uuid[
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; ids uuid[]; c public.company_contacts%ROWTYPE; addr text; pol text; mid uuid; st text; out jsonb := '[]'::jsonb; n int := 0; fmt text; bad text; mime text;
 BEGIN
+  PERFORM public.arc19_caller_check('report_contact_send');
   IF NOT public.report_contact_may_send() THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need the view and edit rights of Contractors to send a report to a contact.')); END IF;
   cfg := public.report_contacts_json();
   IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Sending reports to company contacts is switched off.')); END IF;
@@ -243,7 +244,7 @@ END $$;
 
 -- Data reset coverage (0152): mail_attachments is a log with its mail (ON DELETE CASCADE from mail_outbox, a KEEP log), so it joins the log list next to mail_outbox.
 -- data_reset_plan() is an accumulating function: patched in place and idempotently; the anchor must hit exactly once.
-GRANT SELECT, UPDATE ON mail_attachments TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON mail_attachments TO sham_reset_owner;
 DO $$
 DECLARE def text; n integer; a text := '''mail_outbox'', ';
 BEGIN
