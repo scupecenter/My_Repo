@@ -118,34 +118,30 @@ export const libraryHandlers = [
   }),
   http.post(`${B}/library/forms/:id/generate`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json() as { site_id: string; remarks?: string };
+    const b = await request.json() as { action?: string; site_id: string; site_ids?: string[]; remarks?: string };
+    if (b.action === 'readiness' || b.action === 'bulk') {
+      const t = S.tpls.find((x) => x.id === params.id && x.status === 'approved');
+      if (!t) return problem(404, 'not_found', 'The form does not exist or is not approved.');
+      if (b.action === 'readiness') {
+        const items = (b.site_ids ?? []).map((id) => {
+          const r = siteRow(id, t.id);
+          const reason = !r ? 'The site has no task ' + t.trigger_task_code + ': this document does not apply to it.' : !canGenerate() ? 'Only the L1 holder of the task, or a holder of "Documents: generate" for the region, generates this document.'
+            : r.status === 'approved' || r.status === 'in_review' ? `The document is due when task ${t.trigger_task_code} opens; the task is ${r.status}.` : null;
+          return { site_id: id, site_code: r?.site_code ?? S.rows.find((x) => x.site_id === id)?.site_code ?? null, ready: reason === null, task_id: reason === null ? (r?.task_id ?? null) : null, reason_code: reason === null ? null : 'invalid_transition', reason };
+        });
+        return HttpResponse.json({ items, ready_count: items.filter((x) => x.ready).length });
+      }
+      const items = [];
+      for (const id of b.site_ids ?? []) {
+        const r = generateOne(String(params.id), id, b.remarks);
+        const code = S.rows.find((x) => x.site_id === id)?.site_code ?? null;
+        items.push('err' in r ? { site_id: id, site_code: code, ok: false, document: null, error: { code: r.err[1], detail: r.err[2] } } : { site_id: id, site_code: code, ok: true, document: noHtml(r.doc), error: null });
+      }
+      return HttpResponse.json({ items, generated_count: items.filter((x) => x.ok).length });
+    }
     const r = generateOne(String(params.id), b.site_id, b.remarks);
     if ('err' in r) return problem(r.err[0], r.err[1], r.err[2]);
     return HttpResponse.json(noHtml(r.doc), { status: 201 });
-  }),
-  http.post(`${B}/library/forms/:id/readiness`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
-    const b = await request.json() as { site_ids: string[] };
-    const t = S.tpls.find((x) => x.id === params.id && x.status === 'approved');
-    if (!t) return problem(404, 'not_found', 'The form does not exist or is not approved.');
-    const items = b.site_ids.map((id) => {
-      const r = siteRow(id, t.id);
-      const reason = !r ? 'The site has no task ' + t.trigger_task_code + ': this document does not apply to it.' : !canGenerate() ? 'Only the L1 holder of the task, or a holder of "Documents: generate" for the region, generates this document.'
-        : r.status === 'approved' || r.status === 'in_review' ? `The document is due when task ${t.trigger_task_code} opens; the task is ${r.status}.` : null;
-      return { site_id: id, site_code: r?.site_code ?? S.rows.find((x) => x.site_id === id)?.site_code ?? null, ready: reason === null, task_id: reason === null ? (r?.task_id ?? null) : null, reason_code: reason === null ? null : 'invalid_transition', reason };
-    });
-    return HttpResponse.json({ items, ready_count: items.filter((x) => x.ready).length });
-  }),
-  http.post(`${B}/library/forms/:id/generate-bulk`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
-    const b = await request.json() as { site_ids: string[]; remarks?: string };
-    const items = [];
-    for (const id of b.site_ids) {
-      const r = generateOne(String(params.id), id, b.remarks);
-      const code = S.rows.find((x) => x.site_id === id)?.site_code ?? null;
-      items.push('err' in r ? { site_id: id, site_code: code, ok: false, document: null, error: { code: r.err[1], detail: r.err[2] } } : { site_id: id, site_code: code, ok: true, document: noHtml(r.doc), error: null });
-    }
-    return HttpResponse.json({ items, generated_count: items.filter((x) => x.ok).length });
   }),
   http.post(`${B}/library/generated/zip`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -172,7 +168,8 @@ export const libraryHandlers = [
     if (r) { r.generated_id = null; r.doc_number = null; if (r.status === 'generated') r.status = 'due'; }
     return HttpResponse.json(noHtml(d));
   }),
-  http.get(`${B}/library/archive`, () => {
+  http.get(`${B}/library/archive`, ({ request }) => {
+    if (new URL(request.url).searchParams.get('view') === 'rows') return undefined;
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use sites.documents.');
     const hidden = new Set(S.setting.hidden), order = new Map(S.setting.order.map((c, i) => [c, i]));
@@ -191,7 +188,7 @@ export const libraryHandlers = [
     }
     return HttpResponse.json({ groups: [...groups.values()], can_configure: isAdmin() });
   }),
-  http.get(`${B}/library/archive/rows`, ({ request }) => {
+  http.get(`${B}/library/archive`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use sites.documents.');
     const u = new URL(request.url).searchParams;

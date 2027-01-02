@@ -5,7 +5,6 @@ import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { downloadHeaders } from '../documents/naming';
 import { ZipService } from '../documents/zip.service';
 import { LibraryMenuService } from './library.service';
@@ -20,8 +19,8 @@ export class LibraryMenuController {
   ) {}
 
   @Get('library/forms')
-  forms() {
-    return this.lib.forms();
+  forms(@Query() q: Record<string, unknown>) {
+    return this.lib.forms(q);
   }
 
   @Post('library/forms/:id/preview')
@@ -30,22 +29,17 @@ export class LibraryMenuController {
     return this.lib.preview(id, body);
   }
 
+  /** One generate door (routes net-zero at 3260): no action generates one
+   * document (201); {action:"readiness",site_ids} answers per site whether
+   * the form may be generated now and why not (nothing written, 200);
+   * {action:"bulk",site_ids,remarks} generates for 1-100 sites (200). */
   @Post('library/forms/:id/generate')
   @HttpCode(201)
-  generate(@Param('id') id: string, @Body() body: unknown) {
+  generate(@Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.action === 'readiness') { res.status(200); return this.lib.readiness(id, { site_ids: b.site_ids }); }
+    if (b.action === 'bulk') { res.status(200); return this.lib.generateBulk(id, { site_ids: b.site_ids, ...(b.remarks !== undefined ? { remarks: b.remarks } : {}) }); }
     return this.lib.generate(id, body);
-  }
-
-  @Post('library/forms/:id/readiness')
-  @HttpCode(200)
-  readiness(@Param('id') id: string, @Body() body: unknown) {
-    return this.lib.readiness(id, body);
-  }
-
-  @Post('library/forms/:id/generate-bulk')
-  @HttpCode(200)
-  generateBulk(@Param('id') id: string, @Body() body: unknown) {
-    return this.lib.generateBulk(id, body);
   }
 
   @ExportAction({ category: 'generated_documents', exceptQuery: { name: 'purpose', values: ['view'] } })
@@ -74,14 +68,11 @@ export class LibraryMenuController {
     return this.lib.voidDoc(auth, id, body);
   }
 
+  /** ?view=rows answers the archive rows page (routes net-zero at 3260). */
   @Get('library/archive')
-  archive() {
-    return this.lib.archive();
-  }
-
-  @Get('library/archive/rows')
-  rows(@Query() q: Record<string, unknown>) {
-    return this.lib.rows(q);
+  archive(@Query() q: Record<string, unknown>) {
+    if (q.view === 'rows') { const { view: _view, ...rest } = q; return this.lib.rows(rest); }
+    return this.lib.archive(q);
   }
 
   @ExportAction()
@@ -103,7 +94,7 @@ export class LibraryMenuController {
   /** multipart/form-data: the HTML file in `file` (3 MB at most), the other fields as text, `bindings` as JSON text. */
   @Post('library/form-templates')
   @HttpCode(201)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3_000_000, files: 1, fields: 12, parts: 14, fieldSize: 20_000 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3_000_000, files: 1, fields: 18, parts: 20, fieldSize: 20_000 } }))
   saveTemplate(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
     return this.lib.saveTemplateUpload(file, body);
   }
@@ -125,27 +116,4 @@ export class LibraryMenuController {
     return this.lib.retireTemplate(auth, id, body);
   }
 
-  @Get('settings/document-marks')
-  marks() {
-    return this.lib.marksSetting();
-  }
-
-  @Put('settings/document-marks/:code')
-  setMarks(@Auth() auth: AuthContext, @Param('code') code: string, @Body() body: unknown) {
-    return this.lib.setMarks(auth, code, body);
-  }
-
-  @Get('settings/library-archive')
-  async setting(@Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.archiveSetting();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/library-archive')
-  async setSetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.setArchiveSetting(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

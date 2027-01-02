@@ -1,6 +1,7 @@
 import { Route } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDashboardOps } from '@/api/dashboard';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * C-091: the roadmap layer above the sites. One lane per rollout phase (the project phase of the sites), with the share of its sites completed, in
@@ -18,7 +19,7 @@ export function RoadmapSection() {
     <section className="card space-y-3 p-4" data-testid="seq-roadmap">
       <h2 className="flex items-center gap-2 font-bold"><Route size={18} aria-hidden />{t('roadmap.title')}</h2>
       <p className="text-sm text-mute">{t('roadmap.note')}</p>
-      {!q.data ? <p className="text-mute" role="status" data-testid="roadmap-loading">{t('common.loading')}</p>
+      {!q.data ? <LoadingSkeleton rows={3} testid="roadmap-loading" />
         : !p?.available || rows.length === 0 ? <p className="text-mute" data-testid="roadmap-empty">{t('roadmap.empty')}</p> : (
           <>
             {p.monthly_on_air_auto?.planned_end && (

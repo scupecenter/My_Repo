@@ -1,0 +1,21 @@
+{
+  "regWarnings": {
+    "duplicate_number": "يوجد سجل آخر بهذا الرقم ({{count}}). تأكد أنه ليس تكراراً.",
+    "no_approved_hlc_pr": "لا يوجد بعد طلب شراء HLC معتمد في المشتريات لهذا الموقع.",
+    "hlc_not_approved": "لا يحمل طلب شراء HLC تاريخ موافقة HLC بعد.",
+    "before_hlc_approval": "{{field}} يسبق تاريخ موافقة HLC.",
+    "before_link_received": "التركيب يسبق استلام الوصلة من HLC.",
+    "test_without_installation": "فحص وصلة TX دون تاريخ تركيب.",
+    "in_service_without_test": "دخول الخدمة دون تاريخ فحص وصلة TX.",
+    "approval_before_pr": "تاريخ موافقة HLC يسبق تاريخ طلب الشراء.",
+    "list_other": "{{field}}: القيمة ليست من القائمة (مقبولة ما دامت القائمة تقبل قيمة أخرى).",
+    "hlc_prs_incomplete": "ليست كل طلبات شراء HLC للنطاق معتمدة من HLC بعد.",
+    "hlc_prs_not_linked": "للموقع عدة طلبات شراء HLC: سمِّ الطلبات التي يغطيها هذا السجل.",
+    "pr_exception_used": "استثناء طارئ: تنفيذ بدون طلب (طلبات) شراء HLC معتمدة.",
+    "gecol_order": "{{field}} قبل {{other}}.",
+    "billing_before_event": "تحويل الفوترة قبل {{other}} (حدث العقد الذي يتبعه).",
+    "execution_mode_missing": "لا توجد طريقة تنفيذ: المقاول مُدخل يدويًا ولم يؤخذ من أمر المشتريات.",
+    "order_not_chosen": "اختر أمر المشتريات لهذا العمل قبل الإرسال.",
+    "order_without_contractor": "أمر المشتريات المختار لا يسمّي مقاولًا."
+  }
+}
