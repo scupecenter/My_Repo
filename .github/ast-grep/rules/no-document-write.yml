@@ -1,0 +1,13 @@
+id: no-document-write
+language: TypeScript
+severity: error
+message: document.write() blocks parsing and injects unescaped markup; render through the DOM/React instead.
+rule:
+  pattern: document.write($$$ARGS)
+---
+id: no-document-write-tsx
+language: Tsx
+severity: error
+message: document.write() blocks parsing and injects unescaped markup; render through the DOM/React instead.
+rule:
+  pattern: document.write($$$ARGS)

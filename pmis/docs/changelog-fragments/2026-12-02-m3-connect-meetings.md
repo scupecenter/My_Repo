@@ -1,6 +1,6 @@
-## تواصل: الاجتماعات (M3)
+## Connect: Meetings (M3)
 
-- اجتماعات داخل تبويب الاجتماعات في تواصل خلف مفتاح في الإعدادات (مطفأة افتراضيًا): عنوان وتفاصيل وموقع اختياري ووقت بداية ونهاية ومشاركون بدعوات يردون عليها بنعم أو لا أو ربما.
-- رابط انضمام (زوم أو جوجل ميت أو تيمز أو غيرها، https فقط)، ومحضر يحرره المنظم أو كل مشارك حسب الإعداد، وقرارات يمكن ربطها بمهمة قائمة على نفس الموقع.
-- تصل الدعوات بالتنبيهات ويظهر الاجتماع في التقويم الشخصي، والبريد اختياري من إعدادات التنبيهات. حالة التوفر (متاح، مشغول، بعيد، عدم الإزعاج) مع رسالة ومدة تظهر بجانب الاسم في المنتقيات.
-- تبويب اجتماعات في صفحة الموقع يسرد اجتماعات ذلك الموقع القادمة والسابقة مع محاضرها، وكل بطاقة تفتح تفاصيل الاجتماع في تواصل (رابط مباشر /connect/meetings/<id>). تبقى القراءة ضمن اجتماعات الزائر نفسه.
+- Meetings inside the Meetings tab in Connect behind a switch in Settings (off by default): title, details, optional location, start and end time and participants with invitations they answer yes, no or maybe.
+- A join link (Zoom, Google Meet, Teams or other, https only), minutes edited by the organiser or every participant according to the setting, and decisions that can be linked to an existing task on the same site.
+- Invitations arrive through notifications and the meeting appears in the personal calendar, and email is optional from notification settings. Availability status (available, busy, away, do not disturb) with a message and duration appears next to the name in pickers.
+- A Meetings tab on the site page lists that site's upcoming and past meetings with their minutes, and each card opens the meeting details in Connect (direct link /connect/meetings/<id>). Reading stays within the visitor's own meetings.

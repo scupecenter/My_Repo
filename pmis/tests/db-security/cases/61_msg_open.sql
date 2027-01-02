@@ -1,4 +1,4 @@
--- M1 open messaging (migration 8056). The M1 satellite tables (attachments, links, versions, reads) follow the same rule as
+-- M1 open messaging (migration 2100). The M1 satellite tables (attachments, links, versions, reads) follow the same rule as
 -- the messages they hang on: only the two participants of the thread read them, and the application role never writes them
 -- directly (only the msg_* doors may). Thread T_ALICE_BOB is Alice and Bob; Carol is not part of it.
 

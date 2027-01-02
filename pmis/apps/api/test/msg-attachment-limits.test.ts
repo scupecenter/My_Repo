@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Settings > Messaging (messaging.features) limits on the chat-file upload of a thread (POST /messages/threads/:id/attachments):
 // the size and the type list of the settings apply once the switch is on, 25 MB stays the ceiling, and while it is off nothing changes.
@@ -10,8 +10,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CATT as string });
+  db = await superDbFor('CATT');
 });
 afterAll(async () => {
   await setFeatures({ enabled: false });

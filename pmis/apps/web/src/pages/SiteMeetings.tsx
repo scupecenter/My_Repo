@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
 
 /**
- * M11 of the 2026-12-02 communication program (folded into M3, migration 8059) widened by 8063 (owner decision 2026-12-03):
+ * M11 of the 2026-12-02 communication program (folded into M3, migration 2120) widened by 2121 (owner decision 2026-12-03):
  * the meetings linked to this site for ANY site viewer, not only the caller's own. A meeting the caller organizes or attends
  * deep-links to its detail in Connect > Meetings as before; any other meeting of the site opens its minutes inline through
  * the site-level read, which writes one audit row per read.
@@ -57,7 +57,7 @@ export function SiteMeetings({ siteId }: { siteId: string }) {
   );
 }
 
-/** 8063: the inline minutes of a meeting the caller does not attend, through the audited site-level read. */
+/** 2121: the inline minutes of a meeting the caller does not attend, through the audited site-level read. */
 function SiteMeetingMinutes({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteMeetingView(id);
