@@ -6,6 +6,7 @@
  * doors and the remaining feature doors both use them.
  */
 import { createHash } from "node:crypto";
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 import { z } from "zod";
 import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
@@ -16,6 +17,7 @@ import { plcChangeSettingsFromStored } from "./plc-change-feasibility-rules";
 import {
   assessInitiationContext,
   planInitiationApply,
+  supersedeConfigurationItem,
   CHANGE_AUTOMATION_DEFAULTS,
 } from "./initiation-stakeholder-configuration-rules";
 import { Ai48Store } from "../ai-design48/persisted";
@@ -47,6 +49,9 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
    * sent, and a disabled block or the kill switch refuses closed.
    */
   async assessInitiationContext(auth: AuthContext, raw: unknown) {
+    const mp = ((raw as { mirror_preview?: Record<string, unknown> } | null)?.mirror_preview) ?? {};
+    const mirror_preview = 'supersedeConfigurationItem' in mp
+      ? mirrorOk(supersedeConfigurationItem(...(mp.supersedeConfigurationItem as never[]))) : null;
     const b = parse(initiationContextAssessSchema, raw);
     const doc = await this.settings(auth);
     const stored = (doc.change_control ?? {}) as Record<string, unknown>;
@@ -58,7 +63,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       const grants = await this.initiationGrants(auth);
       const bool = (v: unknown, fallback: boolean) =>
         (typeof v === "boolean" ? v : fallback);
-      return assessInitiationContext({
+      return { ...assessInitiationContext({
         actor: {
           userId: this.userId(auth),
           grants,
@@ -102,7 +107,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
           approvedBy: x.approved_by,
         })),
         change: this.initiationChange(b.change),
-      });
+      }), mirror_preview };
     } catch (e) {
       throw problems.validation([
         { path: "/initiation", code: "invalid", message: e instanceof Error ? e.message : String(e) },

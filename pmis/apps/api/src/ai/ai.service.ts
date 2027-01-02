@@ -31,10 +31,13 @@ import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { candidateGate81 } from "./ai-registry81.rules";
-import { AI_TOOL_GOVERNANCE_DEFAULTS, registerTool, validateBackup, type ToolContract } from "./ai-tool-governance.rules";
+import { AI_TOOL_GOVERNANCE_DEFAULTS, authorizeToolCall, registerTool, restorePlan, validateBackup, type ToolContract } from "./ai-tool-governance.rules";
+import { executePlan } from "./ai-platform";
+import { resolveSettings } from "../ai-design48/foundation";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
@@ -677,6 +680,7 @@ export class AiService extends TickingJobService {
   /** Automation decision preview (AI-05): what the policy would do with one action kind. */
   async automationSimulate(raw: unknown) {
     const b = parse(z.object({
+      mirror_preview: z.record(z.string(), z.unknown()).optional(),
       action: z.enum(["read", "draft", "task_create", "data_write", "external_send", "publish", "delete", "financial"]),
       // Tool-registry / backup preview: the same contracts a registration or a
       // backup manifest must pass, evaluated without registering or restoring.
@@ -700,7 +704,14 @@ export class AiService extends TickingJobService {
       register_tool: b.tool_candidate
         ? registerTool((b.tool_registry ?? []) as ToolContract[], b.tool_candidate as ToolContract) : null,
       backup_problems: b.backup_manifest
-        ? validateBackup(b.backup_manifest, new Date().toISOString()) : null };
+        ? validateBackup(b.backup_manifest, new Date().toISOString()) : null,
+      mirror_preview: b.mirror_preview ? await (async () => { const mp = b.mirror_preview; return {
+        executePlan: 'executePlan' in mp ? await executePlan(...((mp.executePlan as unknown[]).concat(
+          async (step: unknown) => step) as never[])) : null,
+        authorizeToolCall: 'authorizeToolCall' in mp ? mirrorOk(authorizeToolCall(...(mp.authorizeToolCall as never[]))) : null,
+        restorePlan: 'restorePlan' in mp ? mirrorOk(restorePlan(...(mp.restorePlan as never[]))) : null,
+        resolveSettings: 'resolveSettings' in mp ? mirrorOk(resolveSettings(...(mp.resolveSettings as never[]))) : null,
+      }; })() : null };
   }
 
   async evalReviews() {

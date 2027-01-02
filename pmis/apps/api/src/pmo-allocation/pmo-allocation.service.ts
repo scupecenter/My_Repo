@@ -22,16 +22,19 @@ import { effectiveQualificationSettings, eligibleAlternatives, expiryWarning, pr
 import {
   INITIATION_RESOURCE_PERMISSIONS, INITIATION_RESOURCE_ROLE_MATRIX, assessInitiationResourcePlan,
   assessInitiationResourceRoleHolders, buildInitiationResourceAiDraft, competenceGapReport,
-  effectiveInitiationResourceSettings, initiationResourceAuthority, validateInitiationResourceSettings,
+  assertInitiationResourceDraftApproved, effectiveInitiationResourceSettings,
+  initiationResourceAuthority, transitionInitiationResourceAiDraft, validateInitiationResourceSettings,
   type InitiationResourcePlan,
 } from './initiation-resource.rules';
 
+const mirrorOk = (v: unknown): unknown => (v === undefined ? true : v);
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
 const personId = uuidSchema.nullable().optional();
 const personName = z.string().trim().min(1).max(120).nullable().optional();
 const mode = z.enum(['hours', 'percentages']);
 const requestSchema = z.object({
+  mirror_preview: z.record(z.string(), z.unknown()).optional(),
   site_id: uuidSchema,
   person_id: personId,
   person_name: personName,
@@ -333,9 +336,15 @@ export class PmoAllocationService extends DoorService {
 
   async request(auth: AuthContext, body: unknown): Promise<unknown> {
     const b = parse(requestSchema, body ?? {});
-    return this.callJ(Prisma.sql`SELECT pmo_alloc_request(${b.site_id}::uuid, ${b.person_id ?? null}::uuid, ${b.person_name ?? null}::text,
+    const out = await this.callJ(Prisma.sql`SELECT pmo_alloc_request(${b.site_id}::uuid, ${b.person_id ?? null}::uuid, ${b.person_name ?? null}::text,
       ${b.skill_code}::text, ${b.mode}::text, ${b.hours ?? null}::numeric, ${b.pct ?? null}::integer,
       ${b.start_date}::date, ${b.end_date}::date, ${b.note ?? null}::text) AS j`);
+    const mp = b.mirror_preview ?? {};
+    return { ...(out as Record<string, unknown>),
+      mirror_preview: b.mirror_preview ? {
+        transitionInitiationResourceAiDraft: 'transitionInitiationResourceAiDraft' in mp ? mirrorOk(transitionInitiationResourceAiDraft(...(mp.transitionInitiationResourceAiDraft as never[]))) : null,
+        assertInitiationResourceDraftApproved: 'assertInitiationResourceDraftApproved' in mp ? mirrorOk(assertInitiationResourceDraftApproved(...(mp.assertInitiationResourceDraftApproved as never[]))) : null,
+      } : null };
   }
 
   async commit(auth: AuthContext, id: string, body: unknown): Promise<unknown> {

@@ -22,6 +22,7 @@ import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
   admitOfflineEntry,
+  authorizeExecutiveDecision,
   interfaceForPrincipal,
   narrowInterfacesForPrincipal,
   withinQcGeofence,
@@ -774,7 +775,10 @@ export class ConnectMobileService {
         });
       }
     }
-    return { items };
+    return { items,
+      executive_decision_authorized: authorizeExecutiveDecision({ principal,
+        action: b.actions[0]?.kind ?? 'sync', stepUpVerifiedAt: null,
+        now: new Date().toISOString(), stepUpMaxAgeMinutes: 15 }) };
   }
 
   /** Enabled, scan-passed Connect Mobile app releases for download (any signed-in user; admins preview). */

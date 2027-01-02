@@ -12,7 +12,7 @@ import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentS
   type BusinessCaseInput, type Cashflow, type GoalLinks, type ReadinessAssessment, type WorkforceRow } from "./pmo-governance.rules";
 import type { AssuranceRecord, DecisionRecord } from "./gate-assurance.rules";
 import { mayWrite, ownershipErrors, resolveOwner } from "./ownership.rules";
-import { AUTHORITY_DECISION_KINDS, authorityMatrixErrors, mergeAuthorityMatrix, resolveAuthority, type AuthorityMatrix } from "./authority-matrix.rules";
+import { AUTHORITY_DECISION_KINDS, authorityMatrixErrors, mergeAuthorityMatrix, resolveAuthority, resolveChangeAuthority, type AuthorityMatrix } from "./authority-matrix.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -121,8 +121,11 @@ export class PmoGovernanceService {
     await this.access.requireModuleView(auth, "dashboard");
     const amt = amount === undefined || amount === "" ? null
       : parse(z.coerce.number().min(0), amount);
-    return resolveAuthority(await this.authorityMatrix(),
-      { kind, amount: amt, currency: currency ?? null, schedule_delta_days: null });
+    const matrix = await this.authorityMatrix();
+    return { ...resolveAuthority(matrix,
+        { kind, amount: amt, currency: currency ?? null, schedule_delta_days: null }),
+      change_authority: resolveChangeAuthority(matrix,
+        { amount: amt, currency: currency ?? null }) };
   }
   /** GET /pmo/governance/owner-map (PMO-14, 202612310606): one owner per subject. */
   async ownerMap(auth: AuthContext) {

@@ -7,7 +7,7 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { AccessService, DbService, PmoDoorService, StepUpService } from '../platform/pmo-door.service';
 import {
-  assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
+  aiBusinessCaseDraftProposal, assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
   businessCaseEconomics, businessCaseErrors, optionEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
   gateReaffirmationErrors, gateReviewVerdict, initiationErrors, leakageByCause,
   pirState, pmoDashboardSummary, sensitivityAnalysis, sustainabilityEthicsVerdict,
@@ -415,6 +415,10 @@ export class PmoBusinessCaseService extends PmoDoorService {
         (row.recommended_key as string | null) ?? null),
       sensitivity, tolerance_financial: tolerance, gate_review: gateReview,
       benefit_review_cadence_months: Number(settings.benefit_review_cadence_months ?? 3),
+      ai_draft_proposal: aiBusinessCaseDraftProposal({
+        actor_permissions: [], idempotency_key: String(row.id ?? 'business-case'),
+        hunks: options.map((o) => ({ field: o.key, before: null, after: o.key,
+          source: null, confidence: 0 })) }),
       ai_draft_guard: { draft_only: true, can_approve: false, can_submit: false, can_send: false,
         can_activate: false, review_roles: ['senior_user', 'senior_supplier', 'pmo_controlling'],
         approve_roles: ['executive', 'lead_sponsor'] },
