@@ -1,0 +1,415 @@
+# arc20-order: 934
+  /companies/{party_id}/score:
+    get:
+      tags: [registers]
+      operationId: getCompanyScore
+      summary: Score of one company with its factors
+      description: K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The score.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 935
+  /companies/{party_id}/score/adjustment:
+    post:
+      tags: [registers]
+      operationId: setCompanyScoreAdjustment
+      summary: Set the bounded manual adjustment of the total (reason required, audited)
+      description: K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+      x-db-path: company_score_set_adjustment
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points, reason]
+              properties:
+                points: {type: integer, minimum: -100, maximum: 100}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Saved.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 938
+  /companies/{party_id}/score/history:
+    get:
+      tags: [registers]
+      operationId: getCompanyScoreHistory
+      summary: Frozen monthly scores of one company with the trend
+      description: K7 (migration 1181). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
+      parameters:
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: months, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 60, default: 24}}
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 958
+  /companies/onboarding:
+    get:
+      tags: [registers]
+      operationId: listCompanyOnboarding
+      summary: The onboarding progress of every active company (the chip of the company list)
+      description: 0.15.626 (Companies K4). Needs the Contractors or Procurement view. `status` is `none` (no item applies), `not_started`, `in_progress` or `approved` (every applicable item approved).
+      responses:
+        '200':
+          description: One row per active company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyOnboardingProgress'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 959
+  /companies/onboarding-bulk:
+    post:
+      tags: [registers]
+      operationId: bulkCompanyOnboarding
+      summary: Set one checklist item to one status for many companies
+      description: 0.15.626 (Companies K4). An edit right on Contractors or Procurement. At most 200 companies; all or nothing (422 `errors[]` at `/parties/<n>` with `not_found`, `not_applicable`, `unknown_item`). Audited per company as `company_onboarding_set`. Safe to retry with the same Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyOnboardingBulkInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [companies, changed, unchanged, item, status]
+                properties:
+                  companies: {type: integer}
+                  changed: {type: integer}
+                  unchanged: {type: integer}
+                  item: {type: string}
+                  status: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 960
+  /companies/import:
+    post:
+      tags: [registers]
+      operationId: importCompanyTemplate
+      summary: Apply a filled company template (contacts, documents or onboarding checklist)
+      description: |
+        0.15.626 (Companies K4). The templates `TPL-COMPANY-CONTACTS`, `TPL-COMPANY-DOCUMENTS` and `TPL-COMPANY-ONBOARDING` only; any other file is 422 `template_rejected`
+        (`not_xlsx`, `tpl_missing`, `wrong_template`, `outdated_version`, `checksum_mismatch`, `size_or_rows_exceeded`). Applied at once and all or nothing through the doors of the screens
+        (rights and audit per row); one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`). A blank cell changes nothing; a company is found by its name.
+        An edit right on Contractors or Procurement.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '202':
+          description: Applied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 961
+  /companies/{id}/onboarding:
+    get:
+      tags: [registers]
+      operationId: getCompanyOnboarding
+      summary: The onboarding checklist of one company
+      description: 0.15.626 (Companies K4). Needs the Contractors or Procurement view. The items that apply to the company type, plus any item that was already given a status.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The checklist.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyOnboardingStatus'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 962
+  /companies/{id}/onboarding/{item}:
+    put:
+      tags: [registers]
+      operationId: setCompanyOnboardingStatus
+      summary: Set the status of one checklist item
+      description: 0.15.626 (Companies K4). An edit right on Contractors or Procurement. Approved records who approved and when; any other status clears them. 422 `not_applicable` when the item does not apply to the company type. Audited as `company_onboarding_set`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: item, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}, description: The item code.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyOnboardingSetInput'}
+      responses:
+        '200':
+          description: Saved; `changed` is false when nothing differed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [party_id, item, status, changed]
+                properties:
+                  party_id: {type: string, format: uuid}
+                  item: {type: string}
+                  status: {type: string, enum: [not_started, in_progress, approved]}
+                  changed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 963
+  /companies/compliance:
+    get:
+      tags: [registers]
+      operationId: listCompanyCompliance
+      summary: The document status of every active company (the red chip of the company list)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `missing`, `expiring` or `ok`; information only, nothing is blocked.
+      responses:
+        '200':
+          description: One row per active company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyCompliance'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 964
+  /companies/{id}/compliance:
+    get:
+      tags: [registers]
+      operationId: getCompanyCompliance
+      summary: The document status of one company
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyCompliance'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 965
+  /companies/{id}/contacts:
+    get:
+      tags: [registers]
+      operationId: listCompanyContacts
+      summary: The contacts of a company (hidden ones included)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The contacts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyContact'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createCompanyContact
+      summary: Add a contact to a company
+      description: |
+        0.15.625. Needs an edit right on Contractors or Procurement. One contact is primary; setting a new primary clears the old one. Audited as `company_contact_save`.
+        Field errors: `required`, `invalid`, `too_long`, `unknown_key`.
+      x-db-path: company_contact_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyContactInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyContact'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 967
+  /companies/{id}/contacts/{contact_id}:
+    patch:
+      tags: [registers]
+      operationId: updateCompanyContact
+      summary: Change or hide a contact (If-Match)
+      description: 0.15.625. A contact is hidden with `is_active` false, never deleted. Audited as `company_contact_save` with before and after.
+      x-db-path: company_contact_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: contact_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyContactInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyContact'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 968
+  /companies/{id}/documents:
+    get:
+      tags: [registers]
+      operationId: listCompanyDocuments
+      summary: The documents and certificates of a company (hidden ones included)
+      description: 0.15.625 (Companies K3). Needs the Contractors or Procurement view. `status` is `expired`, `expiring` (inside the lead days of its type), `valid` or `no_expiry`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      responses:
+        '200':
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CompanyDocument'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [registers]
+      operationId: createCompanyDocument
+      summary: Add a document or certificate (multipart, the file is optional)
+      description: |
+        0.15.625. Needs an edit right on Contractors or Procurement. The file goes through the same type check, size cap (25 MB), virus scan and encryption as every document.
+        A renewed certificate is a new row; the older one stays as history. Audited as `company_document_save`. Field errors: `unknown_type`, `before_issue`, `invalid`, `too_long`, `unknown_key`; file errors `file_rejected`, `file_too_large`.
+      x-db-path: company_document_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {description: The file is too large.}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 969
+  /companies/{id}/documents/{doc_id}:
+    patch:
+      tags: [registers]
+      operationId: updateCompanyDocument
+      summary: Change or hide a document (If-Match; a new file replaces the file of this row)
+      description: 0.15.625. A document is hidden with `is_active` false, never deleted. Audited as `company_document_save` with before and after.
+      x-db-path: company_document_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 970
+  /companies/{id}/documents/{doc_id}/file:
+    get:
+      tags: [registers]
+      operationId: downloadCompanyDocumentFile
+      summary: Download the file of a company document (audited, covered by the uploaded files download lock)
+      description: |
+        0.15.625. Needs the Contractors or Procurement view. `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`. The audit row `company_document_download` is written first.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

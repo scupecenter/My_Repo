@@ -4,8 +4,8 @@ import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') {
   await page.addInitScript(([l, t]) => {
-    if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l);
-    if (!localStorage.getItem('sham.theme')) localStorage.setItem('sham.theme', t);
+    if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l);
+    if (!localStorage.getItem('workspace.theme')) localStorage.setItem('workspace.theme', t);
   }, [locale, theme]);
   await login(page, 'pm');
   await expect(page.getByTestId('nav-group-logs')).toBeVisible();

@@ -5,19 +5,19 @@ import type { components } from "./schema";
 
 /** PMO foundation (contract 0.15.9643, migrations 9643-9646). */
 type S = components["schemas"];
-export type PmoPortfolioList = S["PmoPortfolioList"];
-export type PmoProject = S["PmoProject"];
-export type PmoProjectList = S["PmoProjectList"];
-export type PmoRollup = S["PmoRollup"];
-export type PmoRegionList = S["PmoRegionList"];
+type PmoPortfolioList = S["PmoPortfolioList"];
+type PmoProject = S["PmoProject"];
+type PmoProjectList = S["PmoProjectList"];
+type PmoRollup = S["PmoRollup"];
+type PmoRegionList = S["PmoRegionList"];
 export type PmoRegionSites = S["PmoRegionSites"];
-export type PmoMetricDefinitionList = S["PmoMetricDefinitionList"];
-export type PmoMetricValue = S["PmoMetricValue"];
-export type PmoMetricsComputed = S["PmoMetricsComputed"];
+type PmoMetricDefinitionList = S["PmoMetricDefinitionList"];
+type PmoMetricValue = S["PmoMetricValue"];
+type PmoMetricsComputed = S["PmoMetricsComputed"];
 export type PmoReconciliation = S["PmoReconciliation"];
-export type PmoAlerts = S["PmoAlerts"];
+type PmoAlerts = S["PmoAlerts"];
 export type PmoSettings = S["PmoSettings"];
-export type PmoPortfolioSites = S["PmoPortfolioSites"];
+type PmoPortfolioSites = S["PmoPortfolioSites"];
 
 export const usePmoPortfolios = () =>
   useQuery({

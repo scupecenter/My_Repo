@@ -1,0 +1,48 @@
+# arc20-order: 1884
+  /link-proposals/{proposal_id}/apply:
+    post:
+      tags: [settings]
+      operationId: applyLinkProposal
+      summary: Make the proposed new version (0.15.488)
+      description: >-
+        0.15.488 (migration 0629). Makes a new version of the approved target record with the proposed value through the existing new-version and edit
+        calls, as the caller; it stays in entry and goes through the approval chain. 404 for a proposal the caller may not see, 409 when it is closed.
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, new_record]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [applied]}
+                  new_record: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 1885
+  /link-proposals/{proposal_id}/dismiss:
+    post:
+      tags: [settings]
+      operationId: dismissLinkProposal
+      summary: Dismiss a proposed update (0.15.488)
+      description: 0.15.488 (migration 0629). Closes the proposal without changing any record.
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Dismissed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [dismissed]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}

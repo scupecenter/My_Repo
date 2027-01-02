@@ -1,0 +1,10 @@
+{
+  "history": {
+    "empty": "No changes recorded yet.",
+    "restore": "Restore",
+    "title_item": "History of {{code}}",
+    "title_plan": "History of the plan, {{region}}, {{date}}",
+    "open": "History",
+    "restored": "Restored the earlier values."
+  }
+}

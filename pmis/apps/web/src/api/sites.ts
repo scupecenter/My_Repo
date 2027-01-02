@@ -168,7 +168,7 @@ export function usePublishMatrix() {
 }
 
 // ---- Site creation (contract 0.14.0, Q460): a draft by L1, sent to L2, who approves (step-up) or returns it with a note. A site exists only after L2 approves.
-export type SiteDraftFilters = { status?: string; mine?: boolean; waiting_for_me?: boolean; q?: string };
+type SiteDraftFilters = { status?: string; mine?: boolean; waiting_for_me?: boolean; q?: string };
 export const useSiteDrafts = (f: SiteDraftFilters = {}) =>
   useQuery({ queryKey: ['site-drafts', f], queryFn: () => api.get<Page<SiteDraft>>('/site-drafts', { query: { ...f, limit: 100 } }) });
 const settleDrafts = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['site-drafts'] }); void qc.invalidateQueries({ queryKey: ['sites'] }); };

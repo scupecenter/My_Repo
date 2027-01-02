@@ -253,7 +253,7 @@ describe('sign-in and security log', () => {
     const u = await makeUser(db, { assigned: true });
     const uapi = new Api(app);
     await request(uapi, u.email, u.password);
-    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Sham-Live': '1' });
+    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Workspace-Live': '1' });
     expect(list.status).toBe(200);
     const s = list.body.items.find((x: { user: { id: string } }) => x.user.id === u.id);
     expect(s).toBeTruthy();
@@ -277,7 +277,7 @@ describe('sign-in and security log', () => {
 async function request(a: Api, id: string, pw: string): Promise<void> {
   const r = await (await import('supertest')).default(a.app.getHttpServer()).post('/api/v1/auth/local/login').set('X-Forwarded-For', a.ip).set('User-Agent', UA_IPHONE).send({ identifier: id, password: pw });
   if (r.status !== 200) throw new Error(`login failed ${r.status}`);
-  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sham_session='))!.split(';')[0]!.slice('sham_session='.length);
+  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('workspace_session='))!.split(';')[0]!.slice('workspace_session='.length);
   a.csrf = r.body.csrf_token;
 }
 
@@ -525,10 +525,10 @@ describe('performance of the field-change trigger', () => {
     // field-change trigger overhead, not the general per-minute rate limit (covered by
     // arch46-rate-cost-limits and ops-limits), whose window the saves can cross on a
     // fast or shared runner (429 at save 198 on the #4455 shard-1 run). Remove that
-    // limit here through its own setting (0 = no limit) and restore it after.
+    // limit here through its own setting (catalogue maxima; 0 falls back to the shipped cap) and restore it after.
     const prevLimits = ((await db.query(`SELECT value FROM settings WHERE key = 'ops.limits'`)).rows[0]?.value ?? {}) as Record<string, unknown>;
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`,
-      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 0, 'rate.global_ip_per_minute': 0 })]);
+      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 60000, 'rate.global_ip_per_minute': 300000 })]);
     await app.get(OpsLimitsService).refresh();
     try {
     const t = await team(app, db, 'gecol', 'gecol', 4);

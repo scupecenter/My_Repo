@@ -12,6 +12,7 @@ export interface ReportDef {
   register: string;
   /** A report that is not a register read: the company ranking reads the scoring engine (K5),
    *  the board pack assembles existing ready reports (board-pack.rules). */
+  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
   source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'schedule_sync';
   /** The real definition version a run may pin to (built-ins are version 1;
    *  an admin catalogue entry carries its own stored version). */
@@ -48,6 +49,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'warehouse_stock', register: 'warehouse', group: 'warehouse', title_en: 'Warehouse by region', title_ar: 'المخزن حسب المنطقة', group_by: 'region', default_view: 'grouped' },
   { key: 'equipment_status', register: 'tools_equipment', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
+  { key: 'trust_keys', register: 'trust_keys', source: 'trust_keys', group: 'quality', title_en: 'KMS/HSM key registry and rotation', title_ar: 'سجل مفاتيح KMS/HSM وتدويرها', group_by: 'state', default_view: 'table' },
   { key: 'schedule_sync', register: 'schedule_sync', source: 'schedule_sync', group: 'projects', title_en: 'Schedule sync runs (MS Project / P6)', title_ar: 'تشغيلات مزامنة الجدول الزمني (MS Project / P6)', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
 ];
@@ -65,5 +67,6 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  * reads through (a register read, the scoring engine, the sites rollup or
  * the metrics dictionary), never a private query.
  */
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
 export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'schedule_sync';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';

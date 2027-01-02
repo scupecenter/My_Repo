@@ -7,7 +7,7 @@ import { pickSelect } from './select';
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`alert rules: list, form and create (${c.locale}/${c.theme})`, async ({ page }) => {
     test.setTimeout(120_000); // lazy Settings chunk compiles on first navigation in the dev server (N-020)
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/rules');
     await expect(page.getByTestId('page-alert-rules')).toBeVisible();

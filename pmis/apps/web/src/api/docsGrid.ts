@@ -7,8 +7,8 @@ export type GridStatus = (typeof GRID_STATUSES)[number];
 export interface GridColumn { doc_code: string; name_en: string; name_ar: string | null; kind: string; generated: boolean; group_key: string; group_label: string }
 interface GridCell { status: GridStatus; reason: string | null; slots: number; files: number }
 export interface GridRow { site_id: string; site_code: string; site_name: string | null; region_id: number; download_allowed: boolean; cells: Record<string, GridCell> }
-export interface GridFilters { site_code?: string; region_id?: number[]; stage_code?: string; doc_code?: string[]; status?: GridStatus; uploaded_from?: string; uploaded_to?: string }
-export interface GridPage { columns: GridColumn[]; rows: GridRow[]; page: { limit: number; next_cursor: string | null } }
+interface GridFilters { site_code?: string; region_id?: number[]; stage_code?: string; doc_code?: string[]; status?: GridStatus; uploaded_from?: string; uploaded_to?: string }
+interface GridPage { columns: GridColumn[]; rows: GridRow[]; page: { limit: number; next_cursor: string | null } }
 
 const clean = (f: GridFilters) => ({ ...f, site_code: f.site_code?.trim() ? f.site_code.trim() : undefined });
 
