@@ -34091,6 +34091,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/settings/link-triggers/rules/{trigger_id}": {
         parameters: {
             query?: never;
@@ -34110,6 +34111,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/settings/link-triggers/{trigger_id}": {
         parameters: {
             query?: never;
@@ -55787,7 +55789,10 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
-                /** @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only. */
+                /**
+                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @enum {string}
+                 */
                 kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
@@ -55864,10 +55869,13 @@ export interface components {
             label_ar?: string | null;
             aliases: string[];
             groups: string[];
-            /** @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral. */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             sort_order: number;
             is_active: boolean;
+            /**
+             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @enum {string}
+             */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
@@ -55942,6 +55950,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = neutral.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -55954,6 +55967,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = unchanged.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -64887,6 +64905,7 @@ export interface components {
              * @enum {string|null}
              */
             to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
+            /** @description true: the event sends a notice to the entry holders and opens no draft. Default false. */
             notice_only?: boolean | null;
             /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
             field_code: string;
@@ -64902,6 +64921,7 @@ export interface components {
             daily_cap: number;
             enabled?: boolean;
             reason: string;
+        };
         LinkTriggerInput: {
             register_key: string;
             /** @description The declared link (a field of register_key). */
@@ -130444,6 +130464,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    createLinkTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     createLinkRule: {
         parameters: {
             query?: never;
@@ -130473,6 +130523,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     updateLinkRule: {
         parameters: {
             query?: never;
@@ -130503,35 +130554,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    createLinkTrigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkTriggerInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -33,9 +33,21 @@ jobs:
       # Always fetch the whole history (depth 0): the pull request scan below walks
       # HEAD^1..HEAD, and a shallow fetch can cut that range short on long pull requests.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+      # A pull request scans its own commits only: the merge commit, the pull request commits and one more level of
+      # history, so the range below ends at main. A push to main and the weekly run fetch the whole history (depth 0).
+      - name: Fetch depth
+        id: depth
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "${PR_COMMITS:-0}" -gt 0 ] 2>/dev/null; then n=$((PR_COMMITS + 2)); else n=0; fi
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 0
+          fetch-depth: ${{ steps.depth.outputs.n }}
       - name: Install gitleaks
         run: |
           # Same pattern as osv-scanner below: download the tarball and the published checksums, verify, then extract.
@@ -53,13 +65,16 @@ jobs:
       # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
       # finding on an unmerged branch fails the main/weekly scan even when the main
       # tree and history are clean. Pull request commits are scanned above, before merge.
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="HEAD^1..HEAD"
       - name: Scan the full git history
         if: github.event_name != 'pull_request'
         run: gitleaks detect --source . --config .gitleaks.toml --redact --verbose --exit-code 1 --log-opts="HEAD"
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
 
   sast:
     name: SAST (semgrep)
     if: github.event_name != 'schedule' && github.event.action != 'labeled'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -68,11 +83,11 @@ jobs:
           persist-credentials: false
       - name: Restore pinned semgrep image cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
           path: .tool-images/semgrep.tar
           key: tool-image-semgrep-30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549-linux-amd64-v1
       - name: Load or pull the pinned Semgrep image (digest-verified)
         run: python3 .github/scripts/tool-image.py ensure semgrep && rm -rf .tool-images
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
       - name: Scan (fails on ERROR severity)
         run: |
           # Anonymous Docker Hub pulls from shared runners fail with
@@ -115,12 +130,14 @@ jobs:
   dependencies:
     name: Dependencies (grype)
     if: github.event_name != 'schedule' && github.event.action != 'labeled'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
         with:
           path: pmis
@@ -180,12 +197,14 @@ jobs:
   iac:
     name: IaC (checkov, report only)
     if: github.event_name != 'schedule' && github.event.action != 'labeled'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
         with:
           python-version: '3.12'

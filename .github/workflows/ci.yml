@@ -1,4 +1,5 @@
 # Sham EPM continuous integration.
+# Sham PMIS continuous integration.
 # Runs the checks a contributor runs locally (see pmis/infra/README.md to reproduce them).
 #
 # Secrets: none. The PostgreSQL passwords below are CI-only test values for a throwaway
@@ -58,10 +59,8 @@ jobs:
                 pmis/docs/*) ;;
                 *) api=true ;;
               esac
-              case "$f" in
                 pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
                 *) web=true ;;
-              esac
             done <<< "$files"
           fi
           echo "api=$api" >> "$GITHUB_OUTPUT"
@@ -71,10 +70,14 @@ jobs:
   # !cancelled(), not always(): with always() a run cancelled by the concurrency group
   # still starts API/Web once runners free up, holding the group and leaving the new
   # head's run pending. Fail-open on a failed changes job is unchanged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+
+
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -84,7 +87,6 @@ jobs:
 
       - name: Restore pinned pgvector image cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
           path: .tool-images/pgvector.tar
           key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
       - name: Load or pull the pinned pgvector image (digest-verified)
@@ -102,6 +104,7 @@ jobs:
             sleep 2
           done
           docker exec ci-postgres pg_isready -U postgres
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -185,6 +188,7 @@ jobs:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+        run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
         if: github.event_name == 'push'
         working-directory: pmis/apps/api
@@ -204,6 +208,7 @@ jobs:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
     # Measured budget, not a hang: e2e used to run against the Vite dev server, which transforms
     # the lazy route chunks (N-020) on navigation; that took 58.3 min of e2e and first-touch pages
@@ -217,6 +222,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -298,6 +304,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -316,6 +323,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, pinned by commit (S-5)
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -334,7 +342,6 @@ jobs:
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)
-        working-directory: pmis
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
@@ -354,6 +361,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck

@@ -16,6 +16,7 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     labels: [dependencies]
     groups:
       patch-minor:
@@ -26,10 +27,10 @@ updates:
         update-types: ['major']
       dotenv-major:
         patterns: ['dotenv']
-        update-types: ['major']
     ignore:
       - dependency-name: typescript
         versions: ['>=6']
+      all-updates:
   - package-ecosystem: npm
     directory: /pmis/apps/web
     schedule:
@@ -37,6 +38,7 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     labels: [dependencies]
     groups:
       patch-minor:
@@ -47,19 +49,16 @@ updates:
         update-types: ['major']
       i18next-major:
         patterns: ['i18next', 'react-i18next']
-        update-types: ['major']
       tailwind-major:
         patterns: ['tailwindcss']
-        update-types: ['major']
       jest-dom-major:
         patterns: ['@testing-library/jest-dom']
-        update-types: ['major']
       jsdom-major:
         patterns: ['jsdom']
-        update-types: ['major']
     ignore:
       - dependency-name: typescript
         versions: ['>=6']
+      all-updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -68,3 +67,6 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+    groups:
+      all-updates:
+        patterns: ['*']
