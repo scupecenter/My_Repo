@@ -13,6 +13,7 @@ import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
+import { NotificationDeliveriesCard } from '@/components/NotificationDeliveriesCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 import { DueDatesTab } from './DueDatesTab';
 import { DueDateEscalationPanel } from './DueDateEscalationPanel';
@@ -199,6 +200,7 @@ export function Notifications() {
       <NotificationIntelligenceCard />
       <PmiCommunicationsCard />
       <NotificationAlertDedupeCard />
+      <NotificationDeliveriesCard />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" data-sui-save="" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}

@@ -11,6 +11,8 @@ import { APP_CONFIG, AppConfig, type WebPushConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
+import { applyContext, jobContext } from '../logs/context';
+import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
@@ -217,6 +219,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
               'gone', 'web_push', `HTTP ${code}`, r.sub_id);
           }
         }
+        // U-04: the delivery row first (it reads the browser's person), then the cursor. Both marks are gated on the
+        // signed web_push job context (9470 push_mark; review of #2097 for the delivery mark), so each runs in a transaction that applies it.
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          await tx.$executeRaw(Prisma.sql`SELECT notification_delivery_push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        }).catch((err) => { console.warn('push.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         // 9470: push_mark checks the signed web_push job context
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('web_push'));

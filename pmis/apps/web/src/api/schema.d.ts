@@ -58056,6 +58056,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Did a notification reach the person, per channel (U-04)
+         * @description U-04 (0.15.4430, migration 4430). Read only. System Admin or a delegate of admin.settings. One delivery record per notification and channel (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the senders. `counts` aggregates every row by channel and status; `items` lists the newest deliveries with the kind and title of their notification.
+         */
+        get: operations["getNotificationDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -189617,6 +189637,60 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationDeliveries: {
+        parameters: {
+            query?: {
+                channel?: "in_app" | "push" | "mail" | "webhook";
+                status?: "queued" | "sent" | "failed" | "skipped";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts and the newest deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        counts: {
+                            channel: string;
+                            status: string;
+                            count: number;
+                        }[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            notification_id: string;
+                            kind: string;
+                            title: string;
+                            user: components["schemas"]["UserRef"] | null;
+                            /** @enum {string} */
+                            channel: "in_app" | "push" | "mail" | "webhook";
+                            /** @enum {string} */
+                            status: "queued" | "sent" | "failed" | "skipped";
+                            attempts: number;
+                            /** Format: date-time */
+                            next_attempt_at: string | null;
+                            last_error: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                            /** Format: date-time */
+                            updated_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

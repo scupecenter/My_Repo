@@ -680,6 +680,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/admin/web-push/test'],
   ['get', '/admin/web-push/subscriptions'],
   ['delete', '/admin/web-push/subscriptions/:id'],
+  ['get', '/admin/notification-deliveries'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
   ['post', '/me/email-change'],
