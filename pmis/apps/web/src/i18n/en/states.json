@@ -1,0 +1,17 @@
+{
+  "states": {
+    "request_access": "Request access",
+    "request_sent": "Request sent to the administrators.",
+    "request_wait": "A request was sent a moment ago. Please wait before asking again.",
+    "request_failed": "The request could not be sent. Try again later.",
+    "no_results": "No results match these filters",
+    "clear_filters": "Clear filters",
+    "no_permission": "You do not have access to this",
+    "no_permission_hint": "Ask a System Admin if you need it.",
+    "retry": "Retry",
+    "filters": "Filters:",
+    "not_available": "Not available yet",
+    "not_available_hint": "This screen is not connected to the server yet. Nothing was read or saved.",
+    "load_failed": "This screen could not be loaded."
+  }
+}
