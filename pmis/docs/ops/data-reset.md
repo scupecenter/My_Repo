@@ -43,6 +43,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
 | `contracts` | Contracts (lifecycle, amendments and events) | sites | pmo_contracts with its amendments and events. |
+| `site_access` | Site Access Register | sites | its register records with their steps, holders, locks, documents, comments and drafts, and site_access_secrets (lock-code ciphertext only, never plaintext; migration 9471). |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
 | `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
@@ -826,6 +827,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
 | gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
 | gis_ai_drafts | GIS AI draft reviews (migration 12308): project data, deleted with the sites part. |
+| site_access_secrets | Site Access lock-code ciphertext (migration 9471): deleted with the site_access part, following its register record; the plaintext is never stored. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | pmo_risk_appetite | Deleted with the sites part | The risk appetite levels and limits (9924). |

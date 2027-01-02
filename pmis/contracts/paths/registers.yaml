@@ -2738,3 +2738,74 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /registers/site_access/records/{record_id}/lock-code:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [registers]
+      operationId: setSiteAccessLockCode
+      summary: Store the lock-code ciphertext of a Site Access record
+      description: |
+        9471: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
+        the `site_access.lock_codes` setting on, and the register `edit` grant in the record's region are required. Stored in the
+        closed `site_access_secrets` table through a SECURITY DEFINER door; audited (`site_access_lock_code_set`, presence and key
+        version only, never the ciphertext).
+      x-step-up: true
+      x-db-path: site_access_lock_code_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ciphertext, key_version, reason]
+              properties:
+                ciphertext: {type: string, minLength: 20, maxLength: 16384, description: 'Ciphertext only, as v<key_version>:<base64>; never the plaintext lock code.'}
+                key_version: {type: integer, minimum: 1, maximum: 1000}
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: Stored (presence and key version; the ciphertext is not echoed).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /registers/site_access/records/{record_id}/lock-code/reveal:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: revealSiteAccessLockCode
+      summary: Read the lock-code ciphertext of a Site Access record
+      description: |
+        9471: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
+        `site_access.lock_codes` setting on, and the register `view` grant in the record's region are required. Audited
+        (`site_access_lock_code_read`, presence and key version only). `present: false` when no ciphertext is stored.
+      x-step-up: true
+      x-db-path: site_access_lock_code_get
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: The stored ciphertext, or present false.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
