@@ -1,16 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as Xlsx from './workbook';
 import {
   ASSET_EXCEL_COLUMNS, assetBookValue, assetTransitionAllowed,
   disposalCandidateReasons, pmNextDue,
 } from '../src/assets/assets.rules';
 import { AssetsService } from '../src/assets/assets.service';
+import { configureExcelSigningSecret } from '../src/imports/excel-identity';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const ACTOR = { userId: '22222222-2222-4222-8222-222222222222' } as never;
 
 function serviceWith(door: (sql: unknown) => Promise<unknown>) {
   const access = { requireModuleView: vi.fn(async () => undefined), hasGrant: vi.fn(async () => true) };
-  const db = { callJSavepoint: vi.fn(async (_name: string, sql: unknown) => door(sql)) };
+  const db = {
+    callJSavepoint: vi.fn(async (_name: string, sql: unknown) => door(sql)),
+    auditWrite: vi.fn(async () => undefined),
+  };
   const svc = new AssetsService(db as never, access as never);
   return { svc, db, access };
 }
@@ -95,5 +100,80 @@ describe('asset register service doors (999611)', () => {
     const { svc, access } = serviceWith(async () => ({ items: [] }));
     await svc.list(ACTOR, {});
     expect(access.requireModuleView).toHaveBeenCalledWith(ACTOR, 'assets');
+  });
+});
+
+describe('asset register signed template (TPL-ASSETS)', () => {
+  beforeAll(() => configureExcelSigningSecret('a'.repeat(64)));
+  afterAll(() => configureExcelSigningSecret(undefined));
+
+  const upload = (buffer: Buffer) => ({
+    buffer, originalname: 'asset-register-template.xlsx',
+  }) as never;
+
+  async function reopen(buffer: Buffer): Promise<Xlsx.Workbook> {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(buffer);
+    return wb;
+  }
+
+  it('issues TPL-ASSETS with a signed veryHidden _tpl sheet and the system creator', async () => {
+    const { svc } = serviceWith(async () => ({ items: [] }));
+    const { buffer } = await svc.template(ACTOR);
+    const wb = await reopen(buffer);
+    expect(wb.creator).toBe('Telecom ALM');
+    expect(wb.getWorksheet('_tpl')?.state).toBe('veryHidden');
+    const kv = new Map<string, string>();
+    wb.getWorksheet('_tpl')!.eachRow((row) => {
+      kv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? ''));
+    });
+    expect(kv.get('template_id')).toBe('TPL-ASSETS');
+    expect(kv.get('version')).toBe('1');
+    expect(kv.get('identity_signature')).toMatch(/^v[12]\./);
+    expect(kv.get('identity_sheets')).toContain('_tpl');
+  });
+
+  it('rejects an unsigned workbook before calling the import door', async () => {
+    const { svc, db } = serviceWith(async () => ({ imported: 1 }));
+    const wb = new Xlsx.Workbook();
+    const ws = wb.addWorksheet('Assets');
+    ws.addRow(['asset-register-template', '999611']);
+    ws.addRow([...ASSET_EXCEL_COLUMNS]);
+    ws.addRow(['AST-1', 'Asset 1']);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(
+      svc.importWorkbook(ACTOR, upload(buffer), 'asset import test'),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    expect(db.callJSavepoint).not.toHaveBeenCalled();
+  });
+
+  it('rejects a signed template whose header row was changed', async () => {
+    const { svc, db } = serviceWith(async () => ({ imported: 1 }));
+    const { buffer } = await svc.template(ACTOR);
+    const wb = await reopen(buffer);
+    wb.getWorksheet('Assets')!.getRow(2).getCell(1).value = 'asset_code';
+    const changed = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(
+      svc.importWorkbook(ACTOR, upload(changed), 'asset import test'),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    expect(db.callJSavepoint).not.toHaveBeenCalled();
+  });
+
+  it('imports more than 1000 rows to completion in internal batches of 500', async () => {
+    const batchSizes: number[] = [];
+    const { svc } = serviceWith(async (sql) => {
+      const values = (sql as { values: unknown[] }).values;
+      batchSizes.push((JSON.parse(String(values[0])) as unknown[]).length);
+      return { imported: batchSizes[batchSizes.length - 1] };
+    });
+    const { buffer } = await svc.template(ACTOR);
+    const wb = await reopen(buffer);
+    const ws = wb.getWorksheet('Assets')!;
+    // The issued example row plus 1000 filled rows: 1001 in total, over the old cap.
+    for (let i = 1; i <= 1000; i++) ws.addRow([`AST-${i}`, `Asset ${i}`]);
+    const filled = Buffer.from(await wb.xlsx.writeBuffer());
+    const result = await svc.importWorkbook(ACTOR, upload(filled), 'asset import test');
+    expect(batchSizes).toEqual([500, 500, 1]);
+    expect(result).toMatchObject({ batches: 3, rows: 1001 });
   });
 });

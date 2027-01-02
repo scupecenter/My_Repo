@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -10,6 +11,7 @@ import {
   loadExcelWorkbook, writeExcelWorkbookBuffer,
 } from '../excel/excel-gateway';
 import type { UploadedFile } from '../imports/upload.interceptor';
+import { signTemplateIdentityRouted, verifyTemplateIdentityRouted } from '../imports/excel-identity';
 import { DbDoorService } from '../platform/db-door';
 import { ASSET_EXCEL_COLUMNS, ASSET_STATUSES, assetTransitionAllowed } from './assets.rules';
 
@@ -341,7 +343,7 @@ export class AssetsService {
   async template(auth: AuthContext): Promise<{ buffer: Buffer; fileName: string }> {
     await authorizeExcelSurface(this.access, auth, 'assets-register-template');
     const wb = createExcelWorkbook('assets-register-template');
-    wb.creator = 'Workspace';
+    wb.creator = 'Telecom ALM';
     const ws = wb.addWorksheet('Assets');
     ws.addRow(['asset-register-template', '999611']);
     const head = ws.addRow([...ASSET_EXCEL_COLUMNS]);
@@ -351,6 +353,21 @@ export class AssetsService {
       'SITE-001', 'SN-0001', 'Maker', 'Model', '', 'planned',
       '', '', '', '', 90, '', 'good', '', 250000, 'LYD', '', 180, 10000, 1, 'project',
     ]);
+    const tpl = wb.addWorksheet('_tpl');
+    const issuedAt = new Date().toISOString();
+    const headerChecksum = createHash('sha256').update(ASSET_EXCEL_COLUMNS.join('|'), 'utf8').digest('hex');
+    const identityRows = await signTemplateIdentityRouted({
+      template_id: 'TPL-ASSETS', version: 1, kind: 'assets-register', project_scope: 'assets-register',
+      source: 'assets-register-template', header_checksum: headerChecksum, field_set_hash: '',
+      sheets: wb.worksheets.map((w) => w.name), issued_by: '', issued_at: issuedAt, prefilled: false,
+    });
+    tpl.addRows([
+      ['template_id', 'TPL-ASSETS'], ['version', '1'], ['kind', 'assets-register'],
+      ['header_checksum', headerChecksum], ['field_set_hash', ''],
+      ['issued_by', ''], ['issued_at', issuedAt], ['prefilled', 'no'],
+      ...identityRows,
+    ]);
+    tpl.state = 'veryHidden';
     const buffer = await writeExcelWorkbookBuffer('assets-register-template', wb);
     await auditExcelSurface(this.door, 'assets-register-template', 'produced', { kind: 'template' }, buffer);
     return { buffer, fileName: 'asset-register-template.xlsx' };
@@ -370,7 +387,7 @@ export class AssetsService {
       Prisma.sql`SELECT asset_export_json(${JSON.stringify(clean)}::jsonb) AS j`,
     )) as { items?: Record<string, unknown>[] } | null;
     const wb = createExcelWorkbook('assets-register-export');
-    wb.creator = 'Workspace';
+    wb.creator = 'Telecom ALM';
     const ws = wb.addWorksheet('Assets');
     ws.addRow(['asset-register-template', '999611']);
     const head = ws.addRow([...ASSET_EXCEL_COLUMNS]);
@@ -396,7 +413,15 @@ export class AssetsService {
     const wb = await loadExcelWorkbook('assets-register-import', file!.buffer, {
       fileName: file!.originalname,
     });
-    const ws = wb.getWorksheet('Assets') ?? wb.worksheets[0];
+    const tplSheet = wb.getWorksheet('_tpl');
+    if (!tplSheet) invalid('This file is not a system-issued asset template: download it first and fill that file.', '/file');
+    const kv = new Map<string, string>();
+    tplSheet!.eachRow((row) => { const k = String(row.getCell(1).value ?? ''); if (k) kv.set(k, String(row.getCell(2).value ?? '')); });
+    const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status !== 'valid' || kv.get('template_id') !== 'TPL-ASSETS' || kv.get('version') !== '1') {
+      invalid('This file is not a system-issued asset template: download it first and fill that file.', '/file');
+    }
+    const ws = wb.getWorksheet('Assets');
     if (!ws) invalid('The workbook has no Assets sheet.', '/file');
     const rows: Record<string, unknown>[] = [];
     let headers: string[] = [];
@@ -419,10 +444,17 @@ export class AssetsService {
       });
       if (Object.keys(out).length > 0) rows.push(out);
     });
+    if (headers.length !== ASSET_EXCEL_COLUMNS.length || headers.some((h, i) => h !== ASSET_EXCEL_COLUMNS[i])) {
+      invalid('The header row was changed: download the asset template again and fill that file.', '/file');
+    }
     if (rows.length === 0) invalid('The template has no asset rows.', '/file');
-    if (rows.length > 1000) invalid('Up to 1000 asset rows per import.', '/file');
-    const result = await this.one(Prisma.sql`SELECT asset_import_json(
-      ${JSON.stringify(rows)}::jsonb, ${why}::text) AS j`);
+    // No row cap: apply in internal batches to completion (the batch is not a limit).
+    const results: unknown[] = [];
+    for (let i = 0; i < rows.length; i += 500) {
+      results.push(await this.one(Prisma.sql`SELECT asset_import_json(
+        ${JSON.stringify(rows.slice(i, i + 500))}::jsonb, ${why}::text) AS j`));
+    }
+    const result = results.length === 1 ? results[0] : { batches: results.length, rows: rows.length, results };
     await auditExcelSurface(this.door, 'assets-register-import', 'accepted',
       { kind: 'import', rows: rows.length }, file!.buffer);
     return result;
