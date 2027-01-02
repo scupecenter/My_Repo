@@ -60,20 +60,24 @@ DO $$
 DECLARE roles text; t text;
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                      'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                      'sham_identity_owner', 'sham_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN RAISE EXCEPTION '12621: no application/owner role exists'; END IF;
   FOREACH t IN ARRAY ARRAY['external_monitor_state', 'external_monitor_pings'] LOOP
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_select ON public.%I FOR SELECT TO %s USING (public.app_actor() IS NOT NULL OR public.app_is_seeding())', t, roles);
+    EXECUTE format('CREATE POLICY rls_select ON public.%I FOR SELECT TO %s TO sham_app, pmis_app
+  USING (public.app_actor() IS NOT NULL OR public.app_is_seeding())', t, roles);
     EXECUTE format('DROP POLICY IF EXISTS rls_insert ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_insert ON public.%I FOR INSERT TO %s WITH CHECK (public.app_is_seeding())', t, roles);
+    EXECUTE format('CREATE POLICY rls_insert ON public.%I FOR INSERT TO %s TO sham_app, pmis_app
+  WITH CHECK (public.app_is_seeding())', t, roles);
     EXECUTE format('DROP POLICY IF EXISTS rls_update ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_update ON public.%I FOR UPDATE TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t, roles);
+    EXECUTE format('CREATE POLICY rls_update ON public.%I FOR UPDATE TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t, roles);
     EXECUTE format('DROP POLICY IF EXISTS rls_delete ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_delete ON public.%I FOR DELETE TO %s USING (public.app_is_seeding())', t, roles);
+    EXECUTE format('CREATE POLICY rls_delete ON public.%I FOR DELETE TO %s TO sham_app, pmis_app
+  USING (public.app_is_seeding())', t, roles);
   END LOOP;
 END $$;
 
@@ -278,6 +282,7 @@ CREATE OR REPLACE FUNCTION external_monitor_record(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; inserted boolean; cycle_ok boolean;
 BEGIN
+  PERFORM public.arc19_caller_check('external_monitor_record');
   IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
      OR public.app_ctx_get('job_name') IS DISTINCT FROM 'external_monitor' THEN
     RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',
@@ -363,6 +368,7 @@ CREATE OR REPLACE FUNCTION external_monitor_purge() RETURNS bigint
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n bigint;
 BEGIN
+  PERFORM public.arc19_caller_check('external_monitor_purge');
   IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
      OR public.app_ctx_get('job_name') IS DISTINCT FROM 'external_monitor' THEN
     RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',

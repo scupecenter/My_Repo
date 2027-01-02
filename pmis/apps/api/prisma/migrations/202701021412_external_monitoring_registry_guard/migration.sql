@@ -34,19 +34,12 @@ ON CONFLICT (key) DO NOTHING;
 -- table needs no delete order, but the reset role needs SELECT and UPDATE
 -- on it (0152 coverage check). Idempotent: a table already in the plan is
 -- left alone.
-DO $$
-DECLARE def text; t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['external_monitor_state', 'external_monitor_pings', 'external_monitor_links'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF to_regclass('public.' || t) IS NOT NULL AND position(quote_literal(t) IN def) = 0 THEN
-      IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-      EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ' || quote_literal(t));
-    END IF;
-  END LOOP;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021412_external_monitoring_registry_guard).
+SELECT public.cat_reset_table_upsert('external_monitor_state', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021412_external_monitoring_registry_guard)');
+SELECT public.cat_reset_table_upsert('external_monitor_pings', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021412_external_monitoring_registry_guard)');
+SELECT public.cat_reset_table_upsert('external_monitor_links', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021412_external_monitoring_registry_guard)');
 
-GRANT SELECT, UPDATE ON public.external_monitor_state, public.external_monitor_pings, public.external_monitor_links TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.external_monitor_state, public.external_monitor_pings, public.external_monitor_links TO sham_reset_owner;
 
 -- Package 55: native monitoring providers (Prometheus/Grafana/Datadog/
 -- Sentry/PagerDuty/Opsgenie/Zabbix) configured in the same settings value
@@ -88,6 +81,7 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE lnk public.external_monitor_links%ROWTYPE; v_ticket uuid; v_ref text;
 BEGIN
+  PERFORM public.arc19_caller_check('external_monitor_link_apply');
   IF NOT ((public.app_ctx() ->> 'via' = 'job'
            AND public.app_ctx_get('job_name') = 'external_monitor')
           OR public.app_actor_is_admin('settings', 'edit')) THEN
