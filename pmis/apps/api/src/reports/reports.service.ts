@@ -497,6 +497,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
       else if (def.source === 'weather') base = await this.weatherRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
@@ -661,6 +662,24 @@ export class ReportsService {
    * The site portfolio: the PMIS layer itself (projects and sites), one row per site the caller may see on the
    * dashboard (dashboard view right and its regions), with the site's phase, type, batch and overall status.
    */
+  /** KMS/HSM Report Center surface: key registry rows only (purpose/kid/
+   * version/provider/state/expiry); no secret material ever. */
+  private async trustKeysRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'purpose', label_en: 'Purpose', label_ar: 'الغرض', kind: 'text' },
+      { code: 'kid', label_en: 'Key ID', label_ar: 'معرف المفتاح', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'key_version', label_en: 'Version', label_ar: 'الإصدار', kind: 'number' },
+      { code: 'expires_at', label_en: 'Expires', label_ar: 'الانتهاء', kind: 'date' },
+    ];
+    const rows = await this.door.queryRows<Item[]>(Prisma.sql`
+      SELECT purpose, kid, status AS state, provider, key_version,
+        expires_at::text AS expires_at FROM trust_keys
+      ORDER BY purpose, key_version DESC LIMIT ${MAX_ROWS + 1}`);
+    return this.finish(def, p, by, columns, rows.slice(0, MAX_ROWS), rows.length > MAX_ROWS);
+  }
+
   private async sitesRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const regions = await this.access.requireRegions('dashboard', 'view');
     const columns: Col[] = [

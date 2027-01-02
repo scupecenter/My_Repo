@@ -17,7 +17,7 @@ describe('visible UI designs', () => {
   it('reads a stored design under either storage key and either stored value', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
-    store.set('sham.brand', 'sham');
+    store.set('workspace.brand', 'sham');
     expect(savedBrand()).toBe('sapphire');
     store.clear();
     store.set('pmis.brand', 'sapphire');

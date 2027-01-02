@@ -5324,7 +5324,7 @@ export interface paths {
         };
         /**
          * The baseline and measurement status (0.15.9686)
-         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
+         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`). With `?project_id=<uuid>` (202612310901) this same door returns only the project initiation orchestration readiness (PLC -> initiation plans -> WBS -> stage gates -> steering chain, missing links named, can_execute hard false, settings OFF by default; project membership or System Admin in the database door, no counters or settings on that read).
          */
         get: operations["getPmoBaselineStatus"];
         put?: never;
@@ -6991,7 +6991,7 @@ export interface paths {
          *     LDAPS as configured). The username, email and display-name attributes map to the local account
          *     exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
          *     created only when just-in-time provisioning is on and always waits for an assignment, and the session
-         *     is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+         *     is the same proof-checked SSO session (cookie `workspace_session`). When group mapping is on, directory
          *     groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
          *     answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
          *     refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
@@ -7551,53 +7551,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start the Entra ID sign-in (redirect), optionally from an identifier
-         * @description With `identifier` (email, 4-digit employee ID or E.164 phone) the API resolves it in the staff registry and keeps the
-         *     resolved registry email **server-side only**, in the OIDC `state`/session record. The registry email never appears in
-         *     the redirect: `login_hint` is sent to Entra only when the caller typed an email themselves (they already know it), and
-         *     that value is passed as typed, whether or not it matches. An employee ID or phone never becomes a `login_hint`, so an
-         *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
-         *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
-         *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     Sham never stores passwords; local sign-in is deferred.
-         */
-        get: operations["authLogin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * OIDC redirect URI (server side)
-         * @description Validates `iss`, `aud`, `tid`, signature and, when `require_mfa` is on, `amr` contains `mfa`. Creates the user on first sign-in with status `pending_assignment`.
-         */
-        get: operations["authCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/session": {
         parameters: {
             query?: never;
@@ -7607,7 +7560,7 @@ export interface paths {
         };
         /**
          * Current session state and CSRF token
-         * @description A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.
+         * @description A timer-driven call sends `X-Workspace-Live: 1`; it does not extend the idle timeout.
          */
         get: operations["getSession"];
         put?: never;
@@ -7662,66 +7615,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/step-up": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start a step-up re-authentication (redirect)
-         * @description Redirects to Entra with `prompt=login` and `max_age=0` (break-glass sessions get a TOTP page instead).
-         */
-        get: operations["startStepUp"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/step-up/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Step-up redirect URI (server side)
-         * @description Step-up redirect URI (server side)
-         */
-        get: operations["stepUpCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/break-glass": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Break-glass local admin sign-in (internal network only)
-         * @description Accepted only from `internal_cidrs`. Every attempt is written to the System Log; success is audited as privileged and emailed to all System Admins. Locked 15 min after 5 failures.
-         */
-        post: operations["breakGlassLogin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/local/login": {
         parameters: {
             query?: never;
@@ -7737,12 +7630,12 @@ export interface paths {
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
          *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-         *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+         *     `workspace_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
          *     until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-         *     and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+         *     and the cookie `workspace_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
          *     (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
          *     with that cookie. The database refuses to create the session until a code success is recorded after the password check.
          */
@@ -7830,9 +7723,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of sign-in - the code from the authenticator app (or one recovery code)
-         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+         * @description Needs the pending sign-in cookie `workspace_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-         *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
+         *     pending sign-in is used up, the session cookie `workspace_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
          *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -7856,9 +7749,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
-         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+         * @description Needs the pending sign-in cookie `workspace_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
          *     new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
+         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `workspace_dev` cookie), the session cookie
          *     is set. Rate limited (429). Failures are written to the security log.
          */
         post: operations["localDeviceCode"];
@@ -7879,7 +7772,7 @@ export interface paths {
         put?: never;
         /**
          * The passkey challenge for the pending two-step sign-in (0.15.194)
-         * @description Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+         * @description Needs the pending sign-in cookie `workspace_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
          */
         post: operations["localPasskeyOptions"];
         delete?: never;
@@ -11081,11 +10974,7 @@ export interface paths {
          * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
-        /**
-         * The presence heartbeat
-         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
-         */
-        post: operations["touchMyPresence"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11263,7 +11152,7 @@ export interface paths {
         };
         /**
          * Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.
+         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Workspace-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
         put?: never;
@@ -12968,7 +12857,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, describe or deactivate a group
-         * @description Deactivating the System Admins group is refused with 409 `last_admin`.
+         * @description Deactivating the System Admins group is refused with 409 `last_admin`. Served since item 251 through the existing idm_group_save door.
          */
         patch: operations["updateGroup"];
         trace?: never;
@@ -13122,6 +13011,86 @@ export interface paths {
          *     account and revokes its live sessions. The other SCIM doors (POST/GET Users, GET/PUT/DELETE Users/{id}, GET Groups) are documented in this contract under their own entries (0.15.8109).
          */
         patch: operations["scimPatchUser"];
+        trace?: never;
+    };
+    "/engines/switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engine kill-switch, dry-run, background-tick and AI operator-lock state
+         * @description Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.
+         */
+        get: operations["getEngineSwitches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/engines/search/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Required-corpus coverage of the stored unified-search completion setting
+         * @description Required-corpus coverage of the stored search.unified_completion setting (admin.settings view; complete while the setting is off)
+         */
+        get: operations["getEngineSearchCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/engines/search/expand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Expand one search term by the stored admin synonym groups
+         * @description Expand one search term by the stored search.unified_completion synonym groups (admin.settings view; identity while the setting is off)
+         */
+        post: operations["expandEngineSearchTerm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/engines/platform/test-matrix/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entry/exit decision of the stored platform integration test matrix over a reported run
+         * @description Entry/exit decision of the stored platform.integration_test_matrix setting over the executed case ids and exact head a caller reports (admin.settings view; runs nothing)
+         */
+        post: operations["evaluatePlatformTestMatrix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/engines/status": {
@@ -14356,7 +14325,7 @@ export interface paths {
         put?: never;
         /**
          * Add a slot to the task (one more candidate, or a conditional document that applies)
-         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham EPM cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+         * @description For a document type placed on the task: a document that is `conditional` and whose rule Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
          *     (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
          */
         post: operations["addTaskSlot"];
@@ -15909,7 +15878,7 @@ export interface paths {
         };
         /**
          * Online now, for the logs screens (device, sign-in method, MFA)
-         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
+         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Workspace-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
          */
         get: operations["listAdminSessions"];
         put?: never;
@@ -16157,7 +16126,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside Sham EPM (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -16197,7 +16166,7 @@ export interface paths {
         };
         /**
          * Who is online now
-         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Workspace-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
          */
         get: operations["listActiveSessions"];
         put?: never;
@@ -16554,26 +16523,6 @@ export interface paths {
          * @description Only the user who started the export downloads it; anyone else (a System Admin included) gets 404 (0.15.34). 409 while the job is not done, 410 `export_expired` after 7 days.
          */
         get: operations["downloadMasterExport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Settings visible to the caller (admin sees all keys)
-         * @description Settings visible to the caller (admin sees all keys)
-         */
-        get: operations["listSettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19110,7 +19059,7 @@ export interface paths {
         };
         /**
          * Automation event bus health and dead letters (0.15.4298)
-         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only), plus `queue` (0.15.12734): the unified queue contract over the same outbox — the closed channel and outcome lists with live row counts grouped by channel and status. Writes nothing.
          */
         get: operations["getAutomationEventBus"];
         put?: never;
@@ -19132,7 +19081,7 @@ export interface paths {
         put?: never;
         /**
          * Replay one dead automation event (0.15.4298)
-         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off. A uuid in place of the seq (0.15.12734) replays one dead/no-listener outbox row by id through `queue_replay` as a new occurrence linked by `replay_of`; the original row stays for audit and the answer carries the new row `id`.
          */
         post: operations["replayAutomationEvent"];
         delete?: never;
@@ -19774,7 +19723,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The 45 SLA sheet columns D:AV and Sham EPM task of each (Q14)
+         * The 45 SLA sheet columns D:AV and Workspace task of each (Q14)
          * @description 0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).
          */
         get: operations["listSlaMasterColumns"];
@@ -19915,26 +19864,6 @@ export interface paths {
          * @description 0.15.9894. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
          */
         get: operations["getBiODataServiceDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/$metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 CSDL metadata of the BI feed (0.15.9894)
-         * @description 0.15.9894. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-         */
-        get: operations["getBiODataMetadata"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21534,8 +21463,8 @@ export interface paths {
          */
         get: operations["getMfaExemption"];
         /**
-         * Exempt a user from Sham EPM MFA requirement
-         * @description Removes only Sham EPM `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+         * Exempt a user from Workspace MFA requirement
+         * @description Removes only Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
          */
         put: operations["setMfaExemption"];
         post?: never;
@@ -27090,70 +27019,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/initiation-resource-drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List saved initiation resource AI drafts (12222)
-         * @description List saved initiation resource AI drafts (12222)
-         */
-        get: operations["listInitiationResourceDrafts"];
-        put?: never;
-        /**
-         * Save a governed initiation resource AI draft (INIT-AI, 12222)
-         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
-         */
-        post: operations["createInitiationResourceDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One saved initiation resource AI draft (12222)
-         * @description One saved initiation resource AI draft (12222)
-         */
-        get: operations["getInitiationResourceDraft"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Review, approve, reject or undo an initiation resource AI draft (12222)
-         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
-         */
-        post: operations["transitionInitiationResourceDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/pmo/allocations/roles": {
         parameters: {
             query?: never;
@@ -31303,31 +31168,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/weather/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test the weather source connection (package 12)
-         * @description Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
-         *     official host for the exact configuration sent, records the result
-         *     in the database (weather_record_test, migration 999989) and returns
-         *     ok, provider, the configuration fingerprint and tested_at. Enabling
-         *     that exact configuration is refused by admin_save_weather_config
-         *     without a fresh successful recorded test. No secret exists.
-         */
-        post: operations["testWeatherConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/weather/forecast": {
         parameters: {
             query?: never;
@@ -32348,9 +32188,9 @@ export interface paths {
         put?: never;
         /**
          * One file of an accepted inbound push, held for a person to attach (public, signed)
-         * @description 0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Sham-Key`, `X-Sham-Timestamp`, `X-Sham-Nonce`,
+         * @description 0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Workspace-Key`, `X-Workspace-Timestamp`, `X-Workspace-Nonce`,
          *     `X-Inbound-Request` (the nonce of an accepted push of this source, at most a day old), `X-Inbound-Filename` (URL-encoded), `X-Inbound-Sha256` (hex SHA-256 of the bytes) and
-         *     `X-Sham-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+         *     `X-Workspace-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
          *     401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
          */
         post: operations["receiveInboundFile"];
@@ -35843,7 +35683,7 @@ export interface paths {
         put?: never;
         /**
          * Activate the license key (0.15.9961)
-         * @description 0.15.9961. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         * @description 0.15.9961. Activates the license key of this installation (`license_activate`; key `WORKSPACE-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
          */
         post: operations["activateSalesLicense"];
         delete?: never;
@@ -36400,7 +36240,7 @@ export interface paths {
          *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
          *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
          *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham EPM does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
         delete?: never;
@@ -36624,7 +36464,7 @@ export interface paths {
          * Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied
          * @description Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
          *     The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham EPM holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
          *     Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
          *     **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
          */
@@ -36765,7 +36605,7 @@ export interface paths {
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
         post: operations["applyMasterImportRun"];
         delete?: never;
@@ -36812,7 +36652,7 @@ export interface paths {
         /**
          * Test (dry run) or save a change of the template mapping
          * @description System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham EPM does not own), `unknown_task`.
+         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Workspace does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
         delete?: never;
@@ -36923,169 +36763,6 @@ export interface paths {
          */
         put: operations["saveImportAlias"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Forms issued by the system
-         * @description Forms issued by the system
-         */
-        get: operations["listGeneratedForms"];
-        put?: never;
-        /**
-         * Prepare the record for a DN, RN, PAC, FAC or snag list
-         * @description DN and RN lines come from the warehouse (stock is reserved as "pending issue" or "pending return"). PAC computes the BoQ (DN minus RN) and attaches the site snags. FAC references its PAC. No number is consumed yet.
-         */
-        post: operations["prepareGeneratedForm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * One form
-         * @description One form
-         */
-        get: operations["getGeneratedForm"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit a prepared form (before generation)
-         * @description Edit a prepared form (before generation)
-         */
-        patch: operations["updateGeneratedForm"];
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate the numbered PDF (template version recorded)
-         * @description Takes the next number from the form's sequence. Refused with 422 `open_snags` for a CW PAC while an open CW snag exists on the site (TE snags do not block it; a TE PAC is blocked by open TE snags the same way). The signed scan is then uploaded into the slot in `slot_id` and goes through the 3-level approval. Audited.
-         */
-        post: operations["generateFormPdf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Void a wrong form with a reason, optionally reissue
-         * @description The number is never reused. With `reissue` a replacement is generated with a new number.
-         */
-        post: operations["voidGeneratedForm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Download the PDF (audited)
-         * @description Download the PDF (audited)
-         */
-        get: operations["downloadGeneratedForm"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/form-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * HTML form templates and their versions
-         * @description HTML form templates and their versions
-         */
-        get: operations["listFormTemplates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/form-templates/{form_kind}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Form kind. */
-                form_kind: components["parameters"]["FormKindPath"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Upload a new HTML template version
-         * @description The server checks the placeholders against `FormTemplate.placeholders`. Each generated PDF records the version it used; earlier PDFs are not regenerated.
-         */
-        post: operations["uploadFormTemplateVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -38936,7 +38613,7 @@ export interface paths {
         };
         /**
          * My in-app notifications
-         * @description The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
+         * @description The bell polls this with `X-Workspace-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -39886,30 +39563,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/notification-preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My channel preferences per kind
-         * @description My channel preferences per kind
-         */
-        get: operations["getNotificationPreferences"];
-        /**
-         * Replace my preferences
-         * @description Last write wins (personal setting, no ETag). A `locked` kind cannot be switched off (422 `validation_failed`).
-         */
-        put: operations["setNotificationPreferences"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/system-log": {
         parameters: {
             query?: never;
@@ -40106,111 +39759,6 @@ export interface paths {
          *     Procurement record (the financial summary is a separate, restricted card).
          */
         get: operations["getDashboardOps"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/milestone-pipeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Milestone pipeline (counts per milestone, active workflow version per site)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getMilestonePipeline"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/by-region": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Progress by region
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getKpiByRegion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/delay-attribution": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Delay attribution by responsible party (weight set `delay_attribution`)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getDelayAttribution"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/health-index": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Project health index (weight set `health_index`)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getHealthIndex"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/final-closure": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Final Closure KPI: sites closed, % closed, pending CW FAC and TE FAC with age
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getFinalClosureKpi"];
         put?: never;
         post?: never;
         delete?: never;
@@ -40721,7 +40269,7 @@ export interface paths {
         };
         /**
          * The central Project Status items with their manual percentage and its history (0.11.0, Q118)
-         * @description The central items of the Project Status weight set in force (project-wide items Sham EPM holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+         * @description The central items of the Project Status weight set in force (project-wide items Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
          */
         get: operations["listManualProjectStatusItems"];
         put?: never;
@@ -42231,7 +41779,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Vendor rules (/vendor-sla/rules)
+         * @description Lists the contractor/vendor SLA rules used when assessing penalties and deductions and generating vendor scorecards.
+         */
+        get: operations["getVendorSlaRules"];
         put?: never;
         /**
          * Save a contractor/vendor SLA rule (GAP2-07)
@@ -54925,10 +54477,4019 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/gate-executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gate executions (/pmo/gate-executions)
+         * @description Lists PMO gate executions: the recorded runs of stage gates and their outcomes.
+         */
+        get: operations["getPmoGateExecutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/authority-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Authority route (/pmo/governance/authority-route)
+         * @description Returns the PMO governance authority route: the approval chain that applies to governance decisions under the live governance settings.
+         */
+        get: operations["getPmoGovernanceAuthorityRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/owner-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Owner map (/pmo/governance/owner-map)
+         * @description Returns the PMO governance owner map: which role or body owns each governance area and decision.
+         */
+        get: operations["getPmoGovernanceOwnerMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every registered settings key with labels, screen, owner and guard state (9999996)
+         * @description Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
+         */
+        get: operations["listSettingsEngineKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings registry coverage counts and central-guard state (9999996)
+         * @description Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
+         */
+        get: operations["getSettingsEngineCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+         * @description Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+         */
+        get: operations["updaterRemoteConfig"];
+        /**
+         * Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+         * @description Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+         */
+        put: operations["saveUpdaterRemoteConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test update feed (pinned host from Settings, fingerprint-bound)
+         * @description Test update feed (pinned host from Settings, fingerprint-bound)
+         */
+        post: operations["updaterFeedTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remote update check (anti-rollback)
+         * @description Remote update check (anti-rollback)
+         */
+        post: operations["updaterFeedCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+         * @description Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+         */
+        post: operations["updaterFeedApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/support-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The validated support-centre link from updater.feed
+         * @description The validated support-centre link from updater.feed
+         */
+        get: operations["updaterSupportLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
+         * @description Enabled/configured flags from `updater.feed` and whole-table support-case totals
+         *     counted in SQL over `support_cases` (no page-size cap). Host, feed/support URLs,
+         *     secrets, case titles/descriptions and raw errors never leave through this surface.
+         *     Needs System Admin (403 `action_forbidden` otherwise).
+         */
+        get: operations["getUpdaterMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/report-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
+         * @description Same whitelist as the Mobile summary, plus whole-table aggregates by case status
+         *     and severity and a sanitized recent log (id/status/severity/times/breached only).
+         *     Needs System Admin (403 `action_forbidden` otherwise).
+         */
+        get: operations["getUpdaterReportCenter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Remote catalog config summary (secret presence and fingerprint only)
+         * @description Remote catalog config summary (secret presence and fingerprint only)
+         */
+        get: operations["marketplaceRemoteGet"];
+        /**
+         * Save remote catalog config; enabling probes the catalog in the same save
+         * @description Save remote catalog config; enabling probes the catalog in the same save
+         */
+        put: operations["marketplaceRemoteSave"];
+        post?: never;
+        /**
+         * Full delete of the remote catalog config row
+         * @description Full delete of the remote catalog config row
+         */
+        delete: operations["marketplaceRemoteDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the remote catalog without enabling it
+         * @description Test the remote catalog without enabling it
+         */
+        post: operations["marketplaceRemoteTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Browse the signed remote catalog, cursor-paged, with update flags
+         * @description Browse the signed remote catalog, cursor-paged, with update flags
+         */
+        post: operations["marketplaceRemoteBrowse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download, checksum-verify and install one remote catalog package
+         * @description Download, checksum-verify and install one remote catalog package
+         */
+        post: operations["marketplaceRemoteInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Full delete of the updater feed config
+         * @description Full delete of the updater feed config
+         */
+        post: operations["updaterWipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app marketplace catalogue (FT-32)
+         * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+         *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+         *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+         *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+         *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+         *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+         *     that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+         *     regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+         */
+        get: operations["getMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/external-suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global external kill switch (FT-32)
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7225; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         */
+        get: operations["getExternalSuspended"];
+        /**
+         * Set the global external kill switch (FT-32)
+         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+         */
+        put: operations["setExternalSuspended"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packages installed from file (FT-32)
+         * @description 0.15.12423 (2026-12-19, FT-32 install from file; migration 12423). System Admin only (403 otherwise).
+         *     Lists the installed packages without their payloads, with the registry version.
+         */
+        get: operations["listMarketplacePackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a package file without installing it (FT-32)
+         * @description 0.15.12423. System Admin only. Multipart `file`: a `marketplace-package/1` JSON package
+         *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
+         *     every field except checksum and signature and the Ed25519 vendor signature over every
+         *     field except the signature itself (checksum included) are verified offline against the
+         *     one vendor public key entered and enabled in Settings (license.vendor_key, read through
+         *     activation_setting_json; no server-environment or server-file fallback, refused while it
+         *     is absent, disabled, wiped or a placeholder, installed packages keep working); nothing
+         *     is installed and no code from the file is ever executed.
+         */
+        post: operations["testMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a package from file (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required and the change is audited
+         *     (`marketplace_packages_update`). Multipart `file` plus `reason`. The package checksum
+         *     and Ed25519 vendor signature are verified exactly as in the test route before anything
+         *     is created. Installing actually
+         *     creates its part: a custom-register package creates its register through the existing
+         *     register door; a language pack serves its translations while enabled. Reinstalling the
+         *     same key replaces the package and keeps its register.
+         */
+        post: operations["installMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. Disabling a
+         *     custom-register package hides its register; all data is kept.
+         */
+        put: operations["setMarketplacePackageEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Wipe an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. The package record is
+         *     removed; a custom-register package keeps its register data, hidden.
+         */
+        delete: operations["wipeMarketplacePackage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live translations of an enabled language pack (FT-32)
+         * @description 0.15.12423. Any signed-in user. 404 while the pack is not installed or is off.
+         */
+        get: operations["getMarketplacePackageTranslations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+         * @description Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+         */
+        get: operations["getSystemHealthProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/replication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+         * @description Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+         */
+        get: operations["getSystemHealthReplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/release-signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+         * @description Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+         */
+        get: operations["getReleaseSigning"];
+        /**
+         * Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+         * @description Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+         */
+        put: operations["setReleaseSigning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/siem-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         * @description SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         */
+        get: operations["getSiemExport"];
+        /**
+         * Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         * @description Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         */
+        put: operations["setSiemExport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+         * @description Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+         */
+        get: operations["listPrivacyRequests"];
+        put?: never;
+        /**
+         * Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+         * @description Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+         */
+        post: operations["createPrivacyRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy/requests/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dsr transition (/settings/privacy/requests/{id}/transition)
+         * @description Dsr transition (/settings/privacy/requests/{id}/transition)
+         */
+        post: operations["postSettingsPrivacyRequestsIdTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/siem-export/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Siem test (/settings/siem-export/test)
+         * @description Siem test (/settings/siem-export/test)
+         */
+        post: operations["postSettingsSiemExportTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/governance-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Governance dispatch (/settings/system-health/governance-dispatch)
+         * @description Governance dispatch (/settings/system-health/governance-dispatch)
+         */
+        post: operations["postSettingsSystemHealthGovernanceDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/partition-maintain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Partition maintain (/settings/system-health/partition-maintain)
+         * @description Partition maintain (/settings/system-health/partition-maintain)
+         */
+        post: operations["postSettingsSystemHealthPartitionMaintain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conditional trust slices status (System Admin screen; sealed secrets never returned)
+         * @description 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
+         */
+        get: operations["trustStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose (System Admin)
+         * @description Register a trust key by purpose (System Admin)
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
+         * @description Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
+         */
+        post: operations["trustRotateKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a trust key (System Admin)
+         * @description Revoke a trust key (System Admin)
+         */
+        post: operations["trustRevokeKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an OAuth service client (System Admin)
+         * @description Create an OAuth service client (System Admin)
+         */
+        post: operations["trustCreateOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/clients/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an OAuth service client (System Admin)
+         * @description Revoke an OAuth service client (System Admin)
+         */
+        post: operations["trustRevokeOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OAuth client-credentials token
+         * @description OAuth client-credentials token
+         */
+        post: operations["trustOAuthToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live OAuth token-signing test (System Admin)
+         * @description Live OAuth token-signing test (System Admin)
+         */
+        post: operations["testTrustOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a mobile device (System Admin)
+         * @description Revoke a mobile device (System Admin)
+         */
+        post: operations["trustRevokeDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/wipe-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a revoked device wipe
+         * @description Report a revoked device wipe
+         */
+        post: operations["trustDeviceWipeReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save trust activation settings (System Admin; test-before-activation gate)
+         * @description Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
+         */
+        post: operations["saveTrustSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/key-provider/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live HSM/KMS/PKCS11 connection test (System Admin)
+         * @description Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
+         */
+        post: operations["testTrustKeyProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the one screen-passphrase seal vault
+         * @description Create the one screen-passphrase seal vault
+         */
+        post: operations["trustSealSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock the seal vault (key held in memory only)
+         * @description Unlock the seal vault (key held in memory only)
+         */
+        post: operations["trustSealUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock the seal vault
+         * @description Lock the seal vault
+         */
+        post: operations["trustSealLock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/rewrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+         * @description Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+         */
+        post: operations["trustSealRewrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/secrets/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wipe a sealed trust secret and deactivate its slice (System Admin)
+         * @description Wipe a sealed trust secret and deactivate its slice (System Admin)
+         */
+        post: operations["wipeTrustSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a verifiable credential (System Admin)
+         * @description Issue a verifiable credential (System Admin)
+         */
+        post: operations["issueTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a verifiable credential
+         * @description Verify a verifiable credential
+         */
+        post: operations["verifyTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live verifiable-credential test (System Admin)
+         * @description Live verifiable-credential test (System Admin)
+         */
+        post: operations["testTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/credential-rotation-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings audit rows still carrying an unmasked credential (SET-05)
+         * @description Needs `admin.settings` view, checked in the database door
+         *     `settings_credential_rotation_status`. Lists audit id, time and
+         *     setting key only (never a value) for rows written before the
+         *     masking repair, plus the keys an admin must rotate in their own
+         *     doors. Audit rows are never rewritten.
+         */
+        get: operations["getCredentialRotationHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/credential-rotation/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a listed credential was rotated (SET-05)
+         * @description Needs `admin.settings` edit and a step-up, checked in the
+         *     database door `settings_credential_rotation_record`. Records the
+         *     rotation of one setting key after the admin rotated it in its
+         *     own door, so the health list closes; audit rows are never
+         *     touched. Answers the refreshed health list.
+         */
+        post: operations["recordCredentialRotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+         * @description Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+         */
+        get: operations["settingsSecurityPreflight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/$metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 CSDL metadata document of the BI feed (0.15.9894)
+         * @description 0.15.9894. The CSDL metadata document (namespace Workspace.Bi, synthetic Int32 key row_id) for the datasets the caller may read. Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Read-only; nothing here writes.
+         */
+        get: operations["getBiODataMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Typed link graph of one record of any entity kind
+         * @description REL-17 (migration 999624). Read only. The anchor record and its typed
+         *     edges both directions over record_links, for every kind in the entity
+         *     catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
+         *     portfolio, programme, handover_batch and meeting included).
+         *     Row-level security of both link ends applies; a kind whose source
+         *     table has not landed yet answers present=false with no edges.
+         */
+        get: operations["getEntityGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/asset/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset detail (/entities/asset/{id}/detail)
+         * @description Asset detail (/entities/asset/{id}/detail)
+         */
+        get: operations["getEntitiesAssetIdDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/delete-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delete impact (/entities/delete-impact)
+         * @description Delete impact (/entities/delete-impact)
+         */
+        get: operations["getEntitiesDeleteImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/engine/parity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engine parity (/entities/engine/parity)
+         * @description Engine parity (/entities/engine/parity)
+         */
+        get: operations["getEntitiesEngineParity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/mapping-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mapping queue (/settings/register-links/mapping-queue)
+         * @description Mapping queue (/settings/register-links/mapping-queue)
+         */
+        get: operations["getSettingsRegisterLinksMappingQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/engine/merge-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Engine merge step (/entities/engine/merge-step)
+         * @description Engine merge step (/entities/engine/merge-step)
+         */
+        post: operations["postEntitiesEngineMergeStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/mapping-apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mapping apply (/settings/register-links/mapping-apply)
+         * @description Mapping apply (/settings/register-links/mapping-apply)
+         */
+        post: operations["postSettingsRegisterLinksMappingApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/reenforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenforce (/settings/register-links/reenforce)
+         * @description Reenforce (/settings/register-links/reenforce)
+         */
+        post: operations["postSettingsRegisterLinksReenforce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The four asset settings switches (999611)
+         * @description REL-14/15/16/24. Needs the `assets` view grant. Returns assets.register, assets.auto_create, assets.pm and assets.decommission (all off by default) with their etag versions.
+         */
+        get: operations["getAssetsSettings"];
+        /**
+         * Save one asset settings switch (reason, audited) (999611)
+         * @description Needs `admin.settings` edit and a reason. Only the known keys per switch are accepted (422 otherwise); version must match the etag (412). One audit row.
+         */
+        put: operations["setAssetsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List assets (999611)
+         * @description REL-14. Region/project-scoped asset list with status counts, warranty and maintenance flags. Query: status, asset_class, site_id, project_id, search, limit, offset. 404 while the register is off.
+         */
+        get: operations["listAssets"];
+        put?: never;
+        /**
+         * Create an asset (999611)
+         * @description REL-14. Needs assets create and a reason. The asset row is created on asset_lifecycle with the full cost/warranty/life fields; audited and recorded in asset_events.
+         */
+        post: operations["createAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The asset parent tree (999611)
+         * @description REL-14. Visible assets with depth, parents before children.
+         */
+        get: operations["assetTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serial reconciliation report (999611)
+         * @description REL-15. Serials on site without an asset and assets whose serial left their site.
+         */
+        get: operations["assetReconcile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Excel import template (999611)
+         * @description REL-14. Identity-stamped template workbook; needs assets download_documents.
+         */
+        get: operations["assetTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the visible assets to Excel (999611)
+         * @description REL-14. Needs assets export; audited through the Excel gateway.
+         */
+        get: operations["assetExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import assets from the template (999611)
+         * @description REL-14. Multipart file plus reason. Needs assets import and create/edit. Identity row verified; per-row errors returned, valid rows created or patched by code.
+         */
+        post: operations["assetImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/pm-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List PM templates and plans (999611)
+         * @description REL-16. Optional asset_id filter. 404 while assets.pm is off.
+         */
+        get: operations["listAssetPmPlans"];
+        put?: never;
+        /**
+         * Create or edit a PM template or plan (999611)
+         * @description REL-16. Calendar or meter trigger; a template carries asset_class, a plan carries asset_id and may move site/due date.
+         */
+        post: operations["saveAssetPmPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/pm-plans/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a PM plan (999611)
+         * @description REL-16. Sets the asset last maintenance date and condition, returns it to service, and moves next_due_at by the completion/fixed rule.
+         */
+        post: operations["completeAssetPmPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/disposal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disposal requests and candidates (999611)
+         * @description REL-24. Open requests plus assets matching the decommission rules. 404 while assets.decommission is off.
+         */
+        get: operations["listAssetDisposals"];
+        put?: never;
+        /**
+         * Propose disposal of an asset (999611)
+         * @description REL-24. Creates the request and, when committee and presenter are configured, the steering submission.
+         */
+        post: operations["proposeAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/disposal-requests/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, reject or close a disposal (999611)
+         * @description REL-24. Approve creates the dismantle record and warehouse return and retires the asset; close marks it disposed with method/certificate/proceeds and releases PM plans and permits.
+         */
+        post: operations["decideAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One asset with children, PM, readings, disposal and work orders (999611)
+         * @description REL-14. 404 outside the caller scope.
+         */
+        get: operations["getAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch an asset (999611)
+         * @description REL-14. Present non-null fields win; absent or null fields keep their values, so patching the title preserves warranty_end. Version-checked.
+         */
+        patch: operations["patchAsset"];
+        trace?: never;
+    };
+    "/assets/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an asset to another status (999611)
+         * @description REL-14/16. Illegal transitions answer 422. Entering in_service commissions PM plans from the class templates.
+         */
+        post: operations["transitionAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset event history (999611)
+         * @description REL-14. Created/patched/transition/PM/disposal events with actor and reason.
+         */
+        get: operations["assetHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/meter-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a meter reading (999611)
+         * @description REL-16. A reading at or past the threshold makes the meter PM plan due.
+         */
+        post: operations["recordAssetMeterReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/all-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every automation in one list (999606)
+         * @description 999606: System Admin. Flows, alert rules, link triggers and recipes (when present) in one read-only list; Automation flows stay the one engine. Writes nothing.
+         */
+        get: operations["getAutomationAllRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/run-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified automation run log (999606)
+         * @description 999606: System Admin. One log over flow fires, core runs, condition/action skips and the event outbox, each with a correlation id, plus the skipped_conditions count. Writes nothing.
+         */
+        get: operations["getAutomationRunLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/run-log/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry one failed or skipped automation occurrence (999606)
+         * @description 999606: System Admin, a reason, audited in SQL. Releases the core claim and re-queues the outbox row under the same occurrence; the one drain re-fires it exactly once.
+         */
+        post: operations["retryAutomationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a legacy alert rule or recipe to a flow body (999606)
+         * @description 999606: System Admin. Returns an ordinary disabled automation-flow body converted from the legacy row; the source is read-only and nothing is saved.
+         */
+        post: operations["convertLegacyAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/chain-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Six ready chain packs with readiness (999606)
+         * @description 999606: System Admin. The six end-to-end chain packs with required switches, registers, roles, jobs and links, each with live readiness (missing switches, inactive registers, roles without holders). Writes nothing.
+         */
+        get: operations["getAutomationChainPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/chain-packs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a chain pack on live data (999606)
+         * @description 999606: System Admin. Readiness plus exactly the ordinary flows activation would create for the picked source/target registers and link field, including an undeclared-link finding. Writes nothing.
+         */
+        post: operations["previewAutomationChainPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/chain-packs/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate a chain pack, reversibly (999606)
+         * @description 999606: System Admin, a reason, audited. Creates missing flows as ordinary rules, switches on the pack's required orchestration switches and enables the flows in one audited door; previous flow and switch values are stored for deactivation.
+         */
+        post: operations["activateAutomationChainPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/core/chain-packs/deactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate a chain pack, restoring previous values (999606)
+         * @description 999606: System Admin, a reason, audited. Restores the exact flow enabled map and orchestration switch values stored at activation.
+         */
+        post: operations["deactivateAutomationChainPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/{id}/test-with-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a rule against one record (999606)
+         * @description 999606: System Admin. Match or no match of the flow conditions (register fields and subject.* leaves) against one record, with the actions that would run. Writes nothing.
+         */
+        post: operations["testAutomationFlowWithRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save rule (/settings/link-rules)
+         * @description Save rule (/settings/link-rules)
+         */
+        post: operations["postSettingsLinkRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-rules/convert-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert chain (/settings/link-rules/convert-chain)
+         * @description Convert chain (/settings/link-rules/convert-chain)
+         */
+        post: operations["postSettingsLinkRulesConvertChain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/governance/tailoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Governance tailoring org policy (Project Board mode, CCB mode, fallback, tier rules; settings view)
+         * @description Returns the organization governance tailoring policy with its version for the Governance tailoring settings screen.
+         */
+        get: operations["getGovernanceTailoring"];
+        /**
+         * Save governance tailoring org policy (settings admin, reason, step-up, If-Match)
+         * @description Saves the organization governance tailoring policy and syncs the legacy governance.project_board_* keys; requires a settings admin, a reason, step-up and a matching If-Match version.
+         */
+        put: operations["putGovernanceTailoring"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/governance/scopes/{scopeType}/{scopeId}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Governance policy for one portfolio, program or project scope (settings view)
+         * @description Returns the scope governance policy, or inherited true when the scope has no own policy.
+         */
+        get: operations["getGovernanceScopePolicy"];
+        /**
+         * Save governance policy for one scope (settings admin, reason, step-up, If-Match)
+         * @description Saves a portfolio, program or project governance policy override; open pending change requests are re-routed, sealed decisions are never touched.
+         */
+        put: operations["putGovernanceScopePolicy"];
+        post?: never;
+        /**
+         * Reset one scope governance policy to inherited (settings admin, reason, step-up)
+         * @description Deletes the scope policy row so the scope inherits again from program, portfolio or organization.
+         */
+        delete: operations["deleteGovernanceScopePolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/governance/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate governance routing before saving (settings view)
+         * @description Dry-run tier and decision owner for a budget and risk level; writes nothing.
+         */
+        post: operations["postGovernanceSimulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/governance/evaluate-authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route one change request through resolve_change_authority (PMO view)
+         * @description Routes the change request by the effective policy, calling the live cc_authority_eval for authority-matrix and minor changes.
+         */
+        post: operations["postGovernanceEvaluateAuthority"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/governance/decisions/unified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified governance decisions inbox without duplication (PMO view)
+         * @description Reads v_governance_decisions_unified filtered by origin kind and project; steering decisions are the sole source for mirrored tables.
+         */
+        get: operations["getGovernanceDecisionsUnified"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/governance/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Effective governance config for one project with source map (PMO view)
+         * @description Resolves Project over Program over Portfolio over Organization and names the source of every effective value.
+         */
+        get: operations["getProjectGovernanceEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/methodology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Methodology and Agile settings (settings view)
+         * @description Returns the effective organization methodology configuration with its version for the Methodology and Agile settings screen.
+         */
+        get: operations["getMethodologySettings"];
+        /**
+         * Save methodology and Agile settings (settings admin, reason, step-up, If-Match)
+         * @description Saves default methodology, Scrum (Sprint Goal, capacity, Definition of Ready/Done checklists), Kanban WIP/swimlanes/service classes/SLA/aging/throughput, Hybrid Fix/Flex and track weight, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy (202612302100).
+         */
+        put: operations["putMethodologySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Effective methodology config for one project (PMO view)
+         * @description Resolves delivery methodology, inherited default and source, board config, handover mode, roles, missing required roles and visible tabs.
+         */
+        get: operations["getProjectMethodologyEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save project delivery methodology (PMO edit, reason, step-up, If-Match)
+         * @description Sets waterfall, scrum, kanban or hybrid plus board config and handover mode; switching after start follows settings.
+         */
+        put: operations["putProjectMethodology"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agile board, sprints, releases and metrics for one project (PMO view)
+         * @description Returns work items, sprints, releases, burndown with ideal line, burnup, cumulative-flow bands, flow metrics, hybrid rollup, velocity, cycle and lead time, and WIP violations (202612302100).
+         */
+        get: operations["getProjectAgileBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an Agile work item (PMO edit, reason, step-up)
+         * @description Creates a backlog or board item with optional sprint, release, parent, task and WBS links (same project only, one live item per link); Definition of Ready/Done, Kanban WIP on every configured column, class-of-service rules and sprint capacity apply (202612302100).
+         */
+        post: operations["postProjectAgileWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/work-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save an Agile work item incl. drag-drop move (PMO edit, reason, step-up, If-Match)
+         * @description Updates status, board column, rank, sprint, assignee, points and due date; every change appends an immutable event.
+         */
+        put: operations["putProjectAgileWorkItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/sprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a sprint (PMO edit, reason, step-up)
+         * @description Creates a planned or active sprint with goal, dates and capacity; activating requires a Sprint Goal (Scrum/Hybrid) and no other active sprint (202612302100).
+         */
+        post: operations["postProjectAgileSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/sprints/{sprintId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save or close a sprint (PMO edit, reason, step-up, If-Match)
+         * @description Closing snapshots velocity, carries incomplete items over counted with origin sprint kept, and drafts the retrospective (202612302100).
+         */
+        put: operations["putProjectAgileSprint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a release (PMO edit, reason, step-up)
+         * @description Creates a release linked to handover record, site and O&M workflow references.
+         */
+        post: operations["postProjectAgileRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/releases/{releaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save or transition a release (PMO edit, reason, step-up, If-Match)
+         * @description Ready, released and handed_over transitions enforce Hybrid Fix/Flex tolerance and a real handover/O&M link.
+         */
+        put: operations["putProjectAgileRelease"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a methodology role (PMO edit, reason, step-up)
+         * @description Assigns product owner, scrum master, delivery lead, delivery member, release manager, agile coach, RTE, kanban flow manager or stakeholder by user selection.
+         */
+        post: operations["postProjectMethodologyRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a methodology role (PMO edit, reason, step-up, If-Match)
+         * @description Removes one methodology role assignment with a recorded reason.
+         */
+        delete: operations["deleteProjectMethodologyRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/methodology/portfolio-rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified portfolio rollup by methodology (PMO view)
+         * @description Counts projects, open and done items, remaining points and handed-over releases per waterfall, scrum, kanban and hybrid.
+         */
+        get: operations["getMethodologyPortfolioRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/ai-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Local Human-in-the-Loop methodology suggestions (PMO view)
+         * @description Opt-in deterministic local suggestions only; can_execute is always false and nothing changes state.
+         */
+        post: operations["postProjectMethodologyAiSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/absence-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Methodology role absence coverage (PMO view)
+         * @description Reports absent required-role holders and their live absence-delegation cover.
+         */
+        get: operations["getProjectMethodologyAbsenceCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/ai-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a Human-in-the-Loop decision on a local methodology suggestion (PMO edit, reason, step-up)
+         * @description Persists accept/reject with the deciding actor and reason and writes the audit row; the suggestion itself never executes (can_execute stays false) (202612302100).
+         */
+        post: operations["postProjectMethodologyAiDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/agile/flow-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agile flow metrics for one project (PMO view)
+         * @description Lead/cycle percentiles, throughput by day, WIP by column against limits, aging WIP against per-class SLA, class-of-service breakdown, velocity average/history, active sprint capacity and cumulative-flow bands reconstructed from the immutable event history (202612302100).
+         */
+        get: operations["getProjectAgileFlowMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/hybrid-rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hybrid two-track weighted auto-rollup for one project (PMO view)
+         * @description One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
+         */
+        get: operations["getProjectMethodologyHybridRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/methodology-linkage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Methodology linkage and automation settings (settings view)
+         * @description Returns WIP, aging, sprint, gate and handover notification thresholds with its version.
+         */
+        get: operations["getMethodologyLinkageSettings"];
+        /**
+         * Save methodology linkage settings (settings admin, reason, step-up, If-Match)
+         * @description Saves the linkage scan switches and thresholds; syncs the methodology.linkage registry key.
+         */
+        put: operations["putMethodologyLinkageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/linkage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project methodology linkage (PMO view)
+         * @description Ceremonies linked to Connect meetings, outputs with absence cover, PAC/DLP/FAC handover batches, custody transfers, governance anchors and unified decisions.
+         */
+        get: operations["getProjectMethodologyLinkage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/ceremonies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a Connect meeting as a methodology ceremony (PMO edit, reason, step-up)
+         * @description Links sprint, Kanban, gate, steering, CCB, release handover or waterfall milestone ceremonies to a scheduled Connect meeting.
+         */
+        post: operations["postProjectMethodologyCeremony"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/ceremonies/{linkId}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a ceremony output (PMO edit, reason, step-up)
+         * @description Proposes a decision, risk, change request or action with owner and due date; it stays proposed until a human confirms it.
+         */
+        post: operations["postProjectMethodologyCeremonyOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/outputs/{outputId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Human-confirm a ceremony output (PMO edit, reason, step-up, If-Match)
+         * @description Explicit human confirmation gate; AI suggestions can never confirm or convert outputs.
+         */
+        post: operations["postProjectMethodologyOutputConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/outputs/{outputId}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a confirmed ceremony output (PMO edit, reason, step-up, If-Match)
+         * @description Converts into a meeting decision, risks register entry, CCB change request or owner and due-date task through the one automation outbox.
+         */
+        post: operations["postProjectMethodologyOutputConvert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/handover-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a PAC, DLP or FAC handover batch (PMO edit, reason, step-up)
+         * @description Creates a handover batch over an agile release or stage gate towards O&M.
+         */
+        post: operations["postProjectMethodologyHandoverBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/handover-batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a handover batch (PMO edit, reason, step-up, If-Match)
+         * @description Handing over requires every custody transfer accepted and an O&M workflow reference; the linked release flips to handed_over.
+         */
+        put: operations["putProjectMethodologyHandoverBatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/handover-batches/{batchId}/custody": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a custody transfer (PMO edit, reason, step-up)
+         * @description Records an asset custody transfer inside a handover batch.
+         */
+        post: operations["postProjectMethodologyCustody"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/methodology/custody/{custodyId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a custody transfer (PMO edit, reason, step-up, If-Match)
+         * @description Only the receiving custodian or a settings admin accepts, with explicit human confirmation.
+         */
+        post: operations["postProjectMethodologyCustodyAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/methodology/linkage-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live methodology-aware linkage report (PMO view)
+         * @description Aggregates for waterfall, scrum, kanban and hybrid with PMO, programme and portfolio rollup counting each project once; format=csv exports the by-methodology rows.
+         */
+        get: operations["getMethodologyLinkageReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/methodology/linkage-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the methodology linkage notification scan (settings admin, reason, step-up)
+         * @description WIP, aging, sprint, gate-output and handover findings as deduped notices plus one outbox event each; also runs hourly.
+         */
+        post: operations["postMethodologyLinkageScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/direct-readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Direct readers (/settings/engine/direct-readers)
+         * @description Lists settings keys that are read directly outside the central settings engine, so those direct readers can be brought behind the one read door.
+         */
+        get: operations["getSettingsEngineDirectReaders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/scope-consumers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scope consumers (/settings/engine/scope-consumers)
+         * @description Lists the consumers of each settings scope, showing which screens and engines read settings at that scope.
+         */
+        get: operations["getSettingsEngineScopeConsumers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness (/settings/readiness)
+         * @description Returns the settings readiness reading: which settings areas are configured and which still need attention before activation.
+         */
+        get: operations["getSettingsReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/report-embeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report embeds (/settings/report-embeds)
+         * @description Returns the saved report embed settings: which reports may be embedded and how they are presented.
+         */
+        get: operations["getSettingsReportEmbeds"];
+        /**
+         * Save report embeds (/settings/report-embeds)
+         * @description Saves the report embed settings, replacing the current embed configuration.
+         */
+        put: operations["putSettingsReportEmbeds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transfer export (/settings/transfer/export)
+         * @description Exports the transferable settings package so this installation's configuration can be moved to another installation.
+         */
+        get: operations["getSettingsTransferExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start license evaluation (/sales-readiness/license/evaluation)
+         * @description Starts a license evaluation for this installation, opening the time-limited evaluation entitlement.
+         */
+        post: operations["postSalesReadinessLicenseEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/pmo-enforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pmo enforce (/settings/engine/pmo-enforce)
+         * @description Applies PMO enforcement in the settings engine, bringing PMO-owned settings under the central engine guard.
+         */
+        post: operations["postSettingsEnginePmoEnforce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/restore-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore default (/settings/engine/restore-default)
+         * @description Restores a setting to its shipped registry default, clearing the stored override.
+         */
+        post: operations["postSettingsEngineRestoreDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer import (/settings/transfer/import)
+         * @description Imports a settings transfer package into this installation, applying the transferred configuration.
+         */
+        post: operations["postSettingsTransferImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer preview (/settings/transfer/preview)
+         * @description Previews a settings transfer package, showing what an import would change before anything is applied.
+         */
+        post: operations["postSettingsTransferPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer signing key (/settings/transfer/signing-key)
+         * @description Creates or rotates the signing key used to sign settings transfer packages.
+         */
+        post: operations["postSettingsTransferSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launch-scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launch (/launch-scenarios)
+         * @description Lists the saved launch scenarios with their current state.
+         */
+        get: operations["getLaunchScenarios"];
+        put?: never;
+        /**
+         * Launch save (/launch-scenarios)
+         * @description Saves a launch scenario, creating it or updating the existing scenario with the same code.
+         */
+        post: operations["postLaunchScenarios"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launch-scenarios/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launch compare (/launch-scenarios/compare)
+         * @description Compares the saved launch scenarios side by side so their scope, timing and readiness can be weighed against each other.
+         */
+        get: operations["getLaunchScenariosCompare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launch-scenarios/wave-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wave (/launch-scenarios/wave-readiness)
+         * @description Returns launch wave readiness: whether each rollout wave is ready to proceed and what is still blocking it.
+         */
+        get: operations["getLaunchScenariosWaveReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/day/pmo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My day (/me/day/pmo)
+         * @description Returns the caller's PMO day reading: the PMO items needing their attention today, alongside the My day counts.
+         */
+        get: operations["getMeDayPmo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/payment-milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Milestones (/pmo-finance/payment-milestones)
+         * @description Lists PMO finance payment milestones with their amounts, due state and progress.
+         */
+        get: operations["getPmoFinancePaymentMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content (/pmo-register-templates/content)
+         * @description Returns the PMO register template content: the fields and structure a register is seeded with.
+         */
+        get: operations["getPmoRegisterTemplatesContent"];
+        put?: never;
+        /**
+         * Content save (/pmo-register-templates/content)
+         * @description Saves PMO register template content, creating or updating the template a register is seeded from.
+         */
+        post: operations["postPmoRegisterTemplatesContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Templates (/pmo-wbs/templates)
+         * @description Lists the WBS templates available to apply to a site's work breakdown structure.
+         */
+        get: operations["getPmoWbsTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/intake-capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Capacity (/pmo/demands/intake-capacity)
+         * @description Returns PMO demand intake capacity: how much new demand the intake can take on against the current load.
+         */
+        get: operations["getPmoDemandsIntakeCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/project-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue (/pmo/demands/project-queue)
+         * @description Lists the queue of accepted PMO demands waiting to become projects, in queue order.
+         */
+        get: operations["getPmoDemandsProjectQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Presets (/pmo/stage-gates/presets)
+         * @description Lists the stage-gate presets: ready-made gate configurations that can be applied to PMO stage gates.
+         */
+        get: operations["getPmoStageGatesPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/orchestration-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness (/projects/{id}/orchestration-readiness)
+         * @description Returns the orchestration readiness of one project: whether its setup is complete enough for orchestrated delivery to run.
+         */
+        get: operations["getProjectsIdOrchestrationReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/activation-check/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check (/settings/activation-check/{key})
+         * @description Checks activation readiness for one settings key, reporting whether it can be switched on and what is missing if it cannot.
+         */
+        get: operations["getSettingsActivationCheckKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/activation-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packs (/settings/activation-packs)
+         * @description Lists the settings activation packs: bundled settings that can be previewed and applied together.
+         */
+        get: operations["getSettingsActivationPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/activation-packs/{code}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview (/settings/activation-packs/{code}/preview)
+         * @description Previews one activation pack, showing the settings it would change before it is applied.
+         */
+        get: operations["getSettingsActivationPacksCodePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard-evm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Evm (/settings/dashboard-evm)
+         * @description Returns the dashboard earned value management reading across sites: planned value, earned value, actual cost and their variances.
+         */
+        get: operations["getSettingsDashboardEvm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard-evm/{site}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Evm site (/settings/dashboard-evm/{site})
+         * @description Returns the dashboard earned value management reading for one site: planned value, earned value, actual cost and their variances.
+         */
+        get: operations["getSettingsDashboardEvmSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/health-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health (/settings/health-states)
+         * @description Lists the recorded settings health states from the latest health evaluation.
+         */
+        get: operations["getSettingsHealthStates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/label-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label gaps (/settings/label-gaps)
+         * @description Lists label gaps: settings and register entries that are missing a label in one of the supported languages.
+         */
+        get: operations["getSettingsLabelGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-fold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fold (/settings/register-fold)
+         * @description Returns how registers are folded in Settings: the grouping that collapses register entries under their parent headings.
+         */
+        get: operations["getSettingsRegisterFold"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/specialist-surfaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Specialist (/settings/specialist-surfaces)
+         * @description Lists the specialist surfaces in Settings: the dedicated screens for specialist configuration areas.
+         */
+        get: operations["getSettingsSpecialistSurfaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-values/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engines (/settings/system-values/engines)
+         * @description Lists the engines covered by system values, with the value groups each engine exposes.
+         */
+        get: operations["getSettingsSystemValuesEngines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launch-scenarios/{code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch approve (/launch-scenarios/{code}/approve)
+         * @description Approves one launch scenario by its code, marking it approved for promotion.
+         */
+        post: operations["postLaunchScenariosCodeApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launch-scenarios/{code}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch promote (/launch-scenarios/{code}/promote)
+         * @description Promotes one approved launch scenario by its code, making it the live launch plan.
+         */
+        post: operations["postLaunchScenariosCodePromote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/payment-milestones/{nodeId}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Milestone (/pmo-finance/payment-milestones/{nodeId}/{action})
+         * @description Applies the named action to one payment milestone node and returns the milestone in its new state.
+         */
+        post: operations["postPmoFinancePaymentMilestonesNodeidAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site}/apply-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply template (/pmo-wbs/{site}/apply-template)
+         * @description Applies a WBS template to one site, seeding its work breakdown structure from the template.
+         */
+        post: operations["postPmoWbsSiteApplyTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/{id}/create-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create now (/pmo/demands/{id}/create-project)
+         * @description Creates a project now from one PMO demand and returns the created project.
+         */
+        post: operations["postPmoDemandsIdCreateProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/activation-packs/runs/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo (/settings/activation-packs/runs/{id}/undo)
+         * @description Undoes one activation pack run, reverting the settings that run applied.
+         */
+        post: operations["postSettingsActivationPacksRunsIdUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/activation-packs/{code}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply (/settings/activation-packs/{code}/apply)
+         * @description Applies one activation pack, writing its bundled settings as a recorded run that can be undone.
+         */
+        post: operations["postSettingsActivationPacksCodeApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/health-states/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Health run (/settings/health-states/run)
+         * @description Runs the settings health evaluation now and records the resulting health states.
+         */
+        post: operations["postSettingsHealthStatesRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-values/signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signing key (/settings/system-values/signing-key)
+         * @description Creates or rotates the signing key used to sign system values.
+         */
+        post: operations["postSettingsSystemValuesSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/public-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public url (/settings/integrations/connections/public-url)
+         * @description Returns the public URL configured for integration connections, used to build inbound webhook addresses.
+         */
+        get: operations["getSettingsIntegrationsConnectionsPublicUrl"];
+        /**
+         * Set public url (/settings/integrations/connections/public-url)
+         * @description Sets the public URL for integration connections, used to build inbound webhook addresses.
+         */
+        put: operations["putSettingsIntegrationsConnectionsPublicUrl"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/itsm/{key}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook)
+         * @description Receives an inbound webhook from the ITSM connection named by the key and records the event against that connection.
+         */
+        post: operations["postSettingsIntegrationsConnectionsItsmKeyWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acceptance (/settings/integrations/connections/{key}/acceptance)
+         * @description Runs the acceptance check for one integration connection and records whether the connection passes acceptance.
+         */
+        post: operations["postSettingsIntegrationsConnectionsKeyAcceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/ci-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * RUN-02 required contexts and first-install gates
+         * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
+         */
+        get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/weather/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the weather source connection (package 12)
+         * @description Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
+         *     official host for the exact configuration sent, records the result
+         *     in the database (weather_record_test, migration 999989) and returns
+         *     ok, provider, the configuration fingerprint and tested_at. Enabling
+         *     that exact configuration is refused by admin_save_weather_config
+         *     without a fresh successful recorded test. No secret exists.
+         */
+        post: operations["testWeatherConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TrustStatus: {
+            keys?: components["schemas"]["TrustKeyRecord"][];
+            rotation_alerts?: {
+                [key: string]: unknown;
+            }[];
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            /** @description imposed=false by default; by_purpose entries carry provider, key_id, endpoint and key_version only, never a secret. */
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            /** @description Presence flags only; sealed values are never returned. */
+            activation_secrets?: {
+                [key: string]: boolean;
+            };
+        };
+        TrustKeyRecord: {
+            purpose: string;
+            kid: string;
+            key_version?: number;
+            /** @enum {string} */
+            status: "active" | "verify_only" | "revoked" | "compromised";
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustKeyRegisterInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            provider: "local" | "hsm" | "kms" | "pkcs11";
+            key_version?: number;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        TrustKeyRotateInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            key_id?: string;
+            endpoint?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            reason: string;
+        };
+        TrustKeyRotated: components["schemas"]["TrustKeyRecord"] & {
+            rotated?: boolean;
+            retired_count?: number;
+            /** Format: date-time */
+            verify_until_previous?: string;
+        };
+        TrustKeyRevokeInput: {
+            purpose: string;
+            kid: string;
+            reason: string;
+            /** @default false */
+            compromised: boolean;
+            /** @default 0 */
+            verify_days: number;
+        };
+        TrustKeyRevoked: {
+            purpose: string;
+            kid: string;
+            /** @enum {string} */
+            status: "revoked" | "compromised";
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustOAuthClientInput: {
+            name: string;
+            scopes: string[];
+            quota_per_minute?: number;
+        };
+        /** @description The secret is shown once; only its hash is stored. */
+        TrustOAuthClientCreated: {
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scopes: string[];
+            note?: string;
+        };
+        TrustOAuthTokenInput: {
+            /** @enum {string} */
+            grant_type: "client_credentials";
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scope: string;
+        };
+        TrustOAuthClientRevokeInput: {
+            /** Format: uuid */
+            client_id: string;
+            reason: string;
+        };
+        TrustOAuthClientRevoked: {
+            /** Format: uuid */
+            client_id: string;
+            revoked: boolean;
+            reason?: string;
+        };
+        TrustOAuthToken: {
+            access_token: string;
+            token_type: string;
+            scope: string;
+            expires_in: number;
+            /** Format: uuid */
+            client_id: string;
+        };
+        TrustOAuthTestInput: {
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+        };
+        TrustOAuthTestResult: {
+            ok?: boolean;
+            scope?: string;
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+            enabled?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
+        TrustDeviceRevokeInput: {
+            device_id: string;
+            /** Format: uuid */
+            user_id?: string;
+            reason: string;
+        };
+        TrustDeviceRevoked: {
+            device_id: string;
+            revoked: boolean;
+            wipe: string;
+        };
+        TrustDeviceWipeReportInput: {
+            device_id: string;
+            wiped_entries: number;
+            wiped_actions: number;
+        };
+        TrustDeviceWipeReported: {
+            device_id: string;
+            wipe_recorded: boolean;
+        };
+        /** @description One trust settings save; sealed secret values are write-only and never returned. */
+        TrustSettingsInput: {
+            reason: string;
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            key_provider_secret?: string;
+            clear_key_provider_secret?: boolean;
+            vc_signing_key_pem?: string;
+            vc_generate_key?: boolean;
+            clear_vc_secret?: boolean;
+            excel_signing_key?: string;
+            excel_signing_old_keys?: string[];
+            vendor_public_key_pem?: string;
+            license_public_key_pem?: string;
+        };
+        /** @description Draft provider/key_id/endpoint/key_version/secret test before activation; omitted fields use stored ones. Testing never imposes the provider. */
+        TrustKeyProviderTestInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            /** @enum {string} */
+            provider?: "hsm" | "kms" | "pkcs11" | "aws_kms" | "azure_key_vault" | "gcp_kms" | "vault";
+            key_id?: string;
+            endpoint?: string;
+            key_version?: number;
+            key_provider_secret?: string;
+        };
+        TrustKeyProviderTestResult: {
+            purpose: string;
+            provider: string;
+            key_version?: number | null;
+            signature_bytes: number;
+            imposed?: boolean;
+            /** Format: date-time */
+            tested_at: string;
+        };
+        TrustSecretWipeInput: {
+            /** @enum {string} */
+            kind: "key_provider" | "verifiable_credential" | "oauth_service";
+            reason: string;
+        };
+        TrustSecretWiped: {
+            kind?: string;
+            wiped?: boolean;
+            deactivated?: boolean;
+            clients_deleted?: number;
+        };
+        TrustVcIssueInput: {
+            family: string;
+            ref: string;
+            code: string;
+        };
+        TrustVcIssued: {
+            credential?: {
+                [key: string]: unknown;
+            };
+            qr_payload?: string;
+        };
+        TrustVcVerifyInput: {
+            credential: {
+                [key: string]: unknown;
+            };
+        };
+        TrustVcVerdict: {
+            [key: string]: unknown;
+        };
+        TrustVcTestInput: {
+            issuer_did?: string;
+            vc_signing_key_pem?: string;
+        };
+        TrustVcTestResult: {
+            ok?: boolean;
+            integrity?: string;
+            issuer?: string;
+            activated?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
+        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
+        ExternalSuspended: {
+            suspended: boolean;
+            /** @description The If-Match counter. */
+            version: number;
+            /** @description The caller is a System Admin. */
+            can_edit: boolean;
+        };
+        /** @description 0.15.5070 (FT-32 slice 1). One optional part of the system as a marketplace card, read live from its owner. */
+        MarketplaceCard: {
+            /** @description Stable identity: module:<key>, register:<module_key>, ui:<section>, switch:<key>. */
+            key: string;
+            /** @enum {string} */
+            kind: "module" | "custom_register" | "ui_feature" | "module_switch" | "package";
+            name_en: string;
+            name_ar: string | null;
+            summary_en: string | null;
+            summary_ar: string | null;
+            /**
+             * @description on: live for everyone; restricted: live but grants limit who may use it; off: not live.
+             * @enum {string}
+             */
+            state: "on" | "off" | "restricted";
+            /** @description Grants, not a switch, decide who may use the part. */
+            gated: boolean;
+            /** @description The part has an owning switch; turning it stays with the owning screen. */
+            switchable: boolean;
+            /** @description The Settings screen that owns and configures the part. */
+            settings_link: string | null;
+            /** @description The caller may change the owning setting. */
+            can_edit: boolean;
+            /**
+             * @description The right the owning route checks; null where there is nothing to change.
+             * @enum {string|null}
+             */
+            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
+            audience_en: string | null;
+            audience_ar: string | null;
+            /** @description The owning setting live version (its If-Match counter); null where the owner keeps none. */
+            version: number | null;
+            compat_en: string | null;
+            compat_ar: string | null;
+            /** @description The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
+            last_change: {
+                at: string;
+                by: string;
+                /** @description The audit action of the last change. */
+                action: string;
+            } | null;
+            /** @description The grants a built-in module offers; null for the other kinds. */
+            actions: string[] | null;
+            /** @description Talks to an outside system; external and automatic options are OFF by default. */
+            external: boolean;
+            /** @description The global external kill switch currently suspends this card owner gate. */
+            suspended: boolean;
+            permissions_en: string;
+            permissions_ar: string;
+            data_policy_en: string;
+            data_policy_ar: string;
+            /** @description Informational dependencies (card keys); enforcement stays with the owners. */
+            depends_on: string[];
+            approval_en: string;
+            approval_ar: string;
+            security_en: string;
+            security_ar: string;
+            rollback_en: string;
+            rollback_ar: string;
+            release_en: string;
+            release_ar: string;
+        };
+        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
+        MarketplaceCatalogue: {
+            cards: components["schemas"]["MarketplaceCard"][];
+            counts: {
+                total: number;
+                /** @description Live for everyone. */
+                on: number;
+                off: number;
+                /** @description Live, but grants limit who may use it (0.15.5071). */
+                restricted: number;
+            };
+            external_suspended: components["schemas"]["ExternalSuspended"];
+        };
+        /** @description 0.15.12423 (FT-32 install from file). An installed marketplace package record; the payload is returned on install and stripped from the list. */
+        MarketplacePackage: {
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            enabled: boolean;
+            register_key: string | null;
+            /** @description The package payload (custom register or language pack fields); present on install, stripped from the list. */
+            payload?: {
+                name_en?: string;
+                name_ar?: string | null;
+                site_scoped?: boolean;
+                multiple_per_site?: boolean;
+                code?: string;
+                name?: string;
+                /** @enum {string} */
+                dir?: "ltr" | "rtl";
+                translations?: {
+                    [key: string]: string;
+                };
+            };
+            /** Format: date-time */
+            installed_at: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageInstall: {
+            installed: components["schemas"]["MarketplacePackage"];
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageState: {
+            key: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). The verdict of testing a package file; nothing was installed. */
+        MarketplacePackageTest: {
+            ok: boolean;
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            already_installed: boolean;
+            detail: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). An enabled language pack, live. */
+        MarketplacePackageTranslations: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackages: {
+            items: components["schemas"]["MarketplacePackage"][];
+            /** @description The registry version counter. */
+            version: number;
+        };
         /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
         /** @enum {string} */
@@ -59447,7 +63008,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.sham.internal/problems/note_required
+             * @example https://workspace.example.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -60167,7 +63728,7 @@ export interface components {
             /** @description 0.15.9879. The account is an external-channel guest: no assignment, it sees exactly its channel. The web hides every module but Connect and lands on the channel. */
             external_guest?: boolean;
         };
-        /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
+        /** @description 0.5.0. The password was right; no session exists yet. The cookie `workspace_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
             /** @constant */
             authenticated: false;
@@ -61704,7 +65265,7 @@ export interface components {
             blank_form_file_id?: string | null;
             /** Format: date */
             valid_to?: string | null;
-            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
+            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Workspace does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
             determination_pending?: boolean;
             /** @description 0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2. */
             inherited_approval?: boolean;
@@ -62558,7 +66119,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
-            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham EPM (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham EPM on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Workspace (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Workspace on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
             before?: {
@@ -62567,7 +66128,7 @@ export interface components {
             after?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.44: absent for an override made by a rule of Sham EPM (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
+            /** @description 0.15.44: absent for an override made by a rule of Workspace (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
             acted_by?: components["schemas"]["UserRef"];
             on_behalf_of?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -63125,21 +66686,6 @@ export interface components {
              */
             chain_seq?: number | null;
         };
-        Setting: {
-            /**
-             * @example require_mfa
-             * @example stepup_max_age_seconds
-             * @example geofence_radius_m
-             * @example parallel_run_start
-             * @example legacy_master_import_until
-             */
-            key: string;
-            value: unknown;
-            description?: string | null;
-            updated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            updated_at?: string;
-        };
         /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
         SlaStartEvent: string;
         /** @description A different minimum and maximum for one delivery scenario, one region, or one scenario in one region. The most specific override wins (scenario and region, then region, then scenario, then the base rule). */
@@ -63172,7 +66718,7 @@ export interface components {
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham EPM task that measures it. */
+        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Workspace task that measures it. */
         SlaMasterColumn: {
             seq: number;
             /** @description Column letter of the SLA sheet (D to AV). */
@@ -63466,7 +67012,7 @@ export interface components {
             /** @description Percent inside the activity, at most 3 decimals. 0 means not weighted. */
             weight: number;
             unit?: string | null;
-            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham EPM yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
+            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Workspace yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
             measure_rule?: string | null;
             source?: string | null;
         };
@@ -65148,7 +68694,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Sham employee sees the field (default). */
+            /** @description true = every signed-in employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -65235,7 +68781,7 @@ export interface components {
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
-             * @description `column_not_owned`: values were typed in a column Sham EPM calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
+             * @description `column_not_owned`: values were typed in a column Workspace calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
              * @enum {string}
              */
             code: "column_not_owned" | "extra_column" | "unknown_sheet" | "part_skipped";
@@ -65601,7 +69147,7 @@ export interface components {
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
             version: number;
         };
-        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham EPM from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
+        /** @description 0.15.73: the offer of the option "Create the sites that are not in Workspace from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
         MasterImportCreateSitesOffer: {
             allowed: boolean;
             /** @description The caller is a System Admin (every region; an admin override unless the admin also holds both levels). */
@@ -65649,7 +69195,7 @@ export interface components {
             job_id: string;
             /** @enum {string} */
             state: "running" | "done" | "failed";
-            /** @description The sites of the file that Sham EPM knows. */
+            /** @description The sites of the file that Workspace knows. */
             sites_total: number;
             /** Format: date-time */
             started_at?: string;
@@ -65808,11 +69354,11 @@ export interface components {
             /** @description The Master column letter. */
             master_col?: string | null;
             header?: string | null;
-            /** @description Where Sham EPM holds the value (`B4:actual_date`, a site field, the issue projection). */
+            /** @description Where Workspace holds the value (`B4:actual_date`, a site field, the issue projection). */
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
-            sham_value?: string | null;
+            workspace_value?: string | null;
             /** @enum {string} */
             kind: "diff" | "missing_in_pmis" | "missing_in_master" | "exception";
             /** @description `value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`. */
@@ -65850,7 +69396,7 @@ export interface components {
                 reapply: boolean;
             };
             /**
-             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham EPM (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
+             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
              * @default false
              */
             create_sites: boolean;
@@ -66168,7 +69714,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Workspace) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -68017,6 +71563,7 @@ export interface components {
                 /** Format: date-time */
                 processed_at: string | null;
             }[];
+            queue?: components["schemas"]["AutomationQueueContract"];
         };
         AutomationEventReplay: {
             /** @enum {string} */
@@ -68026,6 +71573,20 @@ export interface components {
             source?: string;
             event?: string;
             current_status?: string;
+            /**
+             * Format: uuid
+             * @description The new outbox row id, when a row uuid was replayed (0.15.12734).
+             */
+            id?: string | null;
+        };
+        AutomationQueueContract: {
+            channels: ("automation" | "notification" | "mail" | "integration" | "backup" | "attachment")[];
+            outcomes: ("pending" | "processing" | "done" | "no_listener" | "suppressed" | "dead")[];
+            rows: {
+                channel: string;
+                status: string;
+                n: number;
+            }[];
         };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
@@ -68217,6 +71778,16 @@ export interface components {
             actions: {
                 [key: string]: unknown;
             }[];
+        };
+        ChainPackParams: {
+            pack_id: string;
+            instance_code: string;
+            source_register?: string | null;
+            target_register?: string | null;
+            link_field?: string | null;
+            /** @default false */
+            enabled_on_apply: boolean;
+            reason?: string;
         };
         AutomationFlowLog: {
             /** Format: uuid */
@@ -77129,119 +80700,6 @@ export interface components {
             /** @description For the confirmation dialog; approved tasks are never touched. */
             affected_open_tasks: number;
         };
-        FormLine: {
-            /** Format: uuid */
-            item_id: string;
-            description?: string;
-            uom?: string;
-            qty_approved?: number | null;
-            /** @description Dispatched (DN) or returned (RN) quantity. */
-            qty: number;
-            serials?: string[];
-            remarks?: string | null;
-        };
-        GeneratedFormFields: {
-            /** Format: uuid */
-            contractor_id?: string | null;
-            po_wo_ref?: string | null;
-            warehouse?: string | null;
-            /** @description DN and RN. Only lines with a quantity are printed. */
-            lines?: components["schemas"]["FormLine"][];
-            /** @description Defaults to the form template setting. */
-            blank_rows?: number;
-            /**
-             * Format: uuid
-             * @description FAC references its PAC; filled automatically when omitted.
-             */
-            reference_form_id?: string | null;
-            notes?: string | null;
-        };
-        GeneratedFormInput: components["schemas"]["GeneratedFormFields"] & {
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-        };
-        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
-        GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
-            /** Format: uuid */
-            id: string;
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id?: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            status: "prepared" | "generated" | "voided";
-            /** @example DN-CW-TR-2026-0001 */
-            number?: string | null;
-            template_version?: number | null;
-            contractor?: components["schemas"]["ExternalPartyRef"];
-            /** @description PAC only: net quantities on site (DN minus RN). */
-            boq_lines?: components["schemas"]["FormLine"][];
-            /** @description PAC and snag list. */
-            snags?: components["schemas"]["Snag"][];
-            /** @description Names and positions from the Responsibility Matrix. Signatures stay blank. */
-            signatories?: {
-                label?: string;
-                user?: components["schemas"]["UserRef"];
-                position?: string | null;
-            }[];
-            /** @description Why generation is blocked, if it is. */
-            guard?: {
-                can_generate?: boolean;
-                open_snag_count?: number;
-                code?: components["schemas"]["ErrorCode"] | null;
-            };
-            qr_url?: string | null;
-            /** Format: uuid */
-            pdf_file_id?: string | null;
-            /**
-             * Format: uuid
-             * @description Slot that receives the signed scan.
-             */
-            slot_id?: string | null;
-            /** Format: date-time */
-            generated_at?: string | null;
-            generated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            voided_at?: string | null;
-            void_reason?: string | null;
-            /** Format: uuid */
-            replaced_by_id?: string | null;
-            /** Format: uuid */
-            replaces_id?: string | null;
-            /** Format: uuid */
-            stock_movement_id?: string | null;
-            version: number;
-        };
-        VoidFormRequest: components["schemas"]["WithReason"] & {
-            /**
-             * @description Also generate a replacement with a new number from the same data.
-             * @default false
-             */
-            reissue: boolean;
-        };
-        VoidFormResult: {
-            voided: components["schemas"]["GeneratedForm"];
-            reissued?: components["schemas"]["GeneratedForm"] | null;
-        };
-        FormTemplate: {
-            form_kind: components["schemas"]["FormKind"];
-            name_en?: string;
-            current_version: number;
-            blank_rows_default?: number;
-            /** @description Bindings the HTML template may use. */
-            placeholders?: string[];
-            versions: {
-                version: number;
-                /** Format: date-time */
-                uploaded_at: string;
-                uploaded_by?: components["schemas"]["UserRef"];
-                reason?: string | null;
-                /** Format: uuid */
-                file_id?: string;
-            }[];
-        };
         NumberSequence: {
             /** @example DN-CW-TR */
             key: string;
@@ -77420,7 +80878,7 @@ export interface components {
             quarantine_pending?: number;
         };
         /**
-         * @description D6: Sham EPM status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @description D6: Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
          * @enum {string}
          */
         DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
@@ -80102,13 +83560,6 @@ export interface components {
             blocker_reason: string | null;
             open_blocking_tasks: number;
         };
-        NotificationPreference: {
-            kind: components["schemas"]["NotificationKind"];
-            in_app: boolean;
-            email: boolean;
-            /** @description true = mandatory for security or workflow; cannot be switched off. */
-            locked?: boolean;
-        };
         SystemLogEntry: {
             /** Format: int64 */
             id: number;
@@ -80186,77 +83637,6 @@ export interface components {
             task_weight_sum?: number | null;
             task_weight_tasks?: number | null;
         };
-        MilestonePipeline: {
-            meta: components["schemas"]["KpiMeta"];
-            nodes: components["schemas"]["MilestonePipelineNode"][];
-        };
-        RegionKpi: {
-            region_id: components["schemas"]["RegionId"];
-            region_name?: string;
-            sites_total: number;
-            completed: number;
-            in_progress: number;
-            late: number;
-            /** @description Tasks with no eligible holder. */
-            no_holder?: number;
-            progress_pct: number;
-            health_score?: number | null;
-            /**
-             * @description 0.15.4918. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
-             * @enum {string|null}
-             */
-            site_health?: "green" | "amber" | "red" | "null" | null;
-            /** @description Sites that reached each milestone, by code. */
-            by_milestone?: {
-                [key: string]: number;
-            };
-            /** @description 0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
-            by_milestone_detail?: {
-                [key: string]: {
-                    done?: number;
-                    counts_in_weight?: boolean;
-                    weight_value?: number | null;
-                    weight_group?: string | null;
-                    task_weight_sum?: number | null;
-                    task_weight_tasks?: number | null;
-                };
-            };
-        };
-        KpiByRegion: {
-            meta: components["schemas"]["KpiMeta"];
-            items: components["schemas"]["RegionKpi"][];
-        };
-        DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
-            party: string;
-            external_party?: components["schemas"]["ExternalPartyRef"];
-            late_tasks: number;
-            late_working_days: number;
-            share_pct: number;
-        };
-        DelayAttribution: {
-            meta: components["schemas"]["KpiMeta"];
-            items: components["schemas"]["DelayAttributionRow"][];
-        };
-        HealthIndex: {
-            meta: components["schemas"]["KpiMeta"];
-            score: number;
-            /** @enum {string} */
-            band: "green" | "amber" | "red";
-            components: {
-                code: string;
-                name_en: string;
-                weight: number;
-                value: number;
-                contribution: number;
-            }[];
-            by_region?: {
-                region_id?: components["schemas"]["RegionId"];
-                score?: number;
-                /** @enum {string} */
-                band?: "green" | "amber" | "red";
-            }[];
-        };
         FinalClosureAging: {
             count: number;
             avg_age_days?: number | null;
@@ -80267,14 +83647,6 @@ export interface components {
                 site_code?: string;
                 age_days?: number;
             }[];
-        };
-        FinalClosureKpi: {
-            meta: components["schemas"]["KpiMeta"];
-            sites_total: number;
-            sites_closed: number;
-            closed_pct: number;
-            pending_cw_fac: components["schemas"]["FinalClosureAging"];
-            pending_te_fac: components["schemas"]["FinalClosureAging"];
         };
         ProjectStatusActivity: {
             code: string;
@@ -80598,10 +83970,10 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Workspace. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "workspace";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -81502,6 +84874,56 @@ export interface components {
             }[];
             version: number;
             can_edit: boolean;
+        };
+        EngineSwitches: {
+            kill_switch: boolean;
+            dry_run: boolean;
+            background_tick: {
+                [key: string]: unknown;
+            };
+            ai_operator_lock: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        SearchCoverage: {
+            setting_key: string;
+            complete: boolean;
+            missing: string[];
+            disabled: string[];
+            covered: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        SearchExpandInput: {
+            term: string;
+        };
+        SearchExpandResult: {
+            term: string;
+            expanded: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        TestMatrixEvaluateInput: {
+            executed_case_ids: string[];
+            exact_head?: string | null;
+        };
+        TestMatrixEvaluateResult: {
+            setting_key: string;
+            required_cases: string[];
+            required: number;
+            executed: number;
+            coveragePercent: number;
+            missing: string[];
+            unknown: string[];
+            passes: boolean;
+            exactHead: string | null;
+            entryCriteriaMet: boolean;
+            exitCriteriaMet: boolean;
+            blockers: string[];
+        } & {
+            [key: string]: unknown;
         };
         EngineStatus: {
             can_write?: boolean;
@@ -86828,10 +90250,6 @@ export interface components {
         TemplateId: string;
         /** @description Import batch. */
         BatchId: string;
-        /** @description Generated form. */
-        FormId: string;
-        /** @description Form kind. */
-        FormKindPath: components["schemas"]["FormKind"];
         /** @description Numbering sequence key. */
         SequenceKey: string;
         /** @description Warehouse item. */
@@ -96013,20 +99431,24 @@ export interface operations {
     };
     getPmoBaselineStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The status. */
+            /** @description The status, or the orchestration readiness when project_id is given. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PmoBaselineStatus"];
+                    "application/json": components["schemas"]["PmoBaselineStatus"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -99783,62 +103205,12 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    authLogin: {
-        parameters: {
-            query?: {
-                /** @description Email, 4-digit employee ID, or phone in E.164 (`+2189...`). Anything else is treated as no match. */
-                identifier?: string;
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to the Entra authorize endpoint. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    authCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session cookie set; redirect to the app (or to the employee-ID page on first sign-in). */
-            302: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getSession: {
         parameters: {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -99906,85 +103278,6 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    startStepUp: {
-        parameters: {
-            query: {
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to Entra. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    stepUpCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Step-up recorded (`stepup_at`), redirect to `return_to`. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    breakGlassLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    username: string;
-                    /** Format: password */
-                    password: string;
-                    totp: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Signed in (session cookie set, max 60 minutes). */
-            200: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
     localLogin: {
         parameters: {
             query?: never;
@@ -100002,7 +103295,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`). */
+            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `workspace_2fa`). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -105224,25 +108517,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    touchMyPresence: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Touched. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getChannelsFeaturesSettings: {
         parameters: {
             query?: never;
@@ -105524,7 +108798,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -108381,7 +111655,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    description?: string;
+                    description?: string | null;
                     is_active?: boolean;
                     reason: components["schemas"]["Reason"];
                 };
@@ -108763,6 +112037,109 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEngineSwitches: {
+        parameters: {
+            query?: {
+                dry_run?: "user-delete" | "retention";
+                user_id?: string;
+                table?: string;
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engine switches state, or the dry-run impact counts when dry_run is given */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitches"] | {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEngineSearchCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unified-search required-corpus coverage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchCoverage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    expandEngineSearchTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchExpandInput"];
+            };
+        };
+        responses: {
+            /** @description Expanded search term */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchExpandResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    evaluatePlatformTestMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestMatrixEvaluateInput"];
+            };
+        };
+        responses: {
+            /** @description Test-matrix entry/exit decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestMatrixEvaluateResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -113630,7 +117007,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -113753,7 +117130,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -114103,7 +117480,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -114685,29 +118062,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
-        };
-    };
-    listSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Setting"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     getClientSetup: {
@@ -119054,7 +122408,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                seq: number;
+                /** @description The event seq, or a dead/no-listener outbox row uuid (0.15.12734). */
+                seq: string;
             };
             cookie?: never;
         };
@@ -120600,28 +123955,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getBiODataMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSDL document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/xml": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getBiODataEntitySet: {
         parameters: {
             query?: {
@@ -120635,7 +123968,7 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
                 since?: string;
             };
             header?: never;
@@ -120660,7 +123993,7 @@ export interface operations {
                          * Format: date-time
                          * @description The incremental-read watermark of this run; pass it back as the since parameter.
                          */
-                        "@sham.watermark"?: string;
+                        "@workspace.watermark"?: string;
                         value: {
                             [key: string]: unknown;
                         }[];
@@ -120680,7 +124013,7 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
                 since?: string;
             };
             header?: never;
@@ -133304,129 +136637,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listInitiationResourceDrafts: {
-        parameters: {
-            query?: {
-                initiation_card_ref?: string;
-                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Drafts visible to the caller (own, or review/approve scope). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved draft with its lifecycle status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The draft. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    transitionInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    action: "submit_review" | "approve" | "reject" | "undo";
-                    current_version?: number;
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft after the transition, with triggers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     initiationResourceRoles: {
         parameters: {
             query?: never;
@@ -140546,54 +143756,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    testWeatherConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled?: boolean;
-                    /** @enum {string} */
-                    provider: "open_meteo" | "met_no";
-                    days: number;
-                    refresh_minutes: number;
-                    rain_mm: number;
-                    wind_kmh: number;
-                    heat_c: number;
-                    field_mapping?: {
-                        [key: string]: string;
-                    };
-                    /** @enum {string} */
-                    conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
-                };
-            };
-        };
-        responses: {
-            /** @description Test result with configuration fingerprint. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                        /** @enum {string} */
-                        provider: "open_meteo" | "met_no";
-                        fingerprint: string;
-                        tested_at?: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getWeatherForecast: {
@@ -149868,294 +153030,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listGeneratedForms: {
-        parameters: {
-            query?: {
-                site_id?: string;
-                form_kind?: components["schemas"]["FormKind"];
-                status?: "prepared" | "generated" | "voided";
-                number?: string;
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Forms. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["GeneratedForm"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    prepareGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormInput"];
-            };
-        };
-        responses: {
-            /** @description Prepared. */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Form. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormPatch"];
-            };
-        };
-        responses: {
-            /** @description Updated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    generateFormPdf: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Generated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    voidGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidFormRequest"];
-            };
-        };
-        responses: {
-            /** @description Voided. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoidFormResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    downloadGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The PDF. */
-            200: {
-                headers: {
-                    "Content-Disposition"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    listFormTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Templates. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["FormTemplate"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    uploadFormTemplateVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Form kind. */
-                form_kind: components["parameters"]["FormKindPath"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description New current version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FormTemplate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            413: components["responses"]["PayloadTooLarge"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listLibraryForms: {
         parameters: {
             query?: {
@@ -153674,7 +156548,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-Sham-Live"?: components["parameters"]["LivePoll"];
+                "X-Workspace-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -155117,59 +157991,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Preferences. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: components["schemas"]["NotificationPreference"][];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listSystemLog: {
         parameters: {
             query?: {
@@ -155457,145 +158278,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMilestonePipeline: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pipeline. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MilestonePipeline"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getKpiByRegion: {
-        parameters: {
-            query?: {
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Per region. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KpiByRegion"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getDelayAttribution: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Attribution. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DelayAttribution"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getHealthIndex: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Index. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthIndex"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getFinalClosureKpi: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description KPI. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinalClosureKpi"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     listDashboardShareLinks: {
@@ -159229,6 +161911,31 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVendorSlaRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK. */
             200: {
@@ -180828,6 +183535,6221 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoGateExecutions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoGovernanceAuthorityRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoGovernanceOwnerMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSettingsEngineKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registered keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsEngineCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterRemoteConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updater feed config with its fingerprint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveUpdaterRemoteConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    updater_feed?: {
+                        [key: string]: unknown;
+                    };
+                    tested_fingerprint?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, including a failed enable probe */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updaterFeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feed test result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterFeedCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Update verdict and feed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterFeedApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Approved version and sha256 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, including an unsigned or tampered feed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updaterSupportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled flag and usable https support link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUpdaterMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mobile summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        surface: "mobile";
+                        /** @enum {string} */
+                        connector: "updater_support";
+                        read_only: boolean;
+                        enabled: boolean;
+                        host_configured: boolean;
+                        feed_configured: boolean;
+                        support_centre_configured: boolean;
+                        cases_total: number;
+                        cases_open: number;
+                        cases_breached: number;
+                        cases_resolved: number;
+                        last_case_at: string | null;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUpdaterReportCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report center aggregate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        surface: "report_center";
+                        /** @enum {string} */
+                        connector: "updater_support";
+                        read_only: boolean;
+                        enabled: boolean;
+                        host_configured: boolean;
+                        feed_configured: boolean;
+                        support_centre_configured: boolean;
+                        totals: {
+                            cases: number;
+                            open: number;
+                            breached: number;
+                            resolved: number;
+                        };
+                        by_status: {
+                            key: string;
+                            count: number;
+                        }[];
+                        by_severity: {
+                            key: string;
+                            count: number;
+                        }[];
+                        recent: {
+                            id: string | null;
+                            status: string | null;
+                            severity: string | null;
+                            opened_at: string | null;
+                            resolved_at: string | null;
+                            breached: boolean;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remote catalog config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Probe result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteBrowse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalog page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installed package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterWipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    key?: "updater.feed";
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Wiped, back to OFF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalSuspended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalSuspended: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplacePackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed packages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackages"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    installMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The installed package and the new registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageInstall"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMarketplacePackageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state and registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMarketplacePackageTranslations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTranslations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSystemHealthProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The system-health census. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSystemHealthReplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replication status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReleaseSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release-signing settings and verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReleaseSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSiemExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SIEM state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiemExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPrivacyRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests and map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPrivacyRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postSettingsPrivacyRequestsIdTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSiemExportTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSystemHealthGovernanceDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSystemHealthPartitionMaintain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRegisterKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRegisterInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRotateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRotateInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRotated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustCreateOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustOAuthToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustDeviceWipeReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceWipeReportInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceWipeReported"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveTrustSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustKeyProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyProviderTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyProviderTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vault created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlocked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Locked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealRewrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Re-wrap results with KEK metadata only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    wipeTrustSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustSecretWipeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustSecretWiped"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcIssueInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcIssued"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcVerdict"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCredentialRotationHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Affected audit rows and the keys to rotate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        affected_rows: {
+                            audit_id: number;
+                            /** Format: date-time */
+                            at: string;
+                            action: string;
+                            key: string;
+                        }[];
+                        affected_count: number;
+                        keys_to_rotate: string[];
+                        action: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordCredentialRotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The setting key whose credential was rotated. */
+                    key: string;
+                    /** @description Optional rotation note. */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The refreshed health list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        affected_rows: {
+                            audit_id: number;
+                            /** Format: date-time */
+                            at: string;
+                            action: string;
+                            key: string;
+                        }[];
+                        affected_count: number;
+                        keys_to_rotate: string[];
+                        action: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsSecurityPreflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preflight report, metadata only, strictly redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSDL metadata document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getEntityGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link graph. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        /** Format: uuid */
+                        id: string;
+                        known: boolean;
+                        present: boolean;
+                        anchor?: Record<string, never> | null;
+                        edges: Record<string, never>[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntitiesAssetIdDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntitiesDeleteImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntitiesEngineParity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsRegisterLinksMappingQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postEntitiesEngineMergeStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsRegisterLinksMappingApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsRegisterLinksReenforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAssetsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setAssetsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetReconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAssetPmPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveAssetPmPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeAssetPmPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAssetDisposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    proposeAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    patchAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assetHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordAssetMeterReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationAllRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAutomationRunLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    retryAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    correlation_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The retry outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    convertLegacyAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "alert_rule" | "recipe";
+                    row: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The converted flow body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationChainPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain packs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewAutomationChainPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainPackParams"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    activateAutomationChainPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainPackParams"];
+            };
+        };
+        responses: {
+            /** @description The activation outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deactivateAutomationChainPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainPackParams"];
+            };
+        };
+        responses: {
+            /** @description The deactivation outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAutomationFlowWithRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    record_id?: string | null;
+                    subject?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsLinkRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsLinkRulesConvertChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGovernanceTailoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Org policy; ETag carries the quoted integer version */
+            200: {
+                headers: {
+                    /** @description Quoted integer version */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No settings view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putGovernanceTailoring: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Not a settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getGovernanceScopePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scopeType: "portfolio" | "program" | "project";
+                scopeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scope policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No settings view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putGovernanceScopePolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                scopeType: "portfolio" | "program" | "project";
+                scopeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Not a settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteGovernanceScopePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scopeType: "portfolio" | "program" | "project";
+                scopeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Inherited policy state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Not a settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postGovernanceSimulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Simulation result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No settings view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postGovernanceEvaluateAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    change_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Routing result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No PMO view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getGovernanceDecisionsUnified: {
+        parameters: {
+            query?: {
+                origin_kind?: string;
+                project_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Decision rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description No PMO view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectGovernanceEffective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No PMO view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMethodologySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putMethodologySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectMethodologyEffective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putProjectMethodology: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectAgileBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectAgileWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putProjectAgileWorkItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectAgileSprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putProjectAgileSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+                sprintId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectAgileRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putProjectAgileRelease: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+                releaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteProjectMethodologyRole: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMethodologyPortfolioRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyAiSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectMethodologyAbsenceCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyAiDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectAgileFlowMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectMethodologyHybridRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMethodologyLinkageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putMethodologyLinkageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProjectMethodologyLinkage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyCeremony: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyCeremonyOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyOutputConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                outputId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyOutputConvert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                outputId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyHandoverBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putProjectMethodologyHandoverBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyCustody: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postProjectMethodologyCustodyAccept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                custodyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMethodologyLinkageReport: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postMethodologyLinkageScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSettingsEngineDirectReaders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsEngineScopeConsumers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsReportEmbeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putSettingsReportEmbeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsTransferExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSalesReadinessLicenseEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsEnginePmoEnforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsEngineRestoreDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsTransferImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsTransferPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsTransferSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLaunchScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postLaunchScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLaunchScenariosCompare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLaunchScenariosWaveReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeDayPmo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoFinancePaymentMilestones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRegisterTemplatesContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPmoRegisterTemplatesContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWbsTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDemandsIntakeCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDemandsProjectQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoStageGatesPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectsIdOrchestrationReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsActivationCheckKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsActivationPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsActivationPacksCodePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsDashboardEvm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsDashboardEvmSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsHealthStates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsLabelGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsRegisterFold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsSpecialistSurfaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsSystemValuesEngines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postLaunchScenariosCodeApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postLaunchScenariosCodePromote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPmoFinancePaymentMilestonesNodeidAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPmoWbsSiteApplyTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPmoDemandsIdCreateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsActivationPacksRunsIdUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsActivationPacksCodeApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsHealthStatesRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSystemValuesSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsIntegrationsConnectionsPublicUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putSettingsIntegrationsConnectionsPublicUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsIntegrationsConnectionsItsmKeyWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsIntegrationsConnectionsKeyAcceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCiGates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CI gate registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testWeatherConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    provider: "open_meteo" | "met_no";
+                    days: number;
+                    refresh_minutes: number;
+                    rain_mm: number;
+                    wind_kmh: number;
+                    heat_c: number;
+                    field_mapping?: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with configuration fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "open_meteo" | "met_no";
+                        fingerprint: string;
+                        tested_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

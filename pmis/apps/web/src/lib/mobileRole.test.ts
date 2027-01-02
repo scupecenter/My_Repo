@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { resolveConnectMobileSettings, type ConnectMobileSettings } from '@/api/connectMobile';
+import {
+  DEFAULT_MOBILE_ROLE_INTERFACES,
+  resolveConnectMobileSettings,
+  type ConnectMobileSettings,
+} from '@/api/connectMobile';
 import {
   filterNavForMobile,
   isHeavyNativeRoute,
@@ -57,6 +61,14 @@ const executivePerson = person({
 });
 
 describe('mobile role matrix', () => {
+  it('defaults every role interface to the shared contract defaults, off until enabled', () => {
+    const full = resolveConnectMobileSettings({});
+    expect(full.interfaces).toEqual(DEFAULT_MOBILE_ROLE_INTERFACES);
+    for (const role of Object.values(DEFAULT_MOBILE_ROLE_INTERFACES)) {
+      expect(role.enabled).toBe(false);
+    }
+  });
+
   it('resolves each role to its own interface, tabs and start route', () => {
     const s = allOn();
     expect(resolveMobileInterface({ person: fieldPerson, settings: s, surface: true })).toMatchObject({

@@ -47,5 +47,5 @@ EntityRelatedService and Impact read it without a second store. Six events
 `project_board_decision_referred`, `project_board_disabled`) emit through the
 one `automation_emit_event` Outbox intake with dedupe keys and an echo guard.
 An optional Zero-Code starter (`project-board-optional`) and a proposal-only
-PMO Copilot template (`project_board_brief`, read/prepare) ship with it; the
+PMO Assistant template (`project_board_brief`, read/prepare) ship with it; the
 PMO Command Center badge counts pending board submissions and is 0 while off.

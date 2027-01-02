@@ -10,7 +10,13 @@ import {
   type PmoInitiationContextInput,
   type PmoInitiationContextResult,
 } from '@/api/pmoFeatures';
+import {
+  useProjectOrchestrationReadiness,
+  type ProjectOrchestrationReadiness,
+} from '@/api/pmoBaseline';
 import { PageHeader } from '@/components/PageHeader';
+import { useChangeBoards, useCreateChangeBoard, usePmoRefs, useWbsTemplates } from '@/api/pmoTail';
+import { useSearchParams } from 'react-router-dom';
 
 /**
  * Initiation surface (INIT-04): stakeholder/communications,
@@ -31,8 +37,12 @@ export function PmoInitiation() {
   const apply = useApplyPmoInitiationContext();
   const release = useReleasePmoInitiationCommunication();
   const undo = useUndoPmoInitiationContext();
+  const [params] = useSearchParams();
+  const refs = usePmoRefs(); const boards = useChangeBoards(); const createBoard = useCreateChangeBoard();
+  const templates = useWbsTemplates();
+  const [boardName, setBoardName] = useState('');
   const [portfolioId, setPortfolioId] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(params.get('project') ?? '');
   const [boardId, setBoardId] = useState('');
   const [projectCode, setProjectCode] = useState('PMIS');
   const [stakeholderName, setStakeholderName] = useState('');
@@ -46,6 +56,11 @@ export function PmoInitiation() {
   const [assessed, setAssessed] = useState<PmoInitiationContextResult | null>(null);
   const [applied, setApplied] = useState<PmoInitiationApplyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 202612310901: founding-chain readiness for the entered project (read only;
+  // the chain itself is founded in the database on creation/approval).
+  const readinessQuery = useProjectOrchestrationReadiness(
+    /^[0-9a-fA-F-]{36}$/.test(projectId) ? projectId : '');
+  const readiness: ProjectOrchestrationReadiness | undefined = readinessQuery.data;
 
   const context = (): PmoInitiationContextInput => ({
     proposed_by_ai: proposedByAi,
@@ -84,6 +99,25 @@ export function PmoInitiation() {
       <p>{t('pmo_initiation.note')}</p>
       <p><Link to="/pmo">{t('pmo_initiation.back')}</Link></p>
       <form onSubmit={(e) => e.preventDefault()}>
+        {/* PMO-23: pickers from refs + inline board creation; no pasted ids. */}
+        <div className="flex flex-wrap gap-2" data-testid="initiation-pickers">
+          <select className="input" data-testid="portfolio-picker" value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
+            <option value="">{t('pmo_initiation.portfolio_id')}</option>
+            {((refs.data?.portfolios as { id: string; name_en?: string }[]) ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en ?? p.id}</option>)}
+          </select>
+          <select className="input" data-testid="project-picker" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{t('pmo_initiation.project_id')}</option>
+            {((refs.data?.projects as { id: string; name_en?: string; code?: string }[]) ?? []).map((p) => <option key={p.id} value={p.id}>{p.code ?? p.name_en ?? p.id}</option>)}
+          </select>
+          <select className="input" data-testid="board-picker" value={boardId} onChange={(e) => setBoardId(e.target.value)}>
+            <option value="">{t('pmoTail.add')}</option>
+            {(boards.data?.items ?? []).map((b) => <option key={String(b.id)} value={String(b.id)}>{String(b.name_en ?? b.id)}</option>)}
+          </select>
+          <input className="input" data-testid="board-name" value={boardName} onChange={(e) => setBoardName(e.target.value)} placeholder={t('pmoTail.add')} />
+          <button type="button" className="btn" data-testid="board-create" disabled={!boardName.trim()}
+            onClick={() => createBoard.mutate({ name_en: boardName, name_ar: boardName, reason: 'Create change board' })}>{t('pmoTail.add')}</button>
+          <span className="text-sm text-mute" data-testid="wbs-template-count">{t('pmoTail.templates')}: {templates.data?.items.length ?? 0}</span>
+        </div>
         <label>{t('pmo_initiation.portfolio_id')}
           <input value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)} /></label>
         <label>{t('pmo_initiation.project_id')}
@@ -160,6 +194,16 @@ export function PmoInitiation() {
               <li key={i}>{String(s.name)}: {s.strategy}</li>
             ))}
           </ul>
+        </section>
+      )}
+      {readiness && (
+        <section aria-label={t('pmo_initiation.orchestration_title')}>
+          <h2>{t('pmo_initiation.orchestration_title')}</h2>
+          <p>{readiness.ready
+            ? t('pmo_initiation.orchestration_ready')
+            : t('pmo_initiation.orchestration_missing', {
+              missing: readiness.missing.join(', '),
+            })}</p>
         </section>
       )}
       {applied && (

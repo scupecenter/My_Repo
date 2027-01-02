@@ -66,7 +66,7 @@ beforeAll(async () => {
 // The settings change preview is a per-device personal switch, on by default in production: every settings
 // save would wait for its confirm dialog, so screen tests would each have to confirm a preview they do not
 // test. Default it off here; settingsChangePreview.test.tsx turns it on and covers both states.
-beforeEach(() => { localStorage.setItem('sham.settingsPreview', 'off'); });
+beforeEach(() => { localStorage.setItem('workspace.settingsPreview', 'off'); });
 afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetDailyPlanMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
 

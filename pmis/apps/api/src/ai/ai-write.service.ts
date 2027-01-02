@@ -14,7 +14,7 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
-import { classifyProposal } from "./ai-hitl-policy";
+import { classifyProposal } from "../common/ai-hitl-policy";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { isSensitiveKey, REDACTED } from "../common/redact";
 import { planOps } from "./ai-ops";

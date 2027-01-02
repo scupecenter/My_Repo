@@ -89,9 +89,9 @@ describe('weather package 12 sync', () => {
   });
   it('database gate guards every settings door, mirror byte-identical', () => {
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-      '999989_weather_test_gate', 'migration.sql'), 'utf8');
+      '202701021256_weather_test_gate', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
-      '999989_weather_test_gate.sql'), 'utf8');
+      '202701021256_weather_test_gate.sql'), 'utf8');
     expect(mirror).toBe(mig);
     expect(mig).toContain('weather_settings_guard');
     expect(mig).toContain('app.weather_test_door');
@@ -112,9 +112,9 @@ describe('weather package 12 sync', () => {
     const schema = readFileSync(join(__dirname, '..', 'src', 'weather', 'weather.schema.ts'), 'utf8');
     expect(schema).toContain('WEATHER_LOCAL_FIELDS');
     const completion = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-      '9999895_weather_audit_completion', 'migration.sql'), 'utf8');
+      '202701021255_weather_audit_completion', 'migration.sql'), 'utf8');
     const completionMirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
-      '9999895_weather_audit_completion.sql'), 'utf8');
+      '202701021255_weather_audit_completion.sql'), 'utf8');
     expect(completionMirror).toBe(completion);
     expect(completion).toContain('weather_existing_provider');
     expect(svc).not.toContain('process.env');

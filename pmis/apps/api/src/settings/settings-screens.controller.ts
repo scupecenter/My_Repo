@@ -15,6 +15,22 @@ export class SettingsScreensController {
     return this.screens.dlp();
   }
 
+  @Get('credential-rotation-health')
+  credentialRotationHealth() {
+    return this.screens.credentialRotationHealth();
+  }
+
+  @Get('security/preflight')
+  securityPreflight() {
+    return this.screens.securityPreflight();
+  }
+
+  @Post('credential-rotation/record')
+  @HttpCode(200)
+  recordCredentialRotation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.screens.recordCredentialRotation(auth, body);
+  }
+
   @Post('dlp/versions')
   @HttpCode(201)
   publishDlp(@Auth() auth: AuthContext, @Body() body: unknown) {

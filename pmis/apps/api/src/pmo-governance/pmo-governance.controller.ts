@@ -6,6 +6,8 @@ import { PmoGovernanceService } from "./pmo-governance.service";
 @Controller()
 export class PmoGovernanceController {
   constructor(private readonly svc: PmoGovernanceService) {}
+  @Get("pmo/governance/authority-route") authorityRoute(@Auth() a: AuthContext, @Query("kind") k: string, @Query("amount") amt?: string, @Query("currency") cur?: string) { return this.svc.authorityRoute(a, k, amt, cur); }
+  @Get("pmo/governance/owner-map") ownerMap(@Auth() a: AuthContext) { return this.svc.ownerMap(a); }
   @Get("pmo/governance/business-cases") businessCases(@Auth() a: AuthContext) { return this.svc.listBusinessCases(a); }
   @Post("pmo/governance/business-cases") @HttpCode(201) saveBusinessCase(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.saveBusinessCase(a, b); }
   @Post("pmo/governance/appraise") @HttpCode(200) appraise(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.appraiseOnly(a, b); }

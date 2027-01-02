@@ -5,7 +5,7 @@ interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'
 interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_board: 'portfolio' | 'intelligence' | 'project'; enabled: boolean; scopes: string[]; tiles: PmoTile[] }
 interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 export interface PmoDashboard { id: string; key: string; template_key: string; scope: string; definition: Record<string, unknown>; owner_id: string; created_at: string; updated_at: string }
-export interface PmoBoardRead { key: string; kind: 'base' | 'created'; base_board?: string; template_key?: string; scope?: string; definition?: Record<string, unknown>; filter: Record<string, unknown>; filter_applied: boolean; visible: boolean }
+interface PmoBoardRead { key: string; kind: 'base' | 'created'; base_board?: string; template_key?: string; scope?: string; definition?: Record<string, unknown>; filter: Record<string, unknown>; filter_applied: boolean; visible: boolean }
 interface PmoPrefs { favourite_dashboard: string | null; pmo_role: 'executive' | 'pmo' | 'delivery'; last_filter: Record<string, unknown>; updated_at: string | null }
 export interface CrossFilter { project?: string; program?: string; portfolio?: string; from?: string; to?: string }
 
@@ -52,7 +52,7 @@ export const useSavePmoPrefs = () => {
 };
 
 /** One hub tab's live readings (12413): every number comes from the system tables/registers at read time. */
-export interface PmoHubDashboard {
+interface PmoHubDashboard {
   generated_at: string;
   positions?: string[];
   visibility?: { finance: boolean; cars: boolean; requests: boolean };

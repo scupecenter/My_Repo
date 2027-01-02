@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
-import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseMasterKeys, type MasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
-import { readEnvWithFallback } from '../common/env-fallback';
+import { readEnvWithFallback } from '../common/infra-env';
+import type { TrustAnchors } from '../common/trust-anchors';
+import { readFileSync } from 'node:fs';
+import { assertTrustBundleForBoot, parseTrustBundle, type TrustBundle } from '../common/release-trust';
+import type { AiOperatorLock } from '../common/operator-lock';
+import type { ScanConfig } from '../common/scan-config';
+
+export type { ScanConfig } from '../common/scan-config';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -41,18 +48,17 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   STORAGE_DIR: z.string().optional(),
-  // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
-  FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
+  // Encryption at rest (ARC-06): FILE_ENC_KEY is the base file master ring
+  // (installer-written, k1 by default) so stored files stay readable across
+  // restarts and in every process; the trust seal vault key joins it as
+  // vault1 on unlock and never replaces or removes the env keys.
+  FILE_ENC_KEY: z.string().optional(),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
-  // FT-42 Jira sync (0.15.7230): the connection of the inbound mirror. All four must be set for the sync to run; the system-values group
-  // `jira` switches it on and tunes it. The token never reaches the database or a response body.
-  JIRA_BASE_URL: z.string().url().optional(),
-  JIRA_EMAIL: z.string().email().optional(),
-  JIRA_API_TOKEN: z.string().min(1).optional(),
-  JIRA_PROJECT_KEY: z.string().regex(/^[A-Z][A-Z0-9_]{0,9}$/).optional(),
+  // FT-42/INT-14 Jira sync: no Jira environment variables; the connection lives in the sealed
+  // Settings integration connection. The system-values group `jira` switches it on and tunes it.
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -79,22 +85,50 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
-  // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
+  // Base of the links in mails, for example https://workspace.example.local (no trailing slash). Empty: the links stay relative.
   APP_PUBLIC_URL: z.string().optional(),
+  // Functional tuning never lives here: it is a settings_registry value
+  // with a production consumer (dashboard.cache_ttl_ms in 9999999 is the
+  // last one moved out of this schema).
+  // Exact hosts an operator allowlisted for legitimate private/on-prem
+  // targets, comma-separated. Operator-owned on purpose: an admin-editable
+  // setting would let a settings writer widen the SSRF boundary.
+  MAIL_HOST_ALLOWLIST: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  CREDENTIALS_DIRECTORY: z.string().optional(),
+  // Infrastructure / trust-anchor values (9999999 env closure): operator-owned
+  // paths and public keys that must never become admin-editable settings.
+  // loadConfig is their one reader; app.factory installs them into
+  // common/trust-anchors for the pure license/integrity/signing modules.
+  // Legacy deployment names are resolved to these neutral names in
+  // loadConfig below, so existing env files keep working.
+  OPENSSL_BIN: z.string().optional(),
+  OCR_LANG_PATH: z.string().optional(),
+  VENDOR_PUBLIC_KEY_PEM: z.string().optional(),
+  VENDOR_PUBLIC_KEY_PATH: z.string().optional(),
+  INTEGRITY_MANIFEST_STATUS_PATH: z.string().optional(),
+  CODE_ROOT: z.string().optional(),
+  INTEGRITY_PUBLIC_KEY_PATH: z.string().optional(),
+  INTEGRITY_MANIFEST_PATH: z.string().optional(),
+  UPDATE_DESCRIPTOR_PATH: z.string().optional(),
+  // ARC-21: public trust bundle path (trust-bundle.json, public keys only)
+  // and the explicit development/test REPLACE bypass flag. A missing or
+  // empty bundle degrades health and refuses packages; it never blocks boot.
+  TRUST_BUNDLE_PATH: z.string().optional(),
+  ALLOW_REPLACE_TRUST_DEV: z.enum(['true', 'false']).optional(),
+  // Dedicated Excel template signing secret and verify-only rotation keys:
+  // infrastructure secrets, never registry values.
+  EXCEL_SIGNING_KEY: z.string().optional(),
+  EXCEL_SIGNING_OLD_KEYS: z.string().optional(),
+  // AI operator lock environment override: narrowing only over the
+  // ai.actions.operator_lock registry value (see common/operator-lock).
+  AI_ACTIONS_ENV_LOCK: z.string().optional(),
+  AI_ACTIONS_COST_CAP_PER_DAY: z.coerce.number().min(0).max(1_000_000_000).optional(),
+  AI_ACTIONS_CIRCUIT_BREAKER: z.string().optional(),
 });
-
-export interface ScanConfig {
-  mode: 'off' | 'clamd';
-  socket?: string;
-  host: string;
-  port: number;
-  timeoutMs: number;
-  onFailure: 'fail_closed' | 'fail_open';
-}
 
 interface StorageConfig {
   driver: 's3' | 'local';
@@ -160,7 +194,7 @@ export interface AppConfig {
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
-  /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
+  /** Master keys of stored files: the FILE_ENC_KEY base ring, plus vault1 while the seal vault is unlocked. */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
@@ -170,13 +204,29 @@ export interface AppConfig {
   mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
+  /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
+  mailHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** systemd credentials directory (CREDENTIALS_DIRECTORY), for the systemd-credential KEK provider. */
+  credentialsDirectory?: string;
+  /** Operator trust anchors / integrity paths (never admin settings). */
+  trustAnchors?: TrustAnchors;
+  /** Operator OCR language-data directory override. */
+  ocrLangPath?: string;
+  /** Dedicated Excel template signing secret (infrastructure secret). */
+  excelSigningKey?: string;
+  /** Verify-only Excel template signing rotation keys. */
+  excelSigningOldKeys?: string[];
+  /** Narrowing-only AI operator lock environment override. */
+  aiOperatorEnvLock?: AiOperatorLock;
+  /** Explicit dashboard cache TTL override (tests only; loadConfig never sets it, so production reads the stored dashboard.cache_ttl_ms). */
+  dashboardCacheTtlMs?: number;
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+/** "Workspace <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
 function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
@@ -203,7 +253,7 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   const tls = v.SMTP_TLS ?? (v.SMTP_PORT === 465 ? 'tls' : 'starttls');
   const base = {
     host: host ?? '', port: v.SMTP_PORT ?? (tls === 'tls' ? 465 : 587), tls, rejectUnauthorized: v.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
-    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'sham.localdomain',
+    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'workspace.localdomain',
   } as const;
   if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
   const problems: string[] = [];
@@ -233,6 +283,10 @@ function storageFrom(v: z.infer<typeof schema>): StorageConfig {
 }
 
 function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
+  // ARC-06: keep parseMasterKeys(env) as the base ring; vault1 is added
+  // beside it on seal unlock. No FILE_ENC_KEY (vault-only install) keeps an
+  // empty ring until unlock, exactly as before.
+  if (!v.FILE_ENC_KEY || v.FILE_ENC_KEY.trim() === '') return { activeId: '', keys: new Map() };
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
@@ -258,8 +312,10 @@ interface JiraConfig {
   projectKey: string | null;
 }
 
-function jiraFrom(v: z.infer<typeof schema>): JiraConfig {
-  return { baseUrl: v.JIRA_BASE_URL ?? null, email: v.JIRA_EMAIL ?? null, token: v.JIRA_API_TOKEN ?? null, projectKey: v.JIRA_PROJECT_KEY ?? null };
+function jiraFrom(_v: z.infer<typeof schema>): JiraConfig {
+  // INT-14: no Jira environment configuration; the one Jira connection lives
+  // in Settings (sealed) and is read through jiraOwnerConnection().
+  return { baseUrl: null, email: null, token: null, projectKey: null };
 }
 
 
@@ -270,12 +326,65 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const old = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
     if (old !== undefined) resolved.SHAM_CONTEXT_KEY = old;
   }
+  // Legacy deployment names for infrastructure values resolve to the
+  // neutral names the schema declares; the neutral name wins when both set.
+  const legacyNames: [string, string][] = [
+    ['OCR_LANG_PATH', 'SHAM_OCR_LANG_PATH'],
+    ['VENDOR_PUBLIC_KEY_PEM', 'SHAM_VENDOR_PUBLIC_KEY_PEM'],
+    ['VENDOR_PUBLIC_KEY_PATH', 'SHAM_VENDOR_PUBLIC_KEY_PATH'],
+    ['INTEGRITY_MANIFEST_STATUS_PATH', 'SHAM_INTEGRITY_MANIFEST_PATH'],
+    ['CODE_ROOT', 'SHAM_CODE_ROOT'],
+    ['INTEGRITY_PUBLIC_KEY_PATH', 'SHAM_INTEGRITY_PUBLIC_KEY'],
+    ['INTEGRITY_MANIFEST_PATH', 'SHAM_INTEGRITY_MANIFEST'],
+    ['UPDATE_DESCRIPTOR_PATH', 'SHAM_UPDATE_DESCRIPTOR'],
+    ['EXCEL_SIGNING_KEY', 'SHAM_EXCEL_SIGNING_KEY'],
+    ['EXCEL_SIGNING_OLD_KEYS', 'SHAM_EXCEL_SIGNING_OLD_KEYS'],
+  ];
+  for (const [neutral, legacy] of legacyNames) {
+    if (resolved[neutral] === undefined || resolved[neutral] === '') {
+      const old = readEnvWithFallback(neutral, legacy, env);
+      if (old !== undefined) resolved[neutral] = old;
+    }
+  }
   const parsed = schema.safeParse(resolved);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(env)'}: ${i.message}`);
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
   }
   const v = parsed.data;
+  // Key separation is enforced, not just documented: production refuses to
+  // start while integration secrets would derive from the TOTP key, and no
+  // two purpose keys may hold the same material.
+  const problems: string[] = [];
+  if (v.NODE_ENV === 'production' && !(v.INTEGRATION_ENC_KEY && v.INTEGRATION_ENC_KEY.trim() !== '')) {
+    problems.push('INTEGRATION_ENC_KEY is required in production (openssl rand -hex 32): integration secrets must not derive from TOTP_ENC_KEY');
+  }
+  const purposeKeys: [string, string | undefined][] = [
+    ['TOTP_ENC_KEY', v.TOTP_ENC_KEY], ['INTEGRATION_ENC_KEY', v.INTEGRATION_ENC_KEY],
+    ['FILE_ENC_KEY', v.FILE_ENC_KEY], ['LOG_HMAC_KEY', v.LOG_HMAC_KEY], ['SHAM_CONTEXT_KEY', v.SHAM_CONTEXT_KEY],
+  ];
+  for (let i = 0; i < purposeKeys.length; i++) {
+    for (let j = i + 1; j < purposeKeys.length; j++) {
+      const a = purposeKeys[i]![1]?.trim(), b = purposeKeys[j]![1]?.trim();
+      if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
+    }
+  }
+  // ARC-21/RUN-01: parse the public trust bundle when configured. Missing,
+  // empty, REPLACE, revoked or expired state is reported through health and
+  // package verification; it is not a boot failure.
+  let trustBundle: TrustBundle | null = null;
+  if (v.TRUST_BUNDLE_PATH && v.TRUST_BUNDLE_PATH.trim() !== '') {
+    try { trustBundle = parseTrustBundle(JSON.parse(readFileSync(v.TRUST_BUNDLE_PATH.trim(), 'utf8'))); }
+    catch (e) { problems.push(`TRUST_BUNDLE_PATH is unreadable or invalid: ${(e as Error).message}`); }
+  }
+  if (problems.length === 0) {
+    try {
+      assertTrustBundleForBoot(trustBundle, { production: v.NODE_ENV === 'production', allowReplaceDev: v.NODE_ENV !== 'production' || v.ALLOW_REPLACE_TRUST_DEV === 'true' });
+    } catch (e) { problems.push((e as Error).message); }
+  }
+  if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((x) => `  ${x}`).join('\n')}`);
+  const hostList = (raw: string | undefined): string[] =>
+    (raw ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
   return {
     nodeEnv: v.NODE_ENV,
     databaseUrl: v.DATABASE_URL,
@@ -298,7 +407,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
+    mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
+    trustAnchors: {
+      vendorPublicKeyPem: v.VENDOR_PUBLIC_KEY_PEM,
+      vendorPublicKeyPath: v.VENDOR_PUBLIC_KEY_PATH,
+      integrityManifestStatusPath: v.INTEGRITY_MANIFEST_STATUS_PATH,
+      codeRoot: v.CODE_ROOT,
+      integrityPublicKeyPath: v.INTEGRITY_PUBLIC_KEY_PATH,
+      integrityManifestPath: v.INTEGRITY_MANIFEST_PATH,
+      updateDescriptorPath: v.UPDATE_DESCRIPTOR_PATH,
+      opensslBin: v.OPENSSL_BIN,
+      trustBundle,
+      allowReplaceTrustDev: v.ALLOW_REPLACE_TRUST_DEV === 'true',
+    },
+    ocrLangPath: v.OCR_LANG_PATH && v.OCR_LANG_PATH.trim() !== '' ? v.OCR_LANG_PATH.trim() : undefined,
+    excelSigningKey: v.EXCEL_SIGNING_KEY && v.EXCEL_SIGNING_KEY.trim() !== '' ? v.EXCEL_SIGNING_KEY.trim() : undefined,
+    excelSigningOldKeys: (v.EXCEL_SIGNING_OLD_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
+    aiOperatorEnvLock: {
+      restricted: (v.AI_ACTIONS_ENV_LOCK ?? '').trim().toLowerCase() === 'restricted',
+      cost_cap_per_day: v.AI_ACTIONS_COST_CAP_PER_DAY ?? null,
+      circuit_open: (v.AI_ACTIONS_CIRCUIT_BREAKER ?? '').trim().toLowerCase() === 'open',
+    },
   };
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+

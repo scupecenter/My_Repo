@@ -104,6 +104,9 @@ describe('link enforce guard (4081)', () => {
       const far = await insert('risks', other.id, 'approved', { title: 'other site' }, 'guard_type_a');
       await db.query(`INSERT INTO register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
                       VALUES ('issues', 'guard_fixture_id', 'risks', 'guard_type_a', false, ARRAY['title'], false, 990)`);
+      // REL-19 guard refuses new dangling references; relax it inside this
+      // transaction only to plant the legacy orphan data the guard counts.
+      await db.query(`UPDATE polymorphic_ref_registry SET enforce_mode = 'report' WHERE child_table = 'record_links'`);
       for (const v of [good.entity_id, voided.entity_id, inEntry.entity_id, wrongType.entity_id, far.entity_id, randomUUID(), 'not-an-id', '']) {
         await insert('issues', site.id, 'approved', { guard_fixture_id: v });
       }
