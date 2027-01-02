@@ -166,14 +166,6 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): KEEP, like entity_locks. Patched in place (0345 pattern).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''warehouse_item_bins''' IN def) = 0 THEN
-    IF position('''entity_column_locks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''entity_column_locks''', '''entity_column_locks'', ''warehouse_item_bins''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021336_warehouse_item_bins).
+SELECT public.cat_reset_table_upsert('warehouse_item_bins', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021336_warehouse_item_bins)');
 GRANT SELECT, UPDATE ON public.warehouse_item_bins TO sham_reset_owner;
