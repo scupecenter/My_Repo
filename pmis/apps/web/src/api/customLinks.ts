@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 export interface LinkRef { target: 'site' | 'task' | 'record'; register_key?: string | null; number_field?: string | null }
-export interface LinkLabel { label: string; href: string }
+interface LinkLabel { label: string; href: string }
 
 /** LNK-20 (contract 0.15.4580): the label and page of a link custom field value. null = gone, or the caller may not read it. */
 export const useCustomLinkLabel = (ref: LinkRef | undefined, id: string | null) =>
