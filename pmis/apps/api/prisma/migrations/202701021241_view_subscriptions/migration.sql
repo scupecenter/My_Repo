@@ -171,4 +171,4 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT, UPDATE ON public.view_subscriptions TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.view_subscriptions TO sham_reset_owner;
