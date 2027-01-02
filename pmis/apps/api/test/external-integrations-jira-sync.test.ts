@@ -6,6 +6,10 @@ import request from 'supertest';
 import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { integrationEncKeys } from '../src/config/enc-keys';
+import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_FILE_ENC_KEY } from './helpers';
+import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { parseMasterKeys } from '../src/config/file-crypto';
+import { erpConfigFingerprint } from '../src/common/erp-providers';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
  * direction, conflict_policy and sync_interval_minutes. The tick is due with no runs; a run-now pass
@@ -33,6 +37,21 @@ afterAll(async () => {
 const SECRET = 'test-integration-secret-0123456789';
 const TAG = `${Date.now()}`;
 const reason = 'jira sync test';
+/** Seed the server-written Test Connection record for exactly this ERP config + secret,
+ * as a successful test leaves it; enabling/running is fingerprint-gated on it. */
+async function seedErpTest(config: Record<string, unknown>) {
+  await db.query('SET session_replication_role = replica');
+  try {
+    await db.query(
+      `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('erp', false, $1::jsonb)
+       ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+      [JSON.stringify({ last_test_fingerprint: erpConfigFingerprint(config, SECRET),
+        last_test_at: new Date().toISOString(), last_test_ok: true })]);
+  } finally {
+    await db.query('SET session_replication_role = origin');
+  }
+}
+
 
 function signedPost(path: string, payload: Record<string, unknown>, secret: string | null = SECRET, delivery?: string) {
   const raw = JSON.stringify(payload);
@@ -47,7 +66,7 @@ function signedPost(path: string, payload: Record<string, unknown>, secret: stri
  *  public-address check, so no real test can succeed against it). */
 async function seedJiraProof(config: Record<string, unknown>, secret: string = SECRET,
   exp: number = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) {
-  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+  const key = integrationEncKeys(parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }))[0];
   if (!key) throw new Error('test enc key');
   const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp);
   await db.query('SET session_replication_role = replica');
@@ -424,6 +443,7 @@ describe('jira sync (9625)', () => {
 
     // ERP shares the same pushLink path: same refusal, no outbound event, no secret leak.
     const erpConfig = { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ' };
+    await seedErpTest(erpConfig);
     expect((await api.call('put', '/settings/integrations/external/erp',
       { enabled: true, config: erpConfig, secret: SECRET, reason })).status).toBe(200);
     const erpLink = await api.call('post', '/settings/integrations/external/erp/sync/links', {

@@ -122,3 +122,12 @@ describe('native probe, health and wiring', () => {
     expect(bad.oracleApiVersion).toBe('11.13.18.05');
   });
 });
+
+describe('erp audit wave: native quantity_on_hand is real when the provider returns it', () => {
+  it('sap/oracle parse a returned stock quantity instead of forcing null', () => {
+    expect(parseSapItems({ value: [{ Product: 'M1', ProductDescription: 'x', BaseUnit: 'EA',
+      QuantityInBaseUnit: '7.5', LastChangeDateTime: '2026-12-01T00:00:00Z' }] }, sap)[0]!.quantity_on_hand).toBe(7.5);
+    expect(parseOracleItems({ items: [{ ItemNumber: 'M2', ItemDescription: 'y', PrimaryUOMValue: 'Each',
+      OnHandQuantity: 3, LastUpdateDate: '2026-12-01T00:00:00Z' }] })[0]!.quantity_on_hand).toBe(3);
+  });
+});

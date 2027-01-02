@@ -5,7 +5,7 @@
       operationId: getErpSyncStatus
       summary: The ERP sync status
       description: |
-        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused).
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused). Odoo speaks the real JSON-RPC external API: config `odoo_database` + `odoo_username` with the sealed password/API key authenticate through `common.authenticate` on `/jsonrpc`, then every read/write rides `object.execute_kw` (search_read/create/write/unlink). NetSuite reads through SuiteQL and writes through the SuiteTalk REST record API, upserting by externalId (`PATCH /services/rest/record/v1/<type>/eid:<key>`); status answers `odoo_database` and `odoo_username` (never the secret). On-premise SAP/Oracle: config `lan_allowlist` (exact hostname/IP/CIDR entries) opens LAN addresses through the pinned transport (loopback/link-local/metadata stay blocked) and `mtls_enabled` presents the client certificate sealed in the secret envelope ({secret, mtls_cert, mtls_key, mtls_ca}, never returned); status answers `lan_allowlist`, `mtls_enabled`, `mtls_configured`. The mirror snapshot is the whole mirror (migration 999505): no per-run item cap remains in the read, the apply or the push. Status also answers `entities` (the complete entity catalogue with effective EDI format and custom field mapping), `entity_mirror`, `framework`, `oauth`, `report_source` and `test_gate`.
       responses:
         '200':
           description: The status.
@@ -36,9 +36,9 @@
     post:
       tags: [settings]
       operationId: testErpSync
-      summary: Test the configured ERP connection (provider-protocol probe plus one read, nothing stored)
+      summary: Test the configured ERP connection (provider-protocol probe plus one read through the saved mapping; result recorded against the configuration fingerprint)
       description: |
-        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`. For the native SAP S/4HANA OData / Oracle Fusion REST adapters the test first probes the provider protocol itself (SAP OData `$metadata`, Oracle Fusion items page) with the sealed credential: a wrong secret answers 401/403 and the test fails with probe status `auth_failed`, and auth type `none` or a missing secret fails as `not_configured` without any anonymous call. The answer carries `protocol`, `sync_mode`, `probe` and per-check results.
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`. For the native SAP S/4HANA OData / Oracle Fusion REST adapters the test first probes the provider protocol itself (SAP OData `$metadata`, Oracle Fusion items page) with the sealed credential: a wrong secret answers 401/403 and the test fails with probe status `auth_failed`, and auth type `none` or a missing secret fails as `not_configured` without any anonymous call. The answer carries `protocol`, `sync_mode`, `probe`, per-check results, `entities` and `test_gate`. The result is recorded against the configuration fingerprint (`erp_test_record`): enabling, editing while enabled, or running requires a recent (24h) successful test of exactly the current configuration and secret; any edit invalidates it.
       responses:
         '200':
           description: The test result.
@@ -81,9 +81,9 @@
     delete:
       tags: [settings]
       operationId: deleteErpConnection
-      summary: Delete the ERP connection (config and secret, reason, audited)
+      summary: Delete the ERP connection completely (config, secret, mirrors, links, events and central registration, reason, audited)
       description: |
-        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
+        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config, sealed secret, item and entity mirrors, sync links, sync/delivery events and the central link/connector/outbox/conflicts in one audited write and answers the deleted counts. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -647,3 +647,139 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /integrations/erp/entities:
+    get:
+      tags: [settings]
+      operationId: getErpEntities
+      summary: The complete ERP entity catalogue with effective EDI format and custom field mapping
+      description: |
+        0.15.999502. Needs `admin.settings` view. Answers every entity (items, vendors, customers,
+        purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts,
+        assets, warehouses, cost_centers) with enabled flag, read/push paths, format
+        (json/csv/xml/edifact/x12), records_path, record_segment, field_map and custom_fields,
+        plus per-entity mirror counts. Config `erp_entity_mappings` (JSON array or JSON text)
+        overrides provider presets; entities are off until enabled. Never the secret.
+      x-db-path: erp_entities_info_json
+      responses:
+        '200':
+          description: The entity catalogue.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2682
+  /integrations/erp/records:
+    get:
+      tags: [settings]
+      operationId: getErpEntityRecords
+      summary: Mirrored ERP entity records
+      description: |
+        0.15.999502. Needs `admin.settings` view. Optional `entity` query filters one entity;
+        an unknown entity is refused by the database door.
+      x-db-path: erp_entity_records_json
+      parameters:
+      - {name: entity, in: query, required: false, schema: {type: string, enum: [items, vendors, customers, purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts, assets, warehouses, cost_centers]}}
+      responses:
+        '200':
+          description: The records.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2683
+  /integrations/erp/framework:
+    get:
+      tags: [settings]
+      operationId: getErpFramework
+      summary: The central integration registration of the ERP sync
+      description: |
+        0.15.999503. Needs `admin.settings` view. Answers the connector/link registration,
+        native protocol, OAuth grant shape and live outbox/dead-letter counts. Never the secret.
+      x-db-path: erp_framework_json
+      responses:
+        '200': {description: The framework state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2684
+  /integrations/erp/deliveries:
+    get:
+      tags: [settings]
+      operationId: getErpDeadLetters
+      summary: ERP dead letters (failed outbound deliveries)
+      description: |
+        0.15.999503. Needs `admin.settings` view.
+      x-db-path: erp_dlq_json
+      responses:
+        '200': {description: The dead letters., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2685
+  /integrations/erp/deliveries/{id}/resend:
+    post:
+      tags: [settings]
+      operationId: resendErpDeadLetter
+      summary: Resend one ERP dead letter under its original idempotency key
+      description: |
+        0.15.999503. Needs `admin.settings` edit, `reason` 3 to 1000 plus `confirm: true`.
+        Capped at 10 resends; audited.
+      x-db-path: erp_dlq_claim_resend
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, confirm]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                confirm: {type: boolean, enum: [true]}
+              additionalProperties: false
+      responses:
+        '200': {description: The resend result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /integrations/erp/report:
+    get:
+      tags: [settings]
+      operationId: getErpReport
+      summary: The Report Center ERP sync overview source
+      description: |
+        0.15.999503. Needs `admin.settings` view. Source `erp_sync_overview`.
+      x-db-path: erp_report_json
+      responses:
+        '200': {description: The report., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2687
+  /integrations/erp/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getErpMobileSummary
+      summary: Compact ERP sync counts for Mobile
+      description: |
+        0.15.999503. Needs `admin.settings` view. Counts only, no payload, no secret.
+      x-db-path: erp_mobile_summary_json
+      responses:
+        '200': {description: The summary., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2688
+  /integrations/erp/relations:
+    get:
+      tags: [settings]
+      operationId: getErpRelations
+      summary: ERP entity to local register relations and live sync links
+      description: |
+        0.15.999503. Needs `admin.settings` view.
+      x-db-path: erp_relations_json
+      responses:
+        '200': {description: The relations., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

@@ -58,8 +58,8 @@ stops every public link immediately with `403`.
   creator is deactivated / loses dashboard view (triggers plus the hourly notification-policy tick, which
   also warns the creator before expiry and stamps expired links; no parallel cron).
 - Audit: create, view, refusal, expiry, revoke, kill switch and settings changes are immutable `audit_log`
-  rows with the token hash, a partially masked IP and the user agent, mirrored to the existing
-  `integration_outbox`. The management screen lists active links with creator, target, expiry, views and
+  rows with the token hash, a partially masked IP and the user agent, mirrored to the one existing
+  `automation_event_outbox` (source `integration`, 9999991). The management screen lists active links with creator, target, expiry, views and
   state, with immediate Revoke and the kill switch.
 - Public page: `GET /api/v1/public/share/<token>` (passcode by `POST` body), `noindex, nofollow` in meta and
   `X-Robots-Tag`, `X-Frame-Options: DENY`, strict CSP (`default-src 'none'; frame-ancestors 'none'`).

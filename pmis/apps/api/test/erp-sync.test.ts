@@ -143,7 +143,7 @@ describe('erp sync', () => {
     expect(erpItemsUrl('https://user:pass@erp.acme.example/', 50)).toBeNull();
     const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
     expect(svc).toContain('method: cfg.readMethod');
-    expect(svc).toContain('erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam)');
+    expect(svc).toContain('erpItemsUrl(cfg.baseUrl, size, cfg.readPath, cfg.readLimitParam, offsetParam, offset)');
     expect(svc).toContain('parseErpItems(payload, cfg.mapping)');
     expect(svc).toContain('erpCompanyMismatch(payload, cfg.provider, cfg.companyCode, cfg.mapping)');
   });
@@ -185,7 +185,7 @@ describe('erp sync', () => {
       expect(ext).toContain(`${key}:`);
     }
     expect(ext).toContain('Basic auth needs the secret as user:password.');
-    expect(ext).toContain('erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)');
+    expect(ext).toContain('erpAuthHeaders(erpAuthFromConfig(s.config), presentedSecret)');
     expect(ext).toContain('requestPinnedHttpsBody(resolved.target');
   });
 

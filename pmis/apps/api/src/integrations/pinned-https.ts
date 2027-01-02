@@ -8,6 +8,7 @@
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
+import { rootCertificates } from "node:tls";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
@@ -110,6 +111,110 @@ export function isBlockedAddress(addr: string): boolean {
   return false;
 }
 
+/** Client certificate for mutual TLS: PEM text from the sealed secret, never config, never returned. */
+export interface PinnedMtls { cert: string; key: string; ca?: string }
+
+/**
+ * Opt-in transport widening for on-premise providers (SAP/Oracle on the LAN):
+ * `allowPrivateHosts` is the admin-entered allowlist (exact hostname, exact IP
+ * or CIDR) — a private address is reachable only when the host or the resolved
+ * address matches an entry; loopback, link-local (cloud metadata included),
+ * multicast and reserved addresses stay blocked even when allowlisted.
+ * `mtls` presents a client certificate and may add a private CA; server
+ * certificate verification is never relaxed. Absent options keep the public-only
+ * behaviour every other caller relies on.
+ */
+export interface PinnedTransportOptions {
+  allowPrivateHosts?: readonly string[];
+  mtls?: PinnedMtls | null;
+}
+
+/** True for a LAN address an allowlist may open: RFC1918, unique-local IPv6, or an IPv4-mapped LAN address. */
+export function isLanAddress(addr: string): boolean {
+  const v4 = parseIpv4(addr);
+  if (v4) return v4[0] === 10 || (v4[0] === 172 && v4[1] >= 16 && v4[1] <= 31) || (v4[0] === 192 && v4[1] === 168);
+  const b = parseIpv6(addr);
+  if (!b) return false;
+  if (b.slice(0, 12).every((v, i) => v === (i === 10 || i === 11 ? 0xff : 0))) {
+    return isLanAddress(b.slice(12).join("."));
+  }
+  return (b[0]! & 0xfe) === 0xfc; // fc00::/7 unique-local
+}
+
+/** One allowlist entry: exact hostname, exact IP, or CIDR. Null when the entry is not usable. */
+export function parseAllowlistEntry(raw: string): { host: string } | { cidr: string; prefix: number } | null {
+  const e = raw.trim().toLowerCase().replace(/\.$/, "");
+  if (!e || e.length > 253 || /[\s@]/.test(e)) return null;
+  const slash = e.lastIndexOf("/");
+  if (slash > 0) {
+    const addr = e.slice(0, slash).replace(/^\[|\]$/g, "");
+    const prefix = Number(e.slice(slash + 1));
+    const fam = isIP(addr);
+    if ((fam !== 4 && fam !== 6) || !Number.isInteger(prefix) || prefix < 0 || prefix > (fam === 4 ? 32 : 128)) return null;
+    // A /0 (or near-/0) entry would open every private address; the allowlist names hosts/ranges, never the world.
+    if (prefix < (fam === 4 ? 8 : 16)) return null;
+    return { cidr: addr, prefix };
+  }
+  const host = e.replace(/^\[|\]$/g, "");
+  if (isIP(host)) return { host };
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/.test(host)) return null;
+  return { host };
+}
+
+function addrBytes(addr: string): number[] | null {
+  const v4 = parseIpv4(addr);
+  if (v4) return [...v4];
+  return parseIpv6(addr);
+}
+
+/** True when `addr` sits inside the CIDR (same family; an IPv4-mapped IPv6 address matches its IPv4 CIDR). */
+function inCidr(addr: string, cidr: string, prefix: number): boolean {
+  let a = addrBytes(addr);
+  const c = addrBytes(cidr);
+  if (!a || !c) return false;
+  if (a.length === 16 && c.length === 4) {
+    if (!a.slice(0, 12).every((v, i) => v === (i === 10 || i === 11 ? 0xff : 0))) return false;
+    a = a.slice(12);
+  }
+  if (a.length !== c.length) return false;
+  const full = Math.floor(prefix / 8);
+  const rest = prefix % 8;
+  for (let i = 0; i < full; i += 1) if (a[i] !== c[i]) return false;
+  if (rest === 0) return true;
+  const mask = (0xff << (8 - rest)) & 0xff;
+  return (a[full]! & mask) === (c[full]! & mask);
+}
+
+/**
+ * May this attempt reach `addr` for `host`? Public addresses always; a LAN
+ * address only when the hostname or the address itself is allowlisted;
+ * everything else blocked (loopback/link-local/metadata/reserved included,
+ * allowlist or not).
+ */
+export function isAddressAllowed(host: string, addr: string, opts?: PinnedTransportOptions): boolean {
+  if (!isBlockedAddress(addr)) return true;
+  if (!isLanAddress(addr)) return false;
+  const entries = opts?.allowPrivateHosts ?? [];
+  const h = host.toLowerCase().replace(/\.$/, "");
+  for (const raw of entries) {
+    const e = parseAllowlistEntry(raw);
+    if (!e) continue;
+    if ("host" in e) {
+      if (e.host === h || e.host === addr.toLowerCase()) return true;
+    } else if (inCidr(addr, e.cidr, e.prefix)) return true;
+  }
+  return false;
+}
+
+/** True when the hostname itself is named on the allowlist (the .local/.internal gate). */
+function hostAllowlisted(host: string, opts?: PinnedTransportOptions): boolean {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  return (opts?.allowPrivateHosts ?? []).some((raw) => {
+    const e = parseAllowlistEntry(raw);
+    return e !== null && "host" in e && e.host === h;
+  });
+}
+
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;
@@ -127,7 +232,7 @@ export interface ResolvedWebhookUrl {
  * the caller must connect through requestPinnedHttps with the returned addresses (never re-resolve by name),
  * which is what closes the DNS-rebinding window between checking and connecting.
  */
-export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+export async function resolveWebhookUrl(raw: string, opts?: PinnedTransportOptions): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   let u: URL;
   try {
     u = new URL(raw);
@@ -140,11 +245,14 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
   if (!host || host.includes("%")) return { error: "address not allowed" };
   const literal = isIP(host);
   if (literal === 4 || literal === 6) {
-    return isBlockedAddress(host)
-      ? { error: "address not allowed" }
-      : { target: { url: u, host, addresses: [{ address: host, family: literal }] } };
+    return isAddressAllowed(host, host, opts)
+      ? { target: { url: u, host, addresses: [{ address: host, family: literal }] } }
+      : { error: "address not allowed" };
   }
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
+  if (host === "localhost" || host.endsWith(".localhost")) return { error: "address not allowed" };
+  // On-premise names (.local/.internal) resolve only when the admin allowlisted the exact host;
+  // every resolved address still passes isAddressAllowed below.
+  if ((host.endsWith(".local") || host.endsWith(".internal")) && !hostAllowlisted(host, opts)) return { error: "address not allowed" };
   let timer: NodeJS.Timeout | undefined;
   try {
     const all = await Promise.race([
@@ -157,7 +265,7 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
     const addresses: PinnedAddress[] = [];
     for (const a of all) {
       const family = a.family;
-      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || isBlockedAddress(a.address)) return { error: "address not allowed" };
+      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || !isAddressAllowed(host, a.address, opts)) return { error: "address not allowed" };
       if (!addresses.some((x) => x.address === a.address && x.family === family)) addresses.push({ address: a.address, family });
     }
     if (addresses.length === 0) return { error: "address not allowed" };
@@ -170,8 +278,8 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
 }
 
 /** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. Save-time check only; delivery resolves again and pins (resolveWebhookUrl). */
-export async function checkWebhookUrl(raw: string): Promise<string | null> {
-  const r = await resolveWebhookUrl(raw);
+export async function checkWebhookUrl(raw: string, opts?: PinnedTransportOptions): Promise<string | null> {
+  const r = await resolveWebhookUrl(raw, opts);
   return "error" in r ? r.error : null;
 }
 
@@ -207,7 +315,7 @@ export function pinnedLookup(addresses: readonly PinnedAddress[]) {
  */
 export function requestPinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; mtls?: PinnedMtls | null },
 ): Promise<number> {
   return pinnedHttps(target, opts, null).then((r) => r.status);
 }
@@ -220,7 +328,7 @@ export function requestPinnedHttps(
  */
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; maxResponseBytes: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; maxResponseBytes: number; mtls?: PinnedMtls | null },
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
@@ -228,7 +336,7 @@ export function requestPinnedHttpsBody(
 /** The same pinned request returning status + response headers only (Retry-After for AUTO-01). */
 export function requestPinnedHttpsMeta(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; mtls?: PinnedMtls | null },
 ): Promise<{ status: number; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
 }
@@ -241,7 +349,7 @@ export function retryAfterOf(headers: Record<string, string> | undefined): numbe
 
 function pinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; mtls?: PinnedMtls | null },
   maxResponseBytes: number | null,
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   const { url: u, host, addresses } = target;
@@ -265,6 +373,9 @@ function pinnedHttps(
         agent: false,
         servername: isIP(host) ? undefined : host,
         rejectUnauthorized: true,
+        // mTLS (on-premise SAP/Oracle): present the sealed client certificate; a private CA
+        // is added to verification, never a substitute for it.
+        ...(opts.mtls ? { cert: opts.mtls.cert, key: opts.mtls.key, ...(opts.mtls.ca ? { ca: [...rootCertificates, opts.mtls.ca] } : {}) } : {}),
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
         headers: {

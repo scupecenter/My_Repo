@@ -421,7 +421,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | integration_runs | KEEP | ERP linkage (9570): run history (started, finished, counters, error) is audit evidence. |
 | integration_record_refs | MIXED with its record | ERP linkage (9571): the external key of a record goes with the part of that record. |
 | integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
-| integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
 | integration_deliveries | KEEP | ERP linkage (9574): delivery history (what went where, when, with which result) is audit evidence. |
 | integration_edi_templates | KEEP | ERP linkage (9578): the data-defined templates are configuration. |
 | integration_attachments | MIXED with its record | ERP linkage (9578): the attachment crossing log goes with the part of its record. |
@@ -487,7 +486,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | pmo_fx_rates | KEEP | The FX rates of PMO finance (migration 9613): the rate of a currency pair on a day, shared reference data, never deleted by a reset. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
-| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
+| automation_event_outbox | LOG | The ONE transactional outbox (4297, P4; integration/ERP unified 9999991): one row per canonical occurrence across layers (source automation/integration/erp/connector), with attempts/backoff/dead state; automation rows drained by the automation job, integration rows claimed by the integration fanout, ERP rows counted by the ERP counters. The parallel integration_outbox table was dropped by 9999991. |
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
 | governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |
@@ -812,6 +811,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_workflow_migrations | Site moves between workflow versions. |
 | jira_issues | The issue-tracker sync mirror (migration 7230): a copy of external issue data, deleted with the sites part like the site_weather cache (5067). |
 | erp_items | The ERP sync item mirror (migration 99983): a copy of external ERP data, deleted with the sites part like the site_weather cache (5067). |
+| erp_entity_records | The ERP entity mirror (migration 999502): a copy of external ERP data for every entity, deleted with the sites part like erp_items. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | saml_idps | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
 | sso_auth_states | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |

@@ -86,6 +86,9 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      // The ERP sync overview reads the ERP mirror: offered only to
+      // admin.settings viewers, the same gate as GET /integrations/erp/report.
+      if (r.source === 'erp_sync' && !(await this.access.isAdmin('admin.settings', 'view'))) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -338,6 +341,13 @@ export class ReportsService {
       if (!cfg.enabled) throw new ProblemException(403, 'action_forbidden', {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
+    if (def.source === 'erp_sync') {
+      // Same gate as the ERP report door; the mirror is company-wide, so a
+      // region parameter never narrows or widens it.
+      await this.access.requireAdmin('admin.settings', 'view');
+      if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'This report cannot be joined.' }]);
+      return null;
+    }
     const module = def.source === 'company_score' ? 'contractors'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
@@ -495,6 +505,7 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'erp_sync') base = await this.erpSyncRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -634,6 +645,34 @@ export class ReportsService {
         AND (${p.to ?? null}::date IS NULL OR s.updated_at::date <= ${p.to ?? null}::date)
       ORDER BY s.region_id, s.site_code LIMIT ${MAX_ROWS + 1}`);
     return this.finish(def, p, by, columns, rows.slice(0, MAX_ROWS), rows.length > MAX_ROWS);
+  }
+
+  /**
+   * The ERP sync overview (#3336): one row per mirrored ERP entity from the
+   * one ERP report door function erp_report_json() — the same figures as
+   * GET /integrations/erp/report, never a second query over the mirror.
+   * admin.settings view is enforced in authorizeRun and again inside the
+   * definer function; counts and amounts only, never a secret or payload.
+   */
+  private async erpSyncRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    void p; void by; // company-wide mirror: no region/join narrowing, no per-user scope
+    const rows = await this.door.queryRows<{ r: { entities?: { entity: string; count: number; amount_total: number | null; last_synced_at: string | null }[]; deliveries?: { status: string; count: number }[]; sync_links?: number; open_conflicts?: number } }[]>(
+      Prisma.sql`SELECT erp_report_json() AS r`);
+    const data = rows[0]?.r ?? {};
+    const columns: Col[] = [
+      { code: 'state', label_en: 'ERP entity', label_ar: 'كيان ERP', kind: 'text' },
+      { code: 'records', label_en: 'Records', label_ar: 'السجلات', kind: 'number' },
+      { code: 'amount_total', label_en: 'Amount total', label_ar: 'مجموع المبالغ', kind: 'number' },
+      { code: 'last_synced_at', label_en: 'Last synced', label_ar: 'آخر مزامنة', kind: 'date' },
+      { code: 'sync_links', label_en: 'Sync links', label_ar: 'روابط المزامنة', kind: 'number' },
+      { code: 'open_conflicts', label_en: 'Open conflicts', label_ar: 'التعارضات المفتوحة', kind: 'number' },
+    ];
+    const out: Item[] = (data.entities ?? []).slice(0, MAX_ROWS).map((e) => ({
+      state: e.entity, records: e.count, amount_total: e.amount_total,
+      last_synced_at: e.last_synced_at, sync_links: data.sync_links ?? 0,
+      open_conflicts: data.open_conflicts ?? 0,
+    }));
+    return this.finish(def, p, by, columns, out, (data.entities ?? []).length > out.length);
   }
 
   /**

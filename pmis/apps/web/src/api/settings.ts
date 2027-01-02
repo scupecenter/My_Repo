@@ -1,6 +1,7 @@
 import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
+import { fetchErpMobileSummary } from '../../../connectmobile/src/erp-summary';
 import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
@@ -1087,10 +1088,17 @@ export const useTeamsMeetingAction = (meetingId: string) => {
 };
 /** ERP item mirror (migration 12316): status with the applied direction/conflict/push, connection test, manual run. */
 type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
-type ErpSyncStatus = { provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; protocol?: string; sync_mode?: string; native?: Record<string, string | null>; health?: { state: string; last_sync_at: string | null; last_success_at: string | null; last_error: string | null; consecutive_failures: number }; last_sync_at?: string | null; last_success_at?: string | null; last_error?: string | null; mirror: { count: number; last_synced_at: string | null } };
-type ErpSyncTest = { ok: boolean; protocol?: string; sync_mode?: string; probe?: { ok: boolean; status: string; http_status: number | null; detail: string; protocol: string } | null; checks?: { name: string; ok: boolean; detail: string }[]; provider: string; provider_pack: string; company_field: string; company_mismatch: boolean; preview: { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } | null; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
-type ErpSyncRun = { provider: string; protocol?: string; push_errors?: string[]; direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
+type ErpEntityConfig = { entity: string; enabled: boolean; read_path: string; push_path: string; format: string; records_path: string | null; record_segment: string | null; field_map: Record<string, string>; custom_fields: Record<string, string> };
+type ErpTestGate = { ok: boolean; reason: string; fingerprint: string; tested_at: string | null };
+type ErpSyncStatus = { framework?: { link_code: string; protocol: string }; oauth?: { grant: string; token_url: string | null; scope: string | null } | null; test_gate?: ErpTestGate; entities?: ErpEntityConfig[]; entity_mirror?: { entities: { entity: string; count: number; last_synced_at: string | null }[] }; provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; lan_allowlist?: string[]; mtls_enabled?: boolean; mtls_configured?: boolean; protocol?: string; sync_mode?: string; native?: Record<string, string | null>; health?: { state: string; last_sync_at: string | null; last_success_at: string | null; last_error: string | null; consecutive_failures: number }; last_sync_at?: string | null; last_success_at?: string | null; last_error?: string | null; mirror: { count: number; last_synced_at: string | null } };
+type ErpSyncTest = { test_gate?: ErpTestGate | null; entities?: { entity: string; format: string; ok: boolean; records: number }[]; ok: boolean; protocol?: string; sync_mode?: string; probe?: { ok: boolean; status: string; http_status: number | null; detail: string; protocol: string } | null; checks?: { name: string; ok: boolean; detail: string }[]; provider: string; provider_pack: string; company_field: string; company_mismatch: boolean; preview: { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } | null; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
+type ErpSyncRun = { entities?: { entity: string; format: string; fetched: number; stored: number; conflicts: number; pushed: number; push_status: string }[]; outbox_enqueued?: boolean; provider: string; protocol?: string; push_errors?: string[]; direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
 export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
+/** ERP mobile summary card: counts only, through the one mobile loader. */
+export const useErpMobileSummary = () => useQuery({
+  queryKey: ['erp-mobile-summary'], retry: false,
+  queryFn: () => fetchErpMobileSummary((path) => api.get(path)),
+});
 export const useErpSyncTest = () => useMutation<ErpSyncTest, ApiError, void>({
   mutationFn: () => api.post('/integrations/erp/test', { body: {} }),
 });
@@ -1101,6 +1109,23 @@ export const useErpSyncRun = () => {
     onSettled: () => refresh(qc, 'erp-sync-status'),
   });
 };
+type ErpDeadLetter = { event_id: string; entity: string; status: string; resends: number; note: string | null };
+export const useErpDeadLetters = () => useQuery({ queryKey: ['erp-dead-letters'], retry: false, queryFn: () => api.get<{ dead_letters: ErpDeadLetter[]; count: number }>('/integrations/erp/deliveries') });
+export const useErpResendDeadLetter = () => {
+  const qc = useQueryClient();
+  return useMutation<{ resent: boolean; entity: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/integrations/erp/deliveries/${id}/resend`, { body: { reason, confirm: true } }),
+    onSettled: () => { refresh(qc, 'erp-dead-letters'); refresh(qc, 'erp-sync-status'); },
+  });
+};
+export type ErpEntityDoor = { provider: string; entities: ErpEntityConfig[]; entity_mirror: { entities: { entity: string; count: number; last_synced_at: string | null }[] } };
+export const useErpEntities = () => useQuery({ queryKey: ['erp-entities'], retry: false, queryFn: () => api.get<ErpEntityDoor>('/integrations/erp/entities') });
+export type ErpRecordDoor = { entity: string | null; records: { entity: string; external_id: string; name: string; company_code: string | null; amount: number | null; synced_at: string }[]; count: number };
+export const useErpRecords = (entity?: string) => useQuery({ queryKey: ['erp-records', entity ?? 'all'], retry: false, queryFn: () => api.get<ErpRecordDoor>(`/integrations/erp/records${entity ? `?entity=${encodeURIComponent(entity)}` : ''}`) });
+export type ErpReportDoor = { source: { key: string }; data: { entities?: { entity: string; count: number; amount_total: number | null; last_synced_at: string | null }[]; sync_links?: number; open_conflicts?: number } | null };
+export const useErpReport = () => useQuery({ queryKey: ['erp-report'], retry: false, queryFn: () => api.get<ErpReportDoor>('/integrations/erp/report') });
+export type ErpRelationsDoor = { descriptors: { entity: string; local_register: string | null; relation: string; direction: string }[]; live: { relations?: unknown[]; count?: number } | null };
+export const useErpRelations = () => useQuery({ queryKey: ['erp-relations'], retry: false, queryFn: () => api.get<ErpRelationsDoor>('/integrations/erp/relations') });
 export const useDeleteErpConnection = () => {
   const qc = useQueryClient();
   return useMutation<{ kind: string; deleted: boolean }, ApiError, { reason: string }>({

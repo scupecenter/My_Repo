@@ -117,7 +117,7 @@
       },
       "tags" : "Element,Software System,External"
     }, {
-      "description" : "integrations/erp.* + erp-sync/* (item-master mirror, off by default)",
+      "description" : "integrations/erp.* + erp-sync/* (item/entity mirrors, EDI, central framework, off by default)",
       "documentation" : { },
       "id" : "8",
       "name" : "ERP",
@@ -416,7 +416,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels",
+          "description" : "integrations (31) + erp-sync (6): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels",
           "documentation" : { },
           "id" : "32",
           "name" : "Integrations",

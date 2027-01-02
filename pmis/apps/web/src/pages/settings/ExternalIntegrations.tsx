@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
+import { useErpDeadLetters, useErpEntities, useErpRecords, useErpRelations, useErpReport, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpMobileSummary, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -11,7 +11,7 @@ import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map' | 'json'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting'] as const;
 
@@ -80,13 +80,15 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
-    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'extint.provider_generic' }] },
+    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'netsuite', label: 'NetSuite' }, { value: 'quickbooks', label: 'QuickBooks' }, { value: 'xero', label: 'Xero' }, { value: 'generic', label: 'extint.provider_generic' }] },
     ...SYNC_FIELDS,
-    { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
     { key: 'read_path', label: 'extint.read_path', type: 'text' },
     { key: 'read_method', label: 'extint.read_method', type: 'select', options: [{ value: 'GET', label: 'extint.method_get' }, { value: 'POST', label: 'extint.method_post' }] },
     { key: 'read_limit_param', label: 'extint.read_limit_param', type: 'text' },
-    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }] },
+    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }, { value: 'oauth2_client_credentials', label: 'extint.auth_oauth2_client_credentials' }, { value: 'oauth2_refresh_token', label: 'extint.auth_oauth2_refresh_token' }] },
+    { key: 'oauth_token_url', label: 'extint.oauth_token_url', type: 'text' },
+    { key: 'oauth_scope', label: 'extint.oauth_scope', type: 'text' },
+    { key: 'oauth_client_id', label: 'extint.oauth_client_id', type: 'text' },
     { key: 'auth_header', label: 'extint.auth_header', type: 'text' },
     { key: 'auth_prefix', label: 'extint.auth_prefix', type: 'text' },
     { key: 'items_path', label: 'extint.items_path', type: 'text' },
@@ -104,6 +106,12 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'oracle_api_version', label: 'extint.oracle_api_version', type: 'text' },
     { key: 'oracle_organization_code', label: 'extint.oracle_organization_code', type: 'text' },
     { key: 'oracle_resource', label: 'extint.oracle_resource', type: 'text' },
+    { key: 'odoo_database', label: 'extint.odoo_database', type: 'text' },
+    { key: 'odoo_username', label: 'extint.odoo_username', type: 'text' },
+    { key: 'lan_allowlist', label: 'extint.lan_allowlist', type: 'text' },
+    { key: 'mtls_enabled', label: 'extint.mtls_enabled', type: 'bool' },
+    { key: 'erp_entity_mappings', label: 'extint.erp_entity_mappings', type: 'json' },
+    { key: 'sync_delete_propagation', label: 'extint.sync_delete_propagation', type: 'bool' },
   ],
   jira: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -215,6 +223,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // credential, only the filled parts are sent, and the server merges them over the stored
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
+  erp: ['secret', 'mtls_cert', 'mtls_key', 'mtls_ca'],
   jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
@@ -328,7 +337,13 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
-              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : Array.isArray(config[f.key]) ? (config[f.key] as string[]).join(', ') : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'json' && (
+              <textarea className="input w-full font-mono text-xs" rows={6} spellCheck={false}
+                placeholder='[{"entity":"invoices","enabled":true,"format":"edifact","read_path":"/invoices","push_path":"/invoices/sync","field_map":{"external_id":"BGM.2"},"custom_fields":{"tax_code":"MOA.1.2"}}]'
+                value={typeof config[f.key] === 'string' ? (config[f.key] as string) : config[f.key] ? JSON.stringify(config[f.key], null, 2) : ''}
+                onChange={(e) => setField(f.key, e.target.value)} />
             )}
             {f.type === 'number' && (
               <input className="input w-full" type="number" min={1} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
@@ -368,9 +383,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             {partKeys.map((key) => (
               <label key={key} className="block text-sm">
                 <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
-                <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
-                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
-                  onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                {key.startsWith('mtls_') ? (
+                  <textarea className="input w-full font-mono text-xs" rows={4} autoComplete="off" spellCheck={false}
+                    value={secretParts[key] ?? ''}
+                    placeholder={item.has_secret ? t('extint.secret_kept') : '-----BEGIN ...-----'}
+                    onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                ) : (
+                  <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
+                    placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
+                    onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                )}
               </label>
             ))}
           </>
@@ -1325,9 +1347,17 @@ function ErpActivity() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const status = useErpSyncStatus();
+  const mobileSummary = useErpMobileSummary();
   const test = useErpSyncTest();
   const run = useErpSyncRun();
   const deleteConnection = useDeleteErpConnection();
+  const deadLetters = useErpDeadLetters();
+  const erpEntities = useErpEntities();
+  const erpRecords = useErpRecords();
+  const erpReport = useErpReport();
+  const erpRelations = useErpRelations();
+  const resend = useErpResendDeadLetter();
+  const [resendId, setResendId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const s = status.data;
@@ -1336,7 +1366,13 @@ function ErpActivity() {
       <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
       {s && (
         <p className="mt-1 text-sm text-mute">
-          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count} · {t('extint.erp_entities')}: {s.entities?.filter((e) => e.enabled).length ?? 0}/{s.entities?.length ?? 0} · {t('extint.erp_test_gate')}: {s.test_gate?.ok ? t('extint.erp_test_ok', { count: s.mirror.count }) : t('extint.erp_test_fail')}
+        </p>
+      )}
+      {mobileSummary.data?.visible && (
+        <p className="mt-1 text-sm text-mute" data-testid="erp-mobile-summary">
+          {mobileSummary.data.provider} · {mobileSummary.data.items} · {mobileSummary.data.entityRecords}
+          {' · '}{mobileSummary.data.deadLetters} · {mobileSummary.data.outboxPending}
         </p>
       )}
       {s?.health && (
@@ -1376,6 +1412,56 @@ function ErpActivity() {
         </p>
       )}
       {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
+      {s?.framework && (
+        <p className="mt-2 text-sm text-mute" data-testid="erp-framework">
+          {t('extint.erp_framework')}: {s.framework.link_code} · {s.framework.protocol}
+          {s.oauth ? ` · OAuth2 ${s.oauth.grant}` : ''}
+        </p>
+      )}
+      <div className="mt-3" data-testid="erp-surfaces">
+        <h4 className="font-semibold">{t('extint.erp_surfaces')}</h4>
+        <p className="mt-1 text-sm text-mute">
+          {t('extint.erp_entities')}: {erpEntities.data?.entities.filter((e) => e.enabled).length ?? 0}/{erpEntities.data?.entities.length ?? 0}
+          {' · '}{t('extint.erp_records')}: {erpRecords.data?.count ?? 0}
+          {' · '}{t('extint.erp_report')}: {erpReport.data?.data?.entities?.length ?? 0}
+          {' · '}{t('extint.erp_sync_links')}: {erpReport.data?.data?.sync_links ?? 0}
+          {' · '}{t('extint.erp_open_conflicts')}: {erpReport.data?.data?.open_conflicts ?? 0}
+          {' · '}{t('extint.erp_relations')}: {erpRelations.data?.live?.count ?? 0}
+        </p>
+        <ul className="mt-1 space-y-1 text-sm">
+          {(erpEntities.data?.entities ?? []).filter((e) => e.enabled).map((e) => {
+            const mirror = erpEntities.data?.entity_mirror.entities.find((m) => m.entity === e.entity);
+            const rel = erpRelations.data?.descriptors.find((d) => d.entity === e.entity);
+            return (
+              <li key={e.entity}>
+                {e.entity} · {e.format} · {mirror?.count ?? 0}
+                {rel?.local_register ? ` · ${rel.local_register}` : ''}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {(deadLetters.data?.dead_letters.length ?? 0) > 0 && (
+        <div className="mt-3" data-testid="erp-dead-letters">
+          <h4 className="font-semibold">{t('extint.erp_dead_letters')} ({deadLetters.data!.count})</h4>
+          <ul className="mt-1 space-y-1 text-sm">
+            {deadLetters.data!.dead_letters.map((d) => (
+              <li key={d.event_id} className="flex flex-wrap items-center gap-2">
+                <span>{d.entity} · {d.status} · {t('extint.erp_resends')}: {d.resends}</span>
+                {d.status === 'failed' && (
+                  <button className="btn" data-testid={`erp-resend-${d.event_id}`} disabled={resend.isPending}
+                    onClick={() => setResendId(d.event_id)}>{t('extint.erp_resend')}</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormDialog open={resendId !== null} onClose={() => setResendId(null)} title={t('extint.erp_resend')} testid="extint-erp-resend" onSubmit={async (reason) => {
+        if (resendId) await resend.mutateAsync({ id: resendId, reason });
+        setResendId(null);
+        toast(t('settings.audited'));
+      }} />
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
         await run.mutateAsync({ reason, confirm: true });
         setReasonOpen(false);

@@ -6,10 +6,13 @@ import request from 'supertest';
 import {
   adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
   releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
-  ssoSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
+  ssoSettingsLock, startApp, superDb, Api, TEST_FILE_ENC_KEY,
 } from './helpers';
 import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { integrationEncKeys } from '../src/config/enc-keys';
+import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { parseMasterKeys } from '../src/config/file-crypto';
+import { erpConfigFingerprint } from '../src/common/erp-providers';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
@@ -53,6 +56,21 @@ afterAll(async () => {
 const SECRET = 'test-integration-secret-0123456789';
 const TAG = `${Date.now()}`;
 const reason = 'external integrations test';
+/** Seed the server-written Test Connection record for exactly this ERP config + secret,
+ * as a successful test leaves it; enabling/running is fingerprint-gated on it. */
+async function seedErpTest(config: Record<string, unknown>) {
+  await db.query('SET session_replication_role = replica');
+  try {
+    await db.query(
+      `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('erp', false, $1::jsonb)
+       ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+      [JSON.stringify({ last_test_fingerprint: erpConfigFingerprint(config, SECRET),
+        last_test_at: new Date().toISOString(), last_test_ok: true })]);
+  } finally {
+    await db.query('SET session_replication_role = origin');
+  }
+}
+
 
 async function viewer(): Promise<Api> {
   const u = await makeUser(db, { assigned: false });
@@ -163,7 +181,7 @@ describe('external integrations and releases (4296)', () => {
   it('Tracker and ERP two-way sync: links, signed inbound, duplicate, conflict, failed push is recorded', async () => {
     const { api } = await adminApi(app, db);
     // Activation needs the proof a successful connection test leaves for this exact connection.
-    const proofKey = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+    const proofKey = integrationEncKeys(parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }))[0];
     if (!proofKey) throw new Error('test enc key');
     await db.query('SET session_replication_role = replica');
     try {
@@ -180,6 +198,7 @@ describe('external integrations and releases (4296)', () => {
       config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },
       secret: JSON.stringify({ api_token: SECRET }), reason,
     })).status).toBe(200);
+    await seedErpTest({ base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ' });
     expect((await api.call('put', '/settings/integrations/external/erp', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ' },
@@ -259,6 +278,7 @@ describe('external integrations and releases (4296)', () => {
       payload: { amount: 11 },
     }, SECRET, `del-${TAG}-erp-none`)).status).toBe(403);
     for (const provider of ['sap', 'oracle', 'dynamics', 'odoo', 'generic']) {
+      await seedErpTest({ base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', erp_provider: provider, sap_client: '100', oracle_organization_code: 'M1' });
       expect((await api.call('put', '/settings/integrations/external/erp', {
         enabled: true, config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', erp_provider: provider, sap_client: '100', oracle_organization_code: 'M1' },
         secret: SECRET, reason })).status).toBe(200);
@@ -304,6 +324,7 @@ describe('external integrations and releases (4296)', () => {
       enabled: false, config: {}, reason,
     })).status).toBe(200);
 
+    await seedErpTest({ base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', sync_interval_minutes: 5 });
     const saved = await api.call('put', '/settings/integrations/external/erp', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', sync_interval_minutes: 5 },

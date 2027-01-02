@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, hkdfSync, randomBytes, randomUUID, timingSafeEqual, X509Certificate } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret } from '../common/totp';
+import type { MasterKeys } from '../config/file-crypto';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
@@ -16,11 +18,13 @@ import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { checkWebhookUrl, parseAllowlistEntry, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type PinnedTransportOptions, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
-import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLanAllowlist, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, erpTestGate, erpTransportFromConfig, parseErpSecretEnvelope, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod, type ErpTransport } from '../common/erp-providers';
+import { ERP_ENTITIES, erpEntityConfigsFromConfig, type ErpEntityConfig } from '../erp-sync/erp-sync.entities';
+import { erpNetSuiteUpsertPath, erpNetSuiteWriteBody, erpOAuthFromConfig, erpOAuthTokenRequest, erpOdooAuthenticateBody, erpOdooCredentials, erpOdooReadBody, erpOdooWriteBody, parseErpOAuthSecret, parseErpOAuthToken, type ErpOAuthConfig } from '../erp-sync/erp-sync.framework';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
 import { pushNativeErpPayload } from './erp-native-client';
@@ -95,8 +99,16 @@ const configSchema = z.object({
   webhook_url: httpsUrl.optional(),
   webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
   webhook_jql: z.string().trim().min(1).max(1000).optional(),
-  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
-  max_items_per_run: z.number().int().min(1).max(500).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'quickbooks', 'xero', 'generic']).optional(),
+  // Server-written Test Connection record (erp_test_record); accepted on save only so the
+  // screen can round-trip the stored config, stripped and re-merged from storage in saveSetting
+  // so a client can never forge a passing test.
+  last_test_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  last_test_at: z.string().max(40).optional(),
+  last_test_ok: z.boolean().optional(),
+  // Accepted for stored-config round-trip only, then stripped on save: the ERP
+  // sync has no per-run cap (999505), so no ceiling is validated here either.
+  max_items_per_run: z.number().int().min(1).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
   // unset keeps the original contract (GET /api/v1/items?limit=N, legacy field names, Bearer).
@@ -109,7 +121,11 @@ const configSchema = z.object({
   field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
-  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none', 'oauth2_client_credentials', 'oauth2_refresh_token']).optional(),
+  // OAuth2 (packages 21/22): token endpoint + scope are config (oauth_client_id below is the
+  // shared client-id field); the client secret / refresh token ride in the sealed secret.
+  oauth_token_url: httpsUrl.optional(),
+  oauth_scope: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 .:_/-]{0,300}$/).optional(),
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
@@ -125,6 +141,50 @@ const configSchema = z.object({
   oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  // Odoo JSON-RPC external API: database + username are config; the password
+  // (or API key) is the sealed secret. Both are required for Odoo to
+  // authenticate (common.authenticate) before any execute_kw call.
+  odoo_database: z.string().trim().min(1).max(200).optional(),
+  odoo_username: z.string().trim().min(1).max(200).optional(),
+  // On-premise transport (SAP/Oracle on the LAN): exact hostname/IP/CIDR entries a private
+  // address may be reached through (array, or comma text from the screen); mTLS presents the
+  // client certificate sealed in the secret envelope. Off/empty keeps public-only, no mTLS.
+  lan_allowlist: z.union([
+    z.string().trim().max(2000),
+    z.array(z.string().trim().min(1).max(253)).max(20),
+  ]).optional(),
+  mtls_enabled: z.boolean().optional(),
+  // Complete ERP entities + EDI (#3336): per-entity enable/read/push paths, format
+  // (json/csv/xml/edifact/x12) and custom field mapping incl. custom fields. The Settings
+  // screen stores JSON text; the API also accepts the array itself. Strictly validated here,
+  // re-validated in erpEntityConfigsFromConfig before any use.
+  erp_entity_mappings: z.union([
+    z.string().trim().max(20000).refine((v) => { try { return Array.isArray(JSON.parse(v)); } catch { return false; } }, 'A JSON array of entity mappings.'),
+    z.array(z.object({
+      entity: z.enum(ERP_ENTITIES),
+      enabled: z.boolean().optional(),
+      read_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+      push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+      format: z.enum(['json', 'csv', 'xml', 'edifact', 'x12']).optional(),
+      records_path: z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/).optional(),
+      record_segment: z.string().trim().regex(/^[A-Z][A-Z0-9]{1,5}$/).optional(),
+      field_map: z.partialRecord(z.enum(['external_id','name','status','amount','currency','quantity','unit','reference','document_date','due_date','erp_updated_at','company_code']),
+        z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/)).optional(),
+      custom_fields: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/))
+        .refine((v) => Object.keys(v).length <= 40, 'At most 40 custom fields.').optional(),
+      // Inbound to the local entity (register): off by default; draft lands in the
+      // register approval chain, conflict queues central integration conflicts.
+      local_apply: z.enum(['off', 'draft', 'conflict']).optional(),
+      local_register: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/).optional(),
+      local_record_type: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/).optional(),
+      local_match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+      local_site_id: z.string().uuid().optional(),
+      local_field_map: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,60}$/),
+        z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}(:[a-z][a-z0-9_]{0,40})?$/))
+        .refine((v) => Object.keys(v).length <= 40, 'At most 40 local field mappings.').optional(),
+    }).strict()).max(12),
+  ]).optional(),
+  erp_entities_enabled: z.array(z.enum(ERP_ENTITIES)).max(12).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -218,7 +278,7 @@ const configSchema = z.object({
 const settingBody = z.object({
   enabled: z.boolean(),
   config: configSchema.default({}),
-  secret: z.string().min(16).max(4000).optional(),
+  secret: z.string().min(16).max(32768).optional(), // PEM mTLS envelope (cert+key+CA) rides in the one sealed slot
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
@@ -577,6 +637,22 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
   }
 }
 
+/**
+ * The integration sealing key: an HKDF domain-separated derivation from the
+ * one central vault master ring (the same ring makeVault seals connector
+ * secrets under) — no separate environment key of its own, and never the
+ * TOTP key. Used for the Zoom/Slack OAuth token envelopes and the Jira
+ * activation-proof / Slack state HMACs. Rows sealed under the retired
+ * environment-derived key are not read back: Zoom/Slack reconnect in
+ * Settings and the Jira proof is re-issued by a fresh connection test.
+ * NOTE: the HKDF label is a key-derivation constant; changing it would
+ * orphan stored token envelopes.
+ */
+export function integrationEncKeys(master: MasterKeys): Buffer[] {
+  const active = master.keys.get(master.activeId);
+  if (!active) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+  return [Buffer.from(hkdfSync('sha256', active, Buffer.alloc(0), 'pmis-external-integrations-vault', 32))];
+}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -614,15 +690,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {},
+    transport?: PinnedTransportOptions):
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
-    const resolved = await resolveWebhookUrl(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
     // honoured, bounded; a long window returns the 429 to the caller and
     // its queue/circuit instead of blocking the request).
     let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      mtls: transport?.mtls ?? null,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
     });
     for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
@@ -633,6 +711,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       await new Promise((r) => { const t = setTimeout(r, wait * 1000); t.unref?.(); });
       res = await requestPinnedHttpsBody(resolved.target, {
         method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+        mtls: transport?.mtls ?? null,
         timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
       });
     }
@@ -662,12 +741,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   ) {}
 
   private encKeys(): Buffer[] {
-    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
-    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return keys;
+    return integrationEncKeys(this.config.fileEnc);
   }
-
-  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
   /**
    * Automatic Zoom queue worker (job_registry code zoom_sync, seeded ON): after a System Admin
    * enables Zoom, queued Connect meetings and decision links are processed with no manual step.
@@ -727,19 +802,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     });
   private encKey(): Buffer {
     return this.encKeys()[0]!;
-  }
-
-  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
-  private decryptStored(kind: ExtKind, enc: string): string {
-    let lastError: unknown = null;
-    for (const key of this.encKeys()) {
-      try {
-        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {
@@ -830,7 +892,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
     if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
     try {
-      return makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
+      return makeVault(this.config.fileEnc).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
     }
@@ -870,15 +932,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; config: Json }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; transport: ErpTransport; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; deletePropagation: boolean; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
       enabled: s.enabled,
       baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
-      secret: s.secret,
+      secret: parseErpSecretEnvelope(s.secret).secret,
       syncIntervalMinutes: num(s.config.sync_interval_minutes, 60),
-      maxItemsPerRun: num(s.config.max_items_per_run, 100),
+      transport: erpTransportFromConfig(s.config, s.secret),
       // The saved direction/conflict/push fields, applied by the sync job and the sync doors below.
       // Unset keeps the original behaviour: inbound mirror, external wins, push to /sync.
       direction: s.config.direction === 'two_way' || s.config.direction === 'outbound' ? s.config.direction : 'inbound',
@@ -896,7 +958,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       mapping: erpEffectiveMapping(s.config),
       provider: erpProviderFromConfig(s.config),
       native: erpNativeConfig(s.config, erpProviderFromConfig(s.config)),
+      entityConfigs: erpEntityConfigsFromConfig(s.config),
+      oauth: erpOAuthFromConfig(s.config),
+      // Off by default: only an admin-enabled delete propagation unlinks
+      // provider rows absent from the whole outbound snapshot (Odoo).
+      deletePropagation: s.config.sync_delete_propagation === true,
       config: s.config,
+      testGate: erpTestGate(s.config, s.secret),
     };
   }
 
@@ -991,6 +1059,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
         if (authType === 'basic' && !effectiveSecret.includes(':')) {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Basic auth needs the secret as user:password.' }]);
+        }
+        if ((authType === 'oauth2_client_credentials' || authType === 'oauth2_refresh_token') && !b.config.oauth_token_url) {
+          throw problems.validation([{ path: '/config/oauth_token_url', code: 'invalid', message: 'OAuth2 needs the token endpoint URL.' }]);
         }
       }
     }
@@ -1122,6 +1193,60 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     }
+    if (kind === 'erp' && (b.secret || b.enabled)) {
+      // mTLS envelope {secret, mtls_cert, mtls_key, mtls_ca} in the one sealed slot: a partial
+      // rotation merges over the stored envelope (a legacy plain secret becomes `secret`), so
+      // rotating the credential never drops the certificate and vice versa. A plain secret
+      // submitted while a certificate is stored replaces only the credential.
+      const storedErp = await this.setting('erp');
+      const storedEnv = parseErpSecretEnvelope(storedErp.secret);
+      let env = { ...storedEnv };
+      if (b.secret && !b.clear_secret) {
+        const incoming = parseErpSecretEnvelope(b.secret);
+        const isEnvelope = incoming.mtlsCert !== null || incoming.mtlsKey !== null || incoming.mtlsCa !== null
+          || b.secret.trim().startsWith('{');
+        if (isEnvelope) {
+          let parsed: unknown = null;
+          try { parsed = JSON.parse(b.secret); } catch { parsed = null; }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+            || Object.keys(parsed as Json).some((k) => !['secret', 'mtls_cert', 'mtls_key', 'mtls_ca'].includes(k))) {
+            throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The ERP secret envelope carries only secret, mtls_cert, mtls_key and mtls_ca.' }]);
+          }
+          env = {
+            secret: incoming.secret ?? storedEnv.secret,
+            mtlsCert: incoming.mtlsCert ?? storedEnv.mtlsCert,
+            mtlsKey: incoming.mtlsKey ?? storedEnv.mtlsKey,
+            mtlsCa: incoming.mtlsCa ?? storedEnv.mtlsCa,
+          };
+        } else {
+          env = { ...storedEnv, secret: b.secret };
+        }
+        secretToStore = env.mtlsCert || env.mtlsKey || env.mtlsCa
+          ? JSON.stringify({ secret: env.secret ?? undefined, mtls_cert: env.mtlsCert ?? undefined,
+              mtls_key: env.mtlsKey ?? undefined, mtls_ca: env.mtlsCa ?? undefined })
+          : (env.secret ?? undefined);
+        secretText = secretToStore;
+      }
+      if (b.clear_secret) env = { secret: null, mtlsCert: null, mtlsKey: null, mtlsCa: null };
+      // Allowlist entries are exact hosts/IPs/CIDRs; a malformed or world-open entry is refused.
+      for (const entry of erpLanAllowlist(b.config as Json)) {
+        if (!parseAllowlistEntry(entry)) {
+          throw problems.validation([{ path: '/config/lan_allowlist', code: 'invalid', message: `LAN allowlist entry is not an exact hostname, IP or CIDR: ${entry}` }]);
+        }
+      }
+      if (b.config.mtls_enabled) {
+        if (!env.mtlsCert || !env.mtlsKey) {
+          throw problems.validation([{ path: '/secret/mtls_cert', code: 'invalid', message: 'mTLS needs the client certificate and private key in the sealed secret.' }]);
+        }
+        try {
+          const cert = new X509Certificate(env.mtlsCert);
+          if (!cert.checkPrivateKey(createPrivateKey(env.mtlsKey))) throw new Error('mismatch');
+          if (env.mtlsCa) new X509Certificate(env.mtlsCa);
+        } catch {
+          throw problems.validation([{ path: '/secret/mtls_cert', code: 'invalid', message: 'The mTLS certificate/key pair (or CA) is not valid PEM, or the key does not match the certificate.' }]);
+        }
+      }
+    }
     let configToSave: Json = { ...b.config };
     if (kind === 'jira') {
       // Activation gate (fail closed): enabling Jira, or changing its base URL, project key or
@@ -1160,7 +1285,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
-    const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
+    if (kind === 'erp') {
+      // Test Connection fingerprint gate at the save/activation door: enabling, or editing the
+      // configuration or secret while enabled, needs a recent successful test of exactly this
+      // configuration. The stored test record is merged back server-side; client-sent
+      // last_test_* values are never honoured. Saving a disabled draft stays free so the
+      // admin can save, test, then enable.
+      const stored = await this.setting('erp').catch((err: unknown) => { this.log.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
+      const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, max_items_per_run: _cap, ...submitted } = b.config;
+      const testRecord: Json = {};
+      if (stored) {
+        for (const k of ['last_test_fingerprint', 'last_test_at', 'last_test_ok'] as const) {
+          if (stored.config[k] !== undefined) testRecord[k] = stored.config[k];
+        }
+      }
+      if (b.enabled) {
+        const effectiveSecret = b.clear_secret ? null : (secretText ?? stored?.secret ?? null);
+        const gate = erpTestGate({ ...submitted, ...testRecord }, effectiveSecret);
+        if (!gate.ok) {
+          throw problems.validation([{ path: '/config', code: 'invalid', message: gate.reason }]);
+        }
+      }
+      configToSave = { ...submitted, ...testRecord };
+    }
+    const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
     if (kind === 'zoom') {
@@ -1483,6 +1631,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (system === 'erp' && typeof cfg.config.company_code !== 'string') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
     }
+    if (system === 'erp' && !erpTestGate(cfg.config, cfg.secret).ok) {
+      throw new ProblemException(403, 'action_forbidden', { detail: erpTestGate(cfg.config, cfg.secret).reason });
+    }
     // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
     // Jira status before anything is stored or sent; unmapped values pass through unchanged.
     const storedPayload: Json = { ...b.payload };
@@ -1527,19 +1678,109 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   private async pushToProvider(system: 'erp' | 'jira', s: { config: Json; secret: string | null },
     ev: Json, payload: Json): Promise<string | null> {
+    // OAuth2: exchange the sealed client credential for an access token first;
+    // the client secret itself is never presented to the ERP as a bearer token.
+    const transport = system === 'erp' ? erpTransportFromConfig(s.config, s.secret) : undefined;
+    let presentedSecret = system === 'erp' ? parseErpSecretEnvelope(s.secret).secret : s.secret;
+    const oauth = system === 'erp' ? erpOAuthFromConfig(s.config) : null;
+    if (oauth) {
+      const req = erpOAuthTokenRequest(oauth, parseErpOAuthSecret(presentedSecret));
+      presentedSecret = null;
+      if (req) {
+        const resolvedToken = await resolveWebhookUrl(req.url, transport);
+        if (!('error' in resolvedToken)) {
+          try {
+            const res = await requestPinnedHttpsBody(resolvedToken.target, {
+              method: 'POST', timeoutMs: 10_000, maxResponseBytes: 1024 * 1024,
+              mtls: transport?.mtls ?? null,
+              headers: req.headers, body: req.body,
+            });
+            if (res.status >= 200 && res.status < 300) {
+              presentedSecret = parseErpOAuthToken(JSON.parse(res.body.toString('utf8')) as unknown, Date.now())?.accessToken ?? null;
+            }
+          } catch { presentedSecret = null; }
+        }
+      }
+    }
     const authHeaders = system === 'erp'
-      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
+      ? erpAuthHeaders(erpAuthFromConfig(s.config), presentedSecret)
       : { authorization: `Bearer ${s.secret}` };
     const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
-    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
+    if ((needsSecret && !presentedSecret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
     if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
     if (system === 'erp') {
       const provider = erpProviderFromConfig(s.config);
       if (isNativeErpProvider(provider)) {
-        if (!s.secret || erpAuthFromConfig(s.config).type === 'none') {
+        if (!presentedSecret || erpAuthFromConfig(s.config).type === 'none') {
           return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
         }
-        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
+        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload, transport);
+      }
+      if (provider === 'odoo' || provider === 'netsuite') {
+        // Native write protocols, never the generic POST /sync contract:
+        // Odoo JSON-RPC execute_kw (authenticated), NetSuite SuiteTalk
+        // upsert by externalId. The link payload carries item rows, exactly
+        // like the SAP/Oracle native payload push.
+        const raw = Array.isArray(payload.items) ? payload.items : [payload];
+        const rows: { code: string; name: string }[] = [];
+        for (const r of raw) {
+          if (typeof r !== 'object' || r === null) continue;
+          const o = r as Record<string, unknown>;
+          const code = typeof o.item_code === 'string' ? o.item_code
+            : typeof o.code === 'string' ? o.code
+            : typeof o.default_code === 'string' ? o.default_code
+            : typeof o.itemId === 'string' ? o.itemId : null;
+          if (!code) continue;
+          rows.push({ code: code.slice(0, 60),
+            name: (typeof o.name === 'string' ? o.name
+              : typeof o.displayName === 'string' ? o.displayName : code).slice(0, 500) });
+        }
+        if (!rows.length) {
+          return `The ${provider === 'odoo' ? 'Odoo JSON-RPC' : 'NetSuite SuiteTalk'} adapter syncs the item master; this link payload carries no item_code.`;
+        }
+        const base = (s.config.base_url as string).replace(/\/$/, '');
+        try {
+          if (provider === 'netsuite') {
+            for (const row of rows) {
+              const res = await this.pinnedFetch(`${base}${erpNetSuiteUpsertPath('items', row.code)}`, {
+                method: 'PATCH',
+                headers: { 'content-type': 'application/json', accept: 'application/json', ...authHeaders },
+                body: erpNetSuiteWriteBody(row.code, { itemId: row.code, displayName: row.name }),
+              }, transport);
+              if (!res.ok) return `provider answered ${res.status}`;
+            }
+            return null;
+          }
+          const creds = erpOdooCredentials(s.config, presentedSecret, erpAuthFromConfig(s.config).type);
+          if (!creds) return 'integration is not fully configured: Odoo needs odoo_database, odoo_username and the sealed password/API key';
+          const rpc = async (body: string): Promise<unknown> => {
+            const res = await this.pinnedFetch(`${base}/jsonrpc`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body,
+            }, transport);
+            if (!res.ok) return null;
+            const j = await res.json() as Json;
+            return j.error ? null : (j.result ?? true);
+          };
+          const uid = await rpc(erpOdooAuthenticateBody(creds));
+          if (typeof uid !== 'number' || uid <= 0) return 'Odoo authentication failed';
+          const session = { ...creds, uid };
+          for (const row of rows) {
+            const found = await rpc(erpOdooReadBody(session, 'items', ['id', 'default_code'], 1, 0,
+              [['default_code', '=', row.code]]));
+            if (found === null) return 'Odoo JSON-RPC request failed';
+            const hit = Array.isArray(found) && found.length > 0
+              && typeof (found[0] as Json).id === 'number' ? (found[0] as Json).id as number : null;
+            const done = await rpc(hit !== null
+              ? erpOdooWriteBody(session, 'items', 'write', { default_code: row.code, name: row.name }, [hit])
+              : erpOdooWriteBody(session, 'items', 'create', { default_code: row.code, name: row.name }));
+            if (done === null) return 'Odoo JSON-RPC request failed';
+          }
+          return null;
+        } catch (e) {
+          return e instanceof Error && e.message.startsWith('provider URL refused') ? e.message : 'provider request failed';
+        }
       }
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
@@ -1552,7 +1793,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           external_id: ev.external_id, external_key: ev.external_key, payload,
           ...(system === 'jira' ? { project_key: s.config.project_key, ...(typeof payload.issue_type === 'string' ? { issue_type: payload.issue_type } : {}), ...(typeof payload.status === 'string' ? { status: payload.status } : {}) } : { company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic' }),
         }),
-      });
+      }, transport);
       if (!res.ok) return `provider answered ${res.status}`;
       return null;
     } catch (e) {
@@ -1686,7 +1927,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
     const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
-    const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken : s.secret;
+    const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken
+      : kind === 'erp' ? (parseErpSecretEnvelope(s.secret).secret ?? '') : s.secret;
     const expected = createHmac('sha256', signingKey).update(rawBody ?? Buffer.alloc(0)).digest('hex');
     const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
@@ -2460,6 +2702,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { s, webhookUrl, botToken };
   }
 
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    try {
+      const res = await this.pinnedFetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch (e) {
+      return e instanceof Error && e.message.startsWith('provider URL refused')
+        ? e.message : 'provider request failed';
+    }
+  }
+
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
     let s: { enabled: boolean; config: Json; secret: string | null };
     let webhookUrl: string;
@@ -2549,7 +2806,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
         refresh = typeof parsed.refresh_token === 'string' ? parsed.refresh_token : '';
       } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored Zoom OAuth token cannot be read.' });
+        // Sealed under a retired key or corrupted: reconnecting in Settings
+        // re-seals it under the current vault key.
+        throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth must be reconnected in Settings.' });
       }
       if (!refresh) throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth must be reconnected in Settings.' });
       body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh });
@@ -3105,7 +3364,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof body.refresh_token === 'string' && body.refresh_token
       && body.refresh_token !== env.refresh_token) {
       const rotated = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
-      const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', rotated);
+      const enc = makeVault(this.config.fileEnc).encrypt('google_meet', rotated);
       const cur = await this.setting('google_meet').catch(() => null);
       if (cur) {
         await this.door(Prisma.sql`SELECT ext_setting_save(${'google_meet'}::text,
@@ -3258,7 +3517,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         { detail: `Google OAuth answered ${res.status} without a refresh token.` });
     }
     const sealed = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
-    const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', sealed);
+    const enc = makeVault(this.config.fileEnc).encrypt('google_meet', sealed);
     this.meetTokenCache = null;
     return this.doorJob(Prisma.sql`SELECT google_meet_oauth_save(${enc}::text,
       ${'Google Meet account connected via OAuth.'}::text) AS r`, 'ext_verify');

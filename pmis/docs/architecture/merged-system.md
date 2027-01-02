@@ -100,7 +100,7 @@ flowchart TB
 | API | Report Center | reports (37) + pmo-reports (6) + bi (11) + dashboard (71) + exports (17) + insights (4) |
 | API | AI / Ask | ai (31) + ask (10) + connect-ask (3) + ai-design48 (46) + ai-governance52 (3) + ai-qal22 (3) |
 | API | Documents & Media | document-lifecycle, documents (27), library, media, file-limits |
-| API | Integrations | integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels |
+| API | Integrations | integrations (31) + erp-sync (6): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (12): in-process timers, hourly policy tick; no Redis/BullMQ on main |
 | API | DB Access | db (10): DbService ratchet baseline 304 files (measured 304 on 2026-12-31 after ai-qal22 and ai-governance52 surface services moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 243 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (5), push (2), connect-advanced (2), connect-ask (3) |
