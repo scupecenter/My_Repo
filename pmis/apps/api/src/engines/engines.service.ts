@@ -6,7 +6,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
-import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
+import { ATTACHMENT_OWNER_PATTERNS } from './attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -97,10 +97,10 @@ export class EnginesService extends DoorService {
       'orphans', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM polymorphic_orphan_report() r), '[]'::jsonb),
       'enforce', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM register_link_enforce_report() r), '[]'::jsonb),
       'rls', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_coverage_report() r), '[]'::jsonb),
-      'link_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM link_column_gaps() r), '[]'::jsonb),
-      'check_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_constraint_gaps() r), '[]'::jsonb),
-      'delete_matrix', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM delete_retention_matrix() r), '[]'::jsonb),
-      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb),
+      'link_gaps', engines_entity_reports_json() -> 'link_gaps',
+      'check_gaps', engines_entity_reports_json() -> 'check_gaps',
+      'delete_matrix', engines_entity_reports_json() -> 'delete_matrix',
+      'attachment_owners', engines_entity_reports_json() -> 'attachment_owners',
       'rls_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_closure_report() r WHERE r.verdict <> 'closed'), '[]'::jsonb),
       'fk_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM fk_closure_report r), '[]'::jsonb),
       'table_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
@@ -117,7 +117,7 @@ export class EnginesService extends DoorService {
       throw problems.validation([{ path: '/kind', code: 'invalid', message: 'The entity kind and id.' }]);
     }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
-      'edges', lineage_of(${kind}, ${id}), 'record', record_lineage(${kind}, ${id})) AS j`);
+      'edges', lineage_of(${kind}, ${id}), 'record', record_lineage_checked(${kind}, ${id})) AS j`);
   }
 
   /** Capture one lineage edge (9999992 lineage_capture). */
@@ -131,7 +131,7 @@ export class EnginesService extends DoorService {
 
   async deleteImpactDryRun(table: string): Promise<unknown> {
     if (!/^[a-z][a-z0-9_]{1,60}$/.test(table)) throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table.' }]);
-    return this.callJ(Prisma.sql`SELECT delete_impact_dry_run(${table}) AS j`);
+    return this.callJ(Prisma.sql`SELECT delete_impact_dry_run_checked(${table}) AS j`);
   }
 
   /** Counters and settings of all five engines, for the settings screens and health checks. */
@@ -346,10 +346,7 @@ export class EnginesService extends DoorService {
 
   /** The stored value of one registry setting (global layer), or null when never saved. */
   private async storedSetting<T>(key: string): Promise<Partial<T> | null> {
-    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(
-      Prisma.sql`SELECT value FROM settings WHERE key = ${key}`,
-    );
-    const value = rows[0]?.value;
+    const value = await this.callJ(Prisma.sql`SELECT calc_setting(${key}, 'null'::jsonb) AS j`);
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<T>) : null;
   }
 

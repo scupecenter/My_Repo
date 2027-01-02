@@ -51,6 +51,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assetDecommissionProposed?: number;
   assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
@@ -63,6 +64,8 @@ export interface DailyJobResult {
   aiRetentionDeleted?: number;
   /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
   pmoTicks?: number;
+  plcGovernance?: number;
+  pmoControlTower?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
   aiVisualExpired?: number;
@@ -259,6 +262,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const decommission = await this.assetDecommission();
+        if (decommission > 0) result.assetDecommissionProposed = decommission;
         const assignmentLifecycle = await this.fieldAssignmentLifecycle();
         if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
@@ -421,6 +426,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (automation_reliability) is seeded OFF, the activation lock.
     const reliability = await this.automationReliabilityTick();
     if (reliability > 0) result.automationReliability = reliability;
+    // PMO-11 (202612310605): PLC governance escalation on the hourly step; its own
+    // registry row (plc_governance, seeded ON) is the admin switch and the
+    // SQL door returns at once while pmo.plc.governance.enabled=false.
+    // A timeout escalates, never approves.
+    const plcGov = await this.plcGovernanceTick();
+    if (plcGov > 0) result.plcGovernance = plcGov;
+    // PMO-08 (202612310602): control-tower scan + SLA escalation hourly, same
+    // pattern; registry row pmo_control_tower seeded ON, the predictive
+    // settings switch is the second gate inside the SQL door.
+    const tower = await this.controlTowerTick();
+    if (tower > 0) result.pmoControlTower = tower;
     return result;
   }
 
@@ -431,8 +447,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
-      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
-      counts = r[0]?.t ?? {};
+      const r = await tx.$queryRaw<{ t: { t?: Record<string, number> } }[]>`SELECT engine_steps_run('notif_policy', '{}'::jsonb) AS t`;
+      counts = r[0]?.t?.t ?? {};
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
@@ -440,8 +456,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
       const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
       if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
+      // 202612302015: methodology linkage scan (WIP/aging/sprint/gate/handover)
+      // rides the same hourly step; deduped notices + one Outbox event each.
+      const linkageReady = (await tx.$queryRaw<{ ok: boolean }[]>`
+        SELECT to_regprocedure('public.methodology_linkage_scan(timestamptz)') IS NOT NULL AS ok`)[0]?.ok;
+      if (linkageReady) {
+        const linkage = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT methodology_linkage_scan() AS r`)[0]?.r ?? {};
+        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover', 'hybrid', 'sla']
+          .reduce((x, k) => x + Number(linkage[k] ?? 0), 0);
+        if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
+      }
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
-      const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
+      const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick_checked() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
       // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
       const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
@@ -564,6 +590,35 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.syslog.write('error', 'steering committee tick failed', {});
       return 0;
     }
+    return n;
+  }
+
+  /** PMO-11: one hourly PLC governance escalation pass (202612310605 SQL door). Never throws, never approves. */
+  private async plcGovernanceTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'plc_governance', async () => {
+      n = await this.runs.run('plc_governance', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT plc_governance_tick_run() AS t`;
+        return Number(r[0]?.t?.escalated ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) { this.log.warn('plc governance tick failed'); await this.syslog.write('error', 'plc governance tick failed', {}); return 0; }
+    return n;
+  }
+
+  /** PMO-08: one hourly control-tower scan/escalation pass (202612310602 SQL door). Never throws. */
+  private async controlTowerTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'pmo_control_tower', async () => {
+      n = await this.runs.run('pmo_control_tower', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT pmo_control_tower_scan() AS t`;
+        const t = r[0]?.t ?? {};
+        return Number(t.opened ?? 0) + Number(t.escalated ?? 0) + Number(t.resolved ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) { this.log.warn('control tower tick failed'); await this.syslog.write('error', 'control tower tick failed', {}); return 0; }
     return n;
   }
 
@@ -803,7 +858,7 @@ Open the app or reply to this email to answer.
   private async alertRules(): Promise<number> {
     if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
-      const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
+      const base = Number((await tx.$queryRaw<{ n: { n?: number } }[]>`SELECT engine_steps_run('alert_rules', '{}'::jsonb) AS n`)[0]?.n?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
@@ -894,6 +949,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999611 (REL-24): nightly decommission scan; proposes disposal for assets past the age/condition/warranty/failure/cost rules in settings assets.decommission (off by default, job seeded inactive). */
+  private async assetDecommission(): Promise<number> {
+    if (!(await this.jobEnabled('asset_decommission'))) return 0;
+    const n = await this.runs.run('asset_decommission', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT asset_decommission_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('asset decommission scan failed');
+      await this.syslog.write('error', 'asset decommission scan failed', {});
       return 0;
     }
     return n;
@@ -996,16 +1063,25 @@ Open the app or reply to this email to answer.
 
   private async semanticIngestDocuments(): Promise<number> {
     if (!(await this.jobEnabled('ai_semantic_ingest_documents'))) return 0;
-    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
-    const cfg = cfgRows[0]?.c;
-    if (!cfg?.features?.semantic_index) return 0;
-    const semRows = await this.db.tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
-    const sem = semRows[0]?.s;
-    if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
-    if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
-      await this.db.tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
-      return 0;
-    }
+    // ai_cfg/ai_semantic_cfg/ai_semantic_mark require a signed session or job
+    // context (CORE-05): the readiness pre-check runs inside this job's own
+    // signed transaction, never on the bare pool connection.
+    const ready = await this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'ai_semantic_ingest_documents');
+      const cfgRows = await tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
+      const cfg = cfgRows[0]?.c;
+      if (!cfg?.features?.semantic_index) return null;
+      const semRows = await tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
+      const sem = semRows[0]?.s;
+      if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return null;
+      if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
+        await tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
+        return null;
+      }
+      return { cfg, sem };
+    });
+    if (!ready) return 0;
+    const { cfg, sem } = ready;
     const chunkChars = sem.chunk_chars ?? 1200;
     const overlap = sem.chunk_overlap ?? 120;
     const n = await this.runs.run('ai_semantic_ingest_documents', async (tx) => {

@@ -1,0 +1,22 @@
+{
+  "viewlog": {
+    "title": "Who-viewed log",
+    "note": "Record who looks at sensitive data, and see the rows here. Nothing is recorded for a type until you turn it on; every row names the person, what they saw, and when. The rows live in the audit log, so they keep its retention and integrity. System Admin only.",
+    "types": "Record views of",
+    "type_staff": "Staff cards",
+    "type_staff_note": "Someone opened a person's staff card.",
+    "type_site": "Site records",
+    "type_site_note": "Someone opened a site record.",
+    "type_audit": "The audit log",
+    "type_audit_note": "Someone opened the audit log page.",
+    "never": "Never changed: nothing is recorded.",
+    "none": "no types",
+    "confirm": "Recording on for: {{types}}. Your password is asked again and the change is written to the audit log.",
+    "rows": "Recorded views",
+    "all": "All",
+    "empty": "Nothing recorded yet. Rows appear here once a turned-on type is viewed.",
+    "col_when": "When",
+    "col_who": "Who",
+    "col_what": "What"
+  }
+}

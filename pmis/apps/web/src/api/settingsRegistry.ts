@@ -37,6 +37,8 @@ export interface SettingsRegistryItem {
   audit_policy: { reason_required?: boolean; step_up?: boolean; confirm?: boolean };
   consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
   sensitive: boolean;
+  /** JSON schema declared for the key (999600): types, ranges, enums; unknown object keys refused. */
+  schema?: { type?: string; properties?: Record<string, { type?: string; enum?: unknown[]; minimum?: number; maximum?: number }>; required?: string[] };
   layers: SettingLayer[];
   updated_at: string | null;
   updated_by_name: string | null;

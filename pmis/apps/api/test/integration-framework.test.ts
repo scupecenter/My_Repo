@@ -41,7 +41,7 @@ describe('secret vault with rotation (9991)', () => {
     const enc = v.encrypt('slack-main', 'x-secret');
     expect(() => v.decrypt('teams-main', enc)).toThrow();
     expect(() => v.decrypt('slack-main', enc.replace('v2:k2:', 'v2:k9:'))).toThrow();
-    expect(() => v.decrypt('slack-main', `${enc.slice(0, -2)}AA`)).toThrow();
+    expect(() => v.decrypt('slack-main', enc.slice(0, -10) + (enc.at(-10) === 'A' ? 'B' : 'A') + enc.slice(-9))).toThrow();
     expect(() => v.decrypt('slack-main', 'plain-text')).toThrow();
   });
 });
@@ -760,6 +760,11 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
+    // INT-06: ServiceNow + Zendesk ITSM templates join the catalogue; union with
+    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23.
+    expect(templates.body.items).toHaveLength(23);
+    expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
+      expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
     expect(templates.body.items).toHaveLength(22); // + kms_hsm template (package 39)
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.

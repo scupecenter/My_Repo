@@ -1,0 +1,18 @@
+{
+  "deriveRules": {
+    "title": "Derived values between registers",
+    "note": "A register can show a value taken from another register (for example the contractor of a GECOL record from Procurement). Only the configured value is shown, never the source record. It is computed when the record is read and is not stored. People who may see the target record see the value even without access to the source register. Each rule is audited when it is read.",
+    "enabled": "On",
+    "target": "Shown in",
+    "output": "Name",
+    "source_register": "Taken from",
+    "source": "Value",
+    "source_party": "The company of the source record",
+    "link": "Link field in the target record",
+    "site_fallback": "When the link is empty, use the latest approved record of the same site",
+    "link_none": "Match by site only",
+    "add": "Add a rule",
+    "remove": "Remove",
+    "key": "Rule code"
+  }
+}

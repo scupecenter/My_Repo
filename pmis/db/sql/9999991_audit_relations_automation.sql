@@ -149,7 +149,10 @@ END $$;
 
 -- Remaining link-shaped columns with no FK, classified for the next pass
 -- (operator door, the fk_orphan_report precedent; read only).
-CREATE OR REPLACE FUNCTION public.link_column_gaps()
+-- #4537 (999626) already defined link_column_gaps() with a 2-column
+-- return; CREATE OR REPLACE cannot change the return type, so drop first.
+DROP FUNCTION IF EXISTS public.link_column_gaps();
+CREATE FUNCTION public.link_column_gaps()
 RETURNS TABLE (table_name text, column_name text, data_type text, class text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT c.table_name, c.column_name, c.data_type,

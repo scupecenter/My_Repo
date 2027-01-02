@@ -37,7 +37,8 @@ describe('GET /health', () => {
     expect(r.body.checks.migrations).toBe('unmanaged');   // the test database is built by global-setup, not by the installer
     expect(['ok', 'missing', 'disabled']).toContain(r.body.checks.pdf);   // the central pmo_exports switch may disable the engine
     expect(['ok', 'locked']).toContain(r.body.checks.seal);   // ARC-06 seal vault word
-    expect(Object.keys(r.body.checks).sort()).toEqual(['database', 'integrity', 'jobs', 'mail', 'migrations', 'pdf', 'seal', 'storage']);
+    expect(['ok', 'missing']).toContain(r.body.checks.trust);   // RUN-01 vendor trust word; missing degrades, never blocks boot
+    expect(Object.keys(r.body.checks).sort()).toEqual(['database', 'integrity', 'jobs', 'mail', 'migrations', 'pdf', 'seal', 'storage', 'trust']);
     expect(JSON.stringify(r.body)).not.toMatch(/\/|@|prisma|\d{4}_/);
   });
 });

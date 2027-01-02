@@ -265,16 +265,14 @@ export class UpdaterMarketplaceRemoteService {
   }
 
   /** Package 34 point 9: whole-table support totals (SQL counts, no page cap). */
+  private async supportReport(): Promise<Record<string, unknown>> {
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT support_cases_report_json() AS j`);
+    return rows[0]?.j ?? {};
+  }
   private async supportTotals(): Promise<Record<string, unknown>> {
-    const rows = await this.door.queryRows<Record<string, unknown>[]>(
-      Prisma.sql`SELECT count(*)::int AS cases_total,
-        count(*) FILTER (WHERE status IN ('open', 'in_progress', 'waiting'))::int AS cases_open,
-        count(*) FILTER (WHERE breached
-          OR (status IN ('open', 'in_progress', 'waiting') AND resolution_due_at < now()))::int AS cases_breached,
-        count(*) FILTER (WHERE status IN ('resolved', 'closed'))::int AS cases_resolved,
-        max(opened_at) AS last_case_at
-        FROM public.support_cases`);
-    return rows[0] ?? {};
+    const report = await this.supportReport();
+    return (report.totals as Record<string, unknown>) ?? {};
   }
 
   /** Package 34 point 9 Mobile surface: read-only, whitelist, System Admin. */
@@ -288,15 +286,10 @@ export class UpdaterMarketplaceRemoteService {
   async reportCenter(): Promise<unknown> {
     await this.admin();
     const feed = await this.settings("updater.feed");
-    const byStatus = await this.door.queryRows<Record<string, unknown>[]>(
-      Prisma.sql`SELECT status AS key, count(*)::int AS count FROM public.support_cases GROUP BY status`);
-    const bySeverity = await this.door.queryRows<Record<string, unknown>[]>(
-      Prisma.sql`SELECT severity AS key, count(*)::int AS count FROM public.support_cases GROUP BY severity`);
-    const recent = await this.door.queryRows<Record<string, unknown>[]>(
-      Prisma.sql`SELECT id, status, severity, opened_at, resolved_at,
-        (breached OR (status IN ('open', 'in_progress', 'waiting')
-                      AND resolution_due_at < now())) AS breached
-        FROM public.support_cases ORDER BY opened_at DESC, id DESC LIMIT 20`);
-    return { package: UPDATER_PACKAGE, ...updaterReportCenter(feed, await this.supportTotals(), byStatus, bySeverity, recent) };
+    const report = await this.supportReport();
+    const byStatus = (report.by_status as Record<string, unknown>[]) ?? [];
+    const bySeverity = (report.by_severity as Record<string, unknown>[]) ?? [];
+    const recent = (report.recent as Record<string, unknown>[]) ?? [];
+    return { package: UPDATER_PACKAGE, ...updaterReportCenter(feed, (report.totals as Record<string, unknown>) ?? {}, byStatus, bySeverity, recent) };
   }
 }

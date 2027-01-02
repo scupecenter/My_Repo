@@ -1,1385 +1,1588 @@
 {
-  "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
-  "summary": {
-    "tables": 828,
-    "staticForeignKeys": 1318,
-    "closureForeignKeys": 162,
-    "static": {
-      "components": 179,
-      "largest": 629,
-      "singletons": 162
-    },
-    "runtime": {
-      "components": 152,
-      "largest": 666,
-      "singletons": 141
-    }
+ "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
+ "summary": {
+  "tables": 872,
+  "staticForeignKeys": 1383,
+  "closureForeignKeys": 164,
+  "static": {
+   "components": 206,
+   "largest": 641,
+   "singletons": 186
   },
-  "mergedByClosure": [
-    {
-      "tables": [
-        "support_events",
-        "support_ticket_attachments",
-        "support_ticket_deliveries",
-        "support_tickets"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "support_tickets.reporter_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "plc_decision_votes",
-        "plc_decisions",
-        "plc_deviations"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "plc_decision_votes.steering_submission_id -> steering_submissions",
-        "plc_decision_votes.steering_vote_id -> steering_votes",
-        "plc_decisions.steering_decision_id -> steering_decisions",
-        "plc_decisions.steering_submission_id -> steering_submissions"
-      ]
-    },
-    {
-      "tables": [
-        "score_factors",
-        "score_history",
-        "score_profiles"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "score_history.region_id -> regions"
-      ]
-    },
-    {
-      "tables": [
-        "ask_chat_shares",
-        "ask_saved_chats"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "ask_saved_chats.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "search_corpora",
-        "search_index_entries"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "search_index_entries.region_id -> regions"
-      ]
-    },
-    {
-      "tables": [
-        "updater_events",
-        "updater_runs"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "updater_runs.actor_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "ai_write_requests"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "ai_write_requests.project_id -> projects",
-        "ai_write_requests.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "approval_decisions"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "approval_decisions.actor_id -> users",
-        "approval_decisions.region_id -> regions"
-      ]
-    },
-    {
-      "tables": [
-        "audit_log_archive"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "audit_log_archive.actor_id -> users",
-        "audit_log_archive.region_id -> regions",
-        "audit_log_archive.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "bi_tombstones"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "bi_tombstones.region_id -> regions"
-      ]
-    },
-    {
-      "tables": [
-        "client_error_reports"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "client_error_reports.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "connect_dlp_events"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "connect_dlp_events.actor_id -> users",
-        "connect_dlp_events.attachment_id -> attachments",
-        "connect_dlp_events.message_id -> messages"
-      ]
-    },
-    {
-      "tables": [
-        "gate_passed_events"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "gate_passed_events.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "hlc_legacy_migrations"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "hlc_legacy_migrations.region_id -> regions",
-        "hlc_legacy_migrations.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "levels_conversions"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "levels_conversions.region_id -> regions",
-        "levels_conversions.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "m365_file_events"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "m365_file_events.actor_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "mobile_build_attempts"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "mobile_build_attempts.actor_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "plc_governance_events"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "plc_governance_events.actor_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "pmo_user_prefs"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "pmo_user_prefs.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "protection_events"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "protection_events.actor_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "report_external_sources"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "report_external_sources.project_id -> projects",
-        "report_external_sources.region_id -> regions"
-      ]
-    },
-    {
-      "tables": [
-        "security_alerts"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "security_alerts.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "security_log"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "security_log.actor_id -> users",
-        "security_log.user_id -> users"
-      ]
-    },
-    {
-      "tables": [
-        "site_weather"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "site_weather.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "status_transitions"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "status_transitions.actor_id -> users",
-        "status_transitions.region_id -> regions",
-        "status_transitions.site_id -> sites"
-      ]
-    },
-    {
-      "tables": [
-        "support_break_glass"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "support_break_glass.delegation_id -> delegations"
-      ]
-    },
-    {
-      "tables": [
-        "system_log"
-      ],
-      "disposition": "linked-by-closure",
-      "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
-      "linkedBy": [
-        "system_log.user_id -> users"
-      ]
-    }
-  ],
-  "islands": [
-    {
-      "tables": [
-        "team_scope_match",
-        "team_scope_match_groups",
-        "team_scope_match_scopes"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "team scope-matching rules; internally linked trio, references teams/scopes by code through its writing door, no typed *_id to a confirmed parent"
-    },
-    {
-      "tables": [
-        "attachment_owner_registry",
-        "attachment_records"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "attachment engine store (9999995/9999997): records link to the owner-pattern registry inside the component, source record is polymorphic text (source_id) guarded by the registry, no fixed FK to a domain parent"
-    },
-    {
-      "tables": [
-        "client_import_rows",
-        "client_import_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "client import staging; rows link to their run inside the component, target record is polymorphic (target_id) and registry-guarded"
-    },
-    {
-      "tables": [
-        "contract_schema_versions",
-        "contract_schemas"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "contract schema registry; versions link inside the component, consumed by key, no parent register"
-    },
-    {
-      "tables": [
-        "installation_backups",
-        "installation_restores"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "installer backup/restore journal pair; standalone installation domain, no parent register"
-    },
-    {
-      "tables": [
-        "job_runs",
-        "log_integrity_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "job execution journal; log_integrity_runs links inside the component, job identity is by name in job_registry, not a typed FK"
-    },
-    {
-      "tables": [
-        "plc_budgets",
-        "plc_reserve_drawdowns"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PLC budget/reserve pair; internally linked, requester is a text actor stamp, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "pmo_scenario_refs",
-        "pmo_scenarios"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO scenario pair; internally linked, referenced source is polymorphic text (source_id)"
-    },
-    {
-      "tables": [
-        "sla_e2e_bounds",
-        "sla_master_columns"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "SLA end-to-end bounds with its master columns; seeded reference pair, no parent register"
-    },
-    {
-      "tables": [
-        "staff_registry_visibility_entries",
-        "staff_registry_visibility_fields"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "staff registry visibility pair; entry target is polymorphic (ref_id), registry-guarded"
-    },
-    {
-      "tables": [
-        "ai_governance_reviews"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai_provider"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai_semantic_chunks"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai_semantic_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai_write_keys"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "api_perf_alerts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "api_perf_samples"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "approval_stage_defs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "as_built_type_sources"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "assignment_readiness"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "auto_compliance_packs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "auto_reconciliation_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "automation_event_coverage_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "automation_event_journal"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "automation_event_outbox"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
-    },
-    {
-      "tables": [
-        "automation_silent_alerts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "check_closure_report"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "client_error_alerts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "connect_mobile_build_tokens"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "connector_health_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "contractor_alerts_sent"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "dash_snapshot_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "data_quality_alerts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "data_quality_anomalies"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "data_quality_snapshots"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "data_reset_marker"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "deployments"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "document_export_jobs"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
-    },
-    {
-      "tables": [
-        "document_record_snapshots"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "durable_job_circuits"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "durable_jobs"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
-    },
-    {
-      "tables": [
-        "email_in_drafts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "entity_aliases"
-      ],
-      "disposition": "intentional-polymorphic",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "entity_column_locks"
-      ],
-      "disposition": "intentional-polymorphic",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "entity_link_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "entity_locks"
-      ],
-      "disposition": "intentional-polymorphic",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "entity_table_classification"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "erp_items"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "escalation_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only escalation tick ledger (9999993); door-written, ladder identity is by code, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "esign_sync_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "e-signature provider sync cursor state (999948); keyed by provider text, one row per provider, no parent register"
-    },
-    {
-      "tables": [
-        "esign_test_runs"
-      ],
-      "disposition": "intentional-log",
-      "reason": "e-signature connection test journal (12314); provider/auth/host recorded as text stamps, tested_by is a text-stamp actor reference, no parent register"
-    },
-    {
-      "tables": [
-        "external_party_type_map"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "field_set_versions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "fk_closure_report"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "function_dedup_report"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
-    },
-    {
-      "tables": [
-        "gis_layers"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "google_meet_connection_tests"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "google_meet_imported_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "governance_automation_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "guarded_keys_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "hgd_marks"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "idempotency_keys"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "import_column_mappings"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "installation"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "installation_audit_exports"
-      ],
-      "disposition": "intentional-log",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "installation_audit_seals"
-      ],
-      "disposition": "intentional-log",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "installation_licenses"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "installation_setup_steps"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "installer_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
-    },
-    {
-      "tables": [
-        "intake_staged"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "integration_circuit_breakers"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "integration_edi_templates"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "integration_outbox"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
-    },
-    {
-      "tables": [
-        "intfw_webhook_subscriptions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "jira_issues"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "jira_sync_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "job_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "job_schedule_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "unified job scheduler state (9999993); one row per job-gate registry code, identity is by code, no typed *_id to a confirmed parent"
-    },
-    {
-      "tables": [
-        "label_catalogue"
-      ],
-      "disposition": "intentional-log",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "label_drafts"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "link_previews"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "log_chain_heads"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "m365_connection_tests"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "m365_oauth_states"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "m365_sync_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "mail_bounce_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "mail_outbox_attachments"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
-    },
-    {
-      "tables": [
-        "mail_suppressions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "map_google_key"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "matrix_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "nav_item_catalogue"
-      ],
-      "disposition": "intentional-log",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "notification_transport_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "outbound_channels"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "outbound_feedback_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "outbound_suppressions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "permit_types"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "plc_alternates"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc_delegations"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc_revocations"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc_tolerance_requests"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "pmis_context_keys"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "pmo_connectors"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "pmo_dashboards"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "pmo_pack_versions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "pmo_report_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "pmo_wiring_checks"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
-    },
-    {
-      "tables": [
-        "polymorphic_ref_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
-    },
-    {
-      "tables": [
-        "rate_limit_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "record_lineage_edges"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "register_header_aliases"
-      ],
-      "disposition": "intentional-polymorphic",
-      "reason": "polymorphic link/lock/alias table; target is (kind,id) guarded by the entity registry (9999992), never a fixed FK"
-    },
-    {
-      "tables": [
-        "report_alert_hits"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "report_alert_pending"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "report_catalogue_entries"
-      ],
-      "disposition": "intentional-log",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "report_layout_designs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "report_lineage_snapshots"
-      ],
-      "disposition": "intentional-log",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "report_source_stats"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
-    },
-    {
-      "tables": [
-        "retention_policies"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "scenario_rule_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "scope_flag_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "secret_permissions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "secret_store"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "security_alert_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "security_log_chain"
-      ],
-      "disposition": "intentional-log",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "unified domain settings history (99999981): append-only history of the five migrated domain settings pairs, read by domain/scope/key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "settings_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "site_hub_structure_review"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "sla_e2e_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "slack_messages"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "snag_severities"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "sso_used_assertions"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "SSO protocol state (assertions/group links); identity-provider identifiers are external/text, door-written"
-    },
-    {
-      "tables": [
-        "steering_origin_links"
-      ],
-      "disposition": "intentional-polymorphic",
-      "reason": "polymorphic link/lock/alias table; target is (kind,id) guarded by the entity registry (9999992), never a fixed FK"
-    },
-    {
-      "tables": [
-        "stored_object_meta"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "support_secrets"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "support_sla_policies"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
-    },
-    {
-      "tables": [
-        "teams_connection_tests"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "teams_messages"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "template_task_rules"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "vehicle_reservations"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
-    },
-    {
-      "tables": [
-        "workflow_version_archive"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "zoom_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "zoom_oauth_states"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "zoom_oauth_tokens"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "data_subject_requests"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "privacy DSAR register (999646_arc_privacy_dsar); subject/approver are uuid stamps with subject_email text and no FK, so an access/erase/correct/restrict request survives erasure of the subject row itself"
-    },
-    {
-      "tables": [
-        "perf_budget_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "performance budget evaluation ledger (999648_arc_perf_census); each run records ref/mode/bundle and LCP measurements, no domain parent register"
-    },
-    {
-      "tables": [
-        "personal_data_map"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded personal-data catalogue (999646_arc_privacy_dsar); keyed by (table_name,column_name) describing the schema itself, read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "retention_runs"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "retention/archive run ledger (999644_arc_retention_partition); rule is referenced by rule_key text, records archive path/SHA and moved/held rows with an undo grace window, no typed *_id to a confirmed parent"
-    },
-    {
-      "tables": [
-        "siem_cursor"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "SIEM export cursor state (999645_arc_siem_export); one seeded row per stream (audit/security/sign_in/admin) keyed by stream name, advances only after receiver acceptance, no parent register"
-    },
-    {
-      "tables": [
-        "worker_instances"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "process heartbeat registry (999642_arc_worker_queues_cache); keyed by (host,role,pid), rows expire by last_seen, describes running processes rather than domain records, no parent register"
-    },
-    {
-      "tables": [
-        "trust_keys"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "ARC-21 release trust bundle registry (carrier #4051); keyed by key_id, vendor public keys only, no typed parent register"
-    },
-    {
-      "tables": [
-        "settings_credential_rotations"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "SET-05 credential rotation closure state (migration 12930); keyed by settings key text over append-only audit rows, no typed parent register"
-    }
-  ]
+  "runtime": {
+   "components": 176,
+   "largest": 683,
+   "singletons": 163
+  }
+ },
+ "mergedByClosure": [
+  {
+   "tables": [
+    "support_events",
+    "support_ticket_attachments",
+    "support_ticket_deliveries",
+    "support_tickets"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "support_tickets.reporter_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "plc_decision_votes",
+    "plc_decisions",
+    "plc_deviations"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "plc_decision_votes.steering_submission_id -> steering_submissions",
+    "plc_decision_votes.steering_vote_id -> steering_votes",
+    "plc_decisions.steering_decision_id -> steering_decisions",
+    "plc_decisions.steering_submission_id -> steering_submissions"
+   ]
+  },
+  {
+   "tables": [
+    "score_factors",
+    "score_history",
+    "score_profiles"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "score_history.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "ask_chat_shares",
+    "ask_saved_chats"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "ask_saved_chats.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "search_corpora",
+    "search_index_entries"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "search_index_entries.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "updater_events",
+    "updater_runs"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "updater_runs.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "ai_write_requests"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "ai_write_requests.project_id -> projects",
+    "ai_write_requests.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "approval_decisions"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "approval_decisions.actor_id -> users",
+    "approval_decisions.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "audit_log_archive"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "audit_log_archive.actor_id -> users",
+    "audit_log_archive.region_id -> regions",
+    "audit_log_archive.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "bi_tombstones"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "bi_tombstones.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "client_error_reports"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "client_error_reports.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "connect_dlp_events"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "connect_dlp_events.actor_id -> users",
+    "connect_dlp_events.attachment_id -> attachments",
+    "connect_dlp_events.message_id -> messages"
+   ]
+  },
+  {
+   "tables": [
+    "gate_passed_events"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "gate_passed_events.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "hlc_legacy_migrations"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "hlc_legacy_migrations.region_id -> regions",
+    "hlc_legacy_migrations.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "levels_conversions"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "levels_conversions.region_id -> regions",
+    "levels_conversions.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "m365_file_events"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "m365_file_events.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "mobile_build_attempts"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "mobile_build_attempts.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "plc_governance_events"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "plc_governance_events.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "pmo_user_prefs"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "pmo_user_prefs.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "protection_events"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "protection_events.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "report_external_sources"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "report_external_sources.project_id -> projects",
+    "report_external_sources.region_id -> regions"
+   ]
+  },
+  {
+   "tables": [
+    "security_alerts"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "security_alerts.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "security_log"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "security_log.actor_id -> users",
+    "security_log.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "site_weather"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "site_weather.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "status_transitions"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "status_transitions.actor_id -> users",
+    "status_transitions.region_id -> regions",
+    "status_transitions.site_id -> sites"
+   ]
+  },
+  {
+   "tables": [
+    "support_break_glass"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "support_break_glass.delegation_id -> delegations"
+   ]
+  },
+  {
+   "tables": [
+    "system_log"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "system_log.user_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "automation_flow_task_runs"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 99999983 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "automation_flow_task_runs.task_id -> task_instances"
+   ]
+  },
+  {
+   "tables": [
+    "settings_transfer_log"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 99999983 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "settings_transfer_log.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "om_agent_state",
+    "om_bridge_subscriptions",
+    "om_connector_sources"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "om_connector_sources.region_id -> regions"
+   ]
+  }
+ ],
+ "islands": [
+  {
+   "tables": [
+    "team_scope_match",
+    "team_scope_match_groups",
+    "team_scope_match_scopes"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "team scope-matching rules; internally linked trio, references teams/scopes by code through its writing door, no typed *_id to a confirmed parent"
+  },
+  {
+   "tables": [
+    "client_import_rows",
+    "client_import_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "client import staging; rows link to their run inside the component, target record is polymorphic (target_id) and registry-guarded"
+  },
+  {
+   "tables": [
+    "contract_schema_versions",
+    "contract_schemas"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "contract schema registry; versions link inside the component, consumed by key, no parent register"
+  },
+  {
+   "tables": [
+    "installation_backups",
+    "installation_restores"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "installer backup/restore journal pair; standalone installation domain, no parent register"
+  },
+  {
+   "tables": [
+    "job_runs",
+    "log_integrity_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "job execution journal; log_integrity_runs links inside the component, job identity is by name in job_registry, not a typed FK"
+  },
+  {
+   "tables": [
+    "plc_budgets",
+    "plc_reserve_drawdowns"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PLC budget/reserve pair; internally linked, requester is a text actor stamp, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "pmo_scenario_refs",
+    "pmo_scenarios"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO scenario pair; internally linked, referenced source is polymorphic text (source_id)"
+  },
+  {
+   "tables": [
+    "sla_e2e_bounds",
+    "sla_master_columns"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "SLA end-to-end bounds with its master columns; seeded reference pair, no parent register"
+  },
+  {
+   "tables": [
+    "staff_registry_visibility_entries",
+    "staff_registry_visibility_fields"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "staff registry visibility pair; entry target is polymorphic (ref_id), registry-guarded"
+  },
+  {
+   "tables": [
+    "ai_governance_reviews"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
+  },
+  {
+   "tables": [
+    "ai_provider"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
+  },
+  {
+   "tables": [
+    "ai_semantic_chunks"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
+  },
+  {
+   "tables": [
+    "ai_semantic_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
+  },
+  {
+   "tables": [
+    "ai_write_keys"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
+  },
+  {
+   "tables": [
+    "api_perf_alerts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "api_perf_samples"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "approval_stage_defs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "as_built_type_sources"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "assignment_readiness"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "auto_compliance_packs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "auto_reconciliation_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "automation_event_coverage_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "automation_event_journal"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "automation_event_outbox"
+   ],
+   "disposition": "intentional-queue",
+   "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
+  },
+  {
+   "tables": [
+    "automation_silent_alerts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "check_closure_report"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "client_error_alerts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "connect_mobile_build_tokens"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "connector_health_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "contractor_alerts_sent"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "dash_snapshot_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "data_quality_alerts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "data_quality_anomalies"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "data_quality_snapshots"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "data_reset_marker"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "deployments"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "document_export_jobs"
+   ],
+   "disposition": "intentional-queue",
+   "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
+  },
+  {
+   "tables": [
+    "document_record_snapshots"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "durable_job_circuits"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "durable_jobs"
+   ],
+   "disposition": "intentional-queue",
+   "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
+  },
+  {
+   "tables": [
+    "email_in_drafts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "entity_aliases"
+   ],
+   "disposition": "intentional-polymorphic",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "entity_column_locks"
+   ],
+   "disposition": "intentional-polymorphic",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "entity_link_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "entity_locks"
+   ],
+   "disposition": "intentional-polymorphic",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "entity_table_classification"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "erp_items"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "external_party_type_map"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "field_set_versions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "fk_closure_report"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "gis_layers"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "google_meet_connection_tests"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "google_meet_imported_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "governance_automation_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "hgd_marks"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "idempotency_keys"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "import_column_mappings"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "installation"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "installation_audit_exports"
+   ],
+   "disposition": "intentional-log",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "installation_audit_seals"
+   ],
+   "disposition": "intentional-log",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "installation_licenses"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "installation_setup_steps"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "installer_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "installation/licensing state for the on-premise installer; standalone by design, no parent register"
+  },
+  {
+   "tables": [
+    "intake_staged"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "integration_circuit_breakers"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "integration_edi_templates"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "integration_outbox"
+   ],
+   "disposition": "intentional-queue",
+   "reason": "append-only queue/outbox; door-written, payload references are polymorphic (entity/record/batch ids), registry-guarded"
+  },
+  {
+   "tables": [
+    "intfw_webhook_subscriptions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "jira_issues"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "jira_sync_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "job_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "label_catalogue"
+   ],
+   "disposition": "intentional-log",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "label_drafts"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "link_previews"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "log_chain_heads"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "m365_connection_tests"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "m365_oauth_states"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "m365_sync_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "mail_bounce_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "mail_suppressions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "map_google_key"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "matrix_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "nav_item_catalogue"
+   ],
+   "disposition": "intentional-log",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "notification_transport_settings"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "outbound_channels"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "outbound_feedback_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "outbound_suppressions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "permit_types"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "plc_alternates"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
+  },
+  {
+   "tables": [
+    "plc_delegations"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
+  },
+  {
+   "tables": [
+    "plc_revocations"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
+  },
+  {
+   "tables": [
+    "plc_tolerance_requests"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
+  },
+  {
+   "tables": [
+    "pmis_context_keys"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "pmo_connectors"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "pmo_dashboards"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "pmo_pack_versions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "pmo_report_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "pmo_wiring_checks"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO standalone state/settings; owner references are polymorphic, no confirmed typed parent"
+  },
+  {
+   "tables": [
+    "polymorphic_ref_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+  },
+  {
+   "tables": [
+    "rate_limit_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "record_lineage_edges"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "register_header_aliases"
+   ],
+   "disposition": "intentional-polymorphic",
+   "reason": "polymorphic link/lock/alias table; target is (kind,id) guarded by the entity registry (9999992), never a fixed FK"
+  },
+  {
+   "tables": [
+    "report_alert_hits"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "report_alert_pending"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "report_catalogue_entries"
+   ],
+   "disposition": "intentional-log",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "report_layout_designs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "report_lineage_snapshots"
+   ],
+   "disposition": "intentional-log",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "report_source_stats"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+  },
+  {
+   "tables": [
+    "scenario_rule_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "scope_flag_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "secret_permissions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "secret_store"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "security_alert_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "security_log_chain"
+   ],
+   "disposition": "intentional-log",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "settings"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "guarded_keys_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "settings_history"
+   ],
+   "disposition": "intentional-log",
+   "reason": "unified domain settings history (99999981): append-only history of the five migrated domain settings pairs, read by domain/scope/key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "settings_registry"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "site_hub_structure_review"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "sla_e2e_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "slack_messages"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "snag_severities"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "sso_used_assertions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "SSO protocol state (assertions/group links); identity-provider identifiers are external/text, door-written"
+  },
+  {
+   "tables": [
+    "steering_origin_links"
+   ],
+   "disposition": "intentional-polymorphic",
+   "reason": "polymorphic link/lock/alias table; target is (kind,id) guarded by the entity registry (9999992), never a fixed FK"
+  },
+  {
+   "tables": [
+    "stored_object_meta"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "support_secrets"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "support_sla_policies"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "security/support secret or policy store; deliberately unlinked from domain tables, door-written only"
+  },
+  {
+   "tables": [
+    "teams_connection_tests"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "teams_messages"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "template_task_rules"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "vehicle_reservations"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+  },
+  {
+   "tables": [
+    "workflow_version_archive"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "zoom_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "zoom_oauth_states"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "zoom_oauth_tokens"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
+  },
+  {
+   "tables": [
+    "attachment_owner_registry",
+    "attachment_records"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "attachment engine store (9999995/9999997): records link to the owner-pattern registry inside the component, source record is polymorphic text (source_id) guarded by the registry, no fixed FK to a domain parent"
+  },
+  {
+   "tables": [
+    "escalation_events"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only escalation tick ledger (9999993); door-written, ladder identity is by code, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "job_schedule_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "unified job scheduler state (9999993); one row per job-gate registry code, identity is by code, no typed *_id to a confirmed parent"
+  },
+  {
+   "tables": [
+    "retention_policies"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "function_dedup_report"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
+  },
+  {
+   "tables": [
+    "mail_outbox_attachments"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
+  },
+  {
+   "tables": [
+    "cat_enum_item"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_ops_limit"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_reset_table"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_rls_classification"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_setting_key"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_table_grant"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "cat_ui_feature"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "engine_step"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+  },
+  {
+   "tables": [
+    "data_subject_requests"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "privacy DSAR register (999646_arc_privacy_dsar); subject/approver are uuid stamps with subject_email text and no FK, so an access/erase/correct/restrict request survives erasure of the subject row itself"
+  },
+  {
+   "tables": [
+    "perf_budget_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "performance budget evaluation ledger (999648_arc_perf_census); each run records ref/mode/bundle and LCP measurements, no domain parent register"
+  },
+  {
+   "tables": [
+    "personal_data_map"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "seeded personal-data catalogue (999646_arc_privacy_dsar); keyed by (table_name,column_name) describing the schema itself, read by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "retention_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "retention/archive run ledger (999644_arc_retention_partition); rule is referenced by rule_key text, records archive path/SHA and moved/held rows with an undo grace window, no typed *_id to a confirmed parent"
+  },
+  {
+   "tables": [
+    "siem_cursor"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "SIEM export cursor state (999645_arc_siem_export); one seeded row per stream (audit/security/sign_in/admin) keyed by stream name, advances only after receiver acceptance, no parent register"
+  },
+  {
+   "tables": [
+    "worker_instances"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "process heartbeat registry (999642_arc_worker_queues_cache); keyed by (host,role,pid), rows expire by last_seen, describes running processes rather than domain records, no parent register"
+  },
+  {
+   "tables": [
+    "trust_keys"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ARC-21 release trust bundle registry (carrier #4051); keyed by key_id, vendor public keys only, no typed parent register"
+  },
+  {
+   "tables": [
+    "settings_credential_rotations"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "SET-05 credential rotation closure state (migration 12930); keyed by settings key text over append-only audit rows, no typed parent register"
+  },
+  {
+   "tables": [
+    "engine_family_merges"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "carrier #4537 engine family merge ledger; standalone record of merge decisions, references engines by code"
+  },
+  {
+   "tables": [
+    "engine_records"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "carrier #4537 engine record ledger; standalone, polymorphic engine reference"
+  },
+  {
+   "tables": [
+    "rel_cascade_conversions"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "carrier #4537 relation cascade conversion ledger; standalone conversion record"
+  },
+  {
+   "tables": [
+    "automation_chain_pack_state"
+   ],
+   "disposition": "intentional-settings",
+   "reason": "automation chain-pack activation state (999606); one row per pack_key with previous/flow_codes snapshots, keyed by pack code through its door, no parent register"
+  },
+  {
+   "tables": [
+    "automation_core_runs"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only automation core run ledger (999606); rule_id is a uuid stamp and target is text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "automation_flow_skips"
+   ],
+   "disposition": "intentional-log",
+   "reason": "append-only automation flow skip ledger (999606); rule_id is a uuid stamp and target is text, retained independently of domain rows"
+  },
+  {
+   "tables": [
+    "automation_link_rules"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "automation link-rule store (999609); registers are named by register_key/target_register text through its door, no typed *_id to a confirmed parent"
+  },
+  {
+   "tables": [
+    "activation_pack_items",
+    "activation_pack_runs",
+    "activation_packs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "settings activation packs (SET-08/14): items and runs link to their pack by code inside the component; pack values are settings keys, no parent register"
+  },
+  {
+   "tables": [
+    "wbs_template_nodes",
+    "wbs_templates"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "WBS template catalogue (PMO-22): nodes link to their template by code inside the component; applied to a site through its writing door, no typed parent"
+  },
+  {
+   "tables": [
+    "pmo_content_library"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "PMO content library (PMO-26): standalone register-template content consumed by key through its door, no parent register"
+  },
+  {
+   "tables": [
+    "pmo_gate_presets"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "stage-gate preset catalogue (PMO-17): standalone presets consumed by code in the gate editor, no parent register"
+  },
+  {
+   "tables": [
+    "pmo_milestone_ledger_links"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "payment-milestone ledger links (PMO-21): node_id is a polymorphic reference to the milestone node, ledger_ref is an external ledger reference, no typed parent"
+  },
+  {
+   "tables": [
+    "ai_eval_schedule"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "single-row scheduled AI evaluation due state (INT-18); no FK parent, read/written only by its definer doors"
+  },
+  {
+   "tables": [
+    "audit_anchor_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "single-row audit-anchor sealed settings (INT-13); no FK parent, read/written only by its definer doors"
+  },
+  {
+   "tables": [
+    "calendar_links"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "calendar link state keyed by connection (INT-14); references its connection by key through its writing door, no typed FK parent"
+  },
+  {
+   "tables": [
+    "connector_acceptance_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "connector acceptance proof log keyed by connector kind (INT-11); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "itsm_sync_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ITSM sync cursor state keyed by connection (INT-06); references its connection by key through its writing door, no typed FK parent"
+  },
+  {
+   "tables": [
+    "itsm_webhook_nonces"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
+  }
+ ]
 }

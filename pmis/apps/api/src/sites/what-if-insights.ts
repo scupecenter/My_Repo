@@ -1,7 +1,7 @@
-import { classifyProposal } from '../ai/ai-hitl-policy';
-import { evaluatePlan, type ReallocationCandidate } from '../pmo-allocation/reallocation';
-import { evmAnalysis, type EvmInput } from '../pmo-baseline/pmo-evm.rules';
-import { forecastExposure, type ExposurePoint } from '../pmo-predictive/pmo-predictive.rules';
+import { classifyProposal } from '../common/ai-hitl-policy';
+import { evaluatePlan, type ReallocationCandidate } from '../common/reallocation';
+import { evmAnalysis, type EvmInput } from '../common/pmo-evm.rules';
+import { forecastExposure, type ExposurePoint } from '../common/pmo-predictive.rules';
 import { scheduleGraph } from '../engines/graph';
 import { analyseWbs } from '../engines/wbs-graph';
 

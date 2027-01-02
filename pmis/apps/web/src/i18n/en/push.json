@@ -1,0 +1,14 @@
+{
+  "push": {
+    "title": "Notifications on this device",
+    "note": "Get a short alert on this phone or computer when you have a new notification. The alert only says you have something new; open the inbox to read it. The bell and the e-mail stay as they are, and you can turn this off at any time.",
+    "server_off": "Device alerts are not turned on for this system yet. Ask your administrator.",
+    "unsupported": "This browser does not support device alerts.",
+    "on": "On for this device",
+    "off": "Off for this device",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "denied": "The browser blocked notifications. Allow them in the browser settings, then try again.",
+    "failed": "Could not change device alerts. Try again."
+  }
+}
