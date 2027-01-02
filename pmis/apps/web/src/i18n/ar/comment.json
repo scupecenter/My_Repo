@@ -14,6 +14,24 @@
     "react_ack": "استلمت",
     "resolve": "تعليم كمحلول",
     "resolved": "تم الحل",
-    "reopen": "إعادة الفتح"
+    "reopen": "إعادة الفتح",
+    "assigned_to": "مُسند إلى {{name}}",
+    "assignment_due": "الاستحقاق {{date}}",
+    "assignment_done": "تم الإجراء",
+    "assignment_open": "إجراء مفتوح",
+    "assign": "إسناد",
+    "assign_save": "إسناد",
+    "assign_clear": "إزالة الشخص",
+    "assign_search": "ابحث عن شخص",
+    "assign_due": "الاستحقاق",
+    "assign_on_send": "أسند هذا التعليق إلى:",
+    "assign_error": "لا يمكن إسناد التعليق لهذا الشخص (يجب أن يستطيع قراءة السجل، وقد يكون تاريخ الاستحقاق مطلوباً).",
+    "unassign": "إلغاء الإسناد",
+    "assignment_mark_done": "تم",
+    "assignment_reopen": "إعادة فتح",
+    "assignment_reason_assign": "أُسند من سلسلة التعليقات",
+    "assignment_reason_unassign": "أُلغي الإسناد من سلسلة التعليقات",
+    "assignment_reason_done": "أُنجز من سلسلة التعليقات",
+    "assignment_reason_reopen": "أُعيد فتحه من سلسلة التعليقات"
   }
 }

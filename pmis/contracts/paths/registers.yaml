@@ -2694,6 +2694,8 @@
                 mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
+                assignee_id: {type: string, format: uuid, description: '0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.'}
+                assignment_due_on: {type: string, format: date, description: '0.15.4286. The due date of the assignment.'}
       responses:
         '201':
           description: Added.

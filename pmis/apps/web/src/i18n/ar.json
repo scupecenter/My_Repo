@@ -1667,6 +1667,30 @@
     "save": "حفظ القالب",
     "saved": "تم حفظ القالب"
   },
+  "assignedc": {
+    "title": "التعليقات المسندة",
+    "note": "يمكن إسناد التعليق إلى شخص واحد كبند عمل بتاريخ استحقاق. لا يغيّر ذلك من يرى التعليقات أو يكتبها: يجب أن يستطيع الشخص قراءة السجل.",
+    "enabled": "السماح بإسناد التعليقات",
+    "enabled_note": "عند الإيقاف تُرفض الإسنادات الجديدة وتبقى القائمة كما هي.",
+    "notify": "إبلاغ المُسنَد إليه",
+    "notify_note": "يصل إشعار للمُسنَد إليه عند إسناد تعليق له.",
+    "due": "اشتراط تاريخ استحقاق",
+    "due_note": "يُرفض الإسناد بدون تاريخ استحقاق.",
+    "updated": "آخر تغيير بواسطة {{name}} في {{when}}.",
+    "never": "لم يُغيَّر من قبل. التعليقات المسندة مفعّلة.",
+    "readonly": "يستطيع مدير النظام فقط تغيير هذا.",
+    "confirm": "حفظ إعدادات التعليقات المسندة؟",
+    "card_title": "التعليقات المسندة",
+    "scope_mine": "مسندة إليّ",
+    "scope_by_me": "أسندتها أنا",
+    "status_open": "مفتوحة",
+    "status_done": "منجزة",
+    "status_all": "الكل",
+    "overdue": "متأخرة",
+    "none": "لا توجد تعليقات مسندة.",
+    "open_item": "فتح",
+    "due_on": "الاستحقاق {{date}}"
+  },
   "att": {
     "title": "الحضور",
     "note": "سجّل الحضور عند وصولك إلى الموقع وسجّل الانصراف عند المغادرة. يُسجَّل الضغطان فقط.",
@@ -3783,7 +3807,25 @@
     "react_ack": "استلمت",
     "resolve": "تعليم كمحلول",
     "resolved": "تم الحل",
-    "reopen": "إعادة الفتح"
+    "reopen": "إعادة الفتح",
+    "assigned_to": "مُسند إلى {{name}}",
+    "assignment_due": "الاستحقاق {{date}}",
+    "assignment_done": "تم الإجراء",
+    "assignment_open": "إجراء مفتوح",
+    "assign": "إسناد",
+    "assign_save": "إسناد",
+    "assign_clear": "إزالة الشخص",
+    "assign_search": "ابحث عن شخص",
+    "assign_due": "الاستحقاق",
+    "assign_on_send": "أسند هذا التعليق إلى:",
+    "assign_error": "لا يمكن إسناد التعليق لهذا الشخص (يجب أن يستطيع قراءة السجل، وقد يكون تاريخ الاستحقاق مطلوباً).",
+    "unassign": "إلغاء الإسناد",
+    "assignment_mark_done": "تم",
+    "assignment_reopen": "إعادة فتح",
+    "assignment_reason_assign": "أُسند من سلسلة التعليقات",
+    "assignment_reason_unassign": "أُلغي الإسناد من سلسلة التعليقات",
+    "assignment_reason_done": "أُنجز من سلسلة التعليقات",
+    "assignment_reason_reopen": "أُعيد فتحه من سلسلة التعليقات"
   },
   "committeepolicy": {
     "title": "تقرير ربط سياسة اللجنة",
@@ -9783,7 +9825,8 @@
     "t_approval_waiting": "اعتماد بانتظار القرار",
     "p_expiry_approaching": "انتهاء يقترب: {{x}}",
     "t_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى ",
-    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة"
+    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة",
+    "t_comment_assigned_to_you": "أُسند إليك تعليق"
   },
   "indexTexts": {
     "title": "صياغة SPI و CPI",
@@ -19667,7 +19710,8 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "section_alerts_assigned": "التعليقات المسندة"
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

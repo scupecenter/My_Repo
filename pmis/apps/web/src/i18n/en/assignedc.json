@@ -1,0 +1,26 @@
+{
+  "assignedc": {
+    "title": "Assigned comments",
+    "note": "A comment can be given to one person as an action item with a due date. It does not change who can see or write comments: the person must be able to read the record.",
+    "enabled": "Allow assigning comments",
+    "enabled_note": "When off, new assignments are refused. Existing ones stay as they are.",
+    "notify": "Tell the assignee",
+    "notify_note": "The assignee gets a notification when a comment is assigned to them.",
+    "due": "Require a due date",
+    "due_note": "An assignment without a due date is refused.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Assigned comments are on.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the assigned-comment settings?",
+    "card_title": "Assigned comments",
+    "scope_mine": "Assigned to me",
+    "scope_by_me": "Assigned by me",
+    "status_open": "Open",
+    "status_done": "Done",
+    "status_all": "All",
+    "overdue": "Overdue",
+    "none": "No assigned comments.",
+    "open_item": "Open",
+    "due_on": "due {{date}}"
+  }
+}
