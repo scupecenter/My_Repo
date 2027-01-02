@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +11,11 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatu
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/ui/Select';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
   { key: 'cache_hours', min: 1, max: 168 }, { key: 'max_queue', min: 5, max: 200 }, { key: 'max_photo_mb', min: 1, max: 25 }, { key: 'sync_seconds', min: 15, max: 600 },
@@ -43,23 +46,48 @@ export function FieldPwaSettings() {
     <div className="space-y-4" data-testid="page-fps">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fps.title')}</h2><p className="text-sm text-mute">{t('fps.note')}</p></div>
+        <SaveModelNote model="button" />
         <SwitchRow label={t('fps.enabled')} checked={v.enabled} disabled={!can} testid="fps-enabled" def={FIELD_PWA_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <SwitchRow label={t('fps.show_distance')} checked={v.show_distance !== false} disabled={!can} testid="fps-show-distance" def={FIELD_PWA_SEED.show_distance !== false} onChange={(on) => setF({ ...v, show_distance: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
-          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+          <Select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })} {...fieldAria(errs, '/sections/field_pwa/distance_unit')}>
             <option value="km">{t('fps.unit_km')}</option>
             <option value="mi">{t('fps.unit_mi')}</option>
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
         </label>
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${n.key}`)}</span>
             <input type="number" className="input mt-1 w-32" disabled={!can} min={n.min} max={n.max} data-testid={`fps-${n.key}`} value={v[n.key]}
-              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })} />
+              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })}  {...fieldAria(errs, `/sections/field_pwa/${n.key}`)}/>
             <span className="ms-2 text-xs text-mute">{n.min} – {n.max}</span>
             <FieldErr errs={errs} path={`/sections/field_pwa/${n.key}`} />
+          </label>
+        ))}
+      </section>
+      <section className="card space-y-3 p-4" data-testid="fps-conflict">
+        <div><h2 className="font-bold">{t('fps.conflict_title')}</h2><p className="text-sm text-mute">{t('fps.conflict_note')}</p></div>
+        <SwitchRow label={t('fps.conflict_enabled')} checked={v.conflict_enabled === true} disabled={!can} testid="fps-conflict-enabled" def={FIELD_PWA_SEED.conflict_enabled} onChange={(on) => setF({ ...v, conflict_enabled: on })} />
+        <SwitchRow label={t('fps.conflict_auto_merge')} checked={v.conflict_auto_merge === true} disabled={!can} testid="fps-conflict-auto-merge" def={FIELD_PWA_SEED.conflict_auto_merge} onChange={(on) => setF({ ...v, conflict_auto_merge: on })} />
+        <SwitchRow label={t('fps.conflict_keep_both')} checked={v.conflict_keep_both !== false} disabled={!can} testid="fps-conflict-keep-both" def={FIELD_PWA_SEED.conflict_keep_both} onChange={(on) => setF({ ...v, conflict_keep_both: on })} />
+        <SwitchRow label={t('fps.conflict_notify_owner')} checked={v.conflict_notify_owner !== false} disabled={!can} testid="fps-conflict-notify-owner" def={FIELD_PWA_SEED.conflict_notify_owner} onChange={(on) => setF({ ...v, conflict_notify_owner: on })} />
+        {([['conflict_manual_fields', 'fps-conflict-manual-fields'], ['conflict_attachment_fields', 'fps-conflict-attachment-fields']] as const).map(([key, testid]) => (
+          <label key={key} className="block text-sm">
+            <span className="font-semibold">{t(`fps.${key}`)}</span>
+            <input type="text" className="input mt-1 w-full" disabled={!can} data-testid={testid} value={(v[key] ?? []).join(', ')}
+              onChange={(e) => setF({ ...v, [key]: e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200) })}  {...fieldAria(errs, `/sections/field_pwa/${key}`)}/>
+            <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
+          </label>
+        ))}
+        {([['conflict_max_retries', 0, 50], ['conflict_backoff_base_seconds', 1, 86400], ['conflict_backoff_cap_seconds', 1, 604800]] as const).map(([key, min, max]) => (
+          <label key={key} className="block text-sm">
+            <span className="font-semibold">{t(`fps.${key}`)}</span>
+            <input type="number" className="input mt-1 w-32" disabled={!can} min={min} max={max} data-testid={`fps-${key}`} value={v[key] ?? FIELD_PWA_SEED[key]}
+              onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })}  {...fieldAria(errs, `/sections/field_pwa/${key}`)}/>
+            <span className="ms-2 text-xs text-mute">{min} – {max}</span>
+            <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
           </label>
         ))}
       </section>
@@ -86,6 +114,7 @@ export function FieldPwaSettings() {
 
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
+      <UnsavedGuard scope="settings" dirty={(!!f || fk !== null) && can} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { setF(null); setFk(null); res(true); }, onError: () => res(false) }))} />
       <UnsavedGuard scope="settings" dirty={dirty && can} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { setF(null); setFk(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

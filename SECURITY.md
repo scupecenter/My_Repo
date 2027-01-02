@@ -6,6 +6,8 @@ Do not open a public issue for a security problem.
 
 Use GitHub private vulnerability reporting: on the repository page open **Security**, then **Report a vulnerability**. If that button is not shown, contact the repository owner directly through GitHub and ask for a private channel before you share any detail.
 
+On an installed system without a GitHub account, report it privately instead through a support case in Settings > Data > Sales readiness at critical severity, or to the vendor support email configured on your installation (shown in the system footer when one is set). Do not post the detail publicly, and never include a password, token or one-time code in the report.
+
 Please include what you found, the steps to reproduce it, and the version (the contract version in `pmis/contracts/openapi.yaml` and the newest migration number).
 
 ## What to expect

@@ -1,0 +1,1 @@
+- Report library folders/tags get their complete bilingual settings screen in their own carrier (Settings > Data > Report library).

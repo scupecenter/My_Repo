@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 type Mode = 'first' | 'last';
 
@@ -27,7 +28,7 @@ export function DuplicateRowsCard() {
   const cur = q.data;
   const mode = def ?? cur.default;
   const over = regs ?? (cur.registers as Record<string, Mode>);
-  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort()) !== JSON.stringify(Object.entries(cur.registers).sort());
+  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) !== JSON.stringify(Object.entries(cur.registers).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   const ar = i18n.language === 'ar';
   const setReg = (key: string, v: string) => {
     const next = { ...over };
@@ -40,11 +41,11 @@ export function DuplicateRowsCard() {
       <p className="text-sm text-mute">{t('dupRows.note')}</p>
       <div>
         <label htmlFor="duprows-default" className="text-sm font-semibold">{t('dupRows.default')}</label>
-        <select id="duprows-default" className="input ms-2 w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
+        <Select id="duprows-default" className="input ms-2 w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
           <option value="first">{t('dupRows.first')}</option>
           <option value="last">{t('dupRows.last')}</option>
-        </select>
-        <Tip text={t('dupRows.hint')}><span className="ms-2 inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>
+        </Select>
+        <Tip text={t('dupRows.hint')}><button type="button" className="ms-2 inline-flex align-middle text-mute" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></button></Tip>
       </div>
       <details data-testid="duprows-registers">
         <summary className="cursor-pointer text-sm font-semibold">{t('dupRows.per_register', { count: Object.keys(over).length })}</summary>
@@ -52,11 +53,11 @@ export function DuplicateRowsCard() {
           {(defs.data ?? []).map((d) => (
             <li key={d.register_key} className="flex items-center justify-between gap-2 text-sm">
               <label htmlFor={`duprows-${d.register_key}`}>{ar ? (d.name_ar || d.name_en) : d.name_en}</label>
-              <select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
+              <Select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
                 <option value="default">{t('dupRows.use_default')}</option>
                 <option value="first">{t('dupRows.first')}</option>
                 <option value="last">{t('dupRows.last')}</option>
-              </select>
+              </Select>
             </li>
           ))}
         </ul>

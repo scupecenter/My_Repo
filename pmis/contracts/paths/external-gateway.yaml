@@ -1,0 +1,292 @@
+# arc20-order: 1153
+  /external-gateway/identities:
+    get:
+      tags: [users]
+      operationId: listExternalIdentities
+      summary: The external gateway identities with their company (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists every external gateway identity with its company party and current status.
+      x-db-path: external_gateway_identities
+      responses:
+        '200':
+          description: Identities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalIdentity' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1154
+  /external-gateway/identities/{user_id}/status:
+    post:
+      tags: [users]
+      operationId: setExternalIdentityStatus
+      summary: Suspend, revoke or reactivate an external identity (System Admin, step-up, reason) (0.15.12708)
+      description: Suspending or revoking revokes every session of the user at once and locks (revoke closes) their assignments. A revoked identity is not reopened (409 `invalid_transition`). Audited `external_identity_suspended` / `external_identity_revoked` / `external_identity_active`.
+      x-step-up: true
+      x-db-path: external_gateway_identity_set
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalIdentityStatusInput'}
+      responses:
+        '200':
+          description: The identity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalIdentity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1155
+  /external-gateway/invitations:
+    get:
+      tags: [users]
+      operationId: listExternalInvitations
+      summary: The external gateway invitations (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists the external gateway invitations with their party, state and expiry.
+      x-db-path: external_gateway_invitations
+      responses:
+        '200':
+          description: Invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalInvitation' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createExternalInvitation
+      summary: Invite an external person of a contractors-register company (System Admin, step-up, reason) (0.15.12708)
+      description: |
+        Needs the gateway on (409 `invalid_transition` while off) and an active company from the existing contractors register (422 otherwise).
+        Creates an ordinary invitation with MFA required and enforced and exactly the capped external assignment (CONTRACTOR_TEAM_LEADER at level entry with the data_entry ceiling, or SUPPLIER_VIEWER read-only), then mails a short HMAC-signed one-time link expiring within `invite_ttl_hours`. The token is never returned. Audited `external_invitation_created`.
+      x-step-up: true
+      x-db-path: external_gateway_invite_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalInvitationInput'}
+      responses:
+        '201':
+          description: The invitation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalInvitation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1156
+  /external-gateway/invitations/{id}/revoke:
+    post:
+      tags: [users]
+      operationId: revokeExternalInvitation
+      summary: Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Revokes one live external gateway invitation; the mailed link dies with it.
+      x-step-up: true
+      x-db-path: external_gateway_invite_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The invitation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalInvitation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1157
+  /external-gateway/invitations/accept:
+    post:
+      tags: [users]
+      operationId: acceptExternalInvitation
+      summary: Accept a signed external gateway invitation (public) (0.15.12708)
+      description: Public and rate-limited. The HMAC signature and expiry are verified first; a forged, expired, used or revoked link answers the same 404 `invitation_invalid`. Accepting creates the account through the ordinary invitation accept and the external identity bound to its company in the same transaction; MFA enrolment is then required before any gateway route opens.
+      x-db-path: inv_accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalInvitationAcceptInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, two_factor_enrolment_pending]
+                properties:
+                  created: { type: boolean }
+                  two_factor_enrolment_pending: { type: boolean }
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1158
+  /external-gateway/assignments:
+    get:
+      tags: [users]
+      operationId: listExternalAssignments
+      summary: The external assignments, the only isolation source (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists the external assignments, the only isolation source for external users.
+      x-db-path: external_gateway_assignments
+      responses:
+        '200':
+          description: Assignments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalAssignment' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createExternalAssignment
+      summary: Assign a task and/or PO/WO order of the identity company (System Admin, step-up, reason) (0.15.12708)
+      description: The task and the order must belong to the identity company in the contractors register (422 otherwise) and, when both are named, to the same site. The assignment stays `pending` until work actually started (task `actual_start` set, task open) and locks automatically when the PO/WO closes, suspends or cancels. Audited `external_assignment_created`.
+      x-step-up: true
+      x-db-path: external_gateway_assignment_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalAssignmentInput'}
+      responses:
+        '201':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1159
+  /external-gateway/assignments/{id}/lock:
+    post:
+      tags: [users]
+      operationId: lockExternalAssignment
+      summary: Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Locks one external assignment so it grants no further access.
+      x-step-up: true
+      x-db-path: external_gateway_assignment_lock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalAssignmentLockInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1160
+  /external-gateway/me/tasks:
+    get:
+      tags: [users]
+      operationId: listMyExternalTasks
+      summary: My open assigned tasks/orders (external session only) (0.15.12708)
+      description: Only live `open` rows of `external_assignments` for the caller; pending, locked, expired and other companies' work does not exist here. Every other route is 403 `external_forbidden` for an external session.
+      x-db-path: external_my_tasks
+      responses:
+        '200':
+          description: The identity and its open assignments.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalMyTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1161
+  /external-gateway/me/tasks/{task_id}:
+    get:
+      tags: [users]
+      operationId: getMyExternalTask
+      summary: One of my open assigned tasks (external session only) (0.15.12708)
+      description: A task without a live open assignment for the caller answers 404, whatever company it belongs to.
+      x-db-path: external_my_task
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The assignment, task and submissions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalMyTask'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1162
+  /external-gateway/me/tasks/{task_id}/submit:
+    post:
+      tags: [users]
+      operationId: submitMyExternalTask
+      summary: Level-1 entry submission on my open assigned task (contractor team leader only) (0.15.12708)
+      description: A supplier viewer is read-only (403 `action_forbidden`, and the route guard refuses the write). An unassigned, pending or locked task answers 404. Internal review and approval stay with internal holders. Audited `external_submission_created`.
+      x-db-path: external_my_submit
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalSubmissionInput'}
+      responses:
+        '201':
+          description: The submission.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSubmission'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -11,7 +11,7 @@ import { useDirtyKey, useGuardApi } from '@/lib/unsavedGuard';
  * their own save. One summary toast ("N settings saved") after the saves, an error toast when one fails. Discard puts the page back as loaded (the
  * page is opened again). The Security tab is never given this bar: it keeps its own controls.
  */
-export function SettingsSaveBar({ onDiscard, onSaved, getRecorded }: { onDiscard: () => void; onSaved?: () => void; getRecorded?: () => PendingChange[] }) {
+export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => void; getRecorded?: () => PendingChange[] }) {
   const { t } = useTranslation();
   const toast = useToast();
   const api = useGuardApi();
@@ -19,6 +19,9 @@ export function SettingsSaveBar({ onDiscard, onSaved, getRecorded }: { onDiscard
   const [busy, setBusy] = useState(false);
   const list = api.dirtyList('settings');
   if (list.length === 0) return null;
+  // Must-have 6: a dirty page with no onSave cannot be saved from this bar (it saves through its own
+  // dialog or button). Say so, naming the page, instead of skipping it silently.
+  const unsavable = list.filter((s) => !s.onSave);
   // a page that supplies its own list wins; else what was changed in the page's controls (old and new value); else the page by name (rows added, removed or moved)
   const recorded = getRecorded?.() ?? [];
   const own = list.flatMap((s) => s.changes ?? []);
@@ -34,16 +37,17 @@ export function SettingsSaveBar({ onDiscard, onSaved, getRecorded }: { onDiscard
         if (r === false) { toast(t('unsaved.save_failed'), 'err'); return; }
         saved += 1;
       }
-      // a page whose own save does not drop its draft would keep the bar open after a good save: when something is still marked changed once the
-      // pages have rendered again, the page is opened again from what is saved (the same as Discard, but the changes are already in)
-      await new Promise((r) => setTimeout(r, 60));
-      if (api.dirtyList('settings').length > 0) onSaved?.();
       const n = Math.max(saved, changes.length);
       if (n > 0) toast(t('sui.n_saved', { count: n }), 'ok');
     } catch { toast(t('unsaved.save_failed'), 'err'); } finally { setBusy(false); }
   };
   return (
     <>
+      {unsavable.length > 0 && (
+        <InfoBanner tone="notice" testid="settings-unsavable-banner">
+          {t('settings.unsavable', { pages: unsavable.map((s) => s.label ?? t('settings.this_page')).join(', ') })}
+        </InfoBanner>
+      )}
       <SaveBar changes={changes} needsReason={needsReason} busy={busy} onSave={(r) => void save(r)} onDiscard={onDiscard} testid="settings-save-bar" />
     </>
   );
