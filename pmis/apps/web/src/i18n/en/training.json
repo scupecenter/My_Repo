@@ -1,0 +1,19 @@
+{
+  "training": {
+    "label": "Training mode",
+    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
+    "turn_off": "Turn off in Settings",
+    "pill": "Training",
+    "title": "Training mode",
+    "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
+    "on": "Show the training mode banner",
+    "on_note": "Everyone who is signed in sees it, in their own language.",
+    "text_en": "Banner text (English)",
+    "text_ar": "Banner text (Arabic)",
+    "text_note": "Leave a text empty to show the built-in wording.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. The mode is off.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the training mode? The change is audited with your reason."
+  }
+}

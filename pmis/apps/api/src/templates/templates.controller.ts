@@ -4,14 +4,14 @@ import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { ImportWizardService } from './import-wizard.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */
@@ -25,7 +25,7 @@ function accepted(res: Response, dto: Record<string, unknown>): Record<string, u
 /** Approved templates: the catalogue and the download of the current version (tag templates). */
 @Controller('templates')
 export class TemplatesController {
-  constructor(private readonly templates: TemplatesService, private readonly wizard: ImportWizardService) {}
+  constructor(private readonly templates: TemplatesService) {}
 
   @Get()
   list(@Auth() auth: AuthContext) {
@@ -40,25 +40,6 @@ export class TemplatesController {
     return this.templates.changes(auth, templateId, n(from), n(to));
   }
 
-  /**
-   * FR-16 (register templates): the import wizard. `mode=analyse` answers the proposal (column mapping, small fixes, list matches) as JSON; `mode=file` answers the cleaned .xlsx in the
-   * layout of the template. Nothing is stored and no batch is started: the cleaned file goes through the normal upload. Needs the right to import on templates, like the upload.
-   */
-  @Post(':templateId/wizard')
-  @HttpCode(200)
-  @UseInterceptors(UploadInterceptor)
-  async runWizard(
-    @Auth() auth: AuthContext, @Param('templateId') templateId: string, @Upload() file: UploadedFile | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
-  ): Promise<unknown> {
-    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
-    const mode = typeof body === 'object' && body !== null ? (body as { mode?: unknown }).mode : undefined;
-    if (mode === 'file') {
-      const { buffer, fileName } = await this.wizard.file(auth, templateId, file, body);
-      downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
-      return new StreamableFile(buffer);
-    }
-    return this.wizard.analyse(auth, templateId, file, body);
-  }
 
   @ExportAction({ category: 'templates' })
   @Get(':templateId/download')
@@ -76,6 +57,7 @@ export class TemplatesController {
 @Controller('import-batches')
 export class ImportBatchesController {
   constructor(
+    private readonly wizard: ImportWizardService,
     private readonly imports: ImportService,
     private readonly idem: IdempotencyService,
     private readonly locks: SiteLocksService,
@@ -99,6 +81,19 @@ export class ImportBatchesController {
     @Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Body() body: unknown, @Req() req: Request & { id?: string },
     @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
   ) {
+    // FR-16 (register templates): the import wizard rides this door as {action: 'wizard', template_id, mode: 'analyse'|'file'}; it stores nothing and starts no batch.
+    const b = (typeof body === 'object' && body !== null ? body : {}) as { action?: unknown; template_id?: unknown; mode?: unknown };
+    if (b.action === 'wizard') {
+      const templateId = typeof b.template_id === 'string' ? b.template_id : '';
+      if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
+      res.status(200);
+      if (b.mode === 'file') {
+        const { buffer, fileName } = await this.wizard.file(auth, templateId, file, body);
+        downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
+        return new StreamableFile(buffer);
+      }
+      return this.wizard.analyse(auth, templateId, file, body);
+    }
     const fp = { sha: file ? createHash('sha256').update(file.buffer).digest('hex') : null, body };
     const dto = await this.idem.run(auth.user.id, 'uploadImportBatch', key, fp, () => this.imports.upload(auth, file, body, req.id));
     res.setHeader('ETag', etagHeader(dto.version as number));

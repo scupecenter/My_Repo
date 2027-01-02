@@ -2,7 +2,7 @@
  * Item 14: dates a form can work out from other dates. Pure helpers, no network. A derived value only fills a field that is empty or still carries an earlier
  * derived value; once the person types in the field it is theirs and is never replaced. The server is never told: the value is saved like any typed date.
  */
-export type DerivedCfg = { warranty_end: boolean; equipment_next_due: boolean; equipment_interval_months: number; template_tokens: boolean };
+type DerivedCfg = { warranty_end: boolean; equipment_next_due: boolean; equipment_interval_months: number; template_tokens: boolean };
 export const DERIVED_OFF: DerivedCfg = { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -33,7 +33,7 @@ export function addDays(iso: string, days: number): string | null {
 }
 
 type Data = Record<string, unknown>;
-export type Derivation = { target: string; value: string; from: string[] };
+type Derivation = { target: string; value: string; from: string[] };
 
 /** The values the rules of `registerKey` would put in `data`. Only registers and fields named here are touched. */
 export function derive(registerKey: string, data: Data, cfg: DerivedCfg): Derivation[] {

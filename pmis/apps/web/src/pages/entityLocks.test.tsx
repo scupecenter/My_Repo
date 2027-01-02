@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
 const show = () => renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse' });
@@ -26,7 +26,7 @@ describe('Warehouse locks (0565)', () => {
     await signIn('pm');
     show();
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('wh-column-locks-select'), 'uom');
+    await pickSelect(u, await screen.findByTestId('wh-column-locks-select'), 'uom');
     await u.click(screen.getByTestId('wh-column-locks-lock'));
     await u.type(screen.getByTestId('wh-column-locks-dialog-reason'), 'Units are fixed');
     await u.click(screen.getByTestId('wh-column-locks-dialog-submit'));

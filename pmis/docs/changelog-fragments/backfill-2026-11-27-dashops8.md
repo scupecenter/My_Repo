@@ -1,0 +1,2 @@
+## 2026-11-27 (DashOps8): "Change requests and overdue meeting actions" card (contract 0.15.205, migration 0306)
+**Addition.** Item 8 of the dashboard proposals: a `changes_meetings` section in `GET /dashboard/ops` — pending change requests (their ages, by type, and the approved but not applied ones) and overdue meeting actions. Each part is under its permission (change_control view and meetings view) and absent without it. The settings index gains the card, and registration in screen settings. Read-only; no change to permissions.

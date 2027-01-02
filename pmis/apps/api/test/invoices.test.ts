@@ -30,14 +30,15 @@ describe('invoices register', () => {
     expect(def?.site_scoped).toBe(true);
     expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['invoice_no', 'invoice_date', 'received_date', 'due_date', 'amount', 'invoice_state', 'paid_date', 'procurement_record_id']));
     const lists = await db.query(`SELECT catalogue_code, count(*)::int AS n FROM list_values WHERE catalogue_code IN ('InvoiceState', 'InvoiceKind') GROUP BY 1 ORDER BY 1`);
-    expect(lists.rows).toEqual([{ catalogue_code: 'InvoiceKind', n: 4 }, { catalogue_code: 'InvoiceState', n: 6 }]);
+    expect(lists.rows).toEqual([{ catalogue_code: 'InvoiceKind', n: 5 }, { catalogue_code: 'InvoiceState', n: 6 }]);
     const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-INVOICES' AND register_key = 'invoices'`);
     expect(tpl.rowCount).toBe(1);
   });
 
   it('seeds no matrix holder and no permission grant, and keeps the data reset part', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'invoices' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    // 4148: the default global L1 and L3 cells exist (no assignee is named by the migration); the owner names holders in Settings
+    expect(holders.rows[0].n).toBe(2);
     const part = await db.query(`SELECT data_reset_register_part('invoices') AS p, (SELECT count(*)::int FROM data_reset_parts() WHERE code IN ('incidents', 'lessons_learned', 'invoices')) AS n`);
     expect(part.rows[0]).toEqual({ p: 'invoices', n: 3 });
   });

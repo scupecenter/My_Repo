@@ -93,6 +93,12 @@ export class P4cController {
   }
 
   /** D60 follow-up: the orphan counts of every declared link, for the Settings links editor (System Admin). */
+  /** L3: the link health of every declared link, with example records to fix (System Admin). */
+  @Get('links/health')
+  registerLinkHealth(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkHealth(auth);
+  }
+
   @Get('links/orphans')
   registerLinkOrphans(@Auth() auth: AuthContext) {
     return this.p4c.registerLinkOrphans(auth);
@@ -105,6 +111,12 @@ export class P4cController {
   }
 
   /** D60: the generic picker of a declared link field. */
+  /** L1: the values to copy from the picked record into empty fields of the record (rules of Settings, same rights as the picker). */
+  @Get(':key/link-derive/:field')
+  registerLinkDerive(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkDerive(auth, key, field, q);
+  }
+
   @Get(':key/link-options/:field')
   registerLinkOptions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
     return this.p4c.registerLinkOptions(auth, key, field, q);

@@ -9,7 +9,7 @@ import { MediaGeoMap } from '@/components/MediaGeoMap';
 import { PanoramaView } from '@/components/PanoramaView';
 import { server } from '@/mocks/server';
 import { MediaGeoSettingsCard } from '@/pages/settings/MediaGeoSettings';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { LibraryMedia } from './Media';
 
 /** Media geotag (contract 0.15.539): the far-from-site flag, panorama and drone kinds, the viewer, the map mode, the filters and the settings card. */
@@ -80,9 +80,9 @@ describe('Library > Media geotag', () => {
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/library/media" element={<LibraryMedia />} /></Routes>, { route: '/library/media' });
     await screen.findByTestId('media-card-a1');
-    await u.selectOptions(screen.getByTestId('media-f-geo'), 'far');
+    await pickSelect(u, screen.getByTestId('media-f-geo'), 'far');
     await waitFor(() => expect(seen.some((s) => s.includes('geo=far'))).toBe(true));
-    await u.selectOptions(screen.getByTestId('media-f-media_kind'), 'panorama');
+    await pickSelect(u, screen.getByTestId('media-f-media_kind'), 'panorama');
     await waitFor(() => expect(seen.some((s) => s.includes('media_kind=panorama') && s.includes('geo=far'))).toBe(true));
   });
 });

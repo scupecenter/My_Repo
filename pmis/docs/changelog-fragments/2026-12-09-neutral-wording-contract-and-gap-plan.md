@@ -1,0 +1,2 @@
+## 2026-12-09 (docs): neutral wording in the contract descriptions and the owner-answers gap plan (no migration, no behaviour change)
+**Changed.** The descriptions of the site map route and of the `official_calendar_pending` field in `contracts/openapi.yaml`, the `schema.d.ts` text generated from them, and the Q4 row of the owner-answers gap plan now say "the bundled outline of the country" and "the official national calendar". No behaviour or data shape changes.

@@ -17,6 +17,8 @@ export interface WizardInput { templateId: string; file: File; mapping?: Record<
 function form(v: WizardInput, mode: 'analyse' | 'file'): FormData {
   const fd = new FormData();
   fd.append('file', v.file);
+  fd.append('action', 'wizard');
+  fd.append('template_id', v.templateId);
   fd.append('mode', mode);
   if (v.mapping) fd.append('mapping', JSON.stringify(v.mapping));
   if (mode === 'file' && v.fixKinds) fd.append('fix_kinds', v.fixKinds.join(','));
@@ -25,12 +27,12 @@ function form(v: WizardInput, mode: 'analyse' | 'file'): FormData {
 
 export function useWizardAnalyse() {
   return useMutation<ImportWizardAnalysis, ApiError, WizardInput>({
-    mutationFn: (v) => api.post<ImportWizardAnalysis>(`/templates/${encodeURIComponent(v.templateId)}/wizard`, { body: form(v, 'analyse') }),
+    mutationFn: (v) => api.post<ImportWizardAnalysis>('/import-batches', { body: form(v, 'analyse') }),
   });
 }
 
 export function useWizardFile() {
   return useMutation<string, ApiError, WizardInput>({
-    mutationFn: (v) => postFormDownload(`/templates/${encodeURIComponent(v.templateId)}/wizard`, form(v, 'file')),
+    mutationFn: (v) => postFormDownload('/import-batches', form(v, 'file')),
   });
 }

@@ -1,0 +1,9 @@
+id: no-dangerously-set-inner-html
+language: Tsx
+severity: error
+message: dangerouslySetInnerHTML injects raw markup; render text/elements through React so values stay escaped.
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: ^dangerouslySetInnerHTML$

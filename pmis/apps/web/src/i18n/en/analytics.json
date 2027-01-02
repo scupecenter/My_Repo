@@ -1,0 +1,18 @@
+{
+  "analytics": {
+    "title": "Analytics of this view",
+    "counted": "{{n}} rows counted",
+    "partial": "Counting the {{n}} loaded rows of {{total}}. Scroll or load more to count the rest.",
+    "group_by": "Count by",
+    "by_state": "Approval state",
+    "none": "Not set",
+    "other": "Other",
+    "empty": "No rows in this view.",
+    "number_field": "Totals of",
+    "no_numbers": "No numbers in the loaded rows.",
+    "sum": "Total",
+    "avg": "Average",
+    "min": "Smallest",
+    "max": "Largest"
+  }
+}
