@@ -57,6 +57,7 @@ export const HEADER_H = 37;
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
+  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps -- saved prefs loaded per sig, the identity of screen/user/defs
   // FR-12 slice 3: the layout also lives on the server, so it follows the person to another device. The newer of the two copies wins.
   const kept = user !== "anon" && canKeepOnServer(screen);
   const remoteQ = useScreenLayouts(kept);
@@ -205,7 +206,7 @@ export function useAutoFit<R>(
       if (samples.length) out[c.id] = fitWidth(c, label(c.id), samples, measure);
     }
     setAuto(out);
-  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps -- measure keyed by rows.length/ids/lang/fontTick; the measurer identity must not retrigger it
 }
 
 export const tracks = (cols: { px: number }[], sel: boolean) =>
@@ -332,7 +333,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-50 min-w-48 p-1 pop"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -364,9 +365,21 @@ export function HeaderRow({
   testid,
   colMenu,
   hint,
+  plain,
   colTestId,
+  sort,
+  sortState,
+  onSort,
+  sortable,
 }: {
   api: TableApi;
+  /** The column the rows are currently sorted by, where the screen sorts: announced with aria-sort on that column header only. */
+  sort?: { id: string; dir: "asc" | "desc" } | null;
+  /** Engine sorting (TanStack SortingState): every sorted column, in priority order. Announced with aria-sort; the arrow shows direction and, for a multi-sort, its rank. */
+  sortState?: { id: string; desc: boolean }[];
+  /** Click on a sortable header sorts by it; Shift-click adds it as the next level (multi-sort). */
+  onSort?: (id: string, multi: boolean) => void;
+  sortable?: (id: string) => boolean;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
   label: (id: string) => string;
@@ -376,6 +389,10 @@ export function HeaderRow({
   testid?: string;
   /** Items of the menu in a column header (add before or after, rename, hide); a column with no items has no menu. */
   colMenu?: (id: string) => HeaderMenuItem[];
+  /** The header heads a plain list (role=list/listitem rows), not a grid:
+   * render presentation roles so no row/columnheader sits outside a grid
+   * (axe aria-required-parent). Sort/resize controls keep their labels. */
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const [drag, setDrag] = useState<string | null>(null);
@@ -397,7 +414,7 @@ export function HeaderRow({
   };
   return (
     <div
-      role="row"
+      role={plain ? "presentation" : "row"}
       data-testid={testid}
       className="gx-head sticky top-0 z-20 grid items-center border-b border-line text-sm font-semibold"
       style={{
@@ -408,7 +425,7 @@ export function HeaderRow({
     >
       {select && (
         <div
-          role="columnheader"
+          role={plain ? "presentation" : "columnheader"}
           className="sticky start-0 z-10 flex justify-center bg-inherit"
         >
           <SelectBox {...select} />
@@ -416,10 +433,15 @@ export function HeaderRow({
       )}
       {api.cols.map((c) => {
         const p = pin(c, sel, api.cols);
+        const rank = sortState?.findIndex((x) => x.id === c.id) ?? -1;
+        const sorted = rank >= 0 ? sortState![rank] : undefined;
+        const canSort = !!onSort && (sortable ? sortable(c.id) : true);
         return (
           <div
             key={c.id}
-            role="columnheader"
+            role={plain ? "presentation" : "columnheader"}
+            aria-sort={plain ? undefined : sorted ? (sorted.desc ? "descending" : "ascending") : sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+            tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}
@@ -448,13 +470,28 @@ export function HeaderRow({
             className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
-            <Trunc text={label(c.id)} />
+            {canSort ? (
+              <button
+                type="button"
+                data-testid={`col-sort-${c.id}`}
+                aria-label={t("table.sort_by", { col: label(c.id) })}
+                title={t("table.sort_hint")}
+                className="flex max-w-full items-center gap-1 text-start font-semibold hover:text-accentText focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={(e) => { e.stopPropagation(); onSort!(c.id, e.shiftKey); }}
+                onDragStart={(e) => e.preventDefault()}
+              >
+                <span className="block truncate">{label(c.id)}</span>
+                {sorted && <span aria-hidden data-testid={`col-sort-dir-${c.id}`} className="shrink-0 text-xs">{sorted.desc ? "↓" : "↑"}{sortState!.length > 1 ? rank + 1 : ""}</span>}
+              </button>
+            ) : (
+              <Trunc text={label(c.id)} />
+            )}
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
-              role="separator"
-              aria-orientation="vertical"
+              role="slider"
+              aria-orientation="horizontal"
               tabIndex={0}
               aria-label={t("table.resize", { col: label(c.id) })}
               aria-valuenow={c.px}
@@ -518,7 +555,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-50 w-80 p-3 text-sm pop"
           data-testid="cols-panel"
         >
           <div className="mb-2 flex items-center gap-2">
@@ -535,7 +572,7 @@ export function ColumnMenu({
             <button type="button" className="btn" data-testid="cols-none" onClick={api.hideAll}>{t("table.cols_none")}</button>
           </div>
           <p className="mb-1 text-xs text-mute" data-testid="cols-count">{t("table.cols_count", { shown: shownCount, total: api.menuCols.length })}</p>
-          <ul className="max-h-72 space-y-1 overflow-y-auto">
+          <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">
             {api.menuCols.map((d, i) => {
               if (q && !label(d.id).toLowerCase().includes(q)) return null;
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),

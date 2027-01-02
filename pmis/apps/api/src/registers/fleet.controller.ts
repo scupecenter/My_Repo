@@ -50,6 +50,12 @@ export class FleetController {
 
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
-    return this.fleet.readiness(auth, id);
+    return this.fleet.readiness(auth, id, 'procurement');
+  }
+
+  /** 999641: field assignments are their own register; readiness reads from there (the procurement route stays for legacy assignments). */
+  @Get('registers/field_assignments/records/:id/readiness')
+  assignmentReadiness(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.readiness(auth, id, 'field_assignments');
   }
 }

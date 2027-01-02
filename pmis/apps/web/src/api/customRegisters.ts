@@ -7,9 +7,9 @@ import type { components } from './schema';
  * (menu key, template, permission module). Hiding keeps the records and the grants. Every change refreshes the register catalogue, the menu and the grid.
  */
 export type CustomRegister = components['schemas']['CustomRegister'];
-export type CustomRegisterInput = components['schemas']['CustomRegisterInput'];
-export type CustomRegisterPatch = components['schemas']['CustomRegisterPatch'];
-export type CustomRegisterList = { items: CustomRegister[]; limit: { max: number; active: number } };
+type CustomRegisterInput = components['schemas']['CustomRegisterInput'];
+type CustomRegisterPatch = components['schemas']['CustomRegisterPatch'];
+type CustomRegisterList = { items: CustomRegister[]; limit: { max: number; active: number } };
 
 const K = ['custom-registers'] as const;
 
