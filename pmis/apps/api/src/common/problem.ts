@@ -20,6 +20,8 @@ export type ErrorCode =
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
   | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
+  | 'list_not_configured' | 'confirmation_mismatch' | 'feature_off'
+  | 'email_not_verified'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'

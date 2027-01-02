@@ -257,6 +257,13 @@ export async function fetchBlob(path: string, query?: RequestOptions['query'], s
   return perfSettings().dedupeGet ? sharedGet(`blob\n${requestScopeKey()}\n${url}`, run, signal) : run(signal ?? new AbortController().signal);
 }
 
+/** POST a JSON body and read the answer as a Blob (a PDF preview built from a form). */
+export async function postBlob(path: string, body: unknown): Promise<Blob> {
+  const res = await fetch(buildUrl(path), { signal: AbortSignal.timeout(30_000), method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: JSON.stringify(body) });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  return res.blob();
+}
+
 /** Fetch a file with the session cookie and hand it to the browser as a download. Returns the file name. */
 /** Types the browser may show in a tab without running anything of the file: PDF and raster images. Everything else is downloaded. */
 const VIEWABLE_MIME = /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/;

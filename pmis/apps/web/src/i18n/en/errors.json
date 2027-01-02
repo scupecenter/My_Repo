@@ -70,6 +70,18 @@
     "unknown_register": "Not a register.",
     "unknown_site": "Not a site.",
     "unknown_metric": "Not a milestone task.",
-    "unknown_region": "Not a region."
+    "unknown_region": "Not a region.",
+    "format_off": "This form of sending is switched off in Settings.",
+    "attachment_too_large": "The PDF is larger than the limit in Settings.",
+    "pdf_unavailable": "The PDF engine is not installed on the server.",
+    "not_a_pdf": "The attachment is not a PDF file.",
+    "upload_off": "This is switched off in Settings.",
+    "attachments_off": "Attachments are switched off in Settings.",
+    "type_not_allowed": "This file type is not allowed in Settings.",
+    "executable_refused": "Executable files are not allowed.",
+    "content_mismatch": "The file content does not match its type.",
+    "bad_file_name": "The file name is not allowed.",
+    "empty_file": "The file is empty.",
+    "feature_off": "This is switched off in Settings."
   }
 }

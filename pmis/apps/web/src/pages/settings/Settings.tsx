@@ -48,6 +48,7 @@ import { Marketplace } from './Marketplace';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
+import { ReportContactsSettings } from './ReportContactsSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
@@ -705,6 +706,7 @@ export function SettingsRoutes() {
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
