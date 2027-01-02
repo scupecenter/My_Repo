@@ -410,6 +410,11 @@ function ShellFrame() {
           <AskButton slot="header_end" />
           <QalAccessLayer />
           {allowed.has('messages') && (
+            <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
+              <MessagesSquare size={16} />
+              {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
+            </Link>
+          )}
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>

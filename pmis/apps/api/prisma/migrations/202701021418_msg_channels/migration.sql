@@ -129,8 +129,10 @@ CREATE TABLE public.message_thread_prefs (
   PRIMARY KEY (thread_id, user_id)
 );
 ALTER TABLE public.message_thread_prefs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
-CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT TO sham_app, pmis_app
+  USING (public.app_is_seeding() OR user_id = public.app_actor());
+CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL TO sham_app, pmis_app
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_thread_prefs TO sham_definer;
 
 -- 4. Leaving ends participation everywhere at once (every policy of 0011/8056 reads through this one function).
@@ -327,4 +329,4 @@ BEGIN
     EXECUTE replace(def, anchor, anchor || ' ''message_thread_prefs'',');
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.message_thread_prefs TO sham_reset_owner;
