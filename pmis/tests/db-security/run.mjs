@@ -309,6 +309,14 @@ function buildDatabase() {
   // membership here, as a deployment would with GRANT sham_migrator TO <deploy_login>.
   r = q(`GRANT sham_migrator TO ${cfg.superUser};`);
   if (r.status !== 0) setupFail('grant sham_migrator', r);
+  // On a fresh server the role does not exist yet (migration 0003 creates pmis_migrator);
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN CREATE ROLE pmis_migrator NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_migrator', r);
+
+  // The migrations run as a member of pmis_migrator, the documented deployment role (0003). The superuser gets the
+  // membership here, as a deployment would with GRANT pmis_migrator TO <deploy_login>.
+  r = q(`GRANT pmis_migrator TO ${cfg.superUser};`);
+  if (r.status !== 0) setupFail('grant pmis_migrator', r);
 
   const dirs = readdirSync(migrationsDir).filter((d) => /^\d+_/.test(d)).sort();
   if (!dirs.length) setupFail('migrations', { stderr: `no migrations in ${migrationsDir}`, status: 1 });

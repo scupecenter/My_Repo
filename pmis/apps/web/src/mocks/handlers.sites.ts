@@ -6,6 +6,7 @@ import { canAct, canEditTask, db, save, slotsOf, STAFF, stepUpValid, toDetail, v
 import { find, guard, ifMatch, page, problem, recordStep, stepUp } from './handlers';
 import { uid } from './ids';
 import { resolveMentions } from './handlers.x';
+import { MOCK_COMPANIES } from './handlers.registers';
 import { threadFields } from './commentThreads';
 import { rejectReason } from './handlers.documents';
 import { qcSiteDetail } from './handlers.qc';
@@ -335,5 +336,26 @@ export const siteHandlers = [
     if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
     const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
     return page(STAFF.filter((s) => s.status === 'active' && (s.name_en.toLowerCase().includes(q) || s.employee_id.includes(q))).slice(0, 20).map((s) => ({ id: uid(s.employee_id), display_name: s.name_en, employee_id: s.employee_id })));
+  }),
+  // U-21 (0.15.4033): one picker over people and companies; companies only for a caller with the contractors view right
+  http.get(`${B}/parties/picker`, ({ request }) => {
+    if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
+    const u = new URL(request.url).searchParams;
+    const q = (u.get('q') ?? '').trim();
+    if (q.length < 2 || q.length > 100) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'invalid' }] });
+    const asked = (u.get('kinds') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const want = (k: string) => asked.length === 0 || asked.includes(k);
+    const like = q.toLowerCase();
+    const items: { party_kind: string; id: string; display_name: string; code: string | null }[] = [];
+    const kinds: string[] = [];
+    if (want('person')) {
+      kinds.push('person');
+      for (const s of STAFF.filter((x) => x.status === 'active' && (x.name_en.toLowerCase().includes(like) || x.employee_id.includes(like))).slice(0, 20)) items.push({ party_kind: 'person', id: uid(s.employee_id), display_name: s.name_en, code: s.employee_id });
+    }
+    if (want('company') && viewer()?.key === 'pm') {
+      kinds.push('company');
+      for (const c of MOCK_COMPANIES.filter((x) => x.name.toLowerCase().includes(like)).slice(0, 20)) items.push({ party_kind: 'company', id: c.id, display_name: c.name, code: c.type ?? null });
+    }
+    return HttpResponse.json({ items, kinds });
   }),
 ];

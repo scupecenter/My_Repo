@@ -224,14 +224,10 @@ describe('Settings, alert rules', () => {
     expect(await screen.findByTestId('ar-log-out-weekly-status-missing')).toHaveTextContent('issues.risk_entity_id');
     // a link-health target (register.field) links to the register whose links broke
     expect(screen.getByRole('link', { name: 'issues.risk_entity_id' })).toHaveAttribute('href', '/registers/issues');
-    await u.click(screen.getByTestId('ar-log-weekly-status-missing'));
     expect(screen.queryByTestId('ar-log-out-weekly-status-missing')).toBeNull();
   });
 
   it('AT-02: a rule with no runs reads as never run', async () => {
-    const u = userEvent.setup();
-    await signIn('pm');
-    page();
     await u.click(await screen.findByTestId('ar-new'));
     await u.type(screen.getByTestId('ar-code'), 'never-fired');
     await u.selectOptions(screen.getByTestId('ar-kind'), 'record_idle');
@@ -248,29 +244,19 @@ describe('Settings, alert rules', () => {
     await u.click(screen.getByTestId('ar-dialog-submit'));
     expect(await screen.findByTestId('ar-row-never-fired')).toBeInTheDocument();
     expect(screen.getByTestId('ar-last-never-fired')).toHaveTextContent('Has not run yet');
-  });
 
   it('offers the company document expiry kind with a document type and days that stay empty (the type decides)', async () => {
-    const u = userEvent.setup();
-    await signIn('pm');
-    page();
-    await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'company_doc_expiry');
     expect(screen.getByTestId('ar-type-code')).toHaveValue('');
     expect(screen.getByTestId('ar-days')).toHaveValue(null);
     await u.type(screen.getByTestId('ar-days'), '400');
     expect(screen.getByTestId('ar-days')).toHaveValue(400);
-  });
 
   it('offers a weekly repeat switch for the company document expiry kind, off by default', async () => {
-    const u = userEvent.setup();
-    await signIn('pm');
-    page();
-    await u.click(await screen.findByTestId('ar-new'));
     expect(screen.queryByTestId('ar-repeat-weekly')).toBeNull();
-    await u.selectOptions(screen.getByTestId('ar-kind'), 'company_doc_expiry');
     expect(screen.getByTestId('ar-repeat-weekly')).not.toBeChecked();
     await u.click(screen.getByTestId('ar-repeat-weekly'));
     expect(screen.getByTestId('ar-repeat-weekly')).toBeChecked();
-  });
+
+
 });
