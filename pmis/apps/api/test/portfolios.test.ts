@@ -22,10 +22,13 @@ describe('FT-02 portfolios', () => {
     const owner = await makeUser(db, { assigned: true });
     const s1 = await makeSite(db, 5);
     const s2 = await makeSite(db, 5);
-    // one overdue open task and one open task with a future due date on the first site
-    const futureDue = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    await makeTask(db, s1, 'B8', 'open', { dueDate: '2026-01-01' });
-    await makeTask(db, s1, 'B9', 'open', { dueDate: futureDue });
+    // one overdue open task and one open task with a future due date on the first site;
+    // both dates are relative to today so the test never turns into a time bomb
+    const dayMs = 24 * 60 * 60 * 1000;
+    const overdueDueDate = new Date(Date.now() - 365 * dayMs).toISOString().slice(0, 10);
+    const futureDueDate = new Date(Date.now() + 365 * dayMs).toISOString().slice(0, 10);
+    await makeTask(db, s1, 'B8', 'open', { dueDate: overdueDueDate });
+    await makeTask(db, s1, 'B9', 'open', { dueDate: futureDueDate });
     await makeTask(db, s1, 'B10', 'approved');
 
     const created = await admin.api.call('post', '/portfolios', { name: 'North batch', description: 'First group', owner_id: owner.id });
@@ -56,7 +59,7 @@ describe('FT-02 portfolios', () => {
     expect(detail.body.site_count).toBe(2);
     expect(detail.body.rows).toHaveLength(2);
     const row1 = detail.body.rows.find((r: { site: { id: string } }) => r.site.id === s1.id);
-    expect(row1).toMatchObject({ status: 'in_progress', priority: 'high', open_tasks: 2, overdue_tasks: 1, end_date: futureDue });
+    expect(row1).toMatchObject({ status: 'in_progress', priority: 'high', open_tasks: 2, overdue_tasks: 1, end_date: futureDueDate });
     expect(row1.owner).toEqual({ id: owner.id, display_name: owner.name, employee_id: owner.employeeId }); // falls back to the portfolio owner
     expect(row1.progress_pct === null || typeof row1.progress_pct === 'number').toBe(true);
     expect(row1.rag).toBeNull(); // the RAG thresholds are off until an admin turns them on
