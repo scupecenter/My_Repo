@@ -63,6 +63,7 @@ describe('CORE-08 dsr erase', () => {
       expect(jobRow.attempts).toBe(1);
       expect(begun.request.state).toBe('running');
       expect(begun.data).toHaveProperty('users.display_name');
+      expect(begun.data['users.email']).toBeTruthy();
       expect(begun.data).toHaveProperty('users.email');
       const failed = await asApp(async () => (await db.query(`SELECT dsr_export_fail($1::uuid,'disk full') AS r`, [begun.job_id])).rows[0].r);
       expect(failed.state).toBe('running');
