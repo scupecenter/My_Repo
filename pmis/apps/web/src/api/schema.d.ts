@@ -58056,6 +58056,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What merging a duplicate record into this one would move (0.15.9557)
+         * @description 0.15.9557 (E6). Read only. `duplicate` (query, uuid) is the other row. The answer counts what a merge would move (the inbound declared
+         *     links of `register_links` per register and field, the comments, the `triage_duplicate_of` pointers) and lists the conflicts that make the
+         *     merge refuse (`same_record`, `different_register`, `voided`, `keep_already_merged`, `duplicate_already_merged`,
+         *     `duplicate_not_in_region`). Needs the register's view right and the region read of both records (404 otherwise).
+         */
+        get: operations["previewRegisterRecordMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate record into this one, with the links moved (0.15.9557)
+         * @description 0.15.9557 (E6). Who may is exactly the triage rule of 0.15.240: the register's Matrix L2 holders of the record's region (a System Admin
+         *     only when the row has no holder; 403 `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is this record's version
+         *     (412 `precondition_failed` on drift); a reason and step-up are required (401 `step_up_required`). Only two live, unmerged records of the
+         *     same register merge (422 `validation_failed` `/duplicate`, 409 `invalid_transition`); both need the caller's region read. In one
+         *     transaction the inbound declared links of `register_links`, the comments and the `triage_duplicate_of` pointers move to this record,
+         *     and the duplicate is `voided` (never deleted) and points at this record (`RegisterRecord.merge.merged_into`). Audited as
+         *     `register_record_merge` with before and after on both records; the answer carries `merge_id` for the undo.
+         */
+        post: operations["mergeRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who merged which duplicate into which record, and when (0.15.9557)
+         * @description 0.15.9557 (E6). The newest 50 merges of the register; needs the register view right.
+         */
+        get: operations["listRegisterRecordMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a record merge while it stands (0.15.9557)
+         * @description 0.15.9557 (E6). The same holders as the merge (403 `not_eligible_holder` otherwise), a reason and step-up (401 `step_up_required`).
+         *     The moved links, comments and triage pointers go back (only where they still point at the record that stayed), the duplicate is
+         *     un-voided back to its kept state, and the merge is marked undone (409 `invalid_transition` when already undone, or when the
+         *     duplicate no longer points at this merge). Audited as `register_record_merge_undo`.
+         */
+        post: operations["undoRegisterRecordMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -73333,7 +73442,7 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
+            /** @description 0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for). */
             procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
@@ -73372,7 +73481,20 @@ export interface components {
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
-            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "reinspect" | "raise_ncr" | "close_capa")[];
+            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "merge" | "merge_undo")[];
+            /** @description 0.15.9557 (E6): the merge state of the record (absent when it never merged and was never merged into). */
+            merge?: {
+                /**
+                 * Format: uuid
+                 * @description On a merged duplicate: the entity id of the record that stays.
+                 */
+                merged_into?: string;
+                /**
+                 * Format: uuid
+                 * @description On the record that stays: the standing merge, for the undo.
+                 */
+                merge_id?: string;
+            };
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];
@@ -80442,7 +80564,7 @@ export interface components {
             id: string;
             level: number;
             /** @enum {string} */
-            action: "create" | "edit" | "submit" | "review" | "approve" | "reject" | "auto_skip" | "claim" | "release" | "new_version" | "void" | "transfer" | "triage_accept" | "triage_reject" | "triage_merge" | "triage_defer";
+            action: "create" | "edit" | "submit" | "review" | "approve" | "reject" | "auto_skip" | "claim" | "release" | "new_version" | "void" | "transfer" | "triage_accept" | "triage_reject" | "triage_merge" | "triage_defer" | "merged_duplicate";
             acted_by?: components["schemas"]["UserRef"];
             note?: string | null;
             before_state?: components["schemas"]["RegisterRecordState"];
@@ -82415,7 +82537,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest" | "quality_qc_submitted" | "quality_qc_decided" | "quality_qc_followup";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "register_record_merged" | "register_record_merge_undone";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -90017,6 +90139,56 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 0.15.9557 (E6): merge the duplicate row into this record, with the links moved. */
+        RecordMergeRequest: {
+            /**
+             * Format: uuid
+             * @description The row id of the duplicate record of the same register.
+             */
+            duplicate: string;
+            reason: string;
+        };
+        RecordMergeUndoRequest: {
+            reason: string;
+        };
+        /** @description 0.15.9557 (E6): one record merge of the register. */
+        RegisterRecordMerge: {
+            /** Format: uuid */
+            id?: string;
+            /**
+             * Format: uuid
+             * @description The entity id of the record that stays.
+             */
+            keep?: string;
+            /**
+             * Format: uuid
+             * @description The entity id of the merged duplicate.
+             */
+            duplicate?: string;
+            /** Format: uuid */
+            actor?: string;
+            reason?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: date-time */
+            undone_at?: string | null;
+            /** Format: uuid */
+            undone_by?: string | null;
+        };
+        /** @description 0.15.9557 (E6): what a merge would move, and the conflicts that make it refuse. */
+        RegisterRecordMergePreview: {
+            keep?: string;
+            duplicate?: string;
+            keep_version?: number;
+            links?: {
+                register_key?: string;
+                field_code?: string;
+                rows?: number;
+            }[];
+            comments?: number;
+            triage_refs?: number;
+            conflicts?: string[];
         };
     };
     responses: {
@@ -189617,6 +189789,147 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    previewRegisterRecordMerge: {
+        parameters: {
+            query: {
+                duplicate: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecordMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeRegisterRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description The merge id and the counts of what moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        merge_id?: string;
+                        /** Format: uuid */
+                        keep?: string;
+                        /** Format: uuid */
+                        duplicate?: string;
+                        moved?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRegisterRecordMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecordMerge"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undoRegisterRecordMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMergeUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description The merge id and how many moved rows went back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        merge_id?: string;
+                        restored?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

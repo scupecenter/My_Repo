@@ -76728,6 +76728,129 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /registers/{register_key}/records/{record_id}/merge-preview:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: previewRegisterRecordMerge
+      summary: What merging a duplicate record into this one would move (0.15.9557)
+      description: |
+        0.15.9557 (E6). Read only. `duplicate` (query, uuid) is the other row. The answer counts what a merge would move (the inbound declared
+        links of `register_links` per register and field, the comments, the `triage_duplicate_of` pointers) and lists the conflicts that make the
+        merge refuse (`same_record`, `different_register`, `voided`, `keep_already_merged`, `duplicate_already_merged`,
+        `duplicate_not_in_region`). Needs the register's view right and the region read of both records (404 otherwise).
+      x-db-path: reg_record_merge_preview
+      parameters:
+      - {name: duplicate, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecordMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/{record_id}/merge:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: mergeRegisterRecord
+      summary: Merge a duplicate record into this one, with the links moved (0.15.9557)
+      description: |
+        0.15.9557 (E6). Who may is exactly the triage rule of 0.15.240: the register's Matrix L2 holders of the record's region (a System Admin
+        only when the row has no holder; 403 `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is this record's version
+        (412 `precondition_failed` on drift); a reason and step-up are required (401 `step_up_required`). Only two live, unmerged records of the
+        same register merge (422 `validation_failed` `/duplicate`, 409 `invalid_transition`); both need the caller's region read. In one
+        transaction the inbound declared links of `register_links`, the comments and the `triage_duplicate_of` pointers move to this record,
+        and the duplicate is `voided` (never deleted) and points at this record (`RegisterRecord.merge.merged_into`). Audited as
+        `register_record_merge` with before and after on both records; the answer carries `merge_id` for the undo.
+      x-step-up: true
+      x-db-path: reg_record_merge
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordMergeRequest'}
+      responses:
+        '200':
+          description: The merge id and the counts of what moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  keep: { type: string, format: uuid }
+                  duplicate: { type: string, format: uuid }
+                  moved: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/merges:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordMerges
+      summary: Who merged which duplicate into which record, and when (0.15.9557)
+      description: '0.15.9557 (E6). The newest 50 merges of the register; needs the register view right.'
+      x-db-path: reg_record_merge_log
+      responses:
+        '200':
+          description: The merges.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RegisterRecordMerge'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/{register_key}/merges/{merge_id}/undo:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: merge_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [registers]
+      operationId: undoRegisterRecordMerge
+      summary: Undo a record merge while it stands (0.15.9557)
+      description: |
+        0.15.9557 (E6). The same holders as the merge (403 `not_eligible_holder` otherwise), a reason and step-up (401 `step_up_required`).
+        The moved links, comments and triage pointers go back (only where they still point at the record that stayed), the duplicate is
+        un-voided back to its kept state, and the merge is marked undone (409 `invalid_transition` when already undone, or when the
+        duplicate no longer points at this merge). Audited as `register_record_merge_undo`.
+      x-step-up: true
+      x-db-path: reg_record_merge_undo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordMergeUndoRequest'}
+      responses:
+        '200':
+          description: The merge id and how many moved rows went back.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  restored: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -91972,7 +92095,7 @@ components:
       required: [id, register_key, state, data, version]
       properties:
         derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
-        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for).' }
+        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object
           additionalProperties: false
@@ -92003,7 +92126,14 @@ components:
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
-        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage, reinspect, raise_ncr, close_capa] } }
+        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage, merge, merge_undo] } }
+        merge:
+          type: object
+          additionalProperties: false
+          description: '0.15.9557 (E6): the merge state of the record (absent when it never merged and was never merged into).'
+          properties:
+            merged_into: { type: string, format: uuid, description: 'On a merged duplicate: the entity id of the record that stays.' }
+            merge_id: { type: string, format: uuid, description: 'On the record that stays: the standing merge, for the undo.' }
         triage:
           type: object
           additionalProperties: false
@@ -99441,7 +99571,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         level: { type: integer }
-        action: { type: string, enum: [create, edit, submit, review, approve, reject, auto_skip, claim, release, new_version, void, transfer, triage_accept, triage_reject, triage_merge, triage_defer] }
+        action: { type: string, enum: [create, edit, submit, review, approve, reject, auto_skip, claim, release, new_version, void, transfer, triage_accept, triage_reject, triage_merge, triage_defer, merged_duplicate] }
         acted_by: { $ref: '#/components/schemas/UserRef' }
         note: { type: [string, 'null'] }
         before_state: { $ref: '#/components/schemas/RegisterRecordState' }
@@ -101117,7 +101247,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction, expiry_radar, daily_digest, weekly_digest, approval_digest, quality_qc_submitted, quality_qc_decided, quality_qc_followup]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, register_record_merged, register_record_merge_undone]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
@@ -112352,3 +112482,47 @@ components:
         recipe:
           type: array
           items: {type: string}
+    RecordMergeRequest:
+      type: object
+      additionalProperties: false
+      required: [duplicate, reason]
+      description: '0.15.9557 (E6): merge the duplicate row into this record, with the links moved.'
+      properties:
+        duplicate: { type: string, format: uuid, description: 'The row id of the duplicate record of the same register.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    RecordMergeUndoRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    RegisterRecordMerge:
+      type: object
+      description: '0.15.9557 (E6): one record merge of the register.'
+      properties:
+        id: { type: string, format: uuid }
+        keep: { type: string, format: uuid, description: 'The entity id of the record that stays.' }
+        duplicate: { type: string, format: uuid, description: 'The entity id of the merged duplicate.' }
+        actor: { type: string, format: uuid }
+        reason: { type: string }
+        at: { type: string, format: date-time }
+        undone_at: { type: [string, 'null'], format: date-time }
+        undone_by: { type: [string, 'null'], format: uuid }
+    RegisterRecordMergePreview:
+      type: object
+      description: '0.15.9557 (E6): what a merge would move, and the conflicts that make it refuse.'
+      properties:
+        keep: { type: string }
+        duplicate: { type: string }
+        keep_version: { type: integer }
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              register_key: { type: string }
+              field_code: { type: string }
+              rows: { type: integer }
+        comments: { type: integer }
+        triage_refs: { type: integer }
+        conflicts: { type: array, items: { type: string } }

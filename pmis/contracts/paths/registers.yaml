@@ -2738,3 +2738,130 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /registers/{register_key}/records/{record_id}/merge-preview:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: previewRegisterRecordMerge
+      summary: What merging a duplicate record into this one would move (0.15.9557)
+      description: |
+        0.15.9557 (E6). Read only. `duplicate` (query, uuid) is the other row. The answer counts what a merge would move (the inbound declared
+        links of `register_links` per register and field, the comments, the `triage_duplicate_of` pointers) and lists the conflicts that make the
+        merge refuse (`same_record`, `different_register`, `voided`, `keep_already_merged`, `duplicate_already_merged`,
+        `duplicate_not_in_region`). Needs the register's view right and the region read of both records (404 otherwise).
+      x-db-path: reg_record_merge_preview
+      parameters:
+      - {name: duplicate, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecordMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /registers/{register_key}/records/{record_id}/merge:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: mergeRegisterRecord
+      summary: Merge a duplicate record into this one, with the links moved (0.15.9557)
+      description: |
+        0.15.9557 (E6). Who may is exactly the triage rule of 0.15.240: the register's Matrix L2 holders of the record's region (a System Admin
+        only when the row has no holder; 403 `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is this record's version
+        (412 `precondition_failed` on drift); a reason and step-up are required (401 `step_up_required`). Only two live, unmerged records of the
+        same register merge (422 `validation_failed` `/duplicate`, 409 `invalid_transition`); both need the caller's region read. In one
+        transaction the inbound declared links of `register_links`, the comments and the `triage_duplicate_of` pointers move to this record,
+        and the duplicate is `voided` (never deleted) and points at this record (`RegisterRecord.merge.merged_into`). Audited as
+        `register_record_merge` with before and after on both records; the answer carries `merge_id` for the undo.
+      x-step-up: true
+      x-db-path: reg_record_merge
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordMergeRequest'}
+      responses:
+        '200':
+          description: The merge id and the counts of what moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  keep: { type: string, format: uuid }
+                  duplicate: { type: string, format: uuid }
+                  moved: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2683
+  /registers/{register_key}/merges:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordMerges
+      summary: Who merged which duplicate into which record, and when (0.15.9557)
+      description: '0.15.9557 (E6). The newest 50 merges of the register; needs the register view right.'
+      x-db-path: reg_record_merge_log
+      responses:
+        '200':
+          description: The merges.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RegisterRecordMerge'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2684
+  /registers/{register_key}/merges/{merge_id}/undo:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: merge_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [registers]
+      operationId: undoRegisterRecordMerge
+      summary: Undo a record merge while it stands (0.15.9557)
+      description: |
+        0.15.9557 (E6). The same holders as the merge (403 `not_eligible_holder` otherwise), a reason and step-up (401 `step_up_required`).
+        The moved links, comments and triage pointers go back (only where they still point at the record that stayed), the duplicate is
+        un-voided back to its kept state, and the merge is marked undone (409 `invalid_transition` when already undone, or when the
+        duplicate no longer points at this merge). Audited as `register_record_merge_undo`.
+      x-step-up: true
+      x-db-path: reg_record_merge_undo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordMergeUndoRequest'}
+      responses:
+        '200':
+          description: The merge id and how many moved rows went back.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  restored: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -477,6 +477,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
 | record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |
+| register_record_merges | KEEP | Register-record merge history (9557): who merged which duplicate into which record, with the moved-link list for the undo. Append-only like the audit log. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
 | pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |

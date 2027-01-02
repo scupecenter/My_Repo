@@ -136,6 +136,23 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
-    "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
+    "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply.",
+    "merge_action": "Merge a duplicate",
+    "merge_title": "Merge a duplicate record into this one",
+    "merge_pick": "The duplicate record",
+    "merge_reason": "Reason",
+    "merge_preview": "Will move: {{links}} links, {{comments}} comments, {{triage}} triage references",
+    "merge_conflict_same_record": "Pick another record: this is the same record.",
+    "merge_conflict_different_register": "Only two records of the same register can merge.",
+    "merge_conflict_voided": "Only two live records can merge.",
+    "merge_conflict_keep_already_merged": "This record is already merged into another one.",
+    "merge_conflict_duplicate_already_merged": "The duplicate is already merged into another record.",
+    "merge_conflict_duplicate_not_in_region": "The duplicate is outside your regions.",
+    "merge_send": "Merge",
+    "merge_done": "Records merged",
+    "merge_undo": "Undo the merge",
+    "merge_undo_title": "Undo the merge",
+    "merge_undo_done": "Merge undone",
+    "merged_into_line": "This record was merged into another record."
   }
 }
