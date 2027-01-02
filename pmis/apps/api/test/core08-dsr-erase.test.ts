@@ -41,6 +41,7 @@ describe('CORE-08 dsr erase', () => {
       const done = await asApp(async () => (await db.query(`SELECT dsr_execute($1::uuid) AS r`, [req.id])).rows[0].r);
       expect(done.state).toBe('done');
       expect(done.result.counts['users.email'].rows).toBe(1);
+      expect(done.result.pseudonym).toMatch(/@erased\.invalid$/);
       const left = (await db.query(`SELECT count(*)::int AS n FROM users WHERE email=$1`, [email])).rows[0].n;
       expect(left).toBe(0);
       const row = (await db.query(`SELECT email, display_name FROM users WHERE id=$1`, [uid])).rows[0];
