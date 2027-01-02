@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 80 files changed, 4087 insertions(+), 132 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1470_entity_locks_site_document.sql, 1471_document_ocr_options.sql, 1490_locks_overview.sql, 1491_warehouse_item_bins.sql, 1519_ui_qr_labels.sql, app_grants.sql
+- Migration: 202701021334_entity_locks_site_document.sql, 1471_document_ocr_options.sql, 202701021335_locks_overview.sql, 202701021336_warehouse_item_bins.sql, 202701021337_ui_qr_labels.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -122,11 +122,11 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/1470_entity_locks_site_document/migration.sql`
+- `apps/api/prisma/migrations/202701021334_entity_locks_site_document/migration.sql`
 - `apps/api/prisma/migrations/1471_document_ocr_options/migration.sql`
-- `apps/api/prisma/migrations/1490_locks_overview/migration.sql`
-- `apps/api/prisma/migrations/1491_warehouse_item_bins/migration.sql`
-- `apps/api/prisma/migrations/1519_ui_qr_labels/migration.sql`
+- `apps/api/prisma/migrations/202701021335_locks_overview/migration.sql`
+- `apps/api/prisma/migrations/202701021336_warehouse_item_bins/migration.sql`
+- `apps/api/prisma/migrations/202701021337_ui_qr_labels/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/documents/document-text.controller.ts`
 - `apps/api/src/documents/document-text.service.ts`
@@ -176,11 +176,11 @@ Code:
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `apps/web/src/styles/index.css`
 - `contracts/openapi.yaml`
-- `db/sql/1470_entity_locks_site_document.sql`
+- `db/sql/202701021334_entity_locks_site_document.sql`
 - `db/sql/1471_document_ocr_options.sql`
-- `db/sql/1490_locks_overview.sql`
-- `db/sql/1491_warehouse_item_bins.sql`
-- `db/sql/1519_ui_qr_labels.sql`
+- `db/sql/202701021335_locks_overview.sql`
+- `db/sql/202701021336_warehouse_item_bins.sql`
+- `db/sql/202701021337_ui_qr_labels.sql`
 - `db/sql/app_grants.sql`
 - and 2 more
 Tests:

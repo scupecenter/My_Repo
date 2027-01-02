@@ -1,0 +1,2 @@
+## 2026-11-28 (DashOps10): "Compare regions and contractors" card (contract 0.15.207, migration 0810)
+**Addition.** Item 10 of the dashboard proposals: a `compare` section in `GET /dashboard/ops` — regions ranked by progress with overdue tasks ("best" and "needs attention" flags, from the dashboard regions on the page) and contractors and suppliers side by side, with no amounts. A4 printing and filters (project phase, delivery batch, site type, tower owner) already existed (0.15.45) and were not rebuilt. Read-only; no change to permissions.

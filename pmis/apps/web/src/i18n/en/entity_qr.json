@@ -1,0 +1,17 @@
+{
+  "entity_qr": {
+    "due": "Due: {{date}}",
+    "title": "Label {{code}}",
+    "title_many": "{{count}} labels",
+    "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
+    "qr_label": "QR code that opens {{code}}",
+    "scan": "Scan to open",
+    "button_hint": "QR label (print or copy the link)",
+    "copy_hint": "Copy the address",
+    "bulk": "QR labels",
+    "column": "QR",
+    "serial_labels": "Serial labels",
+    "no_serials": "This item has no serial numbers yet.",
+    "serials_truncated": "Only the first 2000 serials are shown."
+  }
+}

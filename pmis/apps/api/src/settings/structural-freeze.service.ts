@@ -8,12 +8,13 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
 const setBody = z.object({ starts_on: date, ends_on: date, reason }).strict();
 const liftBody = z.object({ reason, confirm_text: z.string().max(200) }).strict();
-export const FREEZE_CONFIRM = 'structural-freeze';
+const FREEZE_CONFIRM = 'structural-freeze';
 type Json = Record<string, unknown>;
 
 /**
@@ -21,16 +22,17 @@ type Json = Record<string, unknown>;
  * for all regions; lifting is System Admin only with the typed confirmation `structural-freeze`. Both need a reason, a step-up and If-Match; the database audits.
  */
 @Injectable()
-export class StructuralFreezeService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+export class StructuralFreezeService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
+  }
 
-  private async one(sql: Prisma.Sql): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(sql);
-    return rows[0]?.r ?? {};
+  private oneJson(sql: Prisma.Sql): Promise<Json> {
+    return this.rawR(sql, {});
   }
 
   get(): Promise<Json> {
-    return this.one(Prisma.sql`SELECT wf_freeze_state() AS r`);
+    return this.oneJson(Prisma.sql`SELECT wf_freeze_state() AS r`);
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
@@ -38,7 +40,7 @@ export class StructuralFreezeService {
     await this.access.requireAdmin('workflow_versions', 'administer');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_structural_freeze(${b.starts_on}::date, ${b.ends_on}::date, ${b.reason}::text, ${etag}::int) AS r`);
+    return this.oneJson(Prisma.sql`SELECT admin_set_structural_freeze(${b.starts_on}::date, ${b.ends_on}::date, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
   async lift(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
@@ -50,6 +52,6 @@ export class StructuralFreezeService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_lift_structural_freeze(${b.reason}::text, ${etag}::int) AS r`);
+    return this.oneJson(Prisma.sql`SELECT admin_lift_structural_freeze(${b.reason}::text, ${etag}::int) AS r`);
   }
 }

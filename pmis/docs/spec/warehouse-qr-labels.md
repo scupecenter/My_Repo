@@ -1,6 +1,6 @@
 # More QR labels (WH-4, ENG-5)
 
-Migration 1519 (mirror `db/sql/1519_ui_qr_labels.sql`), API 0.15.1519. Additive, display only.
+Migration 1519 (mirror `db/sql/202701021337_ui_qr_labels.sql`), API 0.15.1519. Additive, display only.
 
 ## Built
 - Setting `ui.features.qr_labels` (Settings > Screens > Records, second card, EN/AR, hover hints, saved with a reason and audited): `registers` (the register keys that show a label button on a record, one checkbox each, so any register can be turned on; default none) and `warehouse` (default false).

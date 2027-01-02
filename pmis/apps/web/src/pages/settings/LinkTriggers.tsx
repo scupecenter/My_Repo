@@ -1,9 +1,12 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings, Alerts, Link triggers (admin only; contract 0.15.488, migration 0629). Per declared register link, opt-in: when the approved record that holds the
@@ -33,6 +36,7 @@ export function LinkTriggers() {
     <section className="space-y-4" data-testid="link-triggers">
       <header>
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
       {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (
@@ -43,14 +47,10 @@ export function LinkTriggers() {
                 <span className="font-semibold" dir="ltr">{x.register_key}.{x.field_code} → {x.target_register}</span>
                 <span className="text-mute" dir="ltr">{x.source_field} → {x.target_field}</span>
                 <span className="text-mute">{t('linkTriggers.open', { n: x.open_proposals })}</span>
-                <label className="ms-auto flex items-center gap-2">
-                  <input type="checkbox" checked={x.enabled} disabled={save.isPending} data-testid={`lt-enabled-${x.id}`} title={t('linkTriggers.enabled_help')}
-                    onChange={(e) => {
+                <SwitchRow label={t('linkTriggers.enabled')} checked={x.enabled} disabled={save.isPending} testid={`lt-enabled-${x.id}`} onChange={(on) => {
                       const r = window.prompt(t('linkTriggers.reason'));
-                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
+                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: on, reason: r.trim() } }, { onError: fail });
                     }} />
-                  {t('linkTriggers.enabled')}
-                </label>
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-preview-${x.id}`} disabled={preview.isPending}
                   onClick={() => preview.mutate(x.id, { onSuccess: (data) => setShown({ id: x.id, data }), onError: fail })}>{t('linkTriggers.dry_run')}</button>
               </div>
@@ -70,20 +70,20 @@ export function LinkTriggers() {
       <form className="flex flex-wrap items-end gap-3 rounded border border-line p-3 text-sm" data-testid="lt-form"
         onSubmit={(e) => { e.preventDefault(); if (canAdd && link) save.mutate({ id: null, body: { register_key: link.register_key, field_code: link.field_code, source_field: src, target_field: dst, enabled: false, reason: reason.trim() } }, { onSuccess: () => { setSrc(''); setDst(''); setReason(''); }, onError: fail }); }}>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.link')}</span>
-          <select className="input" data-testid="lt-link" value={linkKey} onChange={(e) => { setLinkKey(e.target.value); setSrc(''); setDst(''); }}>
+          <Select className="input" data-testid="lt-link" value={linkKey} onChange={(e) => { setLinkKey(e.target.value); setSrc(''); setDst(''); }}>
             <option value="">{t('registers.choose')}</option>
             {links.map((l) => <option key={`${l.register_key}.${l.field_code}`} value={`${l.register_key}.${l.field_code}`}>{l.register_key}.{l.field_code} → {l.target_register}</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.source_field')}</span>
-          <select className="input" data-testid="lt-src" value={src} onChange={(e) => { setSrc(e.target.value); setDst(''); }}>
+          <Select className="input" data-testid="lt-src" value={src} onChange={(e) => { setSrc(e.target.value); setDst(''); }}>
             <option value="">{t('registers.choose')}</option>
             {(link?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.target_field')}</span>
-          <select className="input" data-testid="lt-dst" value={dst} onChange={(e) => setDst(e.target.value)}>
+          <Select className="input" data-testid="lt-dst" value={dst} onChange={(e) => setDst(e.target.value)}>
             <option value="">{t('registers.choose')}</option>
             {dstOptions.map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
           <input className="input w-64" data-testid="lt-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button type="submit" className="btn btn-accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</button>

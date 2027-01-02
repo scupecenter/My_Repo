@@ -1,0 +1,9 @@
+{
+  "qrl": {
+    "set_title": "QR labels",
+    "set_note": "A label button on the record page, with a printable code that opens the record. Off by default. Saved with a reason and recorded in the settings history.",
+    "set_registers": "Registers that show the label button on a record",
+    "set_warehouse": "Warehouse items: label button on each item and a sheet of labels for the items shown",
+    "set_warehouse_hint": "Per-serial labels of serial-tracked items are part of this setting. Tool labels follow the register switch above."
+  }
+}
