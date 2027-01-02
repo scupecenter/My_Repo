@@ -104,22 +104,37 @@ export class SettingsScreensController {
   @Put('one-click-grant')
   async setOneClickGrant(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setOneClickGrant(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Get('due-date-escalation')
   async dueDateEscalation(@Res({ passthrough: true }) res: Response) {
     const r = await this.screens.dueDateEscalation();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Put('due-date-escalation')
   async setDueDateEscalation(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setDueDateEscalation(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Get('site-access-lock-codes')
   async siteAccessLockCodes(@Res({ passthrough: true }) res: Response) {
     const r = await this.screens.siteAccessLockCodes();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Put('site-access-lock-codes')
   async setSiteAccessLockCodes(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setSiteAccessLockCodes(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Get('notification-policy/catalogue')
   catalogue() {

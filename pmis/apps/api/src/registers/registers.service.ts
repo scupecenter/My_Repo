@@ -1513,6 +1513,7 @@ export class RegistersService {
   private async qualityCapa(): Promise<QualityCapaSettings> {
     const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { quality_capa?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
     return qualityCapaSettings(cfg[0]?.j?.sections?.quality_capa);
+  }
 
   private async openNcrs(siteId: string): Promise<{ code: string; severity: string; status: string; state: string }[]> {
     return this.db.tx.$queryRaw<{ code: string; severity: string; status: string; state: string }[]>(Prisma.sql`
@@ -1520,17 +1521,25 @@ export class RegistersService {
         coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state
       FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
         AND r.state <> 'voided' AND r.site_id = ${siteId}::uuid AND app_region_read(r.is_global, r.region_id)`);
+  }
 
+  /**
    * 11990: a failed approved QC/ITP inspection raises its ONE non-conformance in the existing Quality register
    * (record type ncr, linked_record = the failed code, failure_event_key = the idempotency key of the event).
    * A repeat call answers the existing NCR instead of duplicating the chain. Severity, SLA due date and the
    * contractor (external party) come from the settings and the failed record; root cause and the corrective /
    * preventive actions are filled on the NCR record itself through the normal edit and L1/L2 route, whose
    * transitions notify the holders. No parallel register or engine.
+   */
   async raiseNcr(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'quality', id, 'create');
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
     if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection raises a non-conformance.' }]);
     if (!['fail', 'rejected'].includes(str('result').toLowerCase())) throw problems.validation([{ path: '/data/result', code: 'invalid', message: 'Only an inspection with result Fail or Rejected raises a non-conformance.' }]);
     if (row.state !== 'approved' || !row.is_current) throw problems.validation([{ path: '/state', code: 'invalid', message: 'Only an approved inspection (the version in force) raises a non-conformance.' }]);
+    const code = str('record_code');
+    if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
     const settings = await this.qualityCapa();
     if (!severityOpensNcr(settings, str('severity'))) throw problems.validation([{ path: '/data/severity', code: 'invalid', message: 'This severity does not open a non-conformance under the quality settings.' }]);
     const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -1546,20 +1555,28 @@ export class RegistersService {
     };
     for (const k of ['stage', 'activity', 'point_type', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
     return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: 'ncr', data, external_party_id: row.external_party_id });
+  }
 
+  /**
    * 11990: CAPA closure of an NCR. The caller is the reviewer and must be independent of the action owner and
    * the raiser (when the setting is on); closure needs named evidence on the record, a passed approved
    * re-inspection of the failed record, and an effectiveness check whose due date has arrived. Nothing else
    * closes an NCR: a notification or an Ask answer never writes this state.
+   */
   async closeCapa(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
     const { row } = await this.rowFor(auth, 'quality', id, 'approve');
     if (row.record_type !== 'ncr') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a non-conformance record closes through the CAPA door.' }]);
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
     if (['closed', 'verified'].includes(str('ncr_status').toLowerCase())) throw new ProblemException(409, 'conflict', { detail: 'This non-conformance is already closed.' });
     const failedCode = str('linked_record');
     const retests = failedCode ? await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
+      SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
+      FROM register_records r WHERE r.register_key = 'quality' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided'
         AND r.data ->> 'linked_record' = ${failedCode}::text AND r.record_type IN ('qc', 'itp')
         AND app_region_read(r.is_global, r.region_id)`) : [];
     const passed = retests.find((r) => ['pass', 'passed', 'accepted'].includes(r.result.trim().toLowerCase()) && r.state === 'approved');
+    const settings = await this.qualityCapa();
     const errors = capaClosureErrorsFor(settings, {
       action_owner_id: str('action_owner') || null,
       raised_by_id: row.created_by,
@@ -1574,6 +1591,7 @@ export class RegistersService {
     await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('quality'::text, ${id}::uuid, ${row.version}::int, NULL::uuid, NULL::text,
       ${JSON.stringify({ ncr_status: 'Verified', closed_date: new Date().toISOString().slice(0, 10), verification: `Verified by ${auth.user.id}` })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
     return this.get(auth, 'quality', id);
+  }
 
   /** INIT-05/PMI-02: initiation Quality/Acceptance assessment, role
    * holders and acceptance gate. Preview only under the caller's own
@@ -1600,12 +1618,15 @@ export class RegistersService {
     } catch (e) {
       throw problems.validation([{ path: '/plan', code: 'invalid', message: e instanceof Error ? e.message : 'Initiation assessment refused.' }]);
     }
+  }
 
   /** PMI-02 report: open/overdue/repeat NCRs in the caller's region
    * scope (app_region_read), with overdue/recurrence escalation. */
   async ncrReport(auth: AuthContext): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the NCR report.');
     const projs = await this.access.projects('quality', 'view');
+    void auth;
     const rows = await this.db.tx.$queryRaw<NcrReportRow[]>(Prisma.sql`
       SELECT coalesce(r.data ->> 'record_code', '') AS code,
         coalesce(r.data ->> 'severity', '') AS severity,
@@ -1618,14 +1639,19 @@ export class RegistersService {
       LEFT JOIN external_parties ep ON ep.id = r.external_party_id
       WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
         AND r.state <> 'voided' AND ${this.visibility(regions, projs)}`);
+    const capa = await this.qualityCapa();
     const report = ncrEscalationReport(rows, new Date().toISOString().slice(0, 10), capa);
     return { ...report, settings: capa, caller_scope: { regions: regions ?? 'all' } };
+  }
 
   /** INIT-AI: governed AI draft under the caller's own permission and
    * scope; enabled only by the stored quality_capa admin setting.
    * AI never closes an NCR, accepts, approves, submits or sends. */
   async initiationQualityAiDraft(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for an initiation AI draft.');
+    const capa = await this.qualityCapa();
+    try {
       const draft = buildInitiationQualityAiDraft({ ...body, proposed_by: auth.user.id,
         settings: { ai_draft_enabled: capa.ai_draft_enabled === true || capa.initiation.ai_draft_enabled } } as never);
       return { preview_only: true, writes: false, draft,
@@ -1633,7 +1659,10 @@ export class RegistersService {
         approve_roles: ['executive_sponsor', 'steering_board', 'senior_user', 'acceptance'],
         forbidden_ai_actions: ['approve', 'submit', 'send', 'activate', 'accept', 'close_ncr'],
         caller_scope: { user_id: auth.user.id, regions: regions ?? 'all' } };
+    } catch (e) {
       throw problems.validation([{ path: '/draft', code: 'invalid', message: e instanceof Error ? e.message : 'AI draft refused.' }]);
+    }
+  }
 
   /** INIT-AI persisted (12223): save in the one initiation draft store. */
   async initiationQualityDraftCreate(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -1643,30 +1672,46 @@ export class RegistersService {
       SELECT initiation_draft_save('quality', ${JSON.stringify(payload)}::jsonb) AS j`);
     return { preview_only: false, writes: true, draft: rows[0]!.j,
       permissions: INITIATION_QUALITY_PERMISSIONS, caller_scope: { user_id: auth.user.id } };
+  }
   async initiationQualityDraftList(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for initiation drafts.');
+    void auth;
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_list('quality',
         ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
         ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
     return rows[0]!.j;
+  }
   async initiationQualityDraftGet(id: string): Promise<Record<string, unknown>> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_get(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
   async initiationQualityDraftTransition(id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_transition(${id}::uuid, ${String(body.action ?? '')}::text,
         ${typeof body.current_version === 'number' ? body.current_version : null}::int,
         ${typeof body.reason === 'string' ? body.reason : null}::text) AS j`);
+    return rows[0]!.j;
+  }
 
   async initiationQualityRoles(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the role matrix.');
     return { matrix: INITIATION_QUALITY_ROLE_MATRIX,
       holders: assessInitiationQualityRoleHolders((body.role_holders as never) ?? {}),
       verdict: body.role && body.action ? initiationQualityAuthority(body as never) : null };
+  }
 
+  /**
    * 9471: the Site Access lock-code ciphertext of one record. Write needs the register edit grant and read the view
    * grant (the database door decides, with region scope and the site_access.lock_codes setting, off by default);
    * both need a step-up here and a reason, and both are audited by the door without the ciphertext. The plaintext
    * lock code is never sent, stored or logged: only ciphertext in site_access_secrets.
+   */
   async setLockCode(auth: AuthContext, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const body = parse(lockCodeSetSchema, rawBody ?? {});
     await this.rowFor(auth, 'site_access', id);
@@ -1675,10 +1720,17 @@ export class RegistersService {
       auth,
       Prisma.sql`SELECT site_access_lock_code_set(${id}::uuid, ${body.ciphertext}::text, ${body.key_version}::int, ${body.reason}::text) AS r`,
     );
+  }
 
   async getLockCode(auth: AuthContext, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const body = parse(lockCodeGetSchema, rawBody ?? {});
+    await this.rowFor(auth, 'site_access', id);
+    await this.stepUp.require(auth);
+    return this.call<Record<string, unknown>>(
+      auth,
       Prisma.sql`SELECT site_access_lock_code_get(${id}::uuid, ${body.reason}::text) AS r`,
+    );
+  }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting
   async legacyProposal(auth: AuthContext, key: string, id: string, perspectiveValue?: unknown, projectValue?: unknown): Promise<Record<string, unknown>> {

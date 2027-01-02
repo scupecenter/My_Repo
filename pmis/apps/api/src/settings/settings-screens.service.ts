@@ -320,9 +320,11 @@ export class SettingsScreensService implements OnModuleInit {
     for (const code of pkgs) {
       const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
       if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
     if (errs.length) throw problems.validation(errs);
   }
 
+  /**
    * Field mode (item 67, migration 999711): field_registers.keys defaults to [] (off).
    * The database validator (1502) checks only the shape/regex; here every key must
    * name a register that exists, is active and enabled, is allowed offline (not a
@@ -331,18 +333,23 @@ export class SettingsScreensService implements OnModuleInit {
    * a list with values, or a list_code whose catalogue has an active value.
    * A required user/file/multi/child/warehouse field needs a live picker/upload,
    * so such a register is refused at save time instead of failing in the field.
+   */
   private async assertFieldRegisters(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
     const fr = sections?.field_registers as Record<string, unknown> | undefined;
     if (!fr || fr.keys === undefined) return;
     const path = '/sections/field_registers/keys';
+    const errs: FieldError[] = [];
     const bad = (message: string) => errs.push({ path, code: 'invalid', message });
     if (!Array.isArray(fr.keys)) { bad('A list of register keys.'); throw problems.validation(errs); }
     const keys = fr.keys as unknown[];
     if (keys.length > 20) bad('Up to 20 registers.');
     for (const k of keys) {
       if (typeof k !== 'string' || !/^[a-z0-9_]{2,40}$/.test(k)) bad(`Register key ${String(k)}: lower case letters, digits and underscore.`);
+    }
     const strs = keys.filter((k): k is string => typeof k === 'string');
     if (new Set(strs).size !== strs.length) bad('Each register once.');
+    if (errs.length) throw problems.validation(errs);
     if (!strs.length) return;
     const defs = await this.db.tx.$queryRaw<{ register_key: string; enabled: boolean; is_active: boolean; rules: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT register_key, enabled, is_active, rules FROM register_definitions WHERE register_key = ANY(${strs}::text[])`);
@@ -354,6 +361,8 @@ export class SettingsScreensService implements OnModuleInit {
       const rules = d.rules ?? {};
       if (rules.offline_allowed === false || rules.matrix_only === true || typeof rules.scope_of === 'string') {
         bad(`Register ${k} is not allowed for offline Field mode entry.`);
+      }
+    }
     const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; field_type: string; options: unknown; list_catalogue: string | null; catalogue_values: number }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.field_type, f.options, f.list_catalogue,
              (SELECT count(*)::int FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.is_active) AS catalogue_values
@@ -368,14 +377,21 @@ export class SettingsScreensService implements OnModuleInit {
           || (opts !== null && typeof opts === 'object' && (opts as { source?: string }).source === 'permit_types');
         if (!hasValues) bad(`Register ${f.register_key} field ${f.code} is a list with no values to choose offline.`);
         continue;
+      }
       if (f.field_type === 'list_code') {
         if (!f.list_catalogue || f.catalogue_values < 1) bad(`Register ${f.register_key} field ${f.code} is a list_code with no active catalogue value offline.`);
+        continue;
+      }
       bad(`Register ${f.register_key} field ${f.code} (${f.field_type}) cannot be filled offline; user/file and live-picker fields need a connection.`);
+    }
+    if (errs.length) throw problems.validation(errs);
+  }
 
   // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
   /** GET /settings/one-click-grant (the one-click access grant switch, off by default) */
   oneClickGrant(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT one_click_grant_json() AS j`);
+  }
 
   /** PUT /settings/one-click-grant (If-Match; step-up; the database door is System Admin only, validates the reason and audits) */
   async setOneClickGrant(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
@@ -383,10 +399,13 @@ export class SettingsScreensService implements OnModuleInit {
     const { reason, rest } = split(raw);
     if (typeof rest.enabled !== 'boolean' || typeof rest.notify_requester !== 'boolean') {
       throw problems.validation([{ path: '/', code: 'invalid', message: 'Send enabled and notify_requester, both true or false.' }]);
+    }
     if (reason === null || reason.trim().length < 3) {
       throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3 to 1000 characters.' }]);
+    }
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT admin_set_one_click_grant(${rest.enabled}::boolean, ${rest.notify_requester}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
 
   // ------------------------------------------------------------------ due date escalation (migration 9886)
   /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
@@ -404,19 +423,27 @@ export class SettingsScreensService implements OnModuleInit {
     return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
       quiet_now: inQuietHours(hour, policy),
       preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
+  }
 
   /** PUT /settings/due-date-escalation (If-Match) */
   setDueDateEscalation(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
     return this.one(Prisma.sql`SELECT admin_set_due_date_escalation(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
 
   // ------------------------------------------------------------------ site access lock codes (migration 9471)
   /** GET /settings/site-access-lock-codes (view on admin.settings) */
   siteAccessLockCodes(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT site_access_lock_codes_json() AS j`);
+  }
 
   /** PUT /settings/site-access-lock-codes (If-Match) */
   setSiteAccessLockCodes(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
     return this.one(Prisma.sql`SELECT admin_set_site_access_lock_codes(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
 
   // ------------------------------------------------------------------ notification policy
   /** GET /settings/notification-policy (view on admin.settings) */

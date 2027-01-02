@@ -10,7 +10,7 @@ export interface LockCodeState {
   created_at?: string;
   rotated_at?: string | null;
 }
-export interface LockCodesSetting {
+interface LockCodesSetting {
   enabled: boolean;
   max_ciphertext_chars: number;
   version: number;

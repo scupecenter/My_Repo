@@ -298,21 +298,10 @@ END $$;
 -- data of the site_access register part, so data_reset_plan() gets a delete row for it (patched in
 -- place, idempotently, 5067 pattern) and the reset owner gets SELECT, DELETE on it. The row follows
 -- its register record (record_ref = register_records.id as text), like the 0370 satellite rows: a
--- narrowed reset that keeps the record keeps its ciphertext. pmis_reset_owner is BYPASSRLS (0146),
+-- narrowed reset that keeps the record keeps its ciphertext. sham_reset_owner is BYPASSRLS (0146),
 -- so the closed RLS table needs no policy for the reset.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''site_access_secrets''' IN def) = 0 THEN
-    IF position('(''snag_photos'', ''delete'', ''quality'', ''ARRAY[''''quality'''']''),' IN def) = 0 THEN
-      RAISE EXCEPTION 'data_reset_plan: the snag_photos row was not found';
-    END IF;
-    def := replace(def, '(''snag_photos'', ''delete'', ''quality'', ''ARRAY[''''quality'''']''),',
-      '(''snag_photos'', ''delete'', ''quality'', ''ARRAY[''''quality'''']''), (''site_access_secrets'', ''delete'', ''site_access'', ''coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id::text = t.record_ref), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''''site_access''''] ELSE ''''{}''''::text[] END)''),');
-    EXECUTE def;
-  END IF;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021357_site_access).
+SELECT public.cat_reset_table_upsert('site_access_secrets', 'delete', 'site_access', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id::text = t.record_ref), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''site_access''] ELSE ''{}''::text[] END)', 0, NULL, 'ARC-03 catalogue row (202701021357_site_access)');
 
 -- The delete order of data_reset_core lists every table once, children before parents (0152). site_access_secrets
 -- follows its register record (record_ref = register_records.id as text), so it goes before register_records,
@@ -335,4 +324,4 @@ BEGIN
   IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the snag_photos delete-order anchor was not found'; END IF;
 END $$;
 
-GRANT SELECT, DELETE ON public.site_access_secrets TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.site_access_secrets TO sham_reset_owner;
