@@ -18,11 +18,11 @@ export type UnifiedLogPage = {
 };
 export const useUnifiedLog = (query: Record<string, string>) => useQuery({
   queryKey: ['unified-log', query],
-  queryFn: () => api.get<UnifiedLogPage>('/security-audit-log', { query: { ...query, limit: 50 } }),
+  queryFn: () => api.get<UnifiedLogPage>('/audit-log', { query: { view: 'unified', ...query, limit: 50 } }),
 });
 export const useUnifiedExport = () => useMutation<{ filename: string; body: string; seal: string; rows: number }, ApiError, Record<string, string>>({
-  mutationFn: (filters) => api.post('/security-audit-log/exports', { body: filters }),
+  mutationFn: (filters) => api.post('/audit-log/exports', { body: { unified_export: filters } }),
 });
 export const useUnifiedVerify = () => useMutation<{ valid: boolean }, ApiError, { body: string; seal: string }>({
-  mutationFn: (input) => api.post('/security-audit-log/exports/verify', { body: input }),
+  mutationFn: (input) => api.post('/audit-log/exports', { body: { unified_verify: input } }),
 });

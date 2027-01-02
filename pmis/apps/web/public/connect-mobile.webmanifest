@@ -1,8 +1,8 @@
 {
   "id": "/connect/",
-  "name": "Sham PMIS Connect",
+  "name": "Workspace Connect",
   "short_name": "Connect",
-  "description": "Sham PMIS Connect: chat, channels, meetings and calls, installable on the phone.",
+  "description": "Workspace Connect: chat, channels, meetings and calls, installable on the phone.",
   "lang": "en",
   "dir": "auto",
   "start_url": "/connect/chat",

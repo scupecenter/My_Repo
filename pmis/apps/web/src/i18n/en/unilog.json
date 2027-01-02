@@ -1,0 +1,33 @@
+{
+  "unilog": {
+    "title": "Unified security + audit log",
+    "note": "One view over the security log and the audit log from the same sources. Secrets are hidden; your project scope applies with no leak.",
+    "readonly": "Read-only: nothing here can be edited or deleted.",
+    "search": "Search",
+    "project": "Project id",
+    "from": "From",
+    "to": "To",
+    "outcome": "Outcome",
+    "severity": "Severity at least",
+    "source": "Source",
+    "source_all": "Both",
+    "source_audit": "Audit",
+    "source_security": "Security",
+    "all": "All",
+    "apply": "Apply filters",
+    "export": "Sealed export",
+    "exported": "Exported {{rows}} rows with a seal.",
+    "seal": "Seal (HMAC-SHA256)",
+    "verify": "Verify seal",
+    "seal_valid": "Seal is valid.",
+    "seal_invalid": "Seal is NOT valid.",
+    "retention": "Retention settings",
+    "archive": "Archive",
+    "detail": "Detail",
+    "empty": "No rows match.",
+    "link_self": "This row",
+    "link_audit": "Audit log",
+    "link_security": "Security log",
+    "link_site": "Site"
+  }
+}

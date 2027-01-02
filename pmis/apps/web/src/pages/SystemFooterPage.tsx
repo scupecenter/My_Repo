@@ -9,7 +9,7 @@ import { defaultSystemFooter, footerKeyFromRoute, safeFooterUrl, systemFooterNot
 
 /** One built-in footer page (12230): Terms, Privacy, Security, Support, Documentation, Status,
  * Cookie preferences, or Do not share my personal information. Admin text replaces the standard
- * bilingual default for that page; Sham and the year stay fixed. */
+ * bilingual default for that page; the identifier is read from its one code source and the year is derived. */
 export function SystemFooterPage() {
   const { key: routeKey } = useParams();
   const { t, i18n } = useTranslation();
@@ -28,7 +28,7 @@ export function SystemFooterPage() {
   const jurisdiction = (ar ? data.jurisdiction_ar || data.jurisdiction_en : data.jurisdiction_en || data.jurisdiction_ar).trim();
   const contactUrl = safeFooterUrl(data.contact_url);
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 p-4 sm:p-8" data-testid="system-footer-page" data-key={isVersion ? 'version' : key ?? 'unknown'}>
+    <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 p-4 sm:p-8" data-testid="system-footer-page" data-key={isVersion ? 'version' : key ?? 'unknown'}>
       <div className="flex items-center justify-between gap-3">
         <Link className="font-bold text-link hover:underline" to="/login">{systemFooterNotice()}</Link>
         <AuthToolbar />

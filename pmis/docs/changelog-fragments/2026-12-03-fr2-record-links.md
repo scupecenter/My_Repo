@@ -1,7 +1,7 @@
-## 2026-12-03 (إضافة): مخزن روابط السجلات وأنواع الروابط وشاشة إعداداتها (FR-2)
-**إضافة**
-- مخزن لروابط السجلات وأنواع الروابط مع شاشة إعدادات لإدارتها.
-**أمان**
-- جدول جديد للروابط (الهجرة 0922 ومرآتها في db/sql مطابقة بايتاً)؛ التفاصيل والصلاحيات في وصف الطلب والهجرة.
-**مفتوح**
-- يحتاج إلى الطلب الأساسي FR-1 أولاً.
+## 2026-12-03 (Added): Record-link store, link types, and their settings screen (FR-2)
+**Added**
+- A store for record links and link types with a settings screen to manage them.
+**Security**
+- A new links table (migration 0922 and its mirror in db/sql matching byte for byte); details and rights are in the request description and the migration.
+**Open**
+- Needs the base request FR-1 first.

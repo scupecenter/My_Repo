@@ -5,7 +5,7 @@
  * without the toolbar or the count. Screens without site data (audit, system and security logs, Users & Roles, Settings tables) are out of scope.
  */
 type ScreenState = 'done' | 'not_applicable';
-export interface SiteDataScreen {
+interface SiteDataScreen {
   id: string;
   /** the route, as a user opens it */
   route: string;
@@ -31,9 +31,13 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'tools_equipment', name: 'Tools & Equipment', site: true },
   { key: 'sms_connectors', name: 'SMS Connectors', site: false, why: 'connector configs are project-wide' },
   { key: 'calendar_connectors', name: 'Calendar Connectors', site: false, why: 'connector configs are project-wide' },
+  { key: 'permit_to_work', name: 'Permit to Work', site: true },
+  { key: 'ehs_certificates', name: 'EHS Certificates', site: true },
+  { key: 'ppe_issues', name: 'PPE Issues', site: true },
   { key: 'contract_boq', name: 'Contract Quantities (BOQ)', site: false, why: 'contract quantities belong to a package and a contractor, not to one site' },
   { key: 'warranty_dlp', name: 'Warranty / DLP Tracker', site: true },
   { key: 'site_daily_reports', name: 'Site Daily Report', site: true },
+  { key: 'hse_indicators', name: 'HSE Indicators', site: true },
   { key: 'tenders', name: 'Bids & Tenders', site: false, why: 'it belongs to the project, not to one site' },
   { key: 'corrective_work_orders', name: 'Field Work Orders', site: true },
   { key: 'acceptance_tests', name: 'Acceptance Tests & Commissioning', site: true },
@@ -49,7 +53,8 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'rf_design', name: 'RF & Design', site: true },
   { key: 'acquisition', name: 'Acquisition', site: true },
   { key: 'dismantle', name: 'Dismantle', site: true },
-  { key: 'car_dispatcher', name: 'Car Dispatcher', site: false, why: 'vehicles and bookings have no site' },
+  { key: 'field_assignments', name: 'Field Assignments', site: true },
+  { key: 'car_dispatcher', name: 'Car Dispatcher', site: true },
   { key: 'financial_advances', name: 'Financial Advances', site: true },
 ];
 

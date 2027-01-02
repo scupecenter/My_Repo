@@ -128,7 +128,7 @@ export function withSlaDueDate(s: WorkOrderSettings, data: Record<string, unknow
   return due ? { ...data, sla_due_date: due } : { ...data };
 }
 
-export function isSlaBreached(data: Record<string, unknown>, today: string): boolean {
+function isSlaBreached(data: Record<string, unknown>, today: string): boolean {
   const due = text(data.sla_due_date).slice(0, 10);
   return due !== '' && !['closed', 'cancelled'].includes(norm(data.status)) && today.slice(0, 10) > due;
 }

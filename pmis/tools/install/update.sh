@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: update an existing installation, without questions, from a
+# PMO/PMIS: update an existing installation, without questions, from a
 # vendor-signed update package only.
 #   sudo SHAM_UPDATE_PACKAGE=/path/to/signed-package bash pmis/tools/install/update.sh
 #
@@ -19,6 +19,7 @@
 # Data and settings are kept. This gate covers code updates only; in-system
 # settings and configuration changes are unaffected.
 set -euo pipefail
+_install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
 
@@ -27,7 +28,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 # until migrate-layout.sh (run below, after the signed tree is in place)
 # has relocated it: refusing it here would strand every pre-layout server
 # before the migration that is supposed to bring it forward could run.
-INSTALL_CONF=/etc/sham/install.conf
+INSTALL_CONF=$SYSTEM_INSTALL_CONF
 LEGACY_INSTALL_CONF=/etc/gsdn-pmis/install.conf
 if [[ ! -r "$INSTALL_CONF" && ! -r "$LEGACY_INSTALL_CONF" ]]; then
   echo "No previous installation found ($INSTALL_CONF and legacy $LEGACY_INSTALL_CONF both missing). Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2
@@ -169,10 +170,10 @@ ensure_install_conf_migrated() {
   exit 1
 }
 ensure_install_conf_migrated
-# 0074 (CHANGELOG 106): raise proxy_read_timeout of Sham PMIS site to at least 300 s, also when the installer below stops early. Only that directive, only
+# 0074 (CHANGELOG 106): raise proxy_read_timeout of PMO/PMIS site to at least 300 s, also when the installer below stops early. Only that directive, only
 # when it is lower; the file is put back when nginx -t refuses the result, and nginx is reloaded only after a good test. Running it again changes nothing.
 patch_nginx_timeout() {
-  local site=/etc/nginx/sites-available/sham want=300 backup
+  local site=$SYSTEM_SITE_FILE want=300 backup
   [[ -f $site ]] && command -v nginx >/dev/null 2>&1 || return 0
   # shellcheck disable=SC2016
   awk -v w="$want" 'match($0, /^[[:space:]]*proxy_read_timeout[[:space:]]+[0-9]+s?;/) { v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 < w) found = 1 }
@@ -202,7 +203,7 @@ patch_nginx_timeout
 # EACCES when it created imports/<year>/<month>. Give anything in the store that the service user does not own back to it. Symbolic links are not
 # followed, nothing outside the store is touched, and the modes are kept. Running it again changes nothing.
 repair_storage_owner() {
-  local env=/etc/sham/sham.env dir user=sham n
+  local env=$SYSTEM_ENV_FILE dir user=$SYSTEM_USER n
   [[ -r $env ]] || return 0
   dir=$(sed -n 's/^STORAGE_DIR=//p' "$env" | tail -1)
   [[ $dir == /* && $dir != / && -d $dir ]] && id -u "$user" >/dev/null 2>&1 || return 0
@@ -216,6 +217,22 @@ repair_storage_owner() {
   echo "==> document store: $n item(s) in $dir given back to $user"
 }
 repair_storage_owner
+
+# Protection item 3: re-apply narrower permissions on every update, even if the installer
+# below stops early. Secrets 600/640 now; the installer re-applies code-tree modes
+# (root-owned, service read+execute only), writable-only data/log/upload dirs and the
+# systemd hardening, then verifies them. Idempotent.
+if [[ -r "$REPO/pmis/tools/install/lib-permissions.sh" ]]; then
+  # shellcheck source=lib-permissions.sh
+  source "$REPO/pmis/tools/install/lib-permissions.sh"
+  sham_harden_dir "$SYSTEM_CONF_DIR" 750 root "$SYSTEM_USER"
+  sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SYSTEM_USER"
+  sham_harden_secret_file "$SYSTEM_CONF_DIR/install.conf" 600 root root
+  sham_harden_secret_file "$SYSTEM_CONF_DIR/backup.env" 640 root "$SYSTEM_USER"
+  sham_harden_secret_file "$SYSTEM_CONF_DIR/restic.password" 640 root "$SYSTEM_USER"
+  sham_harden_secret_file "$SYSTEM_CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
+  echo "==> permissions: config/secrets re-applied (600/640); code and systemd verified by the installer below"
+fi
 
 # The installer may have changed in the signed commit: run the new copy.
 # install-ubuntu.sh runs health-gate.sh after the API restarts and fails when the installation is not healthy.

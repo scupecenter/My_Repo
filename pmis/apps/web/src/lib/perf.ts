@@ -30,23 +30,34 @@ export interface PerfSettings {
   lazyNonCriticalImages: boolean;
 }
 
-export const PERF_DEFAULTS: PerfSettings = {
-  dedupeGet: true,
-  searchDebounceMs: 250,
-  filterDebounceMs: 300,
-  skeletonRows: 5,
-  skeletonCards: 4,
-  skeletonRowHeightPx: 48,
-  skeletonCardHeightPx: 96,
-  imageFormats: ['avif', 'webp'],
-  imageWidths: [320, 640, 960, 1280],
-  imageSizes: '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
-  lazyNonCriticalImages: true,
-};
+// One table drives both the defaults and the clamp ranges of every numeric
+// setting, so the two can never drift apart: [default, min, max].
+const NUMERIC_SETTINGS = {
+  searchDebounceMs: [250, 0, 2000],
+  filterDebounceMs: [300, 0, 2000],
+  skeletonRows: [5, 1, 20],
+  skeletonCards: [4, 1, 12],
+  skeletonRowHeightPx: [48, 24, 160],
+  skeletonCardHeightPx: [96, 48, 320],
+} as const;
+type NumericSetting = keyof typeof NUMERIC_SETTINGS;
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : fallback;
   return Math.min(hi, Math.max(lo, n));
+};
+
+const numericDefaults = Object.fromEntries(
+  Object.entries(NUMERIC_SETTINGS).map(([key, [fallback]]) => [key, fallback]),
+) as Record<NumericSetting, number>;
+
+export const PERF_DEFAULTS: PerfSettings = {
+  dedupeGet: true,
+  ...numericDefaults,
+  imageFormats: ['avif', 'webp'],
+  imageWidths: [320, 640, 960, 1280],
+  imageSizes: '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
+  lazyNonCriticalImages: true,
 };
 
 /** Any partial/unsafe input becomes a complete, safe settings object; nothing out of range survives. */
@@ -56,14 +67,13 @@ export function resolvePerfSettings(partial?: Partial<PerfSettings> | null): Per
     (f, i, all): f is 'avif' | 'webp' => (f === 'avif' || f === 'webp') && all.indexOf(f) === i,
   );
   const widths = [...new Set((p.imageWidths ?? PERF_DEFAULTS.imageWidths).filter((w) => typeof w === 'number' && Number.isFinite(w) && w > 0).map((w) => clampInt(w, 16, 3840, 0)))].sort((a, b) => a - b);
+  const numeric = Object.fromEntries(
+    (Object.entries(NUMERIC_SETTINGS) as Array<[NumericSetting, readonly [number, number, number]]>)
+      .map(([key, [fallback, lo, hi]]) => [key, clampInt(p[key], lo, hi, fallback)]),
+  ) as Record<NumericSetting, number>;
   return {
     dedupeGet: p.dedupeGet !== false,
-    searchDebounceMs: clampInt(p.searchDebounceMs, 0, 2000, PERF_DEFAULTS.searchDebounceMs),
-    filterDebounceMs: clampInt(p.filterDebounceMs, 0, 2000, PERF_DEFAULTS.filterDebounceMs),
-    skeletonRows: clampInt(p.skeletonRows, 1, 20, PERF_DEFAULTS.skeletonRows),
-    skeletonCards: clampInt(p.skeletonCards, 1, 12, PERF_DEFAULTS.skeletonCards),
-    skeletonRowHeightPx: clampInt(p.skeletonRowHeightPx, 24, 160, PERF_DEFAULTS.skeletonRowHeightPx),
-    skeletonCardHeightPx: clampInt(p.skeletonCardHeightPx, 48, 320, PERF_DEFAULTS.skeletonCardHeightPx),
+    ...numeric,
     imageFormats: formats.length ? formats : PERF_DEFAULTS.imageFormats,
     imageWidths: widths.length ? widths : PERF_DEFAULTS.imageWidths,
     imageSizes: typeof p.imageSizes === 'string' && p.imageSizes.trim() && p.imageSizes.length <= 300 ? p.imageSizes.trim() : PERF_DEFAULTS.imageSizes,

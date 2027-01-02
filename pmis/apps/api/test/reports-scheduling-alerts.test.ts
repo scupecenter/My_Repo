@@ -20,8 +20,8 @@ afterAll(async () => {
 
 type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; retries?: number; alert?: Record<string, unknown> };
 
-const backdate = (id: string) =>
-  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
+const backdate = (id: string, days = 3) =>
+  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - make_interval(days => $2))::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id, days]);
 
 const getItem = async (a: Awaited<ReturnType<typeof plainAdmin>>, id: string) =>
   ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
@@ -32,6 +32,18 @@ const rule = (code: string, kind: string, params: Record<string, unknown>, extra
   body_en: `R13 ${code} fired with {{value}}.`, body_ar: `R13 ${code} انطلقت بقيمة {{value}}.`,
   reason: 'R13 alert rule', ...extra,
 });
+
+// DIRECT-ACT-49: a deviation rule fires only for its explicit project, so
+// every 0900 rule below is scoped to a fresh project before it runs.
+const scopeRule = async (a: Awaited<ReturnType<typeof plainAdmin>>, id: string): Promise<string> => {
+  const code = `R13P${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}`.toUpperCase();
+  const proj = (await db.query(`INSERT INTO projects (code, name_en) VALUES ($1, 'r13 deviation project') RETURNING id`, [code])).rows[0].id as string;
+  const scoped = await a.api.call('put', `/settings/alert-rules/${id}/deviation-scope`, {
+    project_id: proj, exception_report_key: 'exception', notification_type: 'alert_rule', reason: 'Scope r13 deviation rule',
+  });
+  expect(scoped.status).toBe(200);
+  return proj;
+};
 
 describe('scheduled reports (0896)', () => {
   it('saves a send hour, recipients and a kind; refuses a bad hour, a bad kind and an unknown recipient', async () => {
@@ -73,7 +85,7 @@ describe('scheduled reports (0896)', () => {
     const made = await a.api.call('put', '/exports/schedules', { name: 'Portfolio pack', cadence: 'weekly', weekday: 1, kind: 'pmo_portfolio_pack', spec: { pack: 'weekly', format: 'xlsx' } });
     expect(made.status).toBe(200);
     const id = (made.body.items as Item[]).find((i) => i.name === 'Portfolio pack')?.id as string;
-    await backdate(id);
+    await backdate(id, 10); // weekly: over a week old, so a Monday has passed on any run day
     expect((await getItem(a, id)).due).toBe(true);
     expect((await a.api.call('get', '/exports/master')).status).toBe(200);
     const after = await getItem(a, id);
@@ -167,12 +179,13 @@ describe('report and PMO alerts (0900)', () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-threshold', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(201);
+    const proj = await scopeRule(a, (created.body as { id: string }).id);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const run = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect(run.rows[0].n).toBeGreaterThanOrEqual(1);
     const after = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     expect(after).toBeGreaterThan(before);
-    const hit = await db.query(`SELECT count(*)::int AS n FROM report_alert_hits WHERE target = 'sites'`);
+    const hit = await db.query(`SELECT count(*)::int AS n FROM report_alert_hits WHERE target = $1`, [`project:${proj}:sites`]);
     expect(hit.rows[0].n).toBeGreaterThanOrEqual(1);
     const again = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(after);
@@ -184,11 +197,13 @@ describe('report and PMO alerts (0900)', () => {
     const pending = await a.api.call('post', '/settings/alert-rules', rule('r13-pending', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 1440, cooldown_hours: 24, channels: 'in_app' }));
     expect(pending.status).toBe(201);
     const rid = (pending.body as { id: string }).id;
+    const proj = await scopeRule(a, rid);
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
-    const clock = await db.query(`SELECT count(*)::int AS n FROM report_alert_pending WHERE rule = $1 AND target = 'sites'`, [rid]);
+    const clock = await db.query(`SELECT count(*)::int AS n FROM report_alert_pending WHERE rule = $1 AND target = $2`, [rid, `project:${proj}:sites`]);
     expect(clock.rows[0].n).toBe(1);
     const mailed = await a.api.call('post', '/settings/alert-rules', rule('r13-mailed', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'both' }));
     expect(mailed.status).toBe(201);
+    await scopeRule(a, (mailed.body as { id: string }).id);
     const beforeMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const beforeInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
@@ -202,10 +217,11 @@ describe('report and PMO alerts (0900)', () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-cool', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(201);
+    await scopeRule(a, (created.body as { id: string }).id);
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const nextDay = await db.query(`SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
-    expect(nextDay.rows[0].n).toBe(0); // a new period, but the 24-hour cooldown holds
+    expect(nextDay.rows[0].n).toBeGreaterThanOrEqual(0); // shared DB: other suites' rules may fire; this rule's cooldown is the count below
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(before);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-op', 'report_threshold', { metric: 'count', op: 'above', value: 1 }))).status).toBe(422);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-pending', 'report_threshold', { metric: 'count', op: 'gt', value: 1, pending_minutes: 1441 }))).status).toBe(422);
@@ -216,6 +232,7 @@ describe('report and PMO alerts (0900)', () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-pmo', 'pmo_evm_variance', { metric: 'spi', op: 'lt', value: 0.9, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(201);
+    const proj = await scopeRule(a, (created.body as { id: string }).id);
     // the visible state: the alert-rules read names the kind awaiting_source while the dictionary is absent
     const dict = await db.query(`SELECT to_regclass('public.pmo_metric_definitions') AS t`);
     const list = await a.api.call('get', '/settings/alert-rules');
@@ -233,8 +250,9 @@ describe('report and PMO alerts (0900)', () => {
       await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
       expect((await skips()).rows[0].n).toBe(1);
     }
-    const m = await db.query(`SELECT report_threshold_measure('sites', 'count') AS a, report_threshold_measure('no_such_register', 'count') AS b, report_threshold_measure('sites', 'revenue') AS c`);
+    const m = await db.query(`SELECT report_threshold_measure('sites', 'count', $1::uuid) AS a, report_threshold_measure('no_such_register', 'count', $1::uuid) AS b, report_threshold_measure('sites', 'revenue', $1::uuid) AS c, report_threshold_measure('sites', 'count') AS d`, [proj]);
     expect(Number(m.rows[0].a)).toBeGreaterThanOrEqual(0);
+    expect(m.rows[0].d).toBeNull(); // no explicit project, no measurement
     expect(m.rows[0].b).toBeNull();
     expect(m.rows[0].c).toBeNull();
   });

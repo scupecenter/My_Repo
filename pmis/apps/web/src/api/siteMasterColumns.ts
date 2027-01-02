@@ -6,16 +6,16 @@ type S = components['schemas'];
 
 /** Contract 0.15.43 (Workflow Studio S2): the Site Master columns as an admin manages them. */
 export type ColumnAdmin = S['SiteMasterColumnAdmin'];
-export type ColumnDetail = S['SiteMasterColumnDetail'];
-export type ColumnList = S['SiteMasterColumnList'];
+type ColumnDetail = S['SiteMasterColumnDetail'];
+type ColumnList = S['SiteMasterColumnList'];
 export type ColumnType = S['SiteMasterColumnType'];
 export type ColumnCreate = S['SiteMasterColumnCreate'];
 /** `confirm_unconvertible` has a default in the contract: optional here. */
-export type ColumnUpdate = Omit<S['SiteMasterColumnUpdate'], 'confirm_unconvertible'> & { confirm_unconvertible?: boolean };
+type ColumnUpdate = Omit<S['SiteMasterColumnUpdate'], 'confirm_unconvertible'> & { confirm_unconvertible?: boolean };
 export type MenuKey = NonNullable<ColumnCreate['sections']>[number];
-export type ColumnTypePreview = S['SiteMasterColumnTypePreview'];
-export type ColumnDeleted = S['SiteMasterColumnDeleted'];
-export type SiteCustomFieldDef = S['CustomFieldDefinition'];
+type ColumnTypePreview = S['SiteMasterColumnTypePreview'];
+type ColumnDeleted = S['SiteMasterColumnDeleted'];
+type SiteCustomFieldDef = S['CustomFieldDefinition'];
 
 export const COLUMN_TYPES: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
 /** The inputs of a task that a column can read (the contract's `field_key` pattern); any other input is `v:<key>`. */

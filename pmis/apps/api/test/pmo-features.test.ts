@@ -3,6 +3,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
+import { approveFlex, createRec, team } from "./reg-helpers";
 import { actor, makeSite, plainAdmin } from "./wf-helpers";
 
 /**
@@ -92,14 +93,14 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(saved.body.version).toBe(1);
     expect(saved.body.monte_carlo.enabled).toBe(true);
 
-    // the dependency record: J-1, typed links and retention present; what-if still absent
+    // the dependency record: J-1, typed links, retention and what-if (9700) present
     const refs = await admin.api.call("get", "/pmo-features/refs");
     expect(refs.status, JSON.stringify(refs.body)).toBe(200);
     const byKey = Object.fromEntries((refs.body.dependencies as { key: string; present: boolean }[]).map((d) => [d.key, d.present]));
     expect(byKey.j1_projects).toBe(true);
     expect(byKey.dep_links_3722).toBe(true);
     expect(byKey.retention_2928).toBe(true);
-    expect(byKey.what_if_1933).toBe(false);
+    expect(byKey.what_if_1933).toBe(true);
 
     // H-01 programmes: one programme, three projects, no fixed limit; a project sits in one programme
     const prog = await admin.api.call("post", "/pmo-features/programmes", {
@@ -176,19 +177,19 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(ccb.status, JSON.stringify(ccb.body)).toBe(201);
     const boardId = ccb.body.id as string;
     expect((await admin.api.call("post", `/pmo-features/change-boards/${boardId}/members`, {
-      reason: REASON, user_id: a.entry.user.id, role: "chair",
+      reason: REASON, user_id: admin.user.id, role: "chair",
     })).status).toBe(200);
     const change = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectA,
       title: "Hold the late project", kind: "schedule", description: "The project is late; hold it at the gate.",
-      impact_jsonb: [{ project_id: projectB, effect: "delay" }],
+      impact_jsonb: [{ project_id: projectB, effect: "delay" }], status: "submitted",
     });
     expect(change.status, JSON.stringify(change.body)).toBe(201);
     expect(change.body.code).toBe("PCC-0001");
     const changeId = change.body.id as string;
     const undecided = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectB,
-      title: "Undecided change", kind: "scope", description: "No decision yet.",
+      title: "Undecided change", kind: "scope", description: "No decision yet.", status: "submitted",
     });
     expect(undecided.status, JSON.stringify(undecided.body)).toBe(201);
     expect((await admin.api.call("post", "/pmo-features/changes/enforce", {
@@ -228,13 +229,17 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(mc1.body.results.finish_date_p80).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     // H-05 optimization: the chosen funding never exceeds the cap
-    const scen = await admin.api.call("post", "/pmo-features/scenarios", {
+    const unknownLink = await admin.api.call("post", "/pmo-features/scenarios", {
       reason: REASON, portfolio_id: portfolioId, name_en: "Tight budget",
       what_if_scenario_id: randomUUID(),
     });
+    expect(unknownLink.status, JSON.stringify(unknownLink.body)).toBe(422);
+    const scen = await admin.api.call("post", "/pmo-features/scenarios", {
+      reason: REASON, portfolio_id: portfolioId, name_en: "Tight budget",
+    });
     expect(scen.status, JSON.stringify(scen.body)).toBe(201);
     const scenId = scen.body.id as string;
-    expect(scen.body.what_if_basis).toBe("unresolved_until_1933");
+    expect(scen.body.what_if_basis).toBe("none");
     for (const [p, amount, value] of [[projectA, 100, 80], [projectB, 200, 90], [projectC, 300, 70]] as const) {
       expect((await admin.api.call("post", `/pmo-features/scenarios/${scenId}/projects`, {
         reason: REASON, project_id: p, funded: true, funding_amount: amount, value_score: value,
@@ -400,12 +405,36 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, project_id: projectB, suggestion: "Order the vendor a month earlier.",
     })).status).toBe(200);
 
-    // H-15 benefits rollup: computed read-only over the merged #3864 benefits register
+    // H-15 benefits rollup: computed read-only over the merged #3864 benefits register, and
+    // scoped to this portfolio: a benefit realised under PF-J4 returns to this portfolio's
+    // rollup, a benefit realised under another portfolio code does not leak into it.
+    const rollBefore = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
+    expect(rollBefore.status, JSON.stringify(rollBefore.body)).toBe(200);
+    expect(rollBefore.body.basis).toBe("benefit_registers_3864");
+    await db.query("SELECT pg_advisory_lock(770101)"); // the benefits register suite's lock (region 2 holders)
+    try {
+      const bt = await team(app, db, "benefits_realization", "benefits_realization", 2);
+      const mkBenefit = async (code: string, portfolioCode: string, realized: number, target: number) => {
+        const rec = await createRec(bt, {
+          benefit_code: code, title: `Rollup benefit ${code}`, category: "Operational",
+          business_owner: bt.entry.user.id, baseline_value: 0, baseline_date: "2026-01-01",
+          target_value: target, target_date: "2027-06-30", realized_value: realized,
+          status: "Planned", portfolio_code: portfolioCode,
+        });
+        const done = await approveFlex(bt, rec.id, rec.version);
+        expect(done).toMatchObject({ state: "approved", is_current: true });
+      };
+      const suffix = randomUUID().slice(0, 8);
+      await mkBenefit(`BEN-J4-${suffix}`, "PF-J4", 70000, 100000);
+      await mkBenefit(`BEN-OTH-${suffix}`, "PF-OTHER-J4", 90000, 120000);
+    } finally {
+      await db.query("SELECT pg_advisory_unlock(770101)");
+    }
     const roll = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
     expect(roll.status, JSON.stringify(roll.body)).toBe(200);
     expect(roll.body.basis).toBe("benefit_registers_3864");
-    expect(Number(roll.body.realized_total)).toBeGreaterThanOrEqual(0);
-    expect(Number(roll.body.target_total)).toBeGreaterThanOrEqual(0);
+    expect(Number(roll.body.realized_total) - Number(rollBefore.body.realized_total)).toBe(70000);
+    expect(Number(roll.body.target_total) - Number(rollBefore.body.target_total)).toBe(100000);
 
     // H-12 comments on PMO records, with @-mentions
     await db.query(

@@ -115,6 +115,16 @@ test('rule 2: a redefinition after the door patch without a check flags it again
   assert.match(r.out, /function:w_unguarded/);
 });
 
+test('rule 2: a caller-check helper whose name carries digits (plc22_initiation_actor) counts as checked', () => {
+  const guarded = `CREATE FUNCTION plc22_initiation_ai_draft_save(p uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc22_initiation_actor('edit');
+BEGIN UPDATE plain_t SET id = 1; END $$;
+`;
+  const r = run({ ...CREATE, '0002_w': guarded }, '');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /function:plc22_initiation_ai_draft_save/);
+});
+
 test('a stale baseline line fails until removed (ARCH46-28)', () => {
   const root = mkdtempSync(join(tmpdir(), 'dbgrants-stale-'));
   mkdirSync(join(root, 'apps/api/prisma/migrations/0001_t'), { recursive: true });

@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 /**
  * SEC27-05..08: browser security headers, CORS, the unified security log defaults and the
- * production guard, all driven by the Settings screen (setting `security.http`, migration 9977,
+ * production guard, all driven by the Settings screen (setting `security.http`, migration 202701020101,
  * Settings > Security > Headers, CORS and production guard), never hard-coded per deployment.
  * The environment / installer answers are only the bootstrap fallback until an administrator
  * saves the screen once; from then on the stored setting wins, field by field.
@@ -340,7 +340,7 @@ export function httpSecurityFromStored(stored: unknown, fallback: HttpSecuritySe
   };
 }
 
-/** The stored shape of one settings value: the snake_case keys of `security.http` (migration 9977). */
+/** The stored shape of one settings value: the snake_case keys of `security.http` (migration 202701020101). */
 export function httpSecurityToStored(s: HttpSecuritySettings): Record<string, unknown> {
   return {
     cors_origins: [...s.corsOrigins],

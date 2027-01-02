@@ -1,9 +1,10 @@
-import { useUiProductName } from '@/api/settings';
+import { useUiProductName } from '@/api/publicSettings';
 import { useClientBrandingPublic, useClientSetup } from '@/api/clientSetup';
 import { brandedName } from '@/lib/clientBranding';
+import { DEFAULT_DISPLAY_NAME } from '@/lib/engines';
 
-/** The fallback product name until Settings > Identity is read (the migration 0920 default). */
-export const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
+/** The fallback display name until Settings > Identity is read: the registry default (migration 9730). A manager-set name in Settings > Identity always wins. */
+export const DEFAULT_PRODUCT_NAME = DEFAULT_DISPLAY_NAME;
 
 /**
  * The name a surface shows: the client name while client branding (Settings > Client Setup, migration 10860) is on and

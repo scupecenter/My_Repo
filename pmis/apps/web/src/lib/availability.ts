@@ -4,11 +4,11 @@ import type { Absence, Page } from '@/api/types';
 import { loadPref, savePref } from '@/lib/localPref';
 
 /** Availability on people chips (improvement list item 19). One switch per browser, on by default (Settings, Screens, Records). */
-const AVAILABILITY_KEY = 'sham.availability';
+const AVAILABILITY_KEY = 'workspace.availability';
 export const availabilityOn = (): boolean => loadPref<boolean>(AVAILABILITY_KEY, true) !== false;
 export const setAvailability = (on: boolean): void => savePref(AVAILABILITY_KEY, on);
 
-export type AbsenceLike = { user: { employee_id?: string | null }; kind: string; from_date: string; to_date: string };
+type AbsenceLike = { user: { employee_id?: string | null }; kind: string; from_date: string; to_date: string };
 
 /** Local calendar date, the same kind of value the absence dates are. */
 export const today = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

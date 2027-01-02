@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -7,12 +7,14 @@ import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { problems } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { safeLinkSchema } from '../common/safe-link';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import type { UserRef } from '../me/users.repo';
 import type { SiteMeetingSummary, SiteMeetingView } from './meetings.types';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 export type { SiteMeetingSummary, SiteMeetingView };
 
@@ -26,7 +28,9 @@ const meetingBody = z.object({
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   provider: providerSchema.optional(),
-  join_url: z.url().max(500).nullable().optional(),
+  // TEST2-20 (FE08): z.url() alone accepts javascript:/data: URLs; a join link is https (or an
+  // internal path) only, refused at save time. Empty stays invalid, as before: use null for none.
+  join_url: safeLinkSchema(500).refine((v) => v !== '', 'A join link must be an https URL or an internal path starting with /.').nullable().optional(),
   location: z.string().trim().max(200).nullable().optional(),
 }).strict();
 const createSchema = meetingBody.extend({
@@ -61,7 +65,7 @@ const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, di
 
 @Injectable()
 export class MeetingsService extends FeatureSettingsService {
-  constructor(db: DbService, stepUp: StepUpService) {
+  constructor(db: DbService, stepUp: StepUpService, @Optional() private readonly ext?: ExternalIntegrationsService) {
     super(db, stepUp, {
       stateSql: Prisma.sql`SELECT meetings_features_state() AS r`,
       saveSql: (value, reason, etag) =>
@@ -167,6 +171,8 @@ export class MeetingsService extends FeatureSettingsService {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT meeting_create(${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${JSON.stringify(b.participants)}::jsonb)::text AS id`);
+      // 99986: a Teams meeting is created automatically when the admin switches say so (never blocks creation).
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoCreate(rows[0]!.id);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -180,6 +186,7 @@ export class MeetingsService extends FeatureSettingsService {
       await this.db.tx.$executeRaw(Prisma.sql`
         SELECT meeting_update(${id}::uuid, ${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${parseIfMatch(ifMatch)}::int)`);
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoUpdate(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -191,6 +198,7 @@ export class MeetingsService extends FeatureSettingsService {
     if (!(await this.peek(auth, id))) throw problems.notFound();
     try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT meeting_cancel(${id}::uuid, ${b.reason ?? null}::text)`);
+      await this.ext?.teamsAutoCancel(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;

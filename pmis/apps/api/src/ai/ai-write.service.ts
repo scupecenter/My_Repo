@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -14,10 +14,13 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
+import { classifyProposal } from "../common/ai-hitl-policy";
+import { AiRegistry81Service } from "./ai-registry81.service";
+import { isSensitiveKey, REDACTED } from "../common/redact";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
-import { meetingTranscriptionGate } from "./meeting-mail-guard";
-import { APPROVED_TONE_PROFILES } from "./writing-translation-tone";
+import { guardUntrustedMail, meetingTranscriptionGate, proposeInboxTriage, reviewMeetingProposals } from "./meeting-mail-guard";
+import { APPROVED_TONE_PROFILES, checkGlossary, checkTone, checkTranslationIntegrity, flagAmbiguities, impersonationGate, isolateBidiTokens } from "./writing-translation-tone";
 
 const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
@@ -142,6 +145,7 @@ export class AiWriteService {
     private readonly registers: RegistersService,
     private readonly workflow: WorkflowService,
     private readonly documents: DocumentsService,
+    @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -169,7 +173,12 @@ export class AiWriteService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const { reason, ...body } = parse(putBody, raw);
+    const { reason, ...parsed } = parse(putBody, raw);
+    // Items 130-131 (decision 562): can_execute=false is hard server-side.
+    // A scope saved with approval_required=false is stored as true; no
+    // setting may turn a proposal into an auto-execution.
+    const body = { ...parsed, scopes: Object.fromEntries(
+      Object.entries(parsed.scopes).map(([k, v]) => [k, { ...v, approval_required: true }])) };
     await this.access.requireAdmin("ai", "edit");
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -307,6 +316,71 @@ export class AiWriteService {
     return { ...result, ...(b.output ? { output_qc: evaluateOutputQc(b.output) } : {}) } as unknown as Record<string, unknown>;
   }
 
+  /**
+   * AI-07 meeting/mail guardrails assess (compute-only): transcription consent gate, cited
+   * decision/task proposal review, propose-only inbox triage and untrusted-mail neutralisation.
+   * Nothing is transcribed, created, deleted or archived here; a human approves first.
+   */
+  async meetingMailAssess(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      transcription: z.object({
+        settings: z.object({ transcriptionEnabled: z.boolean(), mode: z.enum(["notice", "consent"]) }).strict(),
+        participantIds: z.array(z.string().min(1).max(120)).max(500),
+        notifiedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+        consentedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+      }).strict().optional(),
+      segments: z.array(z.object({ segmentId: z.string().min(1).max(120), speakerId: z.string().min(1).max(120),
+        startSeconds: z.number().min(0), text: z.string().max(8000) }).strict()).max(2000).optional(),
+      proposals: z.array(z.object({ kind: z.enum(["decision", "task"]), text: z.string().min(1).max(2000),
+        citationSegmentId: z.string().max(120), ownerId: z.string().min(1).max(120).optional(),
+        dueDate: z.string().max(40).optional() }).strict()).max(500).optional(),
+      inbox: z.object({ item: z.object({ id: z.string().min(1).max(120), subject: z.string().max(500),
+        body: z.string().max(20000), senderDomain: z.string().max(253) }).strict(),
+        knownProjectCodes: z.array(z.string().min(1).max(60)).max(500) }).strict().optional(),
+      mail_text: z.string().max(50000).optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/transcription", code: "invalid", message: "You do not hold the ai.write right." }]);
+    return {
+      ...(b.transcription ? { transcription: meetingTranscriptionGate(b.transcription) } : {}),
+      ...(b.proposals ? { proposals: reviewMeetingProposals(b.segments ?? [], b.proposals) } : {}),
+      ...(b.inbox ? { triage: proposeInboxTriage(b.inbox.item, b.inbox.knownProjectCodes) } : {}),
+      ...(b.mail_text !== undefined ? { mail: guardUntrustedMail(b.mail_text) } : {}),
+    } as unknown as Record<string, unknown>;
+  }
+
+  /**
+   * AI-13 writing/translation assess (compute-only): protected-token integrity, approved
+   * glossary, ambiguity flags, bidi isolation, approved tone profile and the impersonation
+   * gate. Nothing is sent or signed here.
+   */
+  async writingAssess(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      source: z.string().min(1).max(50000),
+      translated: z.string().min(1).max(50000),
+      glossary: z.array(z.object({ sourceTerm: z.string().min(1).max(200), approvedTarget: z.string().min(1).max(200),
+        forbiddenTargets: z.array(z.string().min(1).max(200)).max(50).optional() }).strict()).max(1000).optional(),
+      ambiguities: z.array(z.object({ span: z.string().min(1).max(500),
+        alternatives: z.array(z.string().min(1).max(500)).min(1).max(20) }).strict()).max(200).optional(),
+      tone_profile: z.enum(["formal", "executive", "friendly", "firm", "concise", "technical"]).optional(),
+      impersonation: z.object({ signAsPersonId: z.string().min(1).max(120).nullable(),
+        authorId: z.string().min(1).max(120),
+        delegation: z.object({ fromPersonId: z.string().min(1).max(120), toAuthorId: z.string().min(1).max(120),
+          documented: z.boolean(), revoked: z.boolean() }).strict().nullable() }).strict().optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/source", code: "invalid", message: "You do not hold the ai.write right." }]);
+    return {
+      integrity: checkTranslationIntegrity(b.source, b.translated),
+      glossary_violations: checkGlossary(b.source, b.translated, b.glossary ?? []),
+      ambiguities: flagAmbiguities(b.ambiguities ?? []),
+      bidi_isolated: isolateBidiTokens(b.translated),
+      tone_profiles: APPROVED_TONE_PROFILES.map((t) => t.id),
+      ...(b.tone_profile ? { tone: checkTone(b.translated, b.tone_profile) } : {}),
+      ...(b.impersonation ? { impersonation: impersonationGate(b.impersonation) } : {}),
+    } as unknown as Record<string, unknown>;
+  }
+
   /** Governed-write preview: diff + QC + rollback plan for a closed proposal, executing and storing nothing. */
   async preview(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({ scope: z.enum(WRITE_SCOPES), proposal: z.unknown() }).strict(), raw);
@@ -321,7 +395,7 @@ export class AiWriteService {
       ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
       : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
     const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
-    return { executed: false, stored: false, scope: b.scope, proposal, dry_run: dry, qc,
+    return { executed: false, can_execute: false, stored: false, scope: b.scope, proposal, dry_run: dry, qc,
       approval_required: true, auto_final_approval: false,
       rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
   }
@@ -337,7 +411,7 @@ export class AiWriteService {
         requires_approval: true, note: "submit the compensating action as a new governed proposal; it is audited like any write" } };
   }
 
-  /** Asks the model for one proposal, validates it, runs the dry-run and stores it. Runs it at once only when the scope needs no approval. */
+  /** Asks the model for one proposal, validates it, runs the dry-run and stores it as a proposal. It never runs here: can_execute=false (items 130-131), a human approves in decide(). */
   async propose(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(proposeBody, raw);
     await this.one(Prisma.sql`SELECT ai_write_gate(${b.scope}::text, ${true}::boolean) AS r`); // refuses before any model call
@@ -360,8 +434,23 @@ export class AiWriteService {
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_propose(${b.client_id}::text, ${b.scope}::text, ${proposal.kind}::text, ${JSON.stringify(b.target)}::jsonb,
       ${JSON.stringify(proposal)}::jsonb, ${JSON.stringify(dry)}::jsonb, ${b.instruction}::text, ${reply.provider}::text, ${reply.model}::text) AS r`);
     // Critical/QC-flagged proposals are never finally approved automatically, even in a relaxed scope.
-    if (row.status === "proposed" && !row.approval_required && qc.decision === "pass") return this.settle(auth, row.id, true, "No approval needed for this scope");
-    return row;
+    // 99985 HITL: a sensitive action (status move, document, money/identity/credential
+    // fields) never executes silently either — QC passing is not a human decision.
+    // It stays proposed for the asker's explicit approval, whatever the scope says.
+    const verdict = classifyProposal(b.scope, proposal);
+    // Item 81 (decision 551): while the layer is on, every proposed action
+    // enters HITL (ai.action_proposed) and nothing auto-executes, whatever
+    // the scope relaxation or QC say — can_execute is false.
+    // Items 130-131 (decision 562): can_execute=false, hard. There is no
+    // auto-execute path left in propose(): a relaxed scope, a QC pass and a
+    // non-sensitive classification together still only produce a proposal
+    // that waits for the asker's explicit human approval in decide().
+    if (this.registry81) {
+      await this.registry81.hitlPropose({ proposal_ref: row.id, action_kind: proposal.kind,
+        scope: b.scope, sensitive: verdict.sensitive, reasons: verdict.reasons });
+    }
+    return { ...row, approval_required: true, can_execute: false, executed: false,
+      hitl: { sensitive: verdict.sensitive, reasons: verdict.reasons, auto_executed: false } };
   }
 
   /** The person who asked approves (and the proposal runs once) or rejects. */
@@ -380,6 +469,8 @@ export class AiWriteService {
 
   private async settle(auth: AuthContext, id: string, approve: boolean, reason: string): Promise<Record<string, unknown>> {
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_decide(${id}::uuid, ${approve}::boolean, ${reason}::text) AS r`);
+    // Item 81: record the human decision + ai.action_approved (inert while OFF).
+    await this.registry81?.hitlDecide(id, approve, reason);
     if (!approve) return row;
     // A savepoint keeps a refused write from aborting the request: its own changes roll back, the outcome row is still written.
     await this.db.tx.$executeRaw`SAVEPOINT ai_write_run`;
@@ -416,7 +507,7 @@ export class AiWriteService {
   /** Validates the target as the person (they can read it) and says what would change. Changes nothing. */
   private async dryRun(auth: AuthContext, p: Proposal): Promise<Record<string, unknown>> {
     switch (p.kind) {
-      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after })), rollback: "withdraw or delete the created draft through its normal door" };
+      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after: isSensitiveKey(field) ? REDACTED : after })), rollback: "withdraw or delete the created draft through its normal door" };
       case "comment_record": case "record_transition":
         await this.registers.get(auth, p.register_key as string, p.record_id as string);
         return p.kind === "comment_record" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" } : { would: `move the record: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" };

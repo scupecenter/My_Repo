@@ -5,16 +5,16 @@ import { z } from "zod";
  * backup/restore, audit export, support/SLA). Every write carries a reason (3 to 500 characters) and
  * goes through a guarded database writer (admin.settings edit for all regions, audited); the license
  * key itself never reaches the database — the API hashes it (SHA-256) and sends only the fingerprint.
- * The license key format is SHAM-XXXX-XXXX-XXXX-XXXX (A-Z, 0-9); the key is proof of purchase, not a
+ * The license key format is WORKSPACE-XXXX-XXXX-XXXX-XXXX (A-Z, 0-9); the key is proof of purchase, not a
  * kill-switch: an installation without an activated license keeps working.
  */
 
-export const reasonSchema = z.string().trim().min(3).max(500);
-export const licenseKeySchema = z
+const reasonSchema = z.string().trim().min(3).max(500);
+const licenseKeySchema = z
   .string()
   .trim()
   .transform((s) => s.toUpperCase())
-  .pipe(z.string().regex(/^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/));
+  .pipe(z.string().regex(/^WORKSPACE-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/));
 
 const runSchema = z
   .object({
@@ -102,7 +102,6 @@ export const salesReadinessStatusSchema = z
   })
   .strict();
 
-export type SalesReadinessStatus = z.infer<typeof salesReadinessStatusSchema>;
 
 export const recordRunSchema = z
   .object({
@@ -389,7 +388,6 @@ export const salesUpdateTrustSettingsSchema = z
     key_rotation_note: z.string().trim().max(500),
   })
   .strict();
-export type SalesUpdateTrustSettings = z.infer<typeof salesUpdateTrustSettingsSchema>;
 
 export const saveSalesUpdateTrustSettingsSchema = z
   .object({
@@ -424,9 +422,12 @@ export const salesProtectionSettingsSchema = z
     integrity_status: z.enum(["unknown", "ok", "mismatch", "not_configured"]),
     integrity_detail: z.string().trim().max(1000),
     integrity_checked_at: z.string().nullable(),
+    // Optional on save: the screen does not send them; the database door
+    // preserves the stored evaluation state (999601).
+    evaluation_days: z.number().int().min(0).max(365).optional(),
+    evaluation_started_at: z.string().nullable().optional(),
   })
   .strict();
-export type SalesProtectionSettings = z.infer<typeof salesProtectionSettingsSchema>;
 
 export const saveSalesProtectionSettingsSchema = z
   .object({

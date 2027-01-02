@@ -6,7 +6,7 @@ export type VoiceTarget = 'site' | 'task' | 'snag';
 export interface VoiceNote { id: string; target_type: VoiceTarget; target_id: string; mime_type: string; size_bytes: number; duration_ms: number; transcript: string | null; created_by?: string; author_name?: string | null; created_at: string; mine: boolean; purged?: boolean }
 export interface VoiceNotes { enabled: boolean; transcript: boolean; max_seconds: number; can_add: boolean; items: VoiceNote[]; dictation_enabled?: boolean; commands_enabled?: boolean; tts_enabled?: boolean; language?: string; dialect?: string; tts_rate?: number; provider?: string; raw_retention_days?: number; emergency_stop?: boolean }
 export interface VoiceConfig { version: number; enabled: boolean; max_seconds: number; max_mb: number; retention_days: number | null; transcript: boolean; dictation_enabled: boolean; commands_enabled: boolean; tts_enabled: boolean; language: 'auto' | 'ar' | 'en'; dialect: string; tts_rate: number; provider: 'browser' | 'local' | 'external'; raw_retention_days: number; emergency_stop: boolean }
-export type VoiceConfigInput = Partial<Omit<VoiceConfig, 'version'>>;
+type VoiceConfigInput = Partial<Omit<VoiceConfig, 'version'>>;
 
 export const voiceAudioUrl = (id: string): string => `${API_BASE}/voice-notes/${id}/audio`;
 export const useVoiceNotes = (type: VoiceTarget, id: string) => useQuery({ queryKey: ['voice', type, id], queryFn: () => api.get<VoiceNotes>('/voice-notes', { query: { target_type: type, target_id: id } }) });

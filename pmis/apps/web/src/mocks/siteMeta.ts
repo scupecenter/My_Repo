@@ -1,6 +1,14 @@
+/**
+ * The deterministic mock site identity (region, code, name, scenario,
+ * status, cluster), in its own leaf module so warehouseData can name a
+ * mock site without importing mocks/sites, which reads the mock db that
+ * seeds the warehouse (dependency cycle mocks/db -> mocks/warehouseData
+ * -> mocks/sites -> mocks/db, reported by the dependency graph in
+ * #3542). Moved unchanged from mocks/sites.ts, which re-exports
+ * siteMeta and siteIdOf for existing importers.
+ */
 import type { SiteListItem } from '@/api/types';
 
-/** The deterministic identity of a mock site, in its own module: warehouseData needs siteMeta and db.ts seeds the warehouse, so defining it in sites.ts (which imports db.ts) closed a db -> warehouseData -> sites -> db cycle. sites.ts re-exports it for existing importers. */
 const REG = ['TR', 'MI', 'WM', 'ZW', 'BG', 'GM', 'SB'];
 export const NAMES = ['Souq Al Juma', 'Ain Zara', 'Tajoura', 'Janzour', 'Gargaresh', 'Hay Al Andalus', 'Abu Salim', 'Fashloum', 'Misurata Port', 'Zliten', 'Khoms', 'Gharyan', 'Yefren', 'Nalut', 'Zawia Center', 'Sabratha', 'Derna Road', 'Marj', 'Brak', 'Ubari'];
 const SCEN = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;

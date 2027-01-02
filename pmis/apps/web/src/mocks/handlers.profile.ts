@@ -31,7 +31,7 @@ const navOk = (v: unknown): boolean => {
   }
   return true;
 };
-import { isBrand } from '@/lib/brands';
+import { normalizeBrand } from '@/lib/brands';
 import { checkCode, codeProblem, GENERIC, needAdmin, recordFailure, userByParam, whoOf } from './handlers.auth';
 import { guard, problem, stepUp } from './handlers';
 import { outboundRecipientChannels } from './handlers.settings';
@@ -126,6 +126,7 @@ const sessionBodyIdOf = (key: string) => {
   return u?.local?.id ?? `00000000-0000-4000-8000-${(u?.employee_id || ACCOUNTS[key]?.employee_id || '0').padStart(12, '0')}`;
 };
 
+let MY_TRUSTED_DEVICES = [{ device_id: 'a'.repeat(64), first_seen_at: '2026-12-01T08:00:00.000Z', last_seen_at: '2026-12-19T08:00:00.000Z', ip: '192.0.2.10', expires_at: null, expired: false }];
 let MY_SESSIONS = [
   { session_id: '00000000-0000-4000-8000-0000000000c1', signed_in_at: '2026-11-27T08:00:00Z', last_activity_at: '2026-11-27T09:00:00Z', ip: '10.0.0.5', device: { browser: 'Chrome', os: 'Windows', type: 'desktop' }, auth_method: 'local', is_current: true },
   { session_id: '00000000-0000-4000-8000-0000000000c2', signed_in_at: '2026-11-26T08:00:00Z', last_activity_at: '2026-11-26T18:00:00Z', ip: '10.0.0.9', device: { browser: 'Safari', os: 'iOS', type: 'mobile' }, auth_method: 'local', is_current: false },
@@ -245,6 +246,9 @@ export const profileHandlers = [
   http.get(`${B}/me/sessions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MY_SESSIONS }); }),
   http.post(`${B}/me/sessions/revoke-others`, () => { const g = guard(); if (g) return g; const n = MY_SESSIONS.filter((s) => !s.is_current).length; MY_SESSIONS = MY_SESSIONS.filter((s) => s.is_current); return HttpResponse.json({ revoked_count: n }); }),
   http.post(`${B}/me/sessions/:id/revoke`, ({ params }) => { const g = guard(); if (g) return g; MY_SESSIONS = MY_SESSIONS.filter((s) => s.session_id !== params.id || s.is_current); return HttpResponse.json({ revoked_count: 1 }); }),
+  http.get(`${B}/me/trusted-devices`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MY_TRUSTED_DEVICES }); }),
+  http.post(`${B}/me/trusted-devices/revoke-all`, () => { const g = guard(); if (g) return g; const n = MY_TRUSTED_DEVICES.length; MY_TRUSTED_DEVICES = []; return HttpResponse.json({ revoked_count: n }); }),
+  http.post(`${B}/me/trusted-devices/:id/revocation`, ({ params }) => { const g = guard(); if (g) return g; MY_TRUSTED_DEVICES = MY_TRUSTED_DEVICES.filter((d) => d.device_id !== params.id); return HttpResponse.json({ revoked_count: 1 }); }),
   http.get(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; return HttpResponse.json(FEED.token ? { enabled: true, created_at: FEED.at, rotated_at: null, last_read_at: null, read_count: 0 } : { enabled: false }); }),
   http.post(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; const rotated = FEED.token !== null; FEED.token = `mockfeedtoken${(FEED.n += 1)}`.padEnd(43, 'x'); FEED.at = new Date().toISOString(); return HttpResponse.json({ enabled: true, rotated, path: `/me/calendar-feed/${FEED.token}.ics` }); }),
   http.delete(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; const removed = FEED.token ? 1 : 0; FEED.token = null; return HttpResponse.json({ enabled: false, removed }); }),
@@ -266,7 +270,7 @@ export const profileHandlers = [
     if ('display_name' in b && (typeof b.display_name !== 'string' || !b.display_name.trim() || b.display_name.trim().length > 200)) errors.push({ path: '/display_name', code: 'invalid' });
     if ('locale' in b && !['en', 'ar'].includes(b.locale as string)) errors.push({ path: '/locale', code: 'invalid' });
     if ('theme' in b && !['light', 'dark'].includes(b.theme as string)) errors.push({ path: '/theme', code: 'invalid' });
-    if ('ui_brand' in b && b.ui_brand !== null && !isBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
+    if ('ui_brand' in b && b.ui_brand !== null && !normalizeBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
     if ('ui_prefs' in b) {
       const p = b.ui_prefs;
       if (p === null || typeof p !== 'object' || Array.isArray(p)) errors.push({ path: '/ui_prefs', code: 'invalid' });
@@ -290,7 +294,7 @@ export const profileHandlers = [
     if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked' }] });
     }
-    if ('ui_brand' in b) o.ui_brand = isBrand(b.ui_brand) ? b.ui_brand : null;
+    if ('ui_brand' in b) o.ui_brand = normalizeBrand(b.ui_brand);
     // 0196 + 0197 (the door's rules): the dimensions are replaced when the body names one (or has no sidebar), a sidebar-only body
     // keeps them; the sidebar is replaced when the body carries it, kept otherwise.
     if (b.ui_prefs != null) {

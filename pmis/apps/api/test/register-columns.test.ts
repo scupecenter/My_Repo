@@ -505,19 +505,19 @@ describe('warn about a duplicate number per column (8005, C3-19)', () => {
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;
-  const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('exceljs').Worksheet }> => {
+  const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('./workbook').Worksheet }> => {
     const { load } = await import('./tpl-helpers');
     const dl = await downloadTemplate(admin.api, 'TPL-GECOL');
     expect(dl.status).toBe(200);
     const wb = await load(dl.buffer);
-    return { wb, ws: wb.getWorksheet('Structure') as import('exceljs').Worksheet };
+    return { wb, ws: wb.getWorksheet('Structure') as import('./workbook').Worksheet };
   };
-  const rowOf = (ws: import('exceljs').Worksheet, code: string): number => {
+  const rowOf = (ws: import('./workbook').Worksheet, code: string): number => {
     let at = 0;
     ws.eachRow((r, n) => { if (n > 1 && String(r.getCell(1).value) === code) at = n; });
     return at;
   };
-  const upload = async (wb: import('exceljs').Workbook, who: Actor = admin, reasonText = 'Rename and add from Excel') => {
+  const upload = async (wb: import('./workbook').Workbook, who: Actor = admin, reasonText = 'Rename and add from Excel') => {
     const buffer = Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
     const t2 = who.api.raw('post', `${SP}/upload`);
     if (who.api.csrf) t2.set('X-CSRF-Token', who.api.csrf);
@@ -684,7 +684,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     // the next download carries them in the Structure sheet, and a header written as an alias passes the header check; any other name does not
     const again = await sheetOf();
     expect(String(again.ws.getCell(rowOf(again.ws, 'x_alias_col'), head['Import aliases']!).value)).toBe('Other name; Remarks');
-    const data = again.wb.getWorksheet('Data') as import('exceljs').Worksheet;
+    const data = again.wb.getWorksheet('Data') as import('./workbook').Worksheet;
     let col = 0;
     data.getRow(1).eachCell((c, n) => { if (String(c.value) === 'Alias test column') col = n; });
     expect(col).toBeGreaterThan(0);

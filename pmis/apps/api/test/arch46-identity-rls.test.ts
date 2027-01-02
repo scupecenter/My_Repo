@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 /** ARCH46-22: identity RLS read is scoped, never nominal USING (true). Static proof over the migration + gate. */
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db', 'sql', '99996_arch46_identity_rls_read.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db', 'sql', '202701020103_arch46_identity_rls_read.sql'), 'utf8');
 const mirror = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99996_arch46_identity_rls_read', 'migration.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '202701020103_arch46_identity_rls_read', 'migration.sql'), 'utf8');
 const gate = readFileSync(join(root, 'tools', 'check-rls.mjs'), 'utf8');
 
 describe('ARCH46-22 identity RLS read', () => {

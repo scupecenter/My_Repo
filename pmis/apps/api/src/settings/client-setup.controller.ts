@@ -65,7 +65,7 @@ export class ClientBrandingPublicController {
     return r;
   }
 
-  /** 12230: the standard footer for sign-in and the built-in legal pages. Sham/year are fixed. */
+  /** 12230: the standard footer for sign-in and the built-in legal pages. Identifier/year are derived, never set. */
   @Public()
   @Get('system-footer')
   async systemFooter(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SystemFooterDto> {

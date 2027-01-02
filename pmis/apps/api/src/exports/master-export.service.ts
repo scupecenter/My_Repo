@@ -10,15 +10,18 @@ import {
   AccessService, DbService, ExportJobService, IdempotencyService,
   RateLimiter, StorageService, SyslogService,
 } from './export-job';
+import { limit } from '../common/ops-limits';
+import { excelSecuritySettings } from '../imports/excel-security';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
-import { newObjectKey } from '../documents/storage.service';
+import { storeExcelSurfaceWorkbookStream } from '../excel/excel-gateway';
 import { MailService } from '../mail/mail.service';
 import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
+import { ExportTotals } from './export-totals';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
@@ -30,6 +33,8 @@ const viewSchema = z.object({
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
+  /** C3-4 (0.15.10425): append the totals block (scope line + sum/average/count/min/max) under the exported rows. */
+  include_totals: z.boolean().optional(),
 }).strict();
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
@@ -111,7 +116,7 @@ const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
  * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file, on demand"). The request checks the `export`
  * grant per part (B3) and records a job; the workbook is written after the response, outside the request transaction, by a worker that runs with the
  * requester's own verified context (so row-level security and the read paths limit the content exactly as they limit the screens), streams the file to a
- * temporary file with the exceljs streaming writer and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
+ * temporary file with the Excel gateway streaming writer (master-layout, item 9) and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
  * every download are audited with the parts, the filters and the row counts.
  */
 @Injectable()
@@ -251,8 +256,23 @@ export class MasterExportService extends ExportJobService {
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<Record<string, unknown>> {
-    await this.rateLimit(auth);
     const body: Body = parse(bodySchema, raw ?? {});
+    // EXCEL-07 (decision 335): an xlsx export is an Excel download, so its per-person rate comes
+    // from the Excel settings (`download_rate_limit_per_minute`, Settings > Data > Imports >
+    // Excel security), not the operational limit. A PDF pack is not Excel and keeps the
+    // operational `rate.export_per_minute` (0913). One export, one counter.
+    const excelSettings = excelSecuritySettings();
+    const isExcelDownload = (body.format ?? 'xlsx') === 'xlsx';
+    const perMinute = isExcelDownload
+      ? (excelSettings.enabled ? excelSettings.download_rate_limit_per_minute : 0)
+      : limit('rate.export_per_minute');
+    if (perMinute > 0) {
+      const wait = await this.limiter.hit(`${isExcelDownload ? 'excel-download' : 'export'}:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute, excel_download: isExcelDownload }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }
@@ -398,7 +418,7 @@ export class MasterExportService extends ExportJobService {
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const tmp = join(tmpdir(), `workspace-master-${id}.${pack ? 'zip' : 'xlsx'}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -417,9 +437,11 @@ export class MasterExportService extends ExportJobService {
           await wb.commit();
         }
         const size = (await fs.stat(tmp)).size;
-        key = newObjectKey('exports');
-        // generated by Sham PMIS from database values only: stored encrypted, not sent to the virus scanner (Q195, as the log exports)
-        await this.storage.store.putStream(key, createReadStream(tmp), size);
+        // generated by Workspace from database values only: stored encrypted, not sent to the virus scanner (Q195, as the log exports);
+        // the key comes from the Excel surface registry prefix (weekly pack and Master export are distinct surfaces)
+        key = await storeExcelSurfaceWorkbookStream(
+          this.storage.store, scope.export_kind === 'pack' ? 'weekly-pack' : 'master-export', createReadStream(tmp), size,
+        );
         const master = pack ? undefined : counts.find((c) => c.sheet === MASTER_SHEET);
         const rowCount = master ? master.rows : counts.reduce((n, c) => n + c.rows, 0);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
@@ -457,7 +479,7 @@ export class MasterExportService extends ExportJobService {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
-      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `Sham PMIS: export ready, ${nm}` : `Sham PMIS: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `Workspace: export ready, ${nm}` : `Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;
@@ -484,7 +506,7 @@ export class MasterExportService extends ExportJobService {
       const p = info.get(k) as PartInfo;
       const regs = regionsOf.get(k) ?? null;
       const columns = (await this.columnsOf(auth, p)).map((c) => c.code);
-      const tmp = join(tmpdir(), `sham-pack-${id}-${k}.xlsx`);
+      const tmp = join(tmpdir(), `workspace-pack-${id}-${k}.xlsx`);
       try {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };
@@ -532,7 +554,7 @@ export class MasterExportService extends ExportJobService {
       if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
-      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }));
+      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns, includeTotals: v.include_totals === true }));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
       const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
@@ -585,9 +607,19 @@ export class MasterExportService extends ExportJobService {
       : new Set<number>();
     const keys = [...new Set(vals.map((v) => v.register_key).filter((k): k is string => k !== null))];
     const regs = new Map<string, number[] | null | false>();
+    const projsOf = new Map<string, string[] | null>();
+    const siteProject = new Map<string, string | null>();
     if (keys.length) {
       const modules = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
-      for (const m of modules) regs.set(m.register_key, await this.access.regions(m.module_key, 'view'));
+      for (const m of modules) {
+        regs.set(m.register_key, await this.access.regions(m.module_key, 'view'));
+        // Register-owned values also pass the register's project door (12312): a value
+        // from an excluded project's record stays empty in the export, region or not.
+        projsOf.set(m.register_key, await this.access.projects(m.module_key, 'view'));
+      }
+      for (const s of await this.db.tx.$queryRaw<{ id: string; project_id: string | null }[]>(Prisma.sql`SELECT id::text AS id, project_id::text AS project_id FROM sites WHERE id = ANY(${ids}::uuid[])`)) {
+        siteProject.set(s.id, s.project_id);
+      }
     }
     const out = new Map<string, Map<number, string | null>>();
     for (const v of vals) {
@@ -595,6 +627,9 @@ export class MasterExportService extends ExportJobService {
       if (v.register_key !== null) {
         const r = regs.get(v.register_key);
         if (r === undefined || r === false || (r !== null && !r.includes(siteRegion.get(v.site_id) ?? -1))) continue;
+        const projs = projsOf.get(v.register_key);
+        const projectId = siteProject.get(v.site_id) ?? null;
+        if (projs === undefined || (projs !== null && projectId !== null && !projs.includes(projectId))) continue;
       }
       const m = out.get(v.site_id) ?? new Map<number, string | null>();
       if (m.get(v.ord) == null) m.set(v.ord, v.value);
@@ -795,7 +830,7 @@ export class MasterExportService extends ExportJobService {
 
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
-    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
+    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean; includeTotals?: boolean } | null, only?: Set<string>,
   ): Promise<SheetCount> {
     const layout = await this.exportLayout(p);
     let columns: RegisterSheetColumn[] = layout.columns;
@@ -814,6 +849,8 @@ export class MasterExportService extends ExportJobService {
     let n = layout.first_data_row;
     let no = 1;
     const filters = view ? view.filters : {};
+    // C3-4: totals of exactly the rows and permitted columns this sheet writes, labelled with their scope
+    const totals = view?.includeTotals ? new ExportTotals(columns.length) : null;
     for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
       for (const it of items) {
         if (only && !only.has(String(it.entity_id))) continue;   // the archive of a reset: only the records it deletes, every state
@@ -822,7 +859,7 @@ export class MasterExportService extends ExportJobService {
         if (!only && regs !== null && region !== null && !regs.includes(region)) continue;
         const data = (it.data ?? {}) as Record<string, unknown>;
         const cust = (it.custom ?? {}) as Record<string, unknown>;
-        sheet.write(n++, columns.map((c) => {
+        const written = columns.map((c) => {
           if (c.personal) return null; // Q469: personal columns are never loaded
           switch (c.source) {
             case 'row_no': return no;
@@ -835,10 +872,13 @@ export class MasterExportService extends ExportJobService {
             case 'field': return c.code ? (data[c.code] ?? null) : null;
             default: return null;
           }
-        }));
+        });
+        sheet.write(n++, written);
+        totals?.add(written.map((v, i) => (columns[i]!.source === 'row_no' || columns[i]!.personal ? null : v))); // a row number is not a figure to total
         no++;
       }
     }
+    if (totals?.any) for (const row of totals.block()) sheet.write(n++, row, false); // bold, and not counted as data rows
     await sheet.commit();
     return { sheet: layout.sheet, part: p.key, rows: sheet.rows };
   }

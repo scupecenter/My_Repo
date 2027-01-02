@@ -19,7 +19,7 @@ Status: merged on main (#3866, migration 9630; settings registry 9959). The form
 | Format | Engine | Rule |
 |---|---|---|
 | pdf | PDF engine (`renderHtml`) | One A4 PDF per site: cover, contents, one section per part. Orientation from Settings > PMO exports (default portrait). |
-| xlsx | Workbook (ExcelJS) | One workbook per site: a Cover sheet and one sheet per part, the same rows as the PDF. Cells starting with `= + - @` are written as text. |
+| xlsx | Workbook (internal Excel engine) | One workbook per site: a Cover sheet and one sheet per part, the same rows as the PDF. Cells starting with `= + - @` are written as text. |
 | docx | HTML Word document | One Word document per site: the same HTML as the PDF, saved as a `.doc` file. |
 | png | PDF engine (`renderPng`) | One picture per site: the cover of the package as the engine renders it. Height 600 to 8000 px (cover plus one line per row). |
 

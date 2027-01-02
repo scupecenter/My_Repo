@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
+import { usePollMs } from './uiFeatures';
 import type { ProjectStatusSnapshot } from './dashboard';
 export type { ProjectStatusSnapshot } from './dashboard';
 
@@ -138,19 +139,31 @@ export const usePmoPortfolioSettings = () =>
     queryFn: () => api.get<PortfolioSettings>('/settings/dashboard/portfolio'),
   });
 
-export const usePmoPortfolioRollup = (enabled: boolean) =>
-  useQuery({
+// PMO item 8: the rollup is live execution, so the open screen re-reads it on the
+// summary polling interval of the ui.features setting (polling.data_hub_seconds,
+// the same interval the data hub summary uses); an execution write also clears
+// the server cache at once, so the re-read returns the moved figure.
+export const usePmoPortfolioRollup = (enabled: boolean) => {
+  const poll = usePollMs().dataHub;
+  return useQuery({
     queryKey: ['pmoPortfolioRollup'],
     enabled,
+    refetchInterval: poll,
+    refetchIntervalInBackground: false,
     queryFn: () => api.get<PortfolioRollup>('/portfolio/rollup'),
   });
+};
 
-export const usePmoPortfoliosRollup = (enabled: boolean) =>
-  useQuery({
+export const usePmoPortfoliosRollup = (enabled: boolean) => {
+  const poll = usePollMs().dataHub;
+  return useQuery({
     queryKey: ['pmoPortfoliosRollup'],
     enabled,
+    refetchInterval: poll,
+    refetchIntervalInBackground: false,
     queryFn: () => api.get<PortfoliosRollup>('/project-portfolios/rollup'),
   });
+};
 
 // ------------------------------------------------------------------ the executive totals of one rollup dataset
 

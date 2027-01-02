@@ -227,18 +227,24 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(check.status).toBe(200);
     expect(check.body).toMatchObject({ exists: false, valid: false, stale: null });
 
-    // the termination pipeline: the project status step completes, the release steps wait on their carriers
+    // the termination pipeline completes: the carriers merged, so the
+    // funding, allocations and demand releases execute (migration 9972);
+    // the direct release proof with money, people and demands is
+    // pmo-funding-gate-termination.test.ts (item 27)
     const term = await admin.api.call("post", `/pmo/projects/${p3}/terminate`, { reason: REASON });
     expect(term.status).toBe(201);
-    expect(term.body).toMatchObject({ project_id: p3, status: "blocked" });
-    const steps = term.body.steps as { step: string; status: string; carrier_pr: number | null }[];
+    expect(term.body).toMatchObject({ project_id: p3, status: "complete" });
+    const steps = term.body.steps as { step: string; status: string; carrier_pr: number | null; detail: Record<string, unknown> }[];
     expect(steps.find((s) => s.step === "project_status")).toMatchObject({ status: "done" });
-    expect(steps.find((s) => s.step === "funding_release")).toMatchObject({ status: "blocked", carrier_pr: 3872 });
-    expect(steps.find((s) => s.step === "allocations_release")).toMatchObject({ status: "blocked", carrier_pr: 3868 });
-    expect(steps.find((s) => s.step === "demand_close")).toMatchObject({ status: "blocked", carrier_pr: 3863 });
+    expect(steps.find((s) => s.step === "funding_release")).toMatchObject({ status: "done", carrier_pr: 3872 });
+    expect(steps.find((s) => s.step === "allocations_release")).toMatchObject({ status: "done", carrier_pr: 3868 });
+    expect(steps.find((s) => s.step === "demand_close")).toMatchObject({ status: "done", carrier_pr: 3863 });
+    expect(steps.find((s) => s.step === "funding_release")!.detail).toMatchObject({ released: true });
+    expect(steps.find((s) => s.step === "allocations_release")!.detail).toMatchObject({ released: true });
+    expect(steps.find((s) => s.step === "demand_close")!.detail).toMatchObject({ released: true });
     const rerun = await admin.api.call("post", `/pmo/terminations/${term.body.id}/rerun`, { reason: REASON });
     expect(rerun.status).toBe(201);
-    expect(rerun.body.status).toBe("blocked");
+    expect(rerun.body.status).toBe("complete");
 
     // the alerts: a budget is never reported as zero when it is simply unknown
     const alerts = await admin.api.call("get", `/pmo/alerts?portfolio=${portfolioId}`);

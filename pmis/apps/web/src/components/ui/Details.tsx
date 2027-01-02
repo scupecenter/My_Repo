@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: a disclosure section on native <details>/<summary>, so keyboard,
+/** Adapted Carbon foundation: a disclosure section on native <details>/<summary>, so keyboard,
  *  find-in-page and no-JS behaviour are the browser's own. Controlled only through `open` +
  *  `onToggle` when the caller needs to know; content and permissions stay with the caller. */
 interface DetailsProps {

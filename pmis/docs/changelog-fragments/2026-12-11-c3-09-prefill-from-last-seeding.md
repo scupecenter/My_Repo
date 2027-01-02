@@ -1,5 +1,5 @@
-## 2026-12-11 (C3-09): التعبئة المسبقة صارت مفعّلة للأعمدة المرجعية
-**إضافة**
-- في السجل الجديد من صفحة موقع تُعبأ الأعمدة المرجعية مسبقًا من آخر سجل في الموقع نفسه: أعمدة القوائم (قائمة وقائمة متعددة) والمواقع المرتبطة وعنصر المستودع، إضافة إلى أعمدة الفريق المفعّلة سابقًا. القيمة المعبأة قابلة للتعديل وتظهر بعلامة «معبأة مسبقًا».
-- الأعمدة الأخرى تبقى فارغة كما قبل: النصوص والأرقام والتواريخ والإجابة بنعم/لا والمستخدمون والملفات والقوائم الفرعية، لأن قيمتها خاصة بكل سجل ولا يجوز أن تنتقل من السجل السابق.
-- يغيّر مدير النظام أي عمود من الإعدادات > الأعمدة (سجلات) كما قبل.
+## 2026-12-11 (C3-09): Prefill is now enabled for reference columns
+**Added**
+- In a new record from a site page, reference columns are prefilled from the last record on the same site: list columns (list and multi-list), linked sites and the warehouse item, in addition to the previously enabled team columns. The prefilled value is editable and shows a "prefilled" marker.
+- The other columns stay empty as before: texts, numbers, dates, yes/no answers, users, files and sublists, because their value is specific to each record and must not carry over from the previous record.
+- A system admin changes any column from Settings > Columns (registers) as before.

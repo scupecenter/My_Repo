@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AiCallRow, AiConfig, AiState } from './types';
+import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
@@ -16,7 +16,7 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
 export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });
@@ -50,8 +50,8 @@ export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: '
   mutationFn: (body) => api.post('/ai/data-quality', { body }),
 });
 
-/** POST /ai/doc-reading (one image, vision model, fields out; the upload is the source; nothing is stored). */
-export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
+/** POST /ai/doc-reading (one image or, with doc_pdf on, one PDF of up to 50 pages with file and page citations; vision model, fields out; the upload is the source; nothing is stored). */
+export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'; content_base64: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 
@@ -61,11 +61,11 @@ export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'docum
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteScopeConfig { enabled: boolean; approval_required: boolean; phase?: 'off' | 'pilot' | 'general'; pilot_users?: string[]; providers?: string[]; models?: string[] }
 export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] }; ops?: { enabled: boolean; mode?: 'simulate_only'; max_records?: number; history_days?: number }; plc_external?: AiPlcExternalConfig; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
-export interface AiWriteState {
+interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; qc?: AiWriteConfig['qc']; ops?: AiWriteConfig['ops']; plc_external?: AiPlcExternalConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
 }
-export interface AiWriteRequest {
+interface AiWriteRequest {
   id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
   target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
 }
@@ -129,6 +129,8 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
 /** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
 /** AI-02/ASK/QAL-03: the structured context envelope; the server validates it and re-reads the selection as the caller. */
 export interface AiAskContext {
+  /** PMO39: scope the question to one project the caller is a member of; the server enforces it and only that project's records are read or cited. */
+  project_id?: string;
   surface: 'record' | 'register' | 'task' | 'document' | 'company' | 'warehouse' | 'dashboard' | 'report' | 'connect' | 'mobile' | 'global';
   selection: { kind: AiRecordKind; id: string }[];
   filters: Record<string, string | number | boolean>;
@@ -151,14 +153,50 @@ interface AiAskBundle {
   state: Record<string, unknown>;
 }
 export interface AiAskAnswer extends Omit<AiAnswer, 'id'> { id: string | null; bundle: AiAskBundle }
-export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; context?: AiAskContext; clarification_answer?: string }>({
+export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean; context?: AiAskContext; clarification_answer?: string }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
+
+/** Contract 0.15.9735 (migration 9735): PUT /settings/ai/semantic - the per-source doors and chunking knobs of the semantic index (reason + If-Match, like the AI configuration). */
+export const useSetAiSemantic = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSemanticState, ApiError, { version: number; settings: AiSemanticSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/semantic', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+
+/** Contract 0.15.12234 (migration 12234, ISDP-09): AI visual inspection - drafts for human review, never auto-accepted. */
+export const useSetAiVisual = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualState, ApiError, { version: number; settings: AiVisualSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/visual', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export interface AiVisualImage { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string }
+export const useAiVisualCreate = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string; quality_ref?: string; kcp_code?: string; region_id?: number; checklist: { code: string; label: string; expected?: string }[]; instruction?: string; images: AiVisualImage[] }>({
+    mutationFn: (body) => api.post('/ai/visual-inspection', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); },
+  });
+};
+export const useAiVisualList = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual'], enabled, queryFn: () => api.get<{ items: AiVisualInspection[] }>('/ai/visual-inspection'),
+});
+export const useAiVisualStats = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual-stats'], enabled, queryFn: () => api.get<AiVisualStats>('/ai/visual-inspection/stats'),
+});
+export const useAiVisualDecide = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { id: string; decision: 'approved' | 'rejected'; reason?: string }>({
+    mutationFn: ({ id, decision, reason }) => api.post(`/ai/visual-inspection/${id}/decision`, { body: { decision, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); void qc.invalidateQueries({ queryKey: ['ai-visual-stats'] }); },
+  });
+};
 
 /** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
-export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
+interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
 export const useAiAskSessions = (enabled: boolean) => useQuery({
   queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
 });
@@ -215,7 +253,7 @@ export const useAiAskAvailability = () => useQuery({
 
 /** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
  * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */
-export interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
+interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
 export const useAiPlatform = (enabled = true) => useQuery({ queryKey: ['ai-platform'], enabled, queryFn: () => api.get<AiPlatformState>('/settings/ai/platform') });
 export const useSetAiPlatform = () => {
   const qc = useQueryClient();

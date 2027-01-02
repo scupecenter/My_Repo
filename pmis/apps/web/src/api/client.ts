@@ -23,13 +23,17 @@ export class ApiError extends Error {
   }
 }
 
+/** One-line problem text for settings screens: field errors with their paths, else detail/message. */
+export const apiErrorText = (e: ApiError | null | undefined) =>
+  e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '';
+
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null | Array<string | number>>;
   body?: unknown;
   /** Resource version; sent as `If-Match: "<version>"`. */
   version?: number;
   idempotencyKey?: string;
-  /** Extra request headers, for example `X-Sham-Live: 1` on timer-driven polling. */
+  /** Extra request headers, for example `X-Workspace-Live: 1` on timer-driven polling. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */
@@ -39,7 +43,7 @@ export interface RequestOptions {
 }
 
 /** Resolves true once the user re-authenticated; false = cancelled. */
-export type StepUpHandler = (problem: Problem) => Promise<boolean>;
+type StepUpHandler = (problem: Problem) => Promise<boolean>;
 
 let csrf = '';
 let stepUpHandler: StepUpHandler | null = null;
@@ -61,7 +65,7 @@ export function setRequestScope(next: Partial<RequestScope>) { requestScope = { 
 function requestScopeKey(): string {
   let language = requestScope.language ?? '';
   if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
-  if (!language) { try { language = localStorage.getItem('sham.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
+  if (!language) { try { language = localStorage.getItem('workspace.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
   return [requestScope.identity ?? `session-${identityGeneration}`, requestScope.project ?? '', language].join('|');
 }
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */
@@ -69,7 +73,7 @@ export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordCh
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
 
 /** Settings change preview: resolves true to go on with the save, false = the person went back. Not set = no preview (tests, public pages). */
-export type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
+type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
 let changePreviewHandler: ChangePreviewHandler | null = null;
 export const setChangePreviewHandler = (h: ChangePreviewHandler | null) => { changePreviewHandler = h; };
 
@@ -113,7 +117,7 @@ function ensureIdempotencyKey(method: string, opts: RequestOptions): void {
 
 async function requestOnce<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
-  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
+  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && path !== '/settings/ui-prefs' && opts.body && typeof opts.body === 'object') { // personal ui-prefs (sidebar state) are not a setting save: never previewed
     let before: unknown;
     try { before = await request<unknown>('GET', path); } catch { before = undefined; }
     const changes = before === undefined ? [] : diffLeaves(before, opts.body);

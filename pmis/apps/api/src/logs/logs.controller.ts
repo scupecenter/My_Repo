@@ -1,9 +1,8 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { downloadHeaders } from '../documents/naming';
@@ -19,6 +18,8 @@ export class AuditLogController {
 
   @Get()
   list(@Query() q: Q) {
+    // SEC27-07 unified security+audit stream rides this door: ?view=unified.
+    if (q.view === 'unified') { const { view: _view, ...rest } = q; void _view; return this.logs.unifiedList(rest); }
     return this.logs.auditList(q);
   }
 
@@ -62,6 +63,10 @@ export class AuditLogController {
   @Post('exports')
   @HttpCode(202)
   export(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
+    // SEC27-07 sealed unified-log export/verify ride this door instead of new routes.
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    if ('unified_export' in b) { res.status(200); return this.logs.unifiedExportSealed(auth, b.unified_export ?? {}); }
+    if ('unified_verify' in b) { res.status(200); return this.logs.unifiedVerifySealed(b.unified_verify); }
     return this.logs.startExport(auth, 'audit_export', body ?? {}, key, (go) => res.once('finish', go));
   }
 
@@ -109,26 +114,6 @@ export class SecurityLogController {
 @Controller()
 export class LogsAdminController {
   constructor(private readonly logs: LogsService, private readonly integrityJobs: IntegrityService) {}
-
-  /** SEC27-07: one newest-first stream over the Audit Log and the security log (source=audit|security|all). */
-  @Get('security-audit-log')
-  unified(@Query() q: Q) {
-    return this.logs.unifiedList(q);
-  }
-
-  /** SEC27-07 sealed export of the unified log (export rights, step-up by setting, audited). */
-  @ExportAction()
-  @Post('security-audit-log/exports')
-  @HttpCode(200)
-  unifiedExport(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.logs.unifiedExportSealed(auth, body ?? {});
-  }
-
-  @Post('security-audit-log/exports/verify')
-  @HttpCode(200)
-  unifiedVerify(@Body() body: unknown) {
-    return this.logs.unifiedVerifySealed(body);
-  }
 
   @Get('system-log')
   systemLog(@Query() q: Q) {
@@ -182,48 +167,6 @@ export class LogsAdminController {
   @HttpCode(200)
   ack(@Param('id') id: string, @Body() body: unknown) {
     return this.logs.ack(id, body);
-  }
-
-  @Get('settings/log-retention')
-  async retention(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.retention(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/log-retention')
-  async setRetention(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setRetention(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Get('settings/log-legal-hold')
-  async legalHold(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.legalHold(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/log-legal-hold')
-  async setLegalHold(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setLegalHold(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Get('settings/security-alerts')
-  async alertSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.alertSettings(auth);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
-  }
-
-  @Put('settings/security-alerts')
-  async setAlertSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logs.setAlertSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version)));
-    return r;
   }
 
   /** JSON by default; `format=xlsx` (0.12.3, Q169) answers the workbook. */

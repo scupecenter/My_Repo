@@ -1,6 +1,6 @@
-# Sham PMIS installer (Ubuntu)
+# Telecom Site Delivery Workspace ALM installer (Ubuntu)
 
-`install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
+`install-ubuntu.sh` installs or upgrades the ALM platform (PMO governance, PMIS delivery, and operations and maintenance) on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
 existing installation from a vendor-signed update package only — there is no plain `git pull` path and no opt-out —
 then runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
 (no secrets); a pre-layout server whose answers are still in `/etc/gsdn-pmis/install.conf` is accepted and brought to
@@ -8,6 +8,8 @@ the current layout by the update, keeping its saved answers.
 
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
     sudo SHAM_UPDATE_PACKAGE=/path/to/signed-package bash pmis/tools/install/update.sh   # later updates, no questions
+
+Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
 
 ## HTTPS certificate (step 2 of 6)
 
@@ -21,8 +23,8 @@ The first question of the certificate step is the menu. Options 0 to 3 keep thei
 | 3 | Self-signed | `/etc/ssl/sham/` |
 | 4 | A Let's Encrypt certificate already on this server, used in place | `/etc/letsencrypt/live/<name>/` (read where certbot keeps it, not copied) |
 
-Use option 4 when another certificate on the server is renewed by certbot and Sham PMIS must follow its renewals.
-Option 2 copies the files, so a renewal never reaches Sham PMIS.
+Use option 4 when another certificate on the server is renewed by certbot and ALM must follow its renewals.
+Option 2 copies the files, so a renewal never reaches ALM.
 
 ### Option 4
 
@@ -53,7 +55,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
+migrations (the level the installer recorded in the database setting `workspace.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)
@@ -120,6 +122,57 @@ CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Install
 The installer prints the list of keys to copy offline at the end of a run, and [`../../docs/ops/key-rotation.md`](../../docs/ops/key-rotation.md)
 describes how to rotate them.
 
+## File permissions (protection item 3) — صلاحيات الملفات
+
+Direct code install on the server, no package. The policy is fixed in the installer; there
+is no setting that weakens it, and every install/update re-applies and then verifies it
+(idempotent re-run). التثبيت مباشر على الخادم بلا حزمة، والسياسة ثابتة في المثبّت ولا يوجد
+إعداد يضعفها، وكل تثبيت أو تحديث يعيد تطبيقها ثم يتحقق منها.
+
+| Path | Owner:group | Mode | Who can write |
+|---|---|---|---|
+| `/opt/sham`, `/opt/sham/api` (+ `.old`) | `root:sham` | dirs 750, files 640, executables 750 | root only; the `sham` service account reads and executes |
+| `/var/www/sham` (+ `.old`) | `root:www-data` | dirs 750, files 640, executables 750 | root only; nginx reads |
+| `/usr/local/lib/sham` (backup script) | `root:sham` | 750 | root only |
+| `/usr/local/bin/minio`, `mc` | `root:sham-minio` | 750 | root only |
+| `/etc/sham` | `root:sham` | 750 | root only |
+| `/etc/sham/sham.env`, `backup.env`, `restic.password` | `root:sham` | 640 | root only |
+| `/etc/sham/minio.env` | `root:sham-minio` | 640 | root only |
+| `/etc/sham/install.conf` | `root:root` | 600 | root only |
+| `/etc/ssl/sham` / `fullchain.pem` / `privkey.pem` | `root:root` | 750 / 640 / 600 | root only |
+| nginx site + `sham-limits.conf` | `root:root` | 640 | root only |
+| Document store (`STORAGE_DIR`), log anchors (`LOG_ANCHOR_DIR`), MinIO data, backup staging | service account | 700 | the service account — the only writable places, named in the units' `ReadWritePaths` |
+
+الكود ملك root وحساب الخدمة قراءة وتنفيذ فقط، والأسرار 600/640، والكتابة فقط في مجلدات
+البيانات والسجلات والرفع. The systemd units (`sham-api`, `sham-minio`, `sham-files-backup`)
+carry `UMask=0027`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+kernel/control-group/clock/hostname protection, `RestrictSUIDSGID`, an empty capability set
+and `ReadOnlyPaths` for code and config; only the data/log/upload directories are in
+`ReadWritePaths`. وحدات systemd مقوّاة بنفس السياسة.
+
+### Retest steps (protection) — خطوات إعادة الاختبار
+
+On a test server (or the isolated copy), after `sudo bash pmis/tools/install/update.sh`:
+
+1. `bash pmis/tools/install/test-permissions.sh` — all checks pass (no root needed).
+2. `sudo bash pmis/tools/install/check-secrets.sh` — modes, owners and unit hardening pass.
+3. `stat -c '%a %U %G %n' /opt/sham /opt/sham/api /var/www/sham /etc/sham /etc/sham/sham.env /etc/sham/install.conf`
+   gives `750 root sham`, `750 root sham`, `750 root www-data`, `750 root sham`, `640 root sham`, `600 root root`.
+4. `sudo -u sham test -w /opt/sham/api/dist/main.js && echo WRITABLE || echo read-only` prints `read-only`;
+   the same for `/var/www/sham/index.html` and `/etc/sham/sham.env`.
+5. `sudo -u sham test -w "$STORAGE_DIR"` (value in `/etc/sham/sham.env`) succeeds — uploads still work;
+   upload a document in the app and download it back.
+6. `systemctl show sham-api -p ProtectSystem -p NoNewPrivileges -p UMask -p ReadWritePaths` shows
+   `strict`, `yes`, `0027` and only the document store + log-anchor directories.
+7. Run `sudo bash pmis/tools/install/update.sh` a second time: it completes, the API health
+   gate passes, and steps 2–4 give the same results (idempotent).
+8. Sign in, open the web app over HTTPS, and confirm the API and MinIO (when used) are up:
+   `systemctl status sham-api sham-minio nginx`.
+
+على خادم اختبار: شغّل الاختبارين في الخطوتين 1 و2، وتحقق من الأوضاع في 3، ومن أن حساب
+الخدمة لا يكتب الكود في 4 ويكتب مجلد المستندات في 5، ومن تقوية systemd في 6، ثم أعد
+التحديث مرة ثانية في 7 للتأكد من ثبات النتيجة، وافتح التطبيق في 8.
+
 ## Stored files: encryption, virus scan and backup (ADR 0008, Q134)
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
@@ -151,7 +204,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
-Sham PMIS mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
+ALM mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
 The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
@@ -162,7 +215,7 @@ never the body).
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
-| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham PMIS <pmis@example.invalid>` |
+| `SMTP_FROM` | The sender, an address or `Name <address>` | `ALM <pmis@example.invalid>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/sham/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
@@ -224,6 +277,7 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 - `reset-two-factor.sh <email>`: run as root on the server when the only System Admin lost the authenticator and no other admin can reset it in Users & Roles (ADR 0014). It resets the user's two-factor so the user enrols again, or switches it off.
 - `test-map-tiles.sh`: checks of `install-map-tiles.sh` that need no root and no network (tile counts and the dry run).
 - `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
+- `test-permissions.sh`: protection item 3 checks (code read-only for the service account, secrets 600/640, systemd hardening), no root needed.
 - `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
 
 ## Installation layout (S7)

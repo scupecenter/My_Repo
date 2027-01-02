@@ -11,10 +11,14 @@ import type { Snag } from '@/api/qc';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { GisFieldCollect } from '@/components/GisFieldCollect';
+import type { GisCollectionInput } from '@/lib/gis';
+import { GIS_COLLECTION_KIND, registerGisFieldSender } from '@/lib/gisField';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { enqueue, labelOf, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { fieldStoreFor } from '@/lib/fieldStore';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
 import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
@@ -22,6 +26,7 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -39,7 +44,7 @@ const EDITABLE_FIELD_TYPES = ['text', 'number', 'date', 'list', 'yes_no'];
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
-export type MyTasks = { items: TaskSummary[]; capped: boolean };
+type MyTasks = { items: TaskSummary[]; capped: boolean };
 
 /** Snapshots kept by earlier builds hold a bare TaskSummary[] under the same 'my-tasks' key; normalise both shapes so an old kept copy renders instead of crashing on .items. */
 export function normaliseMyTasks(data: unknown): MyTasks {
@@ -82,7 +87,15 @@ export function Field() {
   const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
-  const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
+  const [storeState, setStoreState] = useState<{ userId: string; store: FieldStore | null } | null>(null);
+  const store = me && storeState?.userId === me.user.id ? storeState.store : null;
+  useEffect(() => {
+    let live = true;
+    if (!me) return;
+    const userId = me.user.id;
+    void fieldStoreFor(userId).then((s) => { if (live) setStoreState({ userId, store: s }); }, () => { if (live) setStoreState({ userId, store: null }); });
+    return () => { live = false; };
+  }, [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [conflictId, setConflictId] = useState<string | null>(null);
   const [tab, setTab] = useState<FieldTab>('tasks');
@@ -215,13 +228,25 @@ export function Field() {
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() });
+    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, photos: d.photos, links: d.links, capturedAt: new Date().toISOString() });
   }
   /** A register entry (0.15.1502): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
   async function addEntry(d: EntryDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
     return queueAction({ kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() });
+  }
+  // ISDP-08: one GIS field point, queued like a form; the action id is the client_id, so an offline replay never duplicates it.
+  async function addGisCollection(input: GisCollectionInput): Promise<boolean> {
+    if (!store) return false;
+    registerGisFieldSender();
+    const code = sites.find((s) => s.id === input.site_id)?.code ?? '';
+    const r = await enqueue(store, { kind: GIS_COLLECTION_KIND, groupId: `gis:${input.site_id}`, label: `${t('gis.field_title')} ${code}`.trim(), payload: { ...input }, capturedAt: input.captured_at, lat: input.latitude, lon: input.longitude }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
@@ -355,10 +380,10 @@ export function Field() {
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
-          <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
+          <Select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
             <option value="">{t('field.pick_site')}</option>
             {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
-          </select>
+          </Select>
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
         {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
@@ -413,14 +438,15 @@ export function Field() {
       {regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
+      <GisFieldCollect siteId={siteId ?? null} onQueue={addGisCollection} />
 
       {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
         <h2 className="font-bold">{t('field.records_title')}</h2>
-        <select className="input" aria-label={t('field.pick_register')} data-testid="field-register" value={regKey}
+        <Select className="input" aria-label={t('field.pick_register')} data-testid="field-register" value={regKey}
           onChange={(e) => { setRegKey(e.target.value); setEditing(null); setFormData({}); setFormType(''); }}>
           <option value="">{t('field.pick_register')}</option>
           {(defs.data?.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{regName(d)}</option>)}
-        </select>
+        </Select>
         {defs.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {def && def.site_scoped && !siteId && <p className="text-sm text-mute">{t('field.records_pick_site')}</p>}
         {def && records.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
@@ -445,20 +471,20 @@ export function Field() {
             {skippedFields > 0 && <p className="text-xs text-mute">{t('field.form_partial', { count: skippedFields })}</p>}
             {(def.record_types?.length ?? 0) > 0 && !editing && (
               <label className="block text-sm"><span>{t('field.record_type')}</span>
-                <select className="input mt-1 w-full" data-testid="field-record-type" value={formType} onChange={(e) => setFormType(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="field-record-type" value={formType} onChange={(e) => setFormType(e.target.value)}>
                   <option value="">{t('field.record_type_none')}</option>
                   {def.record_types!.map((rt) => <option key={rt} value={rt}>{rt}</option>)}
-                </select>
+                </Select>
               </label>
             )}
             {editableFields.map((f) => (
               <label key={f.code} className="block text-sm"><span>{fieldLabel(f)}{f.required ? ' *' : ''}</span>
                 {f.type === 'list' ? (
-                  <select className="input mt-1 w-full" data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
+                  <Select className="input mt-1 w-full" data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
                     onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.value }))}>
                     <option value="" />
                     {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{i18n.language.startsWith('ar') ? o.label_ar || o.label_en : o.label_en}</option>)}
-                  </select>
+                  </Select>
                 ) : f.type === 'yes_no' ? (
                   <input type="checkbox" className="ms-2" data-testid={`field-input-${f.code}`} checked={formData[f.code] === true}
                     onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.checked }))} />
@@ -477,7 +503,7 @@ export function Field() {
         )}
       </section>}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
         <div className="mx-auto flex max-w-lg">
           {tabs.map((x) => (
             <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}

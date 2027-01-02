@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EChart, type Palette } from '@/components/EChart';
 import type { MeasureSlice } from '@/lib/viewAnalytics';
 
-const FONT = 'Cairo, system-ui, sans-serif';
+const FONT = 'IBM Plex Sans, IBM Plex Sans Arabic, system-ui, sans-serif';
 
 export type ChartKind = 'bar' | 'pie';
 

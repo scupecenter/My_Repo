@@ -61,6 +61,10 @@ export interface FieldAction {
   recordId?: string;
   baseVersion?: number;
   recordData?: Record<string, unknown>;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
+  /** KCP/Smart QC links (1510): task / work order / acceptance / reworked submission. */
+  links?: { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
   /** MB-02: the stamp of the camera (site, registered point, device point, time, engineer, task); the server stores it and draws it on the photo. */
   stamp?: Record<string, string | number | null>;
 }
@@ -71,7 +75,7 @@ export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): stri
 export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
 
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
-export interface FieldSnapshot { at: string; data: unknown }
+interface FieldSnapshot { at: string; data: unknown }
 
 export interface FieldStore {
   getSnapshot(key: string): Promise<FieldSnapshot | null>;
@@ -537,7 +541,7 @@ export const newActionId = (): string => {
   return `fa-${Date.now().toString(36)}-${actionIdCounter.toString(36)}`;
 };
 
-export type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
+type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
 
 /** Queues an action when the limits of the setting allow it (the queue size counts what still waits or needs attention; the photo size is the device limit). */
 export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'>, limits: { max_queue: number; max_photo_mb: number }, now: () => Date = () => new Date()): Promise<EnqueueResult> {
@@ -552,8 +556,55 @@ export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'cr
 /** True while a snapshot is younger than the cache hours of the setting (an older one is not shown: stale data is worse than none for a site decision). */
 export const snapshotFresh = (s: FieldSnapshot | null, cacheHours: number, now: Date = new Date()): boolean => !!s && now.getTime() - new Date(s.at).getTime() <= cacheHours * 3_600_000;
 
-/** How many actions of this person still wait or need attention on this device (asked before sign-out, which wipes them). */
-export async function fieldPendingCount(userId: string | undefined): Promise<number> {
-  if (!userId || typeof indexedDB === 'undefined') return 0;
-  try { return (await indexedDbStore(userId).list()).filter((a) => a.state !== 'done').length; } catch { return 0; }
+/**
+ * The per-user device key for the native encrypted-SQLite store
+ * (lib/mobileSqliteStore.ts): the same non-extractable AES-256-GCM key, kept
+ * in the same per-user key database, wiped with it on sign-out. `create`
+ * mints it on first write; a read without a key fails closed instead of
+ * minting a replacement that could never open the sealed records.
+ */
+export async function deviceFieldKey(userId: string, create: boolean): Promise<CryptoKey> {
+  const name = `sham-field-${userId}`;
+  knownDbNames.add(name);
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(name, DB_VERSION);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+      if (!d.objectStoreNames.contains(SNAP)) d.createObjectStore(SNAP, { keyPath: 'key' });
+      if (!d.objectStoreNames.contains(KEYS)) d.createObjectStore(KEYS, { keyPath: 'id' });
+    };
+    r.onsuccess = () => { trackDb(name, r.result); resolve(r.result); };
+    r.onerror = () => reject(r.error ?? new Error('indexeddb'));
+    r.onblocked = () => reject(new Error('indexeddb_blocked'));
+  });
+  const read = (): Promise<CryptoKey | null> => new Promise((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readonly');
+    const req = tx.objectStore(KEYS).get(KEY_ID);
+    req.onsuccess = () => {
+      const rec = req.result as { id: string; key: unknown } | undefined;
+      try { resolve(rec === undefined ? null : checkedKey(rec.key)); } catch (e) { reject(e); }
+    };
+    req.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  const existing = await read();
+  if (existing) return existing;
+  if (!create) throw new Error('field_key_missing');
+  const candidate = await generateFieldKey();
+  let chosen: CryptoKey = candidate;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readwrite');
+    const store = tx.objectStore(KEYS);
+    const get = store.get(KEY_ID);
+    get.onsuccess = () => {
+      if (get.result === undefined) store.put({ id: KEY_ID, key: candidate });
+      else {
+        try { chosen = checkedKey((get.result as { key: unknown }).key); } catch (e) { reject(e); tx.abort(); }
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+    tx.onabort = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  return chosen;
 }

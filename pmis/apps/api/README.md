@@ -1,6 +1,8 @@
 # Workspace API
 
-NestJS 11, TypeScript strict, Prisma 6 client, PostgreSQL 16. Built so far: local sign-in (ADR 0012), `/me`, users and groups
+The API layer of the ALM (Asset Lifecycle Management) platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle.
+
+NestJS 11, TypeScript strict, Prisma 7 client, PostgreSQL 16. Built so far: local sign-in (ADR 0012), `/me`, users and groups
 administration. Contract: `../../contracts/openapi.yaml` (0.3.0). Every route not in that list answers problem+json 404 `not_found`.
 
 ## Commands (Node 24, npm)

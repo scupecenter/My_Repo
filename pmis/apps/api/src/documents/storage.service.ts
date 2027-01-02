@@ -12,6 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
+import { attachmentPattern, retentionDue } from '../engines/attachment-engine';
 import { sniff } from './sniff';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
@@ -194,6 +195,10 @@ export interface MetaStore {
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
   /** The last clamd signature version seen, and the retro-scan request flag (item 1). Absent in unit-test stores. */
+  attachmentEnqueue?(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null>;
+  attachmentEngineRegister?(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null>;
   signatureVersion?(): Promise<string | null>;
   setSignatureVersion?(version: string): Promise<void>;
   retroScanRequested?(): Promise<boolean>;
@@ -271,6 +276,25 @@ export class DbMetaStore implements MetaStore {
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
   }
+  /** Attachment lifecycle event on the one outbox (9999995 attachment_enqueue -> 12734 queue_enqueue). */
+  async attachmentEnqueue(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null> {
+    void attachmentPattern(pattern);
+    const rows = await this.db.client.$queryRaw<{ id: string | null }[]>(
+      Prisma.sql`SELECT attachment_enqueue(${pattern}, ${event}, ${JSON.stringify(subject)}::jsonb, ${occurrence})::text AS id`);
+    return rows[0]?.id ?? null;
+  }
+
+  /** Record one attachment on the unified engine store (9999997) and emit its lifecycle event. */
+  async attachmentEngineRegister(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null> {
+    void attachmentPattern(pattern);
+    const rows = await this.db.client.$queryRaw<{ id: string | null }[]>(
+      Prisma.sql`SELECT attachment_engine_register(${pattern}, ${sourceId}, ${storageKey},
+        ${originalName}, ${mimeType}, ${sizeBytes}::bigint, ${sha256})::text AS id`);
+    return rows[0]?.id ?? null;
+  }
+
   async signatureVersion(): Promise<string | null> {
     const rows = await this.db.client.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT malware_signature_version() AS v`);
     return rows[0]?.v ?? null;
@@ -314,6 +338,12 @@ export class ProtectedStorage implements ObjectStorage {
 
   get scanning(): boolean {
     return this.scanner !== null;
+  }
+
+  /** Retention decision for one attachment pattern (legal hold wins). */
+  attachmentRetentionDue(pattern: string, createdAt: Date, legalHold: boolean): boolean {
+    void attachmentPattern(pattern); // unknown pattern is refused, never purged
+    return retentionDue(pattern, createdAt, new Date(), legalHold);
   }
 
   /** The settings in force now (defaults from the env scanner when no provider is wired). */
@@ -429,7 +459,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
-   * Content Sham PMIS generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content Workspace generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */
@@ -483,7 +513,7 @@ export class ProtectedStorage implements ObjectStorage {
       if (plain.length !== expected || sha256Hex(plain) !== row.plain_sha256) throw new Error('storage: object does not match its envelope (integrity)');
       return Readable.from([plain]);
     }
-    const dir = await fs.mkdtemp(join(tmpdir(), 'sham-dec-'));   // mode 0700, owned by the API user
+    const dir = await fs.mkdtemp(join(tmpdir(), 'workspace-dec-'));   // mode 0700, owned by the API user
     const tmp = join(dir, 'spool');
     const ek = randomBytes(32);
     const iv = randomBytes(16);
@@ -609,7 +639,7 @@ export class ProtectedStorage implements ObjectStorage {
     checkKey(key);
     if (await this.meta.get(key)) return 'skipped';
     const plainStream = await this.raw.get(key);
-    const tmp = join(tmpdir(), `sham-enc-${randomUUID()}`);
+    const tmp = join(tmpdir(), `workspace-enc-${randomUUID()}`);
     const { dataKey, nonce } = newDataKey();
     const master = this.keys.keys.get(this.keys.activeId);
     if (!master) throw new Error('no active master key');
@@ -655,6 +685,19 @@ const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
 
 @Injectable()
 export class StorageService {
+  /** Attachment lifecycle event on the one outbox (9999995). */
+  attachmentEnqueue(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null> {
+    return this.meta.attachmentEnqueue?.(pattern, event, subject, occurrence) ?? Promise.resolve(null);
+  }
+
+  /** Record one attachment on the unified engine store (9999997). */
+  attachmentEngineRegister(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null> {
+    return this.meta.attachmentEngineRegister?.(pattern, sourceId, storageKey,
+      originalName, mimeType, sizeBytes, sha256) ?? Promise.resolve(null);
+  }
+
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');

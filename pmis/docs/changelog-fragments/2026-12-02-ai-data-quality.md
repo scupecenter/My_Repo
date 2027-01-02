@@ -1,5 +1,5 @@
-## 2026-12-02 (إضافة): فحص جودة البيانات في شاشة الذكاء الاصطناعي
-**إضافة**
-- تبويب «جودة البيانات»: بضغطة واحدة يفحص الخادم المواقع التي تراها فحصاً ثابتاً (أسماء مكررة محتملة، إحداثيات ناقصة، منطقة فرعية ناقصة) ثم يكتب النموذج الاقتراحات بلغة واضحة، وكل اقتراح يذكر المواقع المعنية بروابطها.
-- النموذج لا يقرر النتائج؛ الخادم يجدها والنموذج يصيغها فقط. نفس البوابة والتدقيق.
-- لا جدول جديد ولا صلاحية جديدة.
+## 2026-12-02 (Added): Data-quality check on the AI screen
+**Added**
+- A "Data quality" tab: with one click the server checks the sites you see with a fixed check (possible duplicate names, missing coordinates, missing sub-region), then the model writes the suggestions in clear language, and each suggestion names the sites concerned with their links.
+- The model does not decide the findings; the server finds them and the model only phrases them. The same gate and audit.
+- No new table and no new permission.

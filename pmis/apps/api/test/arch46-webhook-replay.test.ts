@@ -5,9 +5,9 @@ import { nonceOk, signInbound, timestampFresh, verifyInbound } from '../src/inte
 
 /** ARCH46-27: timestamp expiry, nonce shape, signature, dedup and nonce expiry. */
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db', 'sql', '99997_arch46_webhook_replay_expiry.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db', 'sql', '202701020104_arch46_webhook_replay_expiry.sql'), 'utf8');
 const mirror = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99997_arch46_webhook_replay_expiry', 'migration.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '202701020104_arch46_webhook_replay_expiry', 'migration.sql'), 'utf8');
 const service = readFileSync(join(__dirname, '..', 'src', 'integrations', 'inbound.service.ts'), 'utf8');
 
 describe('ARCH46-27 webhook replay', () => {

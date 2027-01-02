@@ -108,7 +108,7 @@ interface StateRow {
 const CACHE_MS = 2000;
 
 /**
- * Settings > Security > Headers, CORS and production guard (SEC27-05..08, migration 9977,
+ * Settings > Security > Headers, CORS and production guard (SEC27-05..08, migration 202701020101,
  * setting `security.http`): the one screen for the browser security headers, the exact CORS
  * origins, the unified security-log defaults and the production guard switches. It reuses the
  * settings engine's shape (guarded key, registry row, owner door `admin_set_http_security`,
@@ -165,7 +165,7 @@ export class HttpSecuritySettingsService {
       const rows = await this.db.client.$queryRaw<{ r: unknown }[]>`SELECT http_security_cfg() AS r`;
       settings = httpSecurityFromStored(rows[0]?.r ?? null, this.bootstrap());
     } catch {
-      // Database down or migration 9977 not applied yet: the bootstrap values stay in force.
+      // Database down or migration 202701020101 not applied yet: the bootstrap values stay in force.
     }
     const problemsFound = productionGuardProblems(this.guardInput(settings));
     if (problemsFound.length > 0 && !guardExceptionActive(settings)) {

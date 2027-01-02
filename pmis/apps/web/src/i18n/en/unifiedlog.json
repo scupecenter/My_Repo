@@ -1,0 +1,24 @@
+{
+  "unifiedlog": {
+    "title": "Unified security and audit log",
+    "note": "One newest-first stream over the security log and the audit log. Read-only; secrets are redacted.",
+    "source": "Source",
+    "severity": "Minimum severity",
+    "outcome": "Outcome",
+    "project": "Project id",
+    "search": "Search",
+    "export_sealed": "Sealed export",
+    "exported": "Sealed export downloaded. Keep its seal to verify it.",
+    "verify": "Verify seal",
+    "verify_ok": "The seal matches the file.",
+    "verify_bad": "The seal does not match.",
+    "empty": "No entries match.",
+    "col_at": "Time",
+    "col_event": "Event",
+    "col_severity": "Severity",
+    "col_outcome": "Outcome",
+    "col_who": "Who",
+    "timeline": "Timeline",
+    "all": "All"
+  }
+}

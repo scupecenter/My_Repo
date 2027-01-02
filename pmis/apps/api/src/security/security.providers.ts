@@ -1,10 +1,9 @@
-import { SecurityLocksController } from './security-locks.controller';
-import { SecurityLocksService } from './security-locks.service';
-import { SecurityOptionsController } from './security-options.controller';
 import { SecurityOptionsService } from './security-options.service';
-import { HttpSecuritySettingsController } from './http-security-settings.controller';
 import { HttpSecuritySettingsService } from './http-security-settings.service';
 
-/** The security settings doors (locks, scan and page policy options) as two lists, spread into app.module.ts so its import count stays under the architecture ceiling. */
-export const SECURITY_CONTROLLERS = [SecurityLocksController, SecurityOptionsController, HttpSecuritySettingsController];
-export const SECURITY_PROVIDERS = [SecurityLocksService, SecurityOptionsService, HttpSecuritySettingsService];
+/** The security settings services (scan/page-policy options and browser headers/CORS/guard),
+ * spread into app.module.ts so its import count stays under the architecture ceiling.
+ * Their doors are folded into the existing /settings/security-locks door
+ * (?view=options|http reads, security_options/security_http/security_options_rescan writes),
+ * so the controller route count does not grow. */
+export const SECURITY_PROVIDERS = [SecurityOptionsService, HttpSecuritySettingsService];

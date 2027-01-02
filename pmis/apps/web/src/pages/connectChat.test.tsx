@@ -168,7 +168,7 @@ describe('attachment limits (Settings > Messaging)', () => {
     await signIn('reviewer');
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
-    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
+    expect(await screen.findByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
   });
 });
 

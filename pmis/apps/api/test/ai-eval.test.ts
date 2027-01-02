@@ -43,7 +43,7 @@ describe('the AI evaluation set', () => {
     for (const c of fixture.cases) {
       expect(ids.has(c.id), c.id).toBe(false);
       ids.add(c.id);
-      expect(['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading']).toContain(c.feature);
+      expect(['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf']).toContain(c.feature);
       expect(c.prompt.length).toBeGreaterThan(5);
       const e = c.expect;
       expect((e.contains?.length ?? 0) + (e.not_contains?.length ?? 0) + (e.min_chars !== undefined ? 1 : 0) + (e.max_chars !== undefined ? 1 : 0), c.id).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe('the AI evaluation set', () => {
   });
 
   it('every shipped case passes through the streaming client against the fake model', async () => {
-    const p: AiProviderCfg = { endpoint_url: url, models: ['eval-model'], default_model: 'eval-model', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: url, models: ['eval-model'], default_model: 'eval-model', timeout_ms: 30000, embeddings_model: '' };
     const results = await runEvalCases(fixture.cases, (_feature, prompt) => callModel('local', p, 'eval-model', null, prompt).then((r) => r.text));
     expect(results.map((r) => r.id)).toEqual(fixture.cases.map((c) => c.id));
     for (const r of results) expect(r.failures, `${r.id}: ${r.failures.join('; ')}`).toEqual([]);

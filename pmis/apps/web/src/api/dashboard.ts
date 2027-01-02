@@ -4,15 +4,15 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type Dashboard = S['Dashboard'];
-export type ManualItemList = S['ManualItemList'];
+type ManualItemList = S['ManualItemList'];
 export type ManualItem = S['ManualItem'];
-export type ManualItemValue = S['ManualItemValue'];
-export type DelayPeriodList = S['DelayPeriodList'];
+type ManualItemValue = S['ManualItemValue'];
+type DelayPeriodList = S['DelayPeriodList'];
 export type DelayPeriod = S['DelayPeriod'];
 export type DelayParty = S['DelayParty'];
 export type PipelineVariant = S['PipelineVariant'];
 export type ManualPlanPoint = S['ManualPlanPoint'];
-export type ManualPlan = S['ManualPlan'];
+type ManualPlan = S['ManualPlan'];
 
 /** The query of `GET /dashboard` (contract 0.7.2; `view` 0.11.0). Empty values are not sent. */
 export interface DashboardQuery {
@@ -86,7 +86,7 @@ export const useProjectStatusSnapshots = (enabled = true) =>
   });
 
 // ---------------------------------------------------------------- 0.15.368: Project Status grouped by phase (the phase quick filter and tree still apply)
-export type ProjectStatus = S['ProjectStatus'];
+type ProjectStatus = S['ProjectStatus'];
 export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
   const query = clean({ group_by: 'phase', region_id: q.region_id, project_phase: q.project_phase, filter: q.filter } as Record<string, string>);
   return useQuery({
@@ -105,17 +105,17 @@ export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
 
 // ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
-export type ActivityCalendar = S['ActivityCalendar'];
+type ActivityCalendar = S['ActivityCalendar'];
 export const useActivityCalendar = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
 
 // ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
-export type Sparklines = S['Sparklines'];
+type Sparklines = S['Sparklines'];
 export const useSparklines = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
 
 // ---------------------------------------------------------------- 0.15.1070: the alerts strip (FINAL-D3)
-export type AlertsStrip = S['AlertsStrip'];
+type AlertsStrip = S['AlertsStrip'];
 export const useAlertsStrip = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
 
@@ -178,7 +178,7 @@ export function useVoidDelayPeriod(taskId: string) {
 /** Q182, Q184: approve or reject a proposed period (never one's own; a rejection needs a note; a contractor or external one needs its party). */
 
 // ---------------------------------------------------------------- 0.15.593: warehouse stock card
-export type DashboardWarehouseStock = S['DashboardWarehouseStock'];
+type DashboardWarehouseStock = S['DashboardWarehouseStock'];
 /** Read only. Flows (received, issued, returned) are for the period; on hand and available are today's figures. */
 export const useDashboardWarehouseStock = (from: string, to: string, enabled = true) =>
   useQuery({
@@ -187,6 +187,17 @@ export const useDashboardWarehouseStock = (from: string, to: string, enabled = t
     enabled,
     retry: false,
     queryFn: () => api.get<DashboardWarehouseStock>('/dashboard/warehouse-stock', { query: { from, to } }),
+  });
+// ---------------------------------------------------------------- 0.15.4136: EHS / Permit to Work live card and AI/Ask draft (ISDP-06)
+type DashboardEhsPtw = S['DashboardEhsPtw'];
+/** Read only. Live figures counted on the server inside the caller's scope; a register the caller cannot view answers null figures. */
+export const useDashboardEhsPtw = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-ehs-ptw'],
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardEhsPtw>('/dashboard/ehs-ptw'),
   });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
@@ -201,7 +212,7 @@ export function useDecideDelayPeriod(taskId: string) {
 }
 
 // ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
-export type IssuesTrend = S['IssuesTrend'];
+type IssuesTrend = S['IssuesTrend'];
 /** Read only; the caller's issues regions apply on the server. */
 export const useIssuesTrend = (weeks = 12, enabled = true) =>
   useQuery({
@@ -212,7 +223,7 @@ export const useIssuesTrend = (weeks = 12, enabled = true) =>
   });
 
 // ---------------------------------------------------------------- 0.15.896: the On-Air board of the regions (N-115), read only
-export type OnAirBoard = S['OnAirBoard'];
+type OnAirBoard = S['OnAirBoard'];
 /** The caller's sites regions apply on the server. */
 export const useOnAirBoard = (enabled = true) =>
   useQuery({

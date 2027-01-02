@@ -55,22 +55,10 @@ for (const dir of dirs) {
   }
   dropRe.lastIndex = 0;
   while ((m = dropRe.exec(sql))) tables.delete(m[1]);
-  // ARCH46-29 false-green holes: a renamed table keeps its RLS state under the new name (the old
-  // parser dropped the state and never saw the new table), CREATE TABLE AS / PARTITION OF / LIKE
-  // create real tables the plain CREATE TABLE pattern already names, and CREATE POLICY is counted
-  // so the summary classification (policy vs deny-all) is measured, not asserted.
-  for (const r of sql.matchAll(new RegExp(`ALTER TABLE (?:ONLY )?${ident} RENAME TO "?([a-zA-Z_][a-zA-Z0-9_]*)"?`, 'gi'))) {
-    const state = tables.get(r[1]);
-    if (state) { tables.delete(r[1]); tables.set(r[2], state); }
-    else tables.set(r[2], { rls: false, force: false, policies: 0, migration: dir });
-  }
-  for (const pol of sql.matchAll(new RegExp(`CREATE POLICY "?[a-zA-Z_][a-zA-Z0-9_]*"? ON (?:ONLY )?${ident}`, 'gi'))) {
-    const state = tables.get(pol[1]);
-    if (state) state.policies = (state.policies ?? 0) + 1;
-  }
-  for (const dp of sql.matchAll(new RegExp(`DROP POLICY (?:IF EXISTS )?"?[a-zA-Z_][a-zA-Z0-9_]*"? ON (?:ONLY )?${ident}`, 'gi'))) {
-    const state = tables.get(dp[1]);
-    if (state && state.policies > 0) state.policies -= 1;
+  const renameRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} RENAME TO "?([a-zA-Z_][a-zA-Z0-9_]*)"?`, 'gi');
+  while ((m = renameRe.exec(sql))) {
+    const t = tables.get(m[1]);
+    if (t && m[1] !== m[2]) { tables.delete(m[1]); tables.set(m[2], t); }
   }
   enableRe.lastIndex = 0;
   while ((m = enableRe.exec(sql))) {
@@ -94,34 +82,63 @@ for (const dir of dirs) {
   }
   // Dynamic application: migrations that enable RLS through a helper (_rls_apply / _rls_policies, both of which
   // also FORCE it) or an EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t) loop name their tables
-  // as string literals in ARRAY[...] / VALUES lists or as direct helper arguments. Mark ONLY the tables the
-  // application actually receives: a direct helper first argument, or the loop source feeding the variable
-  // (FOREACH .. IN ARRAY ARRAY[...], unnest(ARRAY[...]), or the first VALUES column aliased t). Marking every
-  // quoted identifier in the migration (the old rule) painted the identity tables green in 0003/0009, where
-  // they are merely mentioned, while pg_class showed them without RLS (TEST2-20261218-55). The helpers mark
-  // force too, a bare ENABLE loop does not.
-  const mark = (name, force) => {
-    const t = tables.get(name);
-    if (t) { t.rls = true; if (force) t.force = true; }
-  };
-  const quoted = (s) => [...s.matchAll(/'([a-z_][a-z0-9_]*)'/g)].map((x) => x[1]);
-  // Direct helper calls with a literal first argument: SELECT _rls_apply('table', ...).
-  for (const call of sql.matchAll(/_rls_(?:apply|policies)\(\s*'([a-z_][a-z0-9_]*)'/g)) mark(call[1], true);
-  // Loop application: the block must contain a helper call or EXECUTE .. ENABLE with the loop variable;
-  // only its loop sources name tables. A helper definition block has neither source and marks nothing.
-  for (const block of sql.split(/\bDO\s+\$\$/i).slice(1)) {
-    const helperLoop = /_rls_(?:apply|policies)\(\s*(?:r\.t|t)\b/.test(block);
-    const execLoop = /ENABLE ROW LEVEL SECURITY',\s*(?:r\.t|t)\)/.test(block);
-    if (!helperLoop && !execLoop) continue;
-    const force = helperLoop;
-    for (const src of block.matchAll(/FOREACH\s+\w+\s+IN\s+ARRAY\s+ARRAY\[([^\]]*)\]/gi)) {
-      for (const name of quoted(src[1])) mark(name, force);
+  // as string literals in ARRAY[...] / VALUES lists or as direct helper arguments. Mark every quoted bare
+  // identifier that is a known table; the helpers mark force too, a bare ENABLE loop does not.
+  const helper = /_rls_apply\(|_rls_policies\(/.test(sql);
+  if (helper || /ENABLE ROW LEVEL SECURITY/.test(sql)) {
+    // Only literals that name the loop's tables: unnest(ARRAY[...]) lists, VALUES ... AS v(t, ...)
+    // lists, direct helper first arguments, and FOREACH arrays whose loop body enables RLS on the
+    // loop variable (helper call or EXECUTE format('ALTER TABLE ... %I ENABLE ...', t)). A bare
+    // quoted identifier elsewhere (a REVOKE list, a column value) must not mark a table covered:
+    // live replay 2026-12-18 showed 10 identity tables falsely marked that way.
+    const spans = []; // { text, force }
+    let m2;
+    const arrayRe = /FOR\s+(\w+)\s+IN\s+SELECT\s+unnest\(ARRAY\[([\s\S]*?)\]\)/gi;
+    while ((m2 = arrayRe.exec(sql))) {
+      const body = sql.slice(arrayRe.lastIndex, arrayRe.lastIndex + 1200).split(/END\s+LOOP/i)[0];
+      if (new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body) || /ENABLE ROW LEVEL SECURITY/.test(body))
+        spans.push({ text: m2[2], force: helper || /FORCE ROW LEVEL SECURITY/.test(body) });
     }
-    for (const src of block.matchAll(/unnest\(\s*ARRAY\[([^\]]*)\]\s*\)\s+AS\s+t\b/gi)) {
-      for (const name of quoted(src[1])) mark(name, force);
+    // Linear scan (no nested-quantifier regex): VALUES (tuple), (tuple) AS x(t, ...)
+    const valuesRe = /VALUES\s+/gi;
+    while ((m2 = valuesRe.exec(sql))) {
+      let i = valuesRe.lastIndex;
+      const tuples = [];
+      for (;;) {
+        while (i < sql.length && /\s/.test(sql[i])) i += 1;
+        if (sql[i] !== '(') break;
+        const close = sql.indexOf(')', i);
+        if (close < 0 || sql.slice(i + 1, close).includes('(')) break;
+        tuples.push(sql.slice(i, close + 1));
+        i = close + 1;
+        while (i < sql.length && /\s/.test(sql[i])) i += 1;
+        if (sql[i] === ',') { i += 1; continue; }
+        break;
+      }
+      if (!tuples.length) continue;
+      const asMatch = /^\s*\)?\s*AS\s+\w+\s*\(\s*t\b/i.exec(sql.slice(i, i + 80));
+      if (!asMatch) continue;
+      const body = sql.slice(i + asMatch[0].length, i + asMatch[0].length + 1200).split(/END\s+LOOP/i)[0];
+      if (/_rls_(?:apply|policies)\(/.test(body)) spans.push({ text: tuples.join(','), force: true });
     }
-    for (const src of block.matchAll(/FROM\s*\(\s*VALUES([\s\S]*?)\)\s+AS\s+\w+\(\s*t\s*,/gi)) {
-      for (const row of src[1].matchAll(/\(\s*'([a-z_][a-z0-9_]*)'\s*,/g)) mark(row[1], force);
+    const argRe = /_rls_(?:apply|policies)\(\s*'([a-z_][a-z0-9_]*)'/g;
+    while ((m2 = argRe.exec(sql))) spans.push({ text: `'${m2[1]}'`, force: true });
+    const foreachRe = /FOREACH\s+(\w+)\s+IN\s+ARRAY\s+ARRAY\[([\s\S]*?)\]\s*LOOP/gi;
+    while ((m2 = foreachRe.exec(sql))) {
+      const body = sql.slice(foreachRe.lastIndex, foreachRe.lastIndex + 1500).split(/END\s+LOOP/i)[0];
+      const enables = new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body)
+        || (/ENABLE ROW LEVEL SECURITY/.test(body) && new RegExp(`,\\s*${m2[1]}\\s*\\)`).test(body));
+      if (!enables) continue;
+      const forces = new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body) || /FORCE ROW LEVEL SECURITY/.test(body);
+      spans.push({ text: m2[2], force: forces });
+    }
+    const litRe = /'([a-z_][a-z0-9_]*)'/g;
+    for (const span of spans) {
+      litRe.lastIndex = 0;
+      while ((m2 = litRe.exec(span.text))) {
+        const t = tables.get(m2[1]);
+        if (t) { t.rls = true; if (span.force) t.force = true; }
+      }
     }
   }
   // Blanket forcing (9979, sorts after every current migration): a loop over pg_class that forces RLS on every
@@ -166,14 +183,14 @@ if (publicPolicyOffenders.length) {
 }
 
 // ARCH46-22: a nominal USING (true) read policy on an identity/assignment table is
-// not RLS. Historical 12315 is replaced by 99996; any migration from 99996 on that
-// recreates one fails here, so the read scope cannot silently regress.
+// not RLS. Any migration from 202701020103 on that recreates one fails here, so the
+// read scope cannot silently regress.
 const identityTables = new Set(['users', 'groups', 'group_members', 'delegations', 'delegation_grants',
   'delegation_regions', 'user_role_assignments', 'user_role_assignment_modules',
   'user_role_assignment_profiles', 'user_role_assignment_regions']);
 const nominalIdentityOffenders = [];
 for (const dir of dirs) {
-  if (Number.parseInt(dir, 10) < 99996) continue;
+  if (Number.parseInt(dir, 10) < 202701020103) continue;
   let sql;
   try {
     sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8'));
@@ -190,23 +207,29 @@ for (const dir of dirs) {
 if (nominalIdentityOffenders.length) {
   console.error(`RLS identity read: ${nominalIdentityOffenders.length} nominal identity polic(ies):`);
   for (const o of nominalIdentityOffenders) console.error(`  - ${o}`);
-  console.error('Scope the read (public.identity_rls_read_allowed(), migration 99996); USING (true) on an identity table is not RLS.');
+  console.error('Scope the read (public.identity_rls_read_allowed(), migration 202701020103); USING (true) on an identity table is not RLS.');
 }
 
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
   console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
+  process.exit(1); // ARCH46-29: an allow-list entry without a reason fails, no warning mode
 }
+// Identity tables were no-RLS by design until 12315 (nominal USING (true) reads) and
+// 12622 (ARCH46-22: real fail-closed party-scoped read policies on all eleven, including
+// user_role_assignment_projects). They are ordinary RLS tables now: no exemption here,
+// so this gate fails if a future migration drops their ENABLE/FORCE.
+const identityNoRls = new Set([]);
 const offenders = [];
 for (const [name, t] of [...tables.entries()].sort()) {
-  if (allow.has(name)) continue;
+  if (allow.has(name) || identityNoRls.has(name)) continue;
   if (!t.rls) offenders.push(`${name} (added by migration ${t.migration}): RLS not enabled`);
   else if (!t.force) offenders.push(`${name} (added by migration ${t.migration}): RLS enabled but not forced, so the table owner bypasses its policies`);
 }
 
 const stale = [...allow.keys()].filter((n) => !tables.has(n));
-const staleExempt = [...allow.keys()].filter((n) => { const s = tables.get(n); return s && s.rls && s.force; });
+const staleExempt = [...allow.keys()].filter((n) => { const t = tables.get(n); return t && t.rls && t.force; });
 if (staleExempt.length) {
   console.error(`RLS coverage: ${staleExempt.length} allowlist entr(ies) now have enabled and forced RLS; remove the exemption: ${staleExempt.join(', ')}`);
 }
@@ -226,5 +249,5 @@ if (stale.length) {
 const allowListed = [...tables.keys()].filter((n) => allow.has(n)).length;
 const withRls = [...tables.entries()].filter(([n, t]) => !allow.has(n) && t.rls && t.force).length;
 if (offenders.length || stale.length || staleExempt.length || publicPolicyOffenders.length || nominalIdentityOffenders.length || noReason.length) process.exit(1);
-const withPolicy = [...tables.entries()].filter(([n, s]) => !allow.has(n) && s.rls && s.force && (s.policies ?? 0) > 0).length;
+const withPolicy = [...tables.entries()].filter(([n, t]) => !allow.has(n) && t.rls && t.force && (t.policies ?? 0) > 0).length;
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (${withPolicy} with a policy, ${withRls - withPolicy} deny-all), ${allowListed} allow-listed with a reason, 0 unclassified.`);

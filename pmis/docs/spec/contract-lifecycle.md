@@ -1,6 +1,6 @@
 # Contract lifecycle (PMO-12)
 
-Migration 9636. Sham PMIS gains the contract lifecycle itself: until now the system held contractor
+Migration 9636. Sham EPM gains the contract lifecycle itself: until now the system held contractor
 records (the `contractors` register: companies, performance, the BOQ register), but no lifecycle for a
 contract — no states, no amendments, no renewal, no closure. This item builds the lifecycle.
 

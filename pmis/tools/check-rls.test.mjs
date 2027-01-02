@@ -63,13 +63,13 @@ test('new policy without a TO clause fails (applies to PUBLIC)', () => {
   assert.match(r.stderr, /no TO clause/);
 });
 
-test('ARCH46-22: nominal USING (true) identity read policy from 99996 fails', () => {
-  const r = fixture({ '99996_x': `${forced('users')}CREATE POLICY rls_identity_select ON users FOR SELECT TO sham_app USING (true);\n` });
+test('ARCH46-22: nominal USING (true) identity read policy from 202701020103 fails', () => {
+  const r = fixture({ '202701020103_x': `${forced('users')}CREATE POLICY rls_identity_select ON users FOR SELECT TO sham_app USING (true);\n` });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /nominal USING \(true\)/);
 });
 
 test('ARCH46-22: scoped identity read policy passes', () => {
-  const r = fixture({ '99996_x': `${forced('users')}CREATE POLICY rls_identity_select ON users FOR SELECT TO sham_app USING (public.identity_rls_read_allowed());\n` });
+  const r = fixture({ '202701020103_x': `${forced('users')}CREATE POLICY rls_identity_select ON users FOR SELECT TO sham_app USING (public.identity_rls_read_allowed());\n` });
   assert.equal(r.status, 0, r.stderr);
 });

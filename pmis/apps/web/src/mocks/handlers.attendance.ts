@@ -1,7 +1,7 @@
-// MSW handlers for M4 Attendance (contract 0.15.9416). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
+// MSW handlers for M4 Attendance (contract 0.15.9416) and the ISDP-07 field link (9957). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
+import type { AttendanceConfig, AttendanceEntry, AttendancePmoLinkage } from '@/api/attendance';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -11,6 +11,8 @@ const DEFAULT: AttendanceConfig = { version: 0, enabled: false, clock_in_enabled
   audit_enabled: true, shift_assign: {}, holiday_clock_in: 'allow', approval_sla_hours: 48, approval_notify: true, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
 let cfg: AttendanceConfig = { ...DEFAULT };
 let entries: AttendanceEntry[] = [];
+const linkages = new Map<string, AttendancePmoLinkage>();
+const NO_LINKAGE: AttendancePmoLinkage = { project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null };
 let n = 0;
 /** The mock person has an open task at this synthetic site only. */
 export const MOCK_ATT_SITE = { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'ATT-001', latitude: 32.8872, longitude: 13.1913 };
@@ -26,7 +28,7 @@ export const seedPending = (n: number): string[] => {
   }
   return ids;
 };
-export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; n = 0; plan.inside = true; };
+export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; linkages.clear(); n = 0; plan.inside = true; };
 
 const dist = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
   const r = (d: number): number => (d * Math.PI) / 180;
@@ -97,6 +99,34 @@ export const attendanceHandlers = [
     const hol = date === '2026-12-24' ? { holiday: 'Independence Day', holiday_ar: 'عيد الاستقلال', holiday_kind: 'national' } : { holiday: null, holiday_ar: null, holiday_kind: null };
     return HttpResponse.json({ date, is_workday: !hol.holiday, ...hol, weekend: false, not_punched: Object.entries(cfg.shift_assign).filter(([, _c]) => !hol.holiday && !entries.some((e) => e.local_date === date)).map(([user_id, shift_code]) => ({ user_id, display_name: 'Mock person', shift_code })), rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
   }),
+  http.get(`${B}/admin/attendance/register`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const perspective = u.searchParams.get('perspective') ?? 'pmo';
+    const projectId = u.searchParams.get('project_id');
+    if (perspective === 'project' && !projectId) return problem(404, 'not_found', 'The project does not exist.');
+    const from = u.searchParams.get('from') ?? '1970-01-01', to = u.searchParams.get('to') ?? '9999-12-31';
+    // Mock entries are unlinked (central-only), so a project perspective reads none of them.
+    const items = entries.filter((e) => perspective !== 'project' && e.local_date >= from && e.local_date <= to)
+      .map((e) => ({ ...e, project_id: linkages.get(e.id)?.project_ref ?? null, project_code: null, state: e.approval,
+        linkage: linkages.get(e.id) ?? NO_LINKAGE }));
+    return HttpResponse.json({ perspective, project_id: projectId, from, to,
+      totals: { entries: items.length, open: items.filter((e) => e.open).length, pending: items.filter((e) => e.approval === 'pending').length,
+        approved: items.filter((e) => e.approval === 'approved').length, rejected: items.filter((e) => e.approval === 'rejected').length,
+        on_site: items.filter((e) => e.in_on_site).length, people: new Set(items.map((e) => e.user_id)).size, linked: items.filter((e) => e.linkage.project_ref).length },
+      items, timesheets: { totals: { weeks: 0, submitted: 0, approved: 0, returned: 0, linked: 0 }, items: [] } });
+  }),
+  http.post(`${B}/admin/attendance/linkage`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { kind: string; id: string; project_id?: string | null; plan_item_id?: string | null;
+      pmo_request_ref?: string | null; responsible_id?: string | null; due_date?: string | null };
+    const parts = [b.project_id, b.plan_item_id, b.pmo_request_ref, b.responsible_id, b.due_date];
+    if (parts.some((x) => x) && parts.some((x) => !x)) return problem(422, 'validation_failed', 'PMO linkage is all-or-none.');
+    const linkage: AttendancePmoLinkage = { project_ref: b.project_id ?? null, plan_item_ref: b.plan_item_id ?? null,
+      pmo_request_ref: b.pmo_request_ref ?? null, responsible_ref: b.responsible_id ?? null, due_date: b.due_date ?? null };
+    if (b.kind === 'attendance') linkages.set(b.id, linkage);
+    return HttpResponse.json({ kind: b.kind, id: b.id, linkage });
+  }),
   http.get(`${B}/admin/attendance/holidays`, ({ request }) => {
     const g = guard(); if (g) return g;
     const year = Number(new URL(request.url).searchParams.get('year'));
@@ -147,4 +177,45 @@ export const attendanceHandlers = [
     e.adjusted = true;
     return HttpResponse.json(e);
   }),
+  http.get(`${B}/me/attendance/field-options`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const site = new URL(request.url).searchParams.get('site_id') ?? MOCK_ATT_SITE.site_id;
+    return HttpResponse.json({ enabled: false, site_id: site,
+      field_link: { enabled: false, require_task: true, require_site: true, require_ptw: true, require_ehs_photo: true,
+        require_contractor_team: true, require_team_count: true, require_ptw_valid_on_punch_date: true, require_team_active: true,
+        max_team_count: 100, link_window_days: 7, offline_enabled: true, notify_on_link: false, notify_out_of_range: true,
+        auto_flag_out_of_range: true, distance_report_enabled: true, ai_draft_enabled: false },
+      tasks: [], permits_to_work: [], contractor_teams: [] });
+  }),
+  http.post(`${B}/me/attendance/clock-in-field`, () => problem(403, 'action_forbidden', 'Attendance field linking is switched off.')),
+  http.post(`${B}/me/attendance/entries/:id/field-link`, () => problem(403, 'action_forbidden', 'Attendance field linking is switched off.')),
+  http.get(`${B}/admin/attendance/field-link/config`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ version: cfg.version, field_link: { enabled: false, require_task: true, require_site: true, require_ptw: true,
+      require_ehs_photo: true, require_contractor_team: true, require_team_count: true, require_ptw_valid_on_punch_date: true,
+      require_team_active: true, max_team_count: 100, link_window_days: 7, offline_enabled: true, notify_on_link: false,
+      notify_out_of_range: true, auto_flag_out_of_range: true, distance_report_enabled: true, ai_draft_enabled: false } },
+      { headers: { ETag: `"${cfg.version}"` } });
+  }),
+  http.put(`${B}/admin/attendance/field-link/config`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const field_link = { ...b }; delete field_link.reason;
+    return HttpResponse.json({ version: cfg.version + 1, field_link }, { headers: { ETag: `"${cfg.version + 1}"` } });
+  }),
+  http.get(`${B}/admin/attendance/distance-report`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const zero = { punches: 0, linked: 0, unlinked: 0, on_site: 0, out_of_range: 0, avg_distance_m: null, max_distance_m: null,
+      avg_out_distance_m: null, team_people: 0, ehs_photos: 0, permits_to_work: 0, contractor_teams: 0, tasks: 0 };
+    return HttpResponse.json({ from: u.searchParams.get('from'), to: u.searchParams.get('to'), totals: zero,
+      by_site: [], by_day: [], by_task: [], by_ptw: [], by_team: [], rows: [] });
+  }),
+  http.get(`${B}/admin/attendance/distance-report.csv`, () => new HttpResponse('\uFEFFentry_id\r\n', { headers: { 'Content-Type': 'text/csv' } })),
+  http.get(`${B}/admin/attendance/field-dashboard`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ date: new Date().toISOString().slice(0, 10), enabled: false, punches: 0, linked: 0, open: 0,
+      out_of_range: 0, avg_distance_m: null, team_people: 0, ehs_photos: 0, permits_to_work: 0, contractor_teams: 0, tasks: 0 });
+  }),
+  http.post(`${B}/admin/attendance/field-ask-draft`, () => problem(403, 'action_forbidden', 'The attendance Ask draft is switched off.')),
 ];

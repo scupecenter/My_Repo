@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Security, Headers, CORS and production guard (SEC27-05..08, migration 9977): safe defaults, empty CORS, unified log preview, an admin saves an exact origin and the guard notice appears when the guard is turned off. */
+/** Settings, Security, Headers, CORS and production guard (SEC27-05..08, migration 202701020101): safe defaults, empty CORS, unified log preview, an admin saves an exact origin and the guard notice appears when the guard is turned off. */
 const page = (opts = {}) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/http', ...opts });
 
 describe('Settings, Headers, CORS and production guard', () => {

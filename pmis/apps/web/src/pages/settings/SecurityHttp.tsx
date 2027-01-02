@@ -57,7 +57,7 @@ const COEP = ['require-corp', 'credentialless', 'unsafe-none', 'off'];
 const CORP = ['same-origin', 'same-site', 'cross-origin', 'off'];
 
 /**
- * Settings, Security, Headers, CORS and production guard (SEC27-05..08, migration 9977): one
+ * Settings, Security, Headers, CORS and production guard (SEC27-05..08, migration 202701020101): one
  * full screen for the browser security headers, the exact CORS origins (empty by default),
  * the unified security-log defaults with its latest entries, and the production guard
  * switches. Safe values are in force by default; the installer/environment values apply

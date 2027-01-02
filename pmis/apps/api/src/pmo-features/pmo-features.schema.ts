@@ -265,8 +265,6 @@ export const stakeholderCreateSchema = z
   })
   .strict();
 
-/** Create and put take exactly the same stakeholder body. */
-export const stakeholderPutSchema = stakeholderCreateSchema;
 
 export const commsPlanCreateSchema = z
   .object({
@@ -384,8 +382,6 @@ export const lessonCreateSchema = z
   })
   .strict();
 
-/** Create and put take exactly the same lesson body. */
-export const lessonPutSchema = lessonCreateSchema;
 
 export const lessonSuggestSchema = z
   .object({

@@ -53,12 +53,21 @@ export class ReportLibraryService extends DoorService {
       this.run<{ view_id: string }[]>(Prisma.sql`SELECT home_pins() AS r`),
     ]);
     const fav = new Set((pins ?? []).map((p) => p.view_id));
-    return { folders: folders ?? [], tags: tags ?? [], reports: (reports?.reports ?? []).map((r) => ({ ...r, favourite: fav.has(r.id) })) };
+    const showCounts = await this.run<boolean>(Prisma.sql`SELECT public.settings_effective('reports.library.show_counts'::text, NULL, NULL, NULL) AS r`)
+      .catch(() => true);
+    return {
+      folders: folders ?? [],
+      tags: (tags ?? []).map((t) => ({ ...t, report_count: showCounts === false ? 0 : t.report_count })),
+      reports: (reports?.reports ?? []).map((r) => ({ ...r, favourite: fav.has(r.id) })),
+    };
   }
 
   /** Tag suggestions for one report, from the reports of the same screen. */
   async suggest(reportId: string): Promise<{ tags: { id: string; slug: string; name: string; used_by: number }[] }> {
     if (!uuidSchema.safeParse(reportId).success) throw problems.validation([{ path: '/report_id', code: 'invalid', message: 'report_id is a uuid.' }]);
+    const enabled = await this.run<boolean>(Prisma.sql`SELECT public.settings_effective('reports.library.suggest_tags'::text, NULL, NULL, NULL) AS r`)
+      .catch(() => true);
+    if (enabled === false) return { tags: [] };
     const tags = await this.run<{ id: string; slug: string; name: string; used_by: number }[]>(Prisma.sql`SELECT report_tag_suggest(${reportId}::uuid) AS r`);
     return { tags: tags ?? [] };
   }

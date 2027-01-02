@@ -7,13 +7,13 @@ python3 - "$here/../../infra/templates/nginx-site.conf.tpl" "$here" <<'PY'
 import re, sys
 site = open(sys.argv[1]).read()
 # the installer and the templates together carry the settings checked below
-s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
+s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', 'lib-csp.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
 assert 'listen @@HTTPS_PORT@@ ssl;' in site, 'HTTPS server not found in the nginx site template'
 need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
 # SEC27-05: Permissions-Policy + COOP/COEP/CORP live in the http-headers include the Settings screen
-# rewrites through sham-pmis-http-headers (migration 9977), like the CSP include.
+# rewrites through the http-headers path unit, like the CSP include.
 http_inc = 'include @@NGX_HTTP_INC@@;'
-csp = 'include @@NGX_CSP_INC@@;'  # SEC-3: the page policy include the systemd unit rewrites (sham-pmis-csp-mode)
+csp = 'include @@NGX_CSP_INC@@;'  # SEC-3: the page policy include the systemd unit rewrites
 https = site.split('listen @@HTTPS_PORT@@ ssl;')[1]
 bad = []
 # server level: text before the first location
@@ -49,17 +49,17 @@ checks = [
     ('add_header Strict-Transport-Security "max-age=31536000"' not in s, 'HSTS: every header uses $HSTS_VALUE'),
     ('deb.nodesource.com/setup_' not in s, 'Node: no curl-piped setup script'),
     ('node_24.x' in s and '6F71F525282841EEDAF851B42F59B5F99B1BE0B4' in s, 'Node: 24.x repository, pinned key fingerprint'),
-    ('PDF_CHROMIUM_NO_SANDBOX=0' in s, 'PDF: Chromium sandbox on by default'),
+    ('PDF_CHROMIUM' not in s, 'PDF: no server environment, activation in Settings > PMO export'),
     ('CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${PREV_CORS_ALLOWED_ORIGINS:-}}' in s, 'SEC27-06: CORS empty by default in the installer'),
-    ('sham-pmis-http-headers.path' in s and 'PathModified=$HTTP_STATE' in s, 'SEC27-05: Settings header changes apply to nginx through the path unit'),
+    ('-http-headers.path' in s and 'PathModified=$HTTP_STATE' in s, 'SEC27-05: Settings header changes apply to nginx through the path unit'),
     ('add_header Permissions-Policy' in s and 'add_header Cross-Origin-Opener-Policy' in s
      and 'add_header Cross-Origin-Embedder-Policy' in s and 'add_header Cross-Origin-Resource-Policy' in s,
      'SEC27-05: the installer writes the four headers into the include'),
 ]
 # A mode an administrator set in Settings (written only to the state file) must survive the next upgrade: the installer reads the state file
 # before it resolves CSP_MODE. Run the real lines against a temporary state file.
-import re, subprocess, tempfile, os
-m = re.search(r"CSP_STATE_MODE=''\n.*?\ncase \$CSP_STATE_MODE in[^\n]*\n", s, re.S)
+import re as _re, subprocess, tempfile, os
+m = _re.search(r"CSP_STATE_MODE=''\n.*?\ncase \$CSP_STATE_MODE in[^\n]*\n", s, _re.S)
 state_ok = False
 if m:
     state_ok = True

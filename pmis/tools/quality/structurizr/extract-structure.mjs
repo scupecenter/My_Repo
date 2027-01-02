@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-export const repoRoot = process.argv[2] ?? join(here, '..', '..', '..', '..');
+export const repoRoot = process.argv.slice(2).find((a) => !a.startsWith('-')) ?? join(here, '..', '..', '..', '..');
 
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
 // The tool's own files are excluded so the inventory never counts itself.
@@ -16,7 +16,7 @@ const SELF_PREFIXES = [
   'structurizr-c4-reports/',
 ];
 
-export function listFiles(root) {
+function listFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

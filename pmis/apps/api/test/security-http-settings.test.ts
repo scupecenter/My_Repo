@@ -10,8 +10,8 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Headers, CORS and production guard Settings screen (SEC27-05..08, migration 9977):
- * GET / PUT /settings/security-http. Safe defaults (no CORS origins, shipped headers, every
+ * Headers, CORS and production guard Settings screen (SEC27-05..08, migration 202701020101):
+ * GET /settings/security-locks?view=http and PUT /settings/security-locks {security_http}. Safe defaults (no CORS origins, shipped headers, every
  * guard check on), installer/environment source until the first save. Only a System Admin
  * changes them (a settings delegate does not), with a reason, a step-up and If-Match; every
  * change is audited `http_security_update`; a save applies to the next answers at once.
@@ -54,13 +54,13 @@ afterAll(async () => {
 });
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
-const read = (who: Actor) => who.api.call('get', '/settings/security-http');
-const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/security-http', body, tag === undefined ? {} : { 'If-Match': tag });
+const read = (who: Actor) => who.api.call('get', '/settings/security-locks?view=http');
+const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/security-locks', { security_http: body }, tag === undefined ? {} : { 'If-Match': tag });
 const stored = async (): Promise<any> => (await q<{ value: any }>(db, `SELECT value FROM settings WHERE key = 'security.http'`))[0]?.value;
 const audits = () => q<{ before: any; after: any; reason: string; actor_id: string }>(db,
   `SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'http_security_update' AND entity_id = 'security.http' ORDER BY id`);
 
-describe('GET and PUT /settings/security-http', () => {
+describe('security http on the security-locks door', () => {
   it('safe defaults from the environment bootstrap, every signed-in user reads, only a System Admin can edit', async () => {
     for (const [who, can] of [[plain, false], [delegateAll, false], [admin, true]] as [Actor, boolean][]) {
       const r = await read(who);
@@ -68,7 +68,7 @@ describe('GET and PUT /settings/security-http', () => {
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);
       expect(r.body).toMatchObject({ ...DEF, source: 'environment', notices: [], guard_problems: [], updated_by: null, can_edit: can });
     }
-    expect((await new Api(app).raw('get', '/settings/security-http')).status).toBe(401);
+    expect((await new Api(app).raw('get', '/settings/security-locks?view=http')).status).toBe(401);
     const tag = etag(await read(admin));
     for (const who of [plain, delegateAll]) {
       const r = await put(who, { ...DEF, cors_origins: ['https://partner.example'], reason: REASON }, tag);
@@ -119,10 +119,10 @@ describe('GET and PUT /settings/security-http', () => {
     expect(a[0]!.before).toBeNull();
     expect(a[0]!.after).toMatchObject({ cors_origins: ['https://partner.example'] });
     // the save applies to the next answers: the listed origin is granted, others are not
-    const granted = await new Api(app).raw('get', '/settings/security-http').set('Origin', 'https://partner.example');
+    const granted = await new Api(app).raw('get', '/settings/security-locks?view=http').set('Origin', 'https://partner.example');
     expect(granted.headers['access-control-allow-origin']).toBe('https://partner.example');
     expect(granted.headers['cross-origin-opener-policy']).toBe('same-origin');
-    const refused = await new Api(app).raw('get', '/settings/security-http')
+    const refused = await new Api(app).raw('get', '/settings/security-locks?view=http')
       .set('Origin', 'https://evil.example').set('Access-Control-Request-Method', 'GET');
     expect(refused.headers['access-control-allow-origin']).toBeUndefined();
     const same = await put(admin, { ...DEF, cors_origins: ['https://partner.example'], coop: 'same-origin-allow-popups', security_log_default_source: 'security', reason: REASON }, etag(saved));

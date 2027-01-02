@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { openAsk, useAskGate } from './AskPanel';
 import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, useAiTrainingGrade, useAiTrainingModules, type AiAskAnswer, type AiAskContext, type AiRecordKind, type AiTrainingGrade, type AiTrainingModule } from '@/api/ai';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * "Ask about this record" (contract 0.15.9588): one button on every record page (register record, task, document,
@@ -21,7 +22,6 @@ import { useToast } from '@/components/Toast';
  * table, chart, openable citations, query plan, QC warnings, execution status), asks clarification options
  * instead of guessing, and converts an answer to a proposed task / report / decision (proposal only).
  */
-
 /** AI-11.01 training on simulation data only, inside the Ask panel: approved
  * modules from GET /ai/training/modules, answers graded server-side by
  * POST /ai/training/grade. No production record is read or shown here. */
@@ -103,6 +103,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const [answer, setAnswer] = useState<AiAskAnswer | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState(0);
+  const [semantic, setSemantic] = useState(false);
   const [contextOn, setContextOn] = useState(true);
   const run = useAiAsk();
   const convert = useAiAskConvert();
@@ -111,6 +112,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const renameSession = useAiAskRenameSession();
   const [title, setTitle] = useState('');
   const memoryOn = !!state.data?.features?.ask && !!state.data?.features?.ask_memory;
+  const semanticOn = !!state.data?.features?.semantic_index;
   const sessions = useAiAskSessions(open && memoryOn);
   const tid = testid ?? `ai-ask-${kind}`;
   const panelOn = gate.visible && gate.experience.records;
@@ -126,7 +128,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const ask = (sid: string | null, q: string, clarificationAnswer?: string) => {
     setLastQuestion(q);
     run.mutate(
-      { question: q, records: [{ kind, id }], ...(sid ? { session_id: sid } : {}), ...(context ? { context } : {}), ...(clarificationAnswer ? { clarification_answer: clarificationAnswer } : {}) },
+      { question: q, records: [{ kind, id }], ...(sid ? { session_id: sid } : {}), ...(context ? { context } : {}), ...(clarificationAnswer ? { clarification_answer: clarificationAnswer } : {}), ...(semantic ? { semantic: true } : {}) },
       {
         onSuccess: (a) => { setAnswer(a); if (sid && a.bundle.execution_status !== 'needs_clarification') setTurns((n) => n + 1); if (!clarificationAnswer) setQuestion(''); },
         onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
@@ -186,10 +188,10 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-sessions`}>
               <button className="btn" data-testid={`${tid}-session-new`} disabled={createSession.isPending} onClick={startSession}>{t('ai.ask.session_new')}</button>
               {(sessions.data ?? []).length > 0 && (
-                <select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
+                <Select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
                   <option value="">{t('ai.ask.session_pick')}</option>
                   {(sessions.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.title || t('ai.ask.session_untitled')}</option>)}
-                </select>
+                </Select>
               )}
             </div>
           )}
@@ -216,6 +218,11 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
           <textarea className="input w-full" rows={2} data-testid={`${tid}-question`}
             placeholder={sessionId ? t('ai.ask.followup_placeholder') : t('ai.ask.placeholder')}
             value={question} onChange={(e) => setQuestion(e.target.value)} />
+          {semanticOn && (
+            <label className="flex items-center gap-2 text-sm" title={t('ai.ask.semantic_tip')}>
+              <input type="checkbox" data-testid={`${tid}-semantic`} checked={semantic} onChange={(e) => setSemantic(e.target.checked)} />{t('ai.ask.semantic')}
+            </label>
+          )}
           <div className="flex gap-2">
             <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
               onClick={() => ask(sessionId, question.trim())}>{t('ai.ask.run')}</button>

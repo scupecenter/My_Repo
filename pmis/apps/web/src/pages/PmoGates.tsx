@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   useDecideStageGate, useStageGateDecisionRights, useStageGateDecisions, useStageGateState,
@@ -9,8 +10,10 @@ import { PmoGovernancePanel } from '@/components/PmoGovernancePanel';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
+import { refOptions, usePmoRefs } from '@/api/pmoFeatureBoards';
+import { usePmoCoreAction, usePmoCoreList } from '@/api/pmoCore';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DECISIONS = ['go', 'hold', 'recycle', 'kill'] as const;
 
 /** Decision log order: oldest first, so the operator reads the gate history as it happened. */
@@ -29,9 +32,19 @@ export function PmoGates() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const ar = i18n.language.startsWith('ar');
-  const [kind, setKind] = useState<'project' | 'site'>('project');
-  const [subjectId, setSubjectId] = useState('');
-  const [applied, setApplied] = useState<{ kind: 'project' | 'site'; id: string } | null>(null);
+  const [params] = useSearchParams();
+  const deepKind = params.get('kind') === 'site' ? 'site' : 'project';
+  const deepId = params.get('id') ?? '';
+  const [kind, setKind] = useState<'project' | 'site'>(deepKind);
+  const [subjectId, setSubjectId] = useState(deepId);
+  const [applied, setApplied] = useState<{ kind: 'project' | 'site'; id: string } | null>(
+    deepId ? { kind: deepKind, id: deepId } : null);
+  const refs = usePmoRefs();
+  const coreAct = usePmoCoreAction();
+  const pendingExec = usePmoCoreList('/pmo/gate-executions?state=pending_manual');
+  const [evidenceDocs, setEvidenceDocs] = useState<Record<string, string>>({});
+  const [execReason, setExecReason] = useState('');
+  const [deliveries, setDeliveries] = useState<Record<string, string>>({});
   const [gateKey, setGateKey] = useState('');
   const [decision, setDecision] = useState<(typeof DECISIONS)[number]>('go');
   const [note, setNote] = useState('');
@@ -81,19 +94,23 @@ export function PmoGates() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-sm">
           {t('stageGates.subject_kind')}
-          <select className="input mt-1 block" data-testid="pmo-gates-kind" value={kind}
+          <Select className="input mt-1 block" data-testid="pmo-gates-kind" value={kind}
             onChange={(e) => setKind(e.target.value as 'project' | 'site')}>
             <option value="project">{t('stageGates.subject_project')}</option>
             <option value="site">{t('stageGates.subject_site')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block grow text-sm">
           {t('stageGates.subject_id')}
-          <input className="input mt-1 w-full" data-testid="pmo-gates-subject" value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value.trim())} />
+          <Select className="input mt-1 block w-full" data-testid="pmo-gates-subject" value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}>
+            <option value="" />
+            {refOptions(refs.data, kind === 'project' ? 'projects' : 'sites').map((o) => (
+              <option key={o.id} value={o.id}>{o.label}</option>))}
+          </Select>
         </label>
         <button type="button" className="btn btn-accent" data-testid="pmo-gates-load"
-          disabled={!UUID.test(subjectId)}
+          disabled={!subjectId}
           onClick={() => { setApplied({ kind, id: subjectId }); setGateKey(''); }}>
           {t('stageGates.load')}
         </button>
@@ -148,21 +165,21 @@ export function PmoGates() {
             <div className="flex flex-wrap gap-2">
               <label className="block text-sm">
                 {t('stageGates.gate')}
-                <select className="input mt-1 block" data-testid="pmo-gates-gate-select"
+                <Select className="input mt-1 block" data-testid="pmo-gates-gate-select"
                   value={selectedGate?.gate_key ?? ''} onChange={(e) => { setGateKey(e.target.value); setEvidence({}); }}>
                   {gates.map((g) => (
                     <option key={g.gate_key} value={g.gate_key}>{(ar && g.name_ar) || g.name_en}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">
                 {t('stageGates.decision')}
-                <select className="input mt-1 block" data-testid="pmo-gates-decision" value={decision}
+                <Select className="input mt-1 block" data-testid="pmo-gates-decision" value={decision}
                   onChange={(e) => setDecision(e.target.value as (typeof DECISIONS)[number])}>
                   {DECISIONS.map((d) => (
                     <option key={d} value={d}>{t(`stageGates.decision_${d}`)}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
             {evidenceItems.length > 0 && (
@@ -174,6 +191,20 @@ export function PmoGates() {
                       checked={!!evidence[item.key]}
                       onChange={(e) => setEvidence({ ...evidence, [item.key]: e.target.checked })} />
                     {(ar && item.label_ar) || item.label_en}
+                    <Select className="input ms-2" data-testid={`pmo-gates-evidence-doc-${item.key}`}
+                      value={evidenceDocs[item.key] ?? ''}
+                      onChange={(e) => setEvidenceDocs({ ...evidenceDocs, [item.key]: e.target.value })}>
+                      <option value="" />
+                      {refOptions(refs.data, 'documents', 'document_files', 'files').map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>))}
+                    </Select>
+                    <button type="button" className="btn ms-1" disabled={!evidenceDocs[item.key] || !applied || !selectedGate}
+                      onClick={() => coreAct.mutate({ path: '/pmo-features/gate-evidence', body: {
+                        reason: note.trim() || 'Gate evidence', gate_code: selectedGate!.gate_key,
+                        document_file_id: evidenceDocs[item.key], kind: 'evidence',
+                        ...(applied!.kind === 'project' ? { project_id: applied!.id } : { site_id: applied!.id }),
+                      } }, { onSuccess: () => { setEvidence({ ...evidence, [item.key]: true }); toast(t('pmoCore.saved')); } })}>
+                      {t('pmoCore.attach_document')}</button>
                   </label>
                 ))}
               </fieldset>
@@ -219,6 +250,9 @@ export function PmoGates() {
                       </span>
                       <span className="block text-mute">
                         {d.decided_by_name ?? '—'} · {fmtDateTime(d.decided_at, ar ? 'ar' : 'en')} · {d.note}
+                        {d.evidence && Object.keys(d.evidence as object).length > 0 && (
+                          <a className="ms-2 text-accent hover:underline" href="/pmo/control/evidence">
+                            {t('pmoCore.evidence_documents')}</a>)}
                       </span>
                     </li>
                   ))}
@@ -227,6 +261,40 @@ export function PmoGates() {
           </div>
         </>
       )}
+      <section className="border-t border-line pt-3" data-testid="pmo-gates-pending-executions">
+        <h2 className="mb-2 text-sm font-semibold">{t('pmoCore.pending_executions')}</h2>
+        <label className="block text-sm">{t('pmoCore.reason')}
+          <input className="input mt-1 block w-full" value={execReason}
+            onChange={(e) => setExecReason(e.target.value)} /></label>
+        {(pendingExec.data ?? []).length === 0
+          ? <p className="text-sm text-mute">{t('pmoCore.empty')}</p>
+          : <ul className="space-y-2">{(pendingExec.data ?? []).map((r) => (
+            <li key={String(r.decision_id ?? r.id)} className="text-sm" data-testid="pmo-gates-pending-row">
+              <span className="font-semibold">{String(r.gate_key ?? '')} · {String(r.requested_action ?? r.decision ?? '')}</span>
+              <span className="chip ms-2">{String(r.state ?? 'pending_manual')}</span>
+              <span className="ms-2 inline-flex gap-1">
+                <button type="button" className="btn" disabled={execReason.trim().length < 3}
+                  onClick={() => {
+                    if (!window.confirm(t('pmoCore.execute_confirm'))) return;
+                    coreAct.mutate({ path: `/pmo/gate-decisions/${r.decision_id}/execution-complete`,
+                      body: { reason: execReason.trim() } },
+                      { onSuccess: () => toast(t('pmoCore.saved')) });
+                  }}>{t('pmoCore.execute_kill_hold')}</button>
+                <button type="button" className="btn"
+                  onClick={() => coreAct.mutate({ path: `/pmo/gate-decisions/${r.decision_id}/notify`, body: {} },
+                    { onSuccess: () => toast(t('pmoCore.saved')) })}>{t('pmoCore.resend_notice')}</button>
+                <button type="button" className="btn"
+                  onClick={async () => {
+                    const { api } = await import('@/api/client');
+                    const d = await api.get<unknown>(`/pmo/gate-decisions/${r.decision_id}/deliveries`);
+                    setDeliveries({ ...deliveries, [String(r.decision_id)]: JSON.stringify(d) });
+                  }}>{t('pmoCore.deliveries')}</button>
+              </span>
+              {deliveries[String(r.decision_id)] && (
+                <span className="block text-mute">{deliveries[String(r.decision_id)]}</span>)}
+            </li>))}</ul>}
+        {coreAct.isError && <p role="alert" className="text-sm text-lateInk">{errText(coreAct.error, t)}</p>}
+      </section>
       <PmoGovernancePanel />
     </section>
   );

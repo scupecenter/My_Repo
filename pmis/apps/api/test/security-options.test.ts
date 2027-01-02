@@ -9,7 +9,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Upload scan and page policy options (migration 1121 + file protection item 1): GET / PUT /settings/security-options. The ClamAV scan and the
+ * Upload scan and page policy options (migration 1121 + file protection item 1): GET /settings/security-locks?view=options and PUT /settings/security-locks {security_options}. The ClamAV scan and the
  * page policy are ON by default with full admin settings. Only a System Admin changes them (a settings delegate does not), with a reason,
  * a step-up and If-Match; every change is audited. The suite always puts the options back to the defaults.
  */
@@ -44,8 +44,8 @@ afterAll(async () => {
 });
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
-const read = (who: Actor) => who.api.call('get', '/settings/security-options');
-const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/security-options', body, tag === undefined ? {} : { 'If-Match': tag });
+const read = (who: Actor) => who.api.call('get', '/settings/security-locks?view=options');
+const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/security-locks', { security_options: body }, tag === undefined ? {} : { 'If-Match': tag });
 const value = async (): Promise<unknown> => (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'security.options'`))[0]?.value;
 const audits = () => q<{ before: any; after: any; reason: string; actor_id: string }>(db,
   `SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'security_options_update' AND entity_id = 'security.options' ORDER BY id`);
@@ -63,7 +63,7 @@ const optionActive = async (key: string, job: string | null = 'bi_feed'): Promis
   }
 };
 
-describe('GET and PUT /settings/security-options', () => {
+describe('security options on the security-locks door', () => {
   it('scan and policy are ON by default with full settings, no notices, every signed-in user reads them, only a System Admin can edit', async () => {
     await db.query(RESET);
     for (const [who, can] of [[plain, false], [delegateAll, false], [admin, true]] as [Actor, boolean][]) {
@@ -76,7 +76,7 @@ describe('GET and PUT /settings/security-options', () => {
       expect(r.body.scan_counts).toMatchObject({ clean: expect.any(Number), unscanned: expect.any(Number),
         pending_rescan: expect.any(Number), infected: expect.any(Number), rescan_due: expect.any(Number) });
     }
-    expect((await new Api(app).raw('get', '/settings/security-options')).status).toBe(401);
+    expect((await new Api(app).raw('get', '/settings/security-locks?view=options')).status).toBe(401);
     const tag = etag(await read(admin));
     for (const who of [plain, delegateAll]) {
       const r = await put(who, { malware_scan: true, csp_enforce: true, reason: REASON }, tag);
@@ -137,7 +137,7 @@ describe('GET and PUT /settings/security-options', () => {
   });
 
   it('scan now is System Admin only and refuses while no scanner is installed', async () => {
-    const rescan = (who: Actor) => who.api.call('post', '/settings/security-options/rescan', { reason: REASON });
+    const rescan = (who: Actor) => who.api.call('put', '/settings/security-locks', { security_options_rescan: { reason: REASON } });
     expect((await rescan(plain)).status).toBe(403);
     expect((await rescan(noStep)).status).toBe(401);
     const cur = await read(admin);

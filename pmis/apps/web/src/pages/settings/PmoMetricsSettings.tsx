@@ -8,6 +8,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
+import { useEngineSetting, useSaveEngineSetting } from '@/api/pmoCore';
 
 const UNITS = ['count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score'] as const;
 const KINDS = ['direct', 'weighted', 'derived'] as const;
@@ -126,10 +128,10 @@ export function PmoMetricsSettings() {
           {([['kind', KINDS], ['source', SOURCES], ['drill', DRILLS], ['unit', UNITS]] as const).map(([f, opts]) => (
             <div key={f}>
               <label className="block text-sm font-semibold" htmlFor={`pm-${f}`}>{t(`pmoMetrics.${f}`)}</label>
-              <select id={`pm-${f}`} data-testid={`pm-${f}`} className="input" value={draft[f]}
+              <Select id={`pm-${f}`} data-testid={`pm-${f}`} className="input" value={draft[f]}
                 onChange={(e) => setDraft({ ...draft, [f]: e.target.value } as Draft)}>
                 {opts.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
+              </Select>
             </div>
           ))}
           <label className="flex items-center gap-2 text-sm">
@@ -182,6 +184,7 @@ export function PmoMetricsSettings() {
         }}>
         <p className="text-sm">{t('pmoMetrics.confirm')}</p>
       </FormDialog>
+      <TelecomMetricsCard />
       <UnsavedGuard scope="settings" dirty={!!draft || !!cfgDraft} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => {
           if (draft && !err) { submitMetric(reason); res(true); }
@@ -192,5 +195,40 @@ export function PmoMetricsSettings() {
           } else res(false);
         })} />
     </section>
+  );
+}
+
+/** PMO-05/10: telecom metrics card — stored pmo.telecom_metrics. */
+function TelecomMetricsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useEngineSetting('pmo.telecom_metrics');
+  const save = useSaveEngineSetting();
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [reason, setReason] = useState('');
+  const v = { enabled: false, forecast_horizon_weeks: 4, trailing_rate_weeks: 4,
+    show_not_recomputable: true, ...(q.data?.value ?? {}), ...draft };
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="telecom-metrics-card">
+      <h3 className="font-semibold">{t('pmoCore.telecom_metrics')}</h3>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={v.enabled === true}
+          onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />{t('pmoCore.enabled')}</label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={v.show_not_recomputable === true}
+          onChange={(e) => setDraft({ ...draft, show_not_recomputable: e.target.checked })} />
+        {t('pmoCore.show_not_recomputable')}</label>
+      {(['forecast_horizon_weeks', 'trailing_rate_weeks'] as const).map((k) => (
+        <label key={k} className="block text-sm">{t(`pmoCore.${k}`)}
+          <input type="number" min={1} max={52} className="input mt-1 block" value={Number(v[k] ?? 4)}
+            onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })} /></label>))}
+      <label className="block text-sm">{t('pmoCore.reason')}
+        <input className="input mt-1 block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <button type="button" className="btn btn-accent" disabled={reason.trim().length < 3 || save.isPending}
+        onClick={() => save.mutate({ key: 'pmo.telecom_metrics', value: v, reason: reason.trim(),
+          version: q.data?.version }, { onSuccess: () => toast(t('pmoCore.saved')) })}>
+        {t('pmoCore.save')}</button>
+      {save.isError && <p role="alert" className="text-sm text-lateInk">{errText(save.error, t)}</p>}
+    </div>
   );
 }
