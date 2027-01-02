@@ -123,7 +123,7 @@ export function useRecordTriage(key: string) {
 }
 
 /** Contract 0.15.9557 (E6): merge a duplicate record into the record that stays, with the links moved; preview, run and undo. */
-export type MergePreview = { keep: string; duplicate: string; keep_version: number; links: { register_key: string; field_code: string; rows: number }[]; comments: number; triage_refs: number; conflicts: string[] };
+type MergePreview = { keep: string; duplicate: string; keep_version: number; links: { register_key: string; field_code: string; rows: number }[]; comments: number; triage_refs: number; conflicts: string[] };
 export function useRecordMergePreview(key: string, id: string | undefined, duplicate: string | undefined) {
   return useQuery<MergePreview, ApiError>({
     queryKey: ['register-record-merge-preview', key, id, duplicate],
