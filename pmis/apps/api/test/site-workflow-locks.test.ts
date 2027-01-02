@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -201,10 +201,10 @@ describe('who switches the locks', () => {
     expect([403, 404]).toContain(both.status);
     expect(await locksOf(site.id)).toBe(false);
 
-    // the superuser of the test is the migration role; the API role (pmis_app) has no right on the column
-    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
+    // the superuser of the test is the migration role; the API role (sham_app) has no right on the column
+    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
     expect(app_[0]!.ok).toBe(false);
-    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
+    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
     expect(flag[0]!.ok).toBe(false);
   });
 
@@ -230,7 +230,7 @@ describe('the historical load: no locks, missing data as warnings, every site wi
   type Cell = string | number | Date;
   async function masterFile(rows: Record<string, Cell>[]): Promise<Buffer> {
     const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
     const ws = wb.addWorksheet('Master');
     for (const c of cols) {
@@ -242,7 +242,7 @@ describe('the historical load: no locks, missing data as warnings, every site wi
     rows.forEach((r, i) => {
       for (const [L, v] of Object.entries(r)) {
         const cell = ws.getCell(`${L}${5 + i}`);
-        cell.value = v as ExcelJS.CellValue;
+        cell.value = v as Xlsx.CellValue;
         if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
       }
     });
@@ -255,7 +255,7 @@ describe('the historical load: no locks, missing data as warnings, every site wi
   const uploadMaster = (api: Api, buf: Buffer): request.Test => {
     const r = api.raw('post', '/master-import/runs');
     if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-    return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+    return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   };
   const openWaiver = async (a: Actor) => {
     const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });

@@ -43,7 +43,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/0972_record_duplicate/migration.sql`
+- `apps/api/prisma/migrations/202701021254_record_duplicate/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/documents/documents.service.ts`
 - `apps/api/src/registers/registers.controller.ts`

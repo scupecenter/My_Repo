@@ -24,4 +24,4 @@ Additive. Reads only; no write to any register. No permission, role or default c
 API: engine (limits both directions, least sample, weight scaling, off or other company type) and the endpoints (validation, reason, If-Match, audit, shown in the score). Not run locally: the API DB tests (CI).
 
 Docs in this PR: this spec, HANDOVER, relations-map, openapi paths and Versions line.
-Arabic changelog entry (PR body only): عوامل تقييم مخصصة تُقرأ من السجلات الموجودة: قياس من قائمة مغلقة مع حدّي جيد/سيئ ووزن، بلا كود ولا صيغ.
+Changelog entry (PR body only): custom evaluation factors read from existing records: a measure from a closed list with good/bad limits and a weight, with no code and no formulas.

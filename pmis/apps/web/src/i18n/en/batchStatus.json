@@ -1,0 +1,16 @@
+{
+  "batchStatus": {
+    "parsing": "Checking",
+    "validated": "Checked",
+    "in_review": "In review",
+    "in_approval": "In approval",
+    "partially_approved": "Partly approved",
+    "approved": "Approved",
+    "rejected": "Returned",
+    "applied": "Applied",
+    "undone": "Undone",
+    "failed": "Failed",
+    "discarded": "Discarded",
+    "processing": "Processing"
+  }
+}
