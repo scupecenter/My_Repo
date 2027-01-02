@@ -74,12 +74,18 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     const admin = await plainAdmin(app, db);
     const cur = await admin.api.call("get", "/settings/bi-odata");
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: cur.body.datasets, reason: "no change at all" }, { "if-match": String(cur.body.version) })).status).toBe(409);
-    // guard evidence is read-only catalog metadata (no direct write is attempted): the three 9789 triggers sit enabled on
-    // settings, keyed to integrations.bi_odata, and invoke the 0072 canon settings_guarded_keys()
-    const trig = await db.query(`SELECT t.tgname, t.tgenabled, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relname = 'settings' AND t.tgname LIKE 'b_settings_bi_odata%' AND NOT t.tgisinternal ORDER BY t.tgname`);
-    expect(trig.rows.map((r) => r.tgname)).toEqual(['b_settings_bi_odata', 'b_settings_bi_odata_delete', 'b_settings_bi_odata_update']);
+    // guard evidence is read-only catalog metadata (no direct write is attempted): since 9999996 the key is
+    // declared guarded in settings_registry and the one central settings_guarded_keys trigger enforces it
+    const reg = await db.query(`SELECT guarded FROM settings_registry WHERE key = 'integrations.bi_odata'`);
+    expect(reg.rows).toEqual([{ guarded: true }]);
+    const trig = await db.query(`SELECT t.tgname, t.tgenabled, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid WHERE c.relname = 'settings' AND p.proname = 'settings_guarded_keys' AND NOT t.tgisinternal ORDER BY t.tgname`);
+    expect(trig.rows.map((r) => r.tgname)).toEqual([
+      'b_settings_central_guard',
+      'b_settings_ui_product_name',
+      'b_settings_ui_product_name_delete',
+      'b_settings_ui_product_name_update',
+    ]);
     expect(trig.rows.every((r) => r.tgenabled === 'O')).toBe(true);
-    expect(trig.rows.every((r) => String(r.def).includes('integrations.bi_odata') && String(r.def).includes('settings_guarded_keys'))).toBe(true);
   });
 });
 
@@ -138,8 +144,8 @@ describe('bi audit wave: fingerprint binding, mapping/conflict, delivery, report
     expect(svc).toContain('requestPinnedHttpsBody');
     expect(svc).toContain('resolveWebhookUrl');
     expect(svc).toContain('bi_delivery_record');
-    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999506_bi_delivery_fingerprint', 'migration.sql'), 'utf8');
-    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '999506_bi_delivery_fingerprint.sql'), 'utf8');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021505_bi_delivery_fingerprint', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '202701021505_bi_delivery_fingerprint.sql'), 'utf8');
     expect(mig).toBe(mirror);
     expect(mig).not.toContain('md5(clock_timestamp()');
     expect(mig).toContain('automation_event_outbox');

@@ -1,0 +1,14 @@
+{
+  "stepUp": {
+    "title": "Re-authentication needed",
+    "body": "Final approval needs a fresh sign-in. Verify once and the action continues.",
+    "continue": "Verify with your company account",
+    "cancel": "Cancel",
+    "body_password": "This action needs your password again. Enter it once and the action continues.",
+    "password": "Password",
+    "confirm": "Confirm",
+    "wrong": "The password is not correct. Try again.",
+    "body_password_totp": "This action needs your password and a code from your authenticator app. Enter both and the action continues.",
+    "code_missing": "Enter the code from your authenticator app."
+  }
+}

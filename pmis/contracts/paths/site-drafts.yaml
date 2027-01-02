@@ -1,0 +1,164 @@
+# arc20-order: 634
+  /site-drafts:
+    get:
+      tags: [sites]
+      operationId: listSiteDrafts
+      summary: Site drafts of the caller's regions (0.14.0)
+      description: 'Drafts (manual entries and the rows of New sites files that were sent) inside the caller''s regions for the `sites` module. `mine` keeps the drafts the caller entered; `status` filters; `waiting_for_me` keeps the drafts in `in_approval` that the caller may decide.'
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/SiteDraftStatus' } }
+        - { name: mine, in: query, schema: { type: boolean } }
+        - { name: waiting_for_me, in: query, schema: { type: boolean } }
+        - { name: q, in: query, description: 'Site ID or name.', schema: { type: string } }
+        - { name: region_id, in: query, schema: { $ref: '#/components/schemas/RegionId' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Drafts, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/SiteDraft' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 635
+  /site-drafts/{draft_id}:
+    parameters:
+      - $ref: '#/components/parameters/SiteDraftId'
+    get:
+      tags: [sites]
+      operationId: getSiteDraft
+      summary: One site draft (0.14.0)
+      description: One site draft (0.14.0)
+      responses:
+        '200':
+          description: The draft.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [sites]
+      operationId: updateSiteDraft
+      summary: Change a draft in entry (L1, 0.14.0)
+      description: 'The whole proposal is sent again (`SiteDraftInput`) and validated like a new one. Only a draft in `entry` that does not come from an uploaded file; the caller must hold L1 of the Matrix row `site_creation` and `create` on `sites` in the region. Audited with before and after.'
+      x-db-path: site_draft_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteDraftInput' }
+      responses:
+        '200':
+          description: The draft.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [sites]
+      operationId: discardSiteDraft
+      summary: Discard a draft in entry (0.14.0)
+      description: 'The person who entered it (or a System Admin) discards a draft that has not been sent. The draft is kept, in state `discarded`; its Site ID is free again. Audited.'
+      x-db-path: site_draft_discard
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The draft, `discarded`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 636
+  /site-drafts/{draft_id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/SiteDraftId'
+    post:
+      tags: [sites]
+      operationId: submitSiteDraft
+      summary: Send a draft to L2 (L1, 0.14.0)
+      description: |
+        L1 sends the draft for approval; the L2 holders of the row in the region are notified. The proposal is validated again. **B5:** a person who holds both levels
+        approves their own submission at once: that needs step-up (401 `step_up_required`), creates the site and flags the draft `self_approval`.
+      x-db-path: site_draft_submit
+      x-step-up: 'when the caller also holds L2 (self-approval)'
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The draft, `in_approval` (or `approved` on a self-approval).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 637
+  /site-drafts/{draft_id}/decide:
+    parameters:
+      - $ref: '#/components/parameters/SiteDraftId'
+    post:
+      tags: [sites]
+      operationId: decideSiteDraft
+      summary: L2 approves or returns a draft (0.14.0)
+      description: |
+        L2 (holder of the Approve level of the Matrix row `site_creation` with `approve` on `sites` in the region). `approve` creates the site on the workflow version in
+        force with all its tasks, runs the scenario applicability and recalculates (needs step-up); `reject` returns the draft to L1 with a mandatory `note`
+        (422 `note_required`). A draft that came from an uploaded file is decided in its batch (409 `invalid_transition`). Separation of duties — the draft
+        creator approving their own draft answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      x-db-path: site_draft_decide
+      x-step-up: 'approve'
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteDraftDecision' }
+      responses:
+        '200':
+          description: The draft; `site_id` is set once approved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDraft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }

@@ -288,7 +288,7 @@ export interface PlcProjectCopy {
 }
 
 /** SHA-256 stays the technical signature; the user-facing name is the
- * Sham fingerprint. Renaming the algorithm would weaken protection. */
+ * Workspace fingerprint. Renaming the algorithm would weaken protection. */
 export function plcFingerprint(payload: unknown): string {
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }

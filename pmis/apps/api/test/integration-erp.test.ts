@@ -32,7 +32,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const rls = (await db.query(`SELECT count(*)::int AS n FROM pg_tables t JOIN pg_class c ON c.relname = t.tablename
       WHERE t.schemaname = 'public' AND t.tablename = ANY($1::text[]) AND c.relrowsecurity`, [NEW_TABLES])).rows[0].n;
     expect(rls).toBe(NEW_TABLES.length);
-    const plan = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`)).rows[0].d as string;
+    const plan = (await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`)).rows[0].d as string;
     for (const t of NEW_TABLES) expect(plan, `reset plan lists ${t}`).toContain(`'${t}'`);
 
     // global settings: a validated whole save with a reason

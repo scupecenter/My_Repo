@@ -333,6 +333,7 @@ export function HeaderRow({
   testid,
   colMenu,
   hint,
+  plain,
   colTestId,
   sort,
   sortState,
@@ -356,6 +357,10 @@ export function HeaderRow({
   testid?: string;
   /** Items of the menu in a column header (add before or after, rename, hide); a column with no items has no menu. */
   colMenu?: (id: string) => HeaderMenuItem[];
+  /** The header heads a plain list (role=list/listitem rows), not a grid:
+   * render presentation roles so no row/columnheader sits outside a grid
+   * (axe aria-required-parent). Sort/resize controls keep their labels. */
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const [drag, setDrag] = useState<string | null>(null);
@@ -377,7 +382,7 @@ export function HeaderRow({
   };
   return (
     <div
-      role="row"
+      role={plain ? "presentation" : "row"}
       data-testid={testid}
       className="gx-head sticky top-0 z-20 grid items-center border-b border-line text-sm font-semibold"
       style={{
@@ -388,7 +393,7 @@ export function HeaderRow({
     >
       {select && (
         <div
-          role="columnheader"
+          role={plain ? "presentation" : "columnheader"}
           className="sticky start-0 z-10 flex justify-center bg-inherit"
         >
           <SelectBox {...select} />
@@ -402,8 +407,8 @@ export function HeaderRow({
         return (
           <div
             key={c.id}
-            role="columnheader"
-            aria-sort={sorted ? (sorted.desc ? "descending" : "ascending") : sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+            role={plain ? "presentation" : "columnheader"}
+            aria-sort={plain ? undefined : sorted ? (sorted.desc ? "descending" : "ascending") : sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}

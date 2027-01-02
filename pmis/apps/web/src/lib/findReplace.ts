@@ -2,8 +2,8 @@
  * N-058: find and replace in one text field of the selected register records. Pure planning: the dialog shows the preview, the page applies the plan
  * record by record with the normal record update (version, validation, audit all stay the server's), and undo writes the old values back.
  */
-export type FrOptions = { find: string; replace: string; matchCase: boolean; wholeValue: boolean };
-export type FrRow = { id: string; label: string; value: string };
+type FrOptions = { find: string; replace: string; matchCase: boolean; wholeValue: boolean };
+type FrRow = { id: string; label: string; value: string };
 export type FrChange = { id: string; label: string; before: string; after: string };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

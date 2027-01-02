@@ -7,8 +7,8 @@ type S = components['schemas'];
 export type UserInvitation = S['UserInvitation'];
 export type UserInvitationCreate = S['UserInvitationCreate'];
 export type UserInvitationAssignment = S['UserInvitationAssignment'];
-export type InvitationPreview = S['InvitationPreview'];
-export type InvitationAccepted = S['InvitationAccepted'];
+type InvitationPreview = S['InvitationPreview'];
+type InvitationAccepted = S['InvitationAccepted'];
 
 /** Admin list (`GET /users/invitations`), newest first. */
 export const useInvitations = (f: { q: string; status: string }, enabled = true) =>
@@ -43,7 +43,7 @@ export const useAcceptInvitation = (token: string) =>
     mutationFn: (body) => api.post<InvitationAccepted>(`/invitations/${encodeURIComponent(token)}/accept`, { body }),
   });
 
-export type InvitationDomains = S['InvitationDomains'];
+type InvitationDomains = S['InvitationDomains'];
 
 /** Card 17: allowed invitation domains + activation state (`GET /users/invitations/domains`). */
 export const useInvitationDomains = () =>

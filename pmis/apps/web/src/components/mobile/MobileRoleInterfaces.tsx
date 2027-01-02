@@ -6,6 +6,7 @@ import type { Concept } from '@/lib/icons';
 import { useMobileRole } from '@/lib/useMobileRole';
 import { mobileRoleCandidates, type MobileRolePerson } from '@/lib/mobileRole';
 import type { BottomTab } from '@/components/BottomTabBar';
+import { UpdaterMobilePanel } from '@/components/UpdaterSurfacesPanel';
 import { BiMobilePanel } from '@/components/BiMobilePanel';
 
 /**
@@ -81,6 +82,7 @@ function CompanionChrome({ role, children }: { role: MobileRoleKey; children: Re
           <Chip testid="mobile-interface-executive-pulse">{t('mobileRole.chip.executive_pulse')}</Chip>
         )}
       </div>
+      <UpdaterMobilePanel />
       <BiMobilePanel />
       {children}
     </div>
