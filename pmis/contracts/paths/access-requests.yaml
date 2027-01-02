@@ -1,0 +1,174 @@
+# arc20-order: 589
+  /access-requests/texts:
+    get:
+      tags: [permissions]
+      operationId: getAccessRequestTexts
+      summary: Notice texts of access requests
+      description: '0.15.873 (migration 0873, `access_request_texts_json`): System Admin only. An empty text means the built-in default.'
+      x-db-path: access_request_texts_json
+      responses:
+        '200':
+          description: The texts.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessRequestTexts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [permissions]
+      operationId: putAccessRequestTexts
+      summary: Save the notice texts of access requests
+      description: '0.15.873 (migration 0873, `admin_save_access_request_texts`): System Admin only, a reason and If-Match (the setting version). Audited. Plain text, no markup.'
+      x-db-path: admin_save_access_request_texts
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body, granted, declined, reason]
+              properties:
+                title: { type: string, maxLength: 200 }
+                body: { type: string, maxLength: 300 }
+                granted: { type: string, maxLength: 200 }
+                declined: { type: string, maxLength: 200 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessRequestTexts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 590
+  /access-requests:
+    post:
+      tags: [permissions]
+      operationId: createAccessRequest
+      summary: Ask for access to the page you are on (N-045 option B)
+      description: 'Migration 0873. Any signed-in active person. `area` is the page path (starts with /), `module_key` and `note` (plain text, 300 characters) are optional. One open request per person and area: a second call returns the open one. Every active System Admin gets an in-app notice. It grants nothing.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [area]
+              properties:
+                area: {type: string, minLength: 1, maxLength: 200}
+                module_key: {type: string, maxLength: 80}
+                note: {type: string, maxLength: 300}
+      responses:
+        '201':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [permissions]
+      operationId: listAccessRequests
+      summary: Access requests (for someone who may edit permission profiles)
+      description: 'Migration 0873. Needs `permission_profiles` edit for all regions (403 otherwise). Newest first, at most 200. `status` filters (open, granted, declined).'
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, granted, declined]}}
+      responses:
+        '200':
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, user_id, user_name, area, status, created_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        user_id: {type: string, format: uuid}
+                        user_name: {type: string}
+                        area: {type: string}
+                        module_key: {type: [string, 'null']}
+                        note: {type: [string, 'null']}
+                        status: {type: string, enum: [open, granted, declined]}
+                        created_at: {type: string, format: date-time}
+                        decided_at: {type: [string, 'null'], format: date-time}
+                        decision_reason: {type: [string, 'null']}
+                        profile_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 591
+  /access-requests/{request_id}/decision:
+    post:
+      tags: [permissions]
+      operationId: decideAccessRequest
+      summary: Record the decision on an access request (no grant is made here)
+      description: 'Migration 0873. Needs `permission_profiles` edit for all regions and the acting admin''s step-up. `granted` or `declined` with a reason (3 to 1000 characters); `profile_id` names the profile that was given View through the profile editor (PUT /permission-profiles/{id}). Nobody decides their own request (403). An already decided request is 409 `invalid_transition`. The requester gets an in-app notice. Audited (`access_request_decided`).'
+      parameters:
+      - {name: request_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, reason]
+              properties:
+                status: {type: string, enum: [granted, declined]}
+                profile_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '204': {description: Decision recorded.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2429
+  /access-requests/{request_id}/grant:
+    post:
+      tags: [permissions]
+      operationId: grantAccessRequest
+      description: 'K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.'
+      summary: One-click grant of an access request (K-4)
+      x-step-up: true
+      x-db-path: access_request_grant
+      parameters:
+        - { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [profile_id, reason]
+              properties:
+                profile_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Granted and marked granted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

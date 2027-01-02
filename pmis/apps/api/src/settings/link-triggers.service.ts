@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -35,7 +35,38 @@ export class LinkTriggersService {
 
   async get(): Promise<unknown> {
     await this.requireAdmin();
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT link_triggers_json() AS j`))[0]!.j;
+    const base = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT link_triggers_json() AS j`))[0]!.j;
+    // AUTO-17 (999609): open_draft link rules ride the same screen payload.
+    const rules = (await this.db.tx.$queryRaw<{ j: { rules: unknown[] } }[]>(Prisma.sql`SELECT link_rules_json() AS j`))[0]!.j;
+    return { ...base, link_rules: rules.rules };
+  }
+
+  /** AUTO-17: save one open_draft/field_copy link rule (starts OFF unless enabled). */
+  async saveRule(raw: unknown): Promise<{ id: string }> {
+    await this.requireAdmin();
+    const schema = z.object({
+      id: z.string().uuid().optional(),
+      register_key: z.string().max(80),
+      target_register: z.string().max(80),
+      record_type: z.string().max(80).optional(),
+      action_kind: z.enum(['open_draft', 'field_copy']).default('open_draft'),
+      link_field: fieldCode.optional(),
+      prefill: z.record(z.string(), z.string()).optional(),
+      sort_order: z.number().int().min(0).max(10000).optional(),
+      enabled: z.boolean().optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason, ...rule } = b;
+    return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
+      SELECT link_rule_save(${JSON.stringify(rule)}::jsonb, ${reason}::text) AS j`))[0]!.j;
+  }
+
+  /** AUTO-17 (999610): convert register_chain_rules rows into link rules,
+   * prove every source row converted, then drop the chain table. */
+  async convertChainRules(): Promise<unknown> {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT register_chain_rules_retire() AS j`))[0]!.j;
   }
 
   async save(id: string | null, raw: unknown): Promise<{ id: string }> {

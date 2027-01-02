@@ -4,9 +4,8 @@ import type { DailyPlanRow } from '@/api/dailyPlan';
 export type DailyPlanTab = 'progress' | 'tomorrow';
 
 /** Every column a tab may show (Settings > My Work > Daily Plan chooses which and in which order). */
-export const DP_COLUMNS = ['no', 'site_code', 'site_name', 'tower_owner', 'owner_id', 'latitude', 'longitude', 'region', 'site_type', 'sow', 'contractor', 'aat_se',
-  'access_valid', 'planned_work', 'actual_work', 'reason', 'remark', 'plan_type', 'assignee', 'company', 'overall_status', 'delivery_scenario'] as const;
-export type DpColumn = (typeof DP_COLUMNS)[number];
+export type DpColumn = 'no' | 'site_code' | 'site_name' | 'tower_owner' | 'owner_id' | 'latitude' | 'longitude' | 'region' | 'site_type' | 'sow' | 'contractor' | 'aat_se'
+  | 'access_valid' | 'planned_work' | 'actual_work' | 'reason' | 'remark' | 'plan_type' | 'assignee' | 'company' | 'overall_status' | 'delivery_scenario';
 
 /** The columns of the owner's Excel sheet, in its exact order. Export and Copy for email always keep this order. */
 export const OWNER_COLUMNS: Record<DailyPlanTab, DpColumn[]> = {
@@ -63,10 +62,10 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const CELL = 'border:1px solid #8a8a8a;padding:4px 6px;vertical-align:top;font-family:Calibri,Arial,sans-serif;font-size:11pt';
 const HEAD = `${CELL};background:#d9e2f3;font-weight:bold`;
 
-export interface EmailTable { title: string; tab: DailyPlanTab; rows: DailyPlanRow[] }
+interface EmailTable { title: string; tab: DailyPlanTab; rows: DailyPlanRow[] }
 
 /** One table as HTML that pastes cleanly into Outlook (inline styles only, line breaks as <br>). */
-export function tableHtml(t: EmailTable): string {
+function tableHtml(t: EmailTable): string {
   const cols = OWNER_COLUMNS[t.tab];
   const head = cols.map((c) => `<th style="${HEAD}">${esc(OWNER_HEADERS[c])}</th>`).join('');
   const body = t.rows.map((r, i) => `<tr>${cols.map((c) => `<td style="${CELL}">${esc(cellValue(r, c, i + 1)).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('');

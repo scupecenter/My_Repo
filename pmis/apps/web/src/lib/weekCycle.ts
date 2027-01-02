@@ -6,12 +6,12 @@ import type { DailyPlanDay, DailyPlanRow } from '@/api/dailyPlan';
  * sites to the next day's plan with the existing add-site call, so the daily plan's own rights, locks and region rules decide (no new permission).
  */
 export type CellState = 'none' | 'planned' | 'below' | 'done';
-export interface WeekRow { site_id: string; site_code: string; site_name: string; region_id: number; cells: Record<string, CellState> }
-export interface CarryItem { site_id: string; site_code: string; region_id: number }
+interface WeekRow { site_id: string; site_code: string; site_name: string; region_id: number; cells: Record<string, CellState> }
+interface CarryItem { site_id: string; site_code: string; region_id: number }
 
 const day = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-/** The week that holds `date`, seven ISO dates from `weekStart` (0 = Sunday, the first day of the Libyan work week; 1 = Monday). */
+/** The week that holds `date`, seven ISO dates from `weekStart` (0 = Sunday, the first day of the regional work week; 1 = Monday). */
 export function weekDays(date: string, weekStart = 0): string[] {
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
   const first = day(date, -((dow - weekStart + 7) % 7));
@@ -21,7 +21,7 @@ export function weekDays(date: string, weekStart = 0): string[] {
 export const shiftWeek = (date: string, weeks: number): string => day(date, 7 * weeks);
 
 /** How one row stands on one day: below target, planned (today or later, or nothing recorded as missing), or done. */
-export function cellState(r: DailyPlanRow, today: string, date: string): CellState {
+function cellState(r: DailyPlanRow, today: string, date: string): CellState {
   if (r.below_target) return 'below';
   return date > today ? 'planned' : 'done';
 }

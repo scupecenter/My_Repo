@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import { api } from '@/api/client';
 import { precheck, uploadMessage } from '@/components/DocSlots';
 import { rejectReason } from '@/mocks/handlers.documents';
@@ -16,7 +17,7 @@ const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /><
 const SettingsAt = () => <Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>;
 const pdf = (name = 'sar.pdf') => new File(['%PDF-1.4 body'], name, { type: 'application/pdf' });
 const slot = (over: Partial<DocumentSlot> = {}): DocumentSlot => ({ id: 's1', doc_code: 'A2', name_en: 'A2 TSSR', status: 'missing', mandatory: true, files: [], formats: ['pdf', 'jpg', 'png'], max_size_mb: 20, ...over }) as DocumentSlot;
-const t = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`;
+const t = ((k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`) as unknown as TFunction<'translation', undefined>;
 
 describe('checks before sending', () => {
   it('refuses a file over the limit, an empty file and a format the document does not take', () => {
@@ -114,12 +115,12 @@ describe('Site Documents tab', () => {
     const zip = screen.getByTestId('docs-zip-picked');
     expect(zip).toBeEnabled();
     await u.click(zip);
-    expect(await screen.findByText(/GSDN_Documents_\d{8}\.zip/)).toBeInTheDocument();
+    expect(await screen.findByText(/PMIS_Documents_\d{8}\.zip/)).toBeInTheDocument();
     // the whole site
     expect(screen.getByTestId('docs-zip-all')).toBeEnabled();
     // the acceptance pack of the site (phase 4): one click, the same job
     await u.click(screen.getByTestId('docs-zip-acceptance'));
-    await waitFor(() => expect(screen.getAllByText(/GSDN_Documents_\d{8}\.zip/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/PMIS_Documents_\d{8}\.zip/).length).toBeGreaterThan(0));
   });
 });
 

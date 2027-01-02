@@ -1,0 +1,7 @@
+{
+  "postLogin": {
+    "title": "Signing you in…",
+    "note": "Preparing your workspace",
+    "version": "Version {{v}}"
+  }
+}

@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
-import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
+import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
+import { Select } from '@/components/ui/Select';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -13,6 +15,7 @@ export function ReorderLimits() {
   const toast = useToast();
   const me = useMe(true).data;
   const admin = isAdmin(me);
+  const canDraft = !!me && (admin || hasGrant(me, 'create'));
   const [below, setBelow] = useState(false);
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);
@@ -40,14 +43,15 @@ export function ReorderLimits() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
         {admin && (
-          <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
+          <Select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
             <option value="">{t('wh.rl_add')}</option>
             {free.map((i) => <option key={i.id} value={i.id}>{i.code}</option>)}
-          </select>
+          </Select>
         )}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rl-list">
             {rows.map((r) => (
@@ -56,7 +60,13 @@ export function ReorderLimits() {
                 <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
                 <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{canDraft && r.below_reorder && (
+                  <Link className="btn me-2 text-xs" data-testid={`wh-rl-draft-${r.item_code}`} aria-label={t('wh.rl_draft_pr_for', { item: r.item_code })} title={t('wh.rl_draft_tip')}
+                    to={`/registers/procurement?${new URLSearchParams({ record: 'new', from: 'reorder', remark: t('wh.rl_draft_remark', { item: `${r.item_code} ${r.item_name}`, available: r.available, level: r.reorder_level, qty: r.reorder_qty ?? '-' }) }).toString()}`}>
+                    {t('wh.rl_draft_pr')}
+                  </Link>
+                )}
+                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -91,23 +101,30 @@ export function SupplierReturns() {
   const create = useCreateRma();
   const setS = useSetRmaStatus();
   const [add, setAdd] = useState(false);
-  const [f, setF] = useState({ item_id: '', qty: '', supplier: '' });
+  const [f, setF] = useState({ item_id: '', qty: '', supplier: '', party: '', movement: '' });
+  const suppliers = useRmaSuppliers(add).data?.items ?? [];
+  // WH-11: choosing the item fills the draft from its latest returned-to-supplier exit (quantity, movement) and its last supplier; only empty fields are filled
+  const pickItem = (item_id: string) => {
+    setF((x) => ({ ...x, item_id, movement: '' }));
+    if (item_id) void fetchRmaPrefill(item_id).then((d) => setF((x) => (x.item_id !== item_id ? x : { ...x, qty: x.qty === '' && d.movement ? String(d.movement.qty) : x.qty, movement: d.movement?.movement_id ?? '', supplier: x.supplier === '' && d.supplier ? d.supplier : x.supplier, party: x.party === '' && d.supplier_party_id ? d.supplier_party_id : x.party }))).catch(() => undefined);
+  };
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
+  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.rma_all')}</option>
           {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
-        </select>
-        {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
+        </Select>
+        {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rma-list">
             {(list.data?.items ?? []).map((r) => (
@@ -124,13 +141,20 @@ export function SupplierReturns() {
       </div>
       {add && (
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
-          onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
+          onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => setF({ ...f, item_id: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => pickItem(e.target.value)}>
               <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </select></label>
+            </Select></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
+          {suppliers.length > 0 && (
+            <label className="block text-sm font-semibold">{t('wh.rma_supplier_party')}
+              <Select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
+                onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }}>
+                <option value="" />{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select></label>
+          )}
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
             <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>
         </FormDialog>

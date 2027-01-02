@@ -8,7 +8,7 @@ import { discardDraft, getDraft, saveDraft } from '@/api/views';
  * choice follows the person to any device. Drafts expire after 30 days without a save, so a choice that is still in use is saved
  * again once a week (the same renewal the remembered view uses).
  */
-export type OpenRecordMode = 'drawer' | 'page';
+type OpenRecordMode = 'drawer' | 'page';
 
 const KEY = 'form.viewpref.open-record';
 const TOUCH_AFTER_MS = 7 * 86_400_000;

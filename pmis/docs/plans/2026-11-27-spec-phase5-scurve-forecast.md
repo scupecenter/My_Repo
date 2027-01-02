@@ -1,5 +1,7 @@
 # Spec: program progress curve and forecast (delta only)
 Status: not built. Source: standing order from Main 19:06.
+
+Carrier check (2026-12-04, against main and open PR heads): built and merged, #560 (forecast method and forecast line) and #277 (progress curve, velocity and forecast).
 ## Agreed requirements
 - Delta only on what exists: ops_scurve, migration 0300, lib/scurve.ts and dashboardScurve.tsx already exist.
 - Add the program-level progress curve and a forecast on top of them; no second curve implementation.

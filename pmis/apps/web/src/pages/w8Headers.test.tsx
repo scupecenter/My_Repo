@@ -27,12 +27,12 @@ describe('W8 three-level headers', () => {
     const table = await screen.findByTestId('sites-wide-table');
     const rows = within(table).getAllByRole('row').slice(0, 3);
     expect(rows).toHaveLength(3);
-    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('rowspan', '3');
+    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('aria-rowspan', '3');
     const groups = screen.getAllByTestId('wide-subgroup');
     const ident = groups.find((g) => g.textContent === 'Identification')!;
     // Site Name and Region share Identification under RF & DESIGN: one merged cell (Site ID is frozen on its own)
-    expect(ident).toHaveAttribute('colspan', '2');
-    expect(screen.getByTestId('wide-col-180')).toHaveAttribute('rowspan', '2');
+    expect(ident).toHaveAttribute('aria-colspan', '2');
+    expect(screen.getByTestId('wide-col-180')).toHaveAttribute('aria-rowspan', '2');
     expect(screen.getByTestId('wide-col-180')).toHaveTextContent('Current Milestone');
     expect(screen.getByTestId('wide-col-5')).toHaveTextContent(/^Region$/);
     for (const h of within(rows[2]!).getAllByRole('columnheader')) expect(h.textContent).not.toMatch(/ \/ /);
@@ -47,6 +47,6 @@ describe('W8 three-level headers', () => {
     expect(within(sec).getAllByTestId('list-bands-section-cell').map((c) => c.textContent)).toContain('PRE-CW');
     expect(within(grp).getAllByTestId('list-bands-group-cell').map((c) => c.textContent)).toContain('CW Procurement');
     // the tracks are the list's own: as many grid columns as the header row
-    expect(sec.style.gridTemplateColumns).toBe(screen.getByTestId('site-master-list-head').querySelector('[role="row"]:last-child')!.getAttribute('style')!.match(/grid-template-columns: ([^;]+)/)![1]);
+    expect(sec.style.gridTemplateColumns).toBe((screen.getByTestId('site-master-list-head').lastElementChild as HTMLElement).style.gridTemplateColumns);
   });
 });

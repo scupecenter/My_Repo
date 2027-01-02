@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, unzipSync } from 'fflate';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
@@ -58,8 +58,8 @@ describe('POST /exports/master with site_pack', () => {
     const files = unzipSync(new Uint8Array(res.body as Buffer));
     expect(Object.keys(files).sort()).toEqual(['README.txt', 'milestones.xlsx', 'sites.xlsx', 'tasks.xlsx']);
     expect(strFromU8(files['README.txt']!)).toContain(sebha.code);
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(Buffer.from(files['sites.xlsx']!) as unknown as ExcelJS.Buffer);
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(Buffer.from(files['sites.xlsx']!) as unknown as Xlsx.Buffer);
     const codes: string[] = [];
     book.worksheets[0]!.eachRow((row) => row.eachCell((cell) => { const v = cell.value; if (typeof v === 'string' && v.startsWith(`SP${TAG}`) && !codes.includes(v)) codes.push(v); })); // the column of the site code depends on the columns the caller may export
     expect(codes).toEqual([sebha.code]);

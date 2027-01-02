@@ -1,5 +1,7 @@
 # Related records of a site, company, task, snag, document and warehouse item (relations item 1)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Contract 0.15.904. No migration, no table, no grant change.
 
 ## What it does

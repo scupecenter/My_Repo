@@ -1,4 +1,6 @@
-# Extra 6: merge duplicate sites (Telecom Site Delivery Workspace)
+# Extra 6: merge duplicate sites (Sham EPM)
+
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Settings > Data > Imports > "Merge duplicate sites" (System Admin only). Migration 0823, contract 0.15.823. Merging duplicate companies is with the K items, not here.
 

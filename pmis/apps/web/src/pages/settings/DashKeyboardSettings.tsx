@@ -6,12 +6,12 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
- * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
- * open threads only. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
+ * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
  */
 export function DashKeyboardSettings() {
   const { t } = useTranslation();
@@ -23,7 +23,7 @@ export function DashKeyboardSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dkb-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_keyboard?: Partial<UiDashKeyboard> };
   const v: UiDashKeyboard = f ?? { ...DASH_KEYBOARD_SEED, ...saved.dash_keyboard };
   return (
@@ -34,7 +34,7 @@ export function DashKeyboardSettings() {
         {t('dkb.card_keys')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })} />
+        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })}  {...fieldAria(errs, '/sections/dash_keyboard/card_keys')}/>
         {t('dkb.still')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_keyboard/card_keys" />

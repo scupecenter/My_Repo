@@ -1,5 +1,7 @@
 # FR-9: the one import/export pipeline, loop closed (migration 1098, contract 0.15.1098)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 ## Reused, not rebuilt
 
 - The one evaluator over the existing filter JSON: `apps/api/src/views/filter-compiler.ts` + `filter-catalog.service.ts` (F3, migration 0117). Every list screen with the filter builder compiles the same tree through it (sites, tasks-board, assignments, warehouse-movements, audit-log, security-log, library-archive, site-master menus, every register list, the dashboard). No new language, nothing added.

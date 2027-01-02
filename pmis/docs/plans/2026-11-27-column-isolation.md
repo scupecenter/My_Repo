@@ -1,5 +1,7 @@
 # Per-list column isolation
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 Hiding, ordering, sizing and the density of columns are stored per user and per list (`pmis.table.<list>.<user>`, TableKit `useTablePrefs`). Audit of every list:
 
 - Table prefs: every `useTablePrefs` and `StandardTable` call has its own key (Registers `register-<key>`, Daily Plan `<screen>-<tab>`, Sites `sites`, `sites-stream`, `sites-wide-<menu>`, `sites-menu-<menu>`, Library archive `-set`/`-seed`). No two lists share a key. Covered by `lib/columnIsolation.test.ts` (same column keys in two lists, two users, prefix-named lists).

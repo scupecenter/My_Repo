@@ -53,4 +53,44 @@ export class NotificationPersonalController {
   async saveOrg(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.saveOrg(auth, parseIfMatch(ifMatch), body));
   }
+
+  @Get('admin/notification-quiet-summary')
+  async quietSummary(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.quietSummary(auth));
+  }
+
+  @Put('admin/notification-quiet-summary')
+  async saveQuietSummary(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveQuietSummary(auth, parseIfMatch(ifMatch), body));
+  }
+
+  @Get('admin/notification-channel-failure')
+  async channelFailure(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.channelFailure(auth));
+  }
+
+  @Put('admin/notification-channel-failure')
+  async saveChannelFailure(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveChannelFailure(auth, parseIfMatch(ifMatch), body));
+  }
+
+  @Get('admin/notification-alert-dedupe')
+  async alertDedupe(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.alertDedupe(auth));
+  }
+
+  @Put('admin/notification-alert-dedupe')
+  async saveAlertDedupe(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveAlertDedupe(auth, parseIfMatch(ifMatch), body));
+  }
+
+  @Get('admin/notification-escalation')
+  async escalation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.escalation(auth));
+  }
+
+  @Put('admin/notification-escalation')
+  async saveEscalation(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveEscalation(auth, parseIfMatch(ifMatch), body));
+  }
 }
