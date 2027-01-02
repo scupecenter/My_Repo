@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -7,10 +7,16 @@ import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { problems } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { safeLinkSchema } from '../common/safe-link';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
-import type { UserRef } from '../users/users.repo';
+import { FeatureSettingsService } from '../platform/feature-settings.service';
+import type { UserRef } from '../me/users.repo';
+import type { SiteMeetingSummary, SiteMeetingView } from './meetings.types';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
+
+export type { SiteMeetingSummary, SiteMeetingView };
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).
 
@@ -22,7 +28,9 @@ const meetingBody = z.object({
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   provider: providerSchema.optional(),
-  join_url: z.url().max(500).nullable().optional(),
+  // TEST2-20 (FE08): z.url() alone accepts javascript:/data: URLs; a join link is https (or an
+  // internal path) only, refused at save time. Empty stays invalid, as before: use null for none.
+  join_url: safeLinkSchema(500).refine((v) => v !== '', 'A join link must be an https URL or an internal path starting with /.').nullable().optional(),
   location: z.string().trim().max(200).nullable().optional(),
 }).strict();
 const createSchema = meetingBody.extend({
@@ -37,13 +45,8 @@ const presenceSchema = z.object({
   message: z.string().trim().max(140).nullable().optional(),
   until: z.iso.datetime().nullable().optional(),
 }).strict();
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
-}).strict();
-
-export interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
-export interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
+interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
+interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
 export interface MeetingDto {
   id: string; title: string; body: string; site_id: string | null; site_code: string | null;
   starts_at: Date; ends_at: Date; provider: string; join_url: string | null; location: string | null;
@@ -60,15 +63,15 @@ export type PresenceMap = Record<string, { status: string; message: string | nul
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
-/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
-export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
-
-/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
-export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
-
 @Injectable()
-export class MeetingsService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+export class MeetingsService extends FeatureSettingsService {
+  constructor(db: DbService, stepUp: StepUpService, @Optional() private readonly ext?: ExternalIntegrationsService) {
+    super(db, stepUp, {
+      stateSql: Prisma.sql`SELECT meetings_features_state() AS r`,
+      saveSql: (value, reason, etag) =>
+        Prisma.sql`SELECT admin_set_meetings_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
+    });
+  }
 
   /** The meeting read: detail for one id, or the caller's list. RLS keeps both inside the caller's meetings. */
   async get(auth: AuthContext, id: string): Promise<MeetingDto> {
@@ -168,6 +171,8 @@ export class MeetingsService {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT meeting_create(${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${JSON.stringify(b.participants)}::jsonb)::text AS id`);
+      // 99986: a Teams meeting is created automatically when the admin switches say so (never blocks creation).
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoCreate(rows[0]!.id);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -181,6 +186,7 @@ export class MeetingsService {
       await this.db.tx.$executeRaw(Prisma.sql`
         SELECT meeting_update(${id}::uuid, ${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${parseIfMatch(ifMatch)}::int)`);
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoUpdate(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -192,6 +198,7 @@ export class MeetingsService {
     if (!(await this.peek(auth, id))) throw problems.notFound();
     try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT meeting_cancel(${id}::uuid, ${b.reason ?? null}::text)`);
+      await this.ext?.teamsAutoCancel(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -254,26 +261,8 @@ export class MeetingsService {
     return rows[0]?.f ?? { enabled: false };
   }
 
-  async settingsState(): Promise<Record<string, unknown>> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT meetings_features_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
-
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_meetings_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
+  settingsState(): Promise<Record<string, unknown>> {
+    return this.featureState();
   }
 
   /** My availability status (the M7 picker, shipped with M3). */
@@ -288,8 +277,6 @@ export class MeetingsService {
 
   /** 8072: the client heartbeat, rate-limited by the client itself. No row is created while the door is off. */
   async touchPresence(auth: AuthContext): Promise<void> {
-    // The heartbeat reads its actor from the request transaction (presence_touch() takes no
-    // argument); auth stays in the signature so the endpoint still requires a session.
     void auth;
     await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_touch()`);
   }

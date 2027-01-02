@@ -1,0 +1,31 @@
+{
+  "changePw": {
+    "title": "Change password",
+    "forced": "You signed in with a temporary password. Choose your own password to continue.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "submit": "Change password",
+    "done": "Password changed.",
+    "policy_title": "The new password must follow these rules",
+    "policy_len": "12 to 128 characters.",
+    "policy_identity": "It does not contain your email, employee ID or phone.",
+    "policy_common": "It is not a common password.",
+    "policy_current": "It is not the same as your current password.",
+    "policy_short": "At least 12 characters; not a common password; not containing the email, ID or phone.",
+    "err_current_required": "Enter your current password.",
+    "err_current_wrong": "The current password is not correct.",
+    "err_mismatch": "The two passwords do not match.",
+    "rule_too_short": "Use at least 12 characters.",
+    "rule_too_long": "Use at most 128 characters.",
+    "rule_same_as_current": "The new password must differ from the current one.",
+    "rule_contains_email": "It must not contain your email name.",
+    "rule_contains_employee_id": "It must not contain your employee ID.",
+    "rule_contains_phone": "It must not contain your phone number.",
+    "rule_common_password": "This password is too common. Choose another.",
+    "rule_weak": "This password is too weak. Choose another.",
+    "weak": "This password is too weak. Choose another.",
+    "again": "Repeat the new password",
+    "mismatch": "The two passwords do not match."
+  }
+}

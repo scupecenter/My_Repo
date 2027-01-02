@@ -1,0 +1,14 @@
+{
+  "recentChanges": {
+    "title": "Recent changes",
+    "note": "The settings changed in the last days, newest first — without your own changes. Filtered on the server, so a change to a setting you may not see is never sent.",
+    "days": "Days",
+    "days_n": "Last {{count}} days",
+    "exclude_mine": "Exclude my changes",
+    "section": "Section (first part of the key, optional)",
+    "empty": "No setting changed in this period.",
+    "by": "By {{name}} on {{when}}",
+    "system": "the system",
+    "reason": "Reason"
+  }
+}

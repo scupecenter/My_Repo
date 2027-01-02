@@ -1,4 +1,4 @@
 ## Accessibility: lists, grid cells and link contrast
 
-### تعديل
-- قائمة مهامي وشبكة مهام الموقع تعرّفان الآن عناصرهما بشكل صحيح لقارئات الشاشة، ولون الروابط في الوضع الفاتح أغمق قليلاً ليبلغ التباين 4.5 إلى 1.
+### Changed
+- My tasks list and the site task grid now correctly identify their elements for screen readers, and the link colour in light mode is slightly darker to reach a contrast of 4.5 to 1.

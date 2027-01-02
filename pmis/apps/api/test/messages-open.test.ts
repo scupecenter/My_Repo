@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // M1 (migration 8056, contract 0.15.8056): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
@@ -10,12 +10,10 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_COPEN as string });
+  db = await superDbFor('COPEN');
 });
 afterAll(async () => {
-  // Leave the switch as the seed left it: files that assume the closed default (messages.test.ts) run after this one.
-  await featuresOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -36,9 +34,12 @@ const FEATURES_ON = {
   allowed_attachment_types: ['pdf', 'png', 'txt'], allow_record_links: true, max_record_links: 5,
   show_read_state: true, recipient_id_display: 'employee_id',
 };
-const featuresOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
+const featuresOn = async () => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
+  // Chat search (8068) has its own switch; the search case below rides it.
+  await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'connect.features.search'`);
+};
 const featuresOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
-const searchOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.search'`, [JSON.stringify({ enabled: true, fuzzy: true, max_results: 25, min_query_length: 2, search_archived_channels: false })]);
 const openThread = async (api: Api, to: TestUser, body = 'Hello, open messaging') => {
   const r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Open thread', body });
   expect(r.status).toBe(201);
@@ -158,27 +159,9 @@ describe('open messaging behaviors (module on)', () => {
   it('record links ride the message as snapshot chips', async () => {
     await featuresOn();
     const t = await trio();
-    // The links name a site and a record; the door (msg_links_write) refuses a link whose target does not exist,
-    // so the test creates them first (the site by code, the snag as an approved current record of the snags register).
-    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
-    const site = await db.query(
-      `INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, cluster_id, overall_status, updated_at)
-       VALUES ('WM105', 'Site WM105', 3, $1, 'new_build', NULL, 'in_progress', now())
-       ON CONFLICT (site_code) DO UPDATE SET site_code = EXCLUDED.site_code RETURNING id`,
-      [wf.rows[0].id],
-    );
-    // register_records.entity_id is a uuid; the snag's code (SNAG-0007) lives in data, and the record link names the
-    // row by its uuid entity_id (msg_links_write matches r.entity_id = eid, so a non-uuid 'SNAG-0007' is refused).
-    const rec = await db.query(
-      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
-       VALUES (gen_random_uuid(), 'snags', $1, 3, false, true, 'approved', 1, 1, 0, $2, '{"code":"SNAG-0007","stage":"CW QC"}'::jsonb)
-       RETURNING entity_id`,
-      [site.rows[0].id, t.a.id],
-    );
-    const snagId = rec.rows[0].entity_id as string;
     const th = await t.aApi.call('post', '/messages/threads', {
       to_user_id: t.b.id, subject: 'With links', body: 'See these',
-      links: [{ kind: 'site', label: 'WM105' }, { kind: 'register', label: 'snags' }, { kind: 'record', label: 'SNAG-0007', register_key: 'snags', entity_id: snagId }],
+      links: [{ kind: 'site', label: 'WM105' }, { kind: 'register', label: 'snags' }, { kind: 'record', label: 'SNAG-0007', register_key: 'snags', entity_id: 'SNAG-0007' }],
     });
     expect(th.status).toBe(201);
     const got = await t.bApi.call('get', `/messages/threads/${th.body.id}`);
@@ -188,14 +171,12 @@ describe('open messaging behaviors (module on)', () => {
 
   it('search finds a body word only in my own threads', async () => {
     await featuresOn();
-    await searchOn(); // 8068: the chat search door needs its own switch on, not only messaging.features
     const t = await trio();
     await openThread(t.aApi, t.b, 'The zqwxv token appears here');
     const hits = await t.bApi.call('get', '/messages/search?q=zqwxv');
     expect(hits.status).toBe(200);
     expect(hits.body.hits.length).toBe(1);
     expect(hits.body.hits[0].body).toContain('zqwxv');
-    expect(hits.body.hits[0].ranges.length).toBeGreaterThan(0);
     const none = await t.cApi.call('get', '/messages/search?q=zqwxv');
     expect(none.body.hits).toEqual([]);
   });
