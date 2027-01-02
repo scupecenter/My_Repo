@@ -44,6 +44,7 @@ const CALLER_SUPPLIED = new Set([
   'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'ttl', 'v_title', 'NEW.title',
   // 12340_steering_committee: the steering notify door truncates the caller title to 200 chars (same caller-supplied class as p_title).
   'left(p_title, 200)',
+  'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'left(p_title, 200)', 'ttl', 'v_title', 'NEW.title',
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
   // 8056_msg_open: a new message notifies with the thread subject the sender just wrote (same caller-supplied class as p_title).
   'btrim(p_subject)', 'subj', 't.subject',
