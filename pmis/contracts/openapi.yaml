@@ -76728,6 +76728,60 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /reports/m365-gap:
+    get:
+      tags: [reports]
+      operationId: report
+      summary: Report (M365GapController)
+      description: Served by M365GapController.report in apps/api/src/reports/m365-gap.controller.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: Report result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/m365-gap-report:
+    put:
+      tags: [settings]
+      operationId: setM365GapReport
+      summary: Set M365 Gap Report (SettingsScreensController)
+      description: Served by SettingsScreensController.setM365GapReport in apps/api/src/settings/settings-screens.controller.ts; documented from the controller in the carrier that added the route.
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Set M365 Gap Report result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: m365GapReport
+      summary: M365 Gap Report (SettingsScreensController)
+      description: Served by SettingsScreensController.m365GapReport in apps/api/src/settings/settings-screens.controller.ts; documented from the controller in the carrier that added the route.
+      responses:
+        '200': {description: M365 Gap Report result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /reports/m365-gap/{key}:
+    patch:
+      tags: [reports]
+      operationId: setItem
+      summary: Set Item (M365GapController)
+      description: Served by M365GapController.setItem in apps/api/src/reports/m365-gap.controller.ts; documented from the controller in the carrier that added the route.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Set Item result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
