@@ -1,2 +1,2 @@
-## 2026-11-27 (SectionAr): أسماء عربية لأقسام نماذج السجلات (العقد 0.15.156، الترحيل 0422)
-**إضافة.** متابعة القرار D36: عمود `name_ar` في `register_sections` كان موجودًا منذ 0095 ولم يُملأ قط؛ ترحيل بيانات فقط يدرج 19 صف `register_sections` ناقصًا (سجلات بُذرت بعد 0095) ويعبئ `name_ar` لكل الأقسام الـ98، والاسم الذي كتبه مسؤول لا يُمس. العقد يعرض الحقل `section_ar` اختياريًا، والواجهة تستخدمه مع رجوع للإنجليزية.
+## 2026-11-27 (SectionAr): Arabic names for register-form sections (contract 0.15.156, migration 0422)
+**Added.** A follow-up to decision D36: the `name_ar` column in `register_sections` had existed since 0095 and was never filled; a data-only migration inserts 19 missing `register_sections` rows (registers seeded after 0095) and fills `name_ar` for all 98 sections, and a name an admin wrote is not touched. The contract exposes the optional `section_ar` field, and the UI uses it with a fallback to English.

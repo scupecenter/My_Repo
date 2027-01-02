@@ -1,0 +1,343 @@
+# arc20-order: 1954
+  /pmo-reports/metrics:
+    get:
+      tags: [reports]
+      operationId: getPmoMetrics
+      summary: The metrics dictionary (0.15.9649)
+      description: 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. A signed-in user with the dashboard view right.
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1955
+  /pmo-reports/metrics/{key}:
+    get:
+      tags: [reports]
+      operationId: getPmoMetric
+      summary: One metric of the dictionary (0.15.9649)
+      description: 0.15.9649. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The metric.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMetric'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: putPmoMetric
+      summary: Save one metric (0.15.9649)
+      description: 0.15.9649. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoMetricInput'}
+      responses:
+        '200':
+          description: The dictionary after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [reports]
+      operationId: deletePmoMetric
+      summary: Delete one metric (0.15.9649)
+      description: 0.15.9649. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 500}}
+      responses:
+        '200':
+          description: The dictionary after the delete.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1956
+  /pmo-reports/metrics/{key}/value:
+    get:
+      tags: [reports]
+      operationId: getPmoReportMetricValue
+      summary: The value of one metric (0.15.9649)
+      description: 0.15.9649. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportMetricValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1957
+  /pmo-reports/metrics/{key}/drill:
+    get:
+      tags: [reports]
+      operationId: getPmoMetricDrill
+      summary: The drill-down of one metric (0.15.9649)
+      description: 0.15.9649. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The drill-down.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDrill'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1958
+  /pmo-reports/portfolio:
+    get:
+      tags: [reports]
+      operationId: getPmoReportPortfolio
+      summary: The portfolio aggregation (0.15.9649)
+      description: 0.15.9649. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
+      parameters:
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The portfolio.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1959
+  /pmo-reports/settings:
+    get:
+      tags: [reports]
+      operationId: getPmoReportSettings
+      summary: The PMO reports setting (0.15.9649)
+      description: 0.15.9649. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: putPmoReportSettings
+      summary: Save the PMO reports setting (0.15.9649)
+      description: 0.15.9649. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReportSettingsInput'}
+      responses:
+        '200':
+          description: The setting after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 1960
+  /pmo-reports/schedules:
+    get:
+      tags: [reports]
+      operationId: getPmoReportSchedules
+      summary: The caller's report schedules (0.15.9649)
+      description: 0.15.9649. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: putPmoReportSchedule
+      summary: Save a report schedule (0.15.9649)
+      description: 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner; the dashboard view right and the enabled + scheduled_enabled switches are required). A schedule names one report, at most 20 active metrics, at most one region inside the caller's regions, an optional from/to window, and at most 20 recipients restricted to report readers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReportScheduleInput'}
+      responses:
+        '200':
+          description: The schedules after the save.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1961
+  /pmo-reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: deletePmoReportSchedule
+      summary: Delete a report schedule (0.15.9649)
+      description: 0.15.9649. Deletes one of the caller's own schedules. Another person's schedule is 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The schedules after the delete.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1962
+  /pmo-reports/schedules/{id}/run:
+    post:
+      tags: [reports]
+      operationId: runPmoReportSchedule
+      summary: Run a report schedule now (0.15.9649)
+      description: 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run (the dashboard view right and the enabled + scheduled_enabled switches are required). A replay of the same due instant returns the run that is already there.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1963
+  /pmo-reports/runs:
+    get:
+      tags: [reports]
+      operationId: getPmoReportRuns
+      summary: The report runs (0.15.9649)
+      description: 0.15.9649. The runs of the caller's own schedules, newest first; a System Admin sees all.
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1964
+  /pmo-reports/runs/{id}:
+    get:
+      tags: [reports]
+      operationId: getPmoReportRun
+      summary: One report run (0.15.9649)
+      description: 0.15.9649. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2112
+  /pmo-reports/metrics/telecom/compute:
+    post:
+      tags:
+      - pmo
+      operationId: computeTelecomMetrics
+      summary: Compute the twelve telecom metric keys
+      description: Compute the twelve telecom metric keys
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'

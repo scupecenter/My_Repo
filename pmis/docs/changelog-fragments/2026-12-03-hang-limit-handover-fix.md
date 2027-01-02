@@ -1,5 +1,5 @@
-## 2026-12-03 (التوثيق): حد تعليق وظيفتي API وWeb يبقى 60 دقيقة
+## 2026-12-03 (Documentation): The hang limit for the API and Web jobs stays 60 minutes
 
-**تصحيح**
-- تصحيح سطر في HANDOVER.md: كان النص يقول إن حد التعليق لوظيفتي API وWeb في CI خُفّض من 60 إلى 45 دقيقة؛ الحد يبقى 60 دقيقة، فخفض الـ45 دقيقة لم يُعتمد.
-- توثيق فقط؛ لا تغيير في الشيفرة.
+**Correction**
+- Correcting a line in HANDOVER.md: the text said the hang limit for the API and Web jobs in CI was lowered from 60 to 45 minutes; the limit stays 60 minutes, as the 45-minute lowering was not approved.
+- Documentation only; no change to code.
