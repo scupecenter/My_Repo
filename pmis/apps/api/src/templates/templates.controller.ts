@@ -4,13 +4,13 @@ import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */

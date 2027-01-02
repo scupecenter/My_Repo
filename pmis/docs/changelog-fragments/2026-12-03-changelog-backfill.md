@@ -1,0 +1,5 @@
+# 2026-12-03 — Changelog backfill
+
+- A scoped sweep of merged requests #200–#499 found twenty merged features with no entry in `CHANGELOG.md`; the twenty entries were added in the file's own format (Arabic, neutral, technical terms in Latin script), with each request's merge date (2026-11-27 and 2026-11-28) and the contract and migration numbers as in `contracts/openapi.yaml` and the migration folders on main.
+- The entries: DashOps7 (0.15.204), DashOps8 (0.15.205), DashOps9 (0.15.206), DashOps10 (0.15.207), HighContrast (0.15.248), RegisterStateControl (0.15.138), DeliverablesRegister (0.15.226), MediaGallery (0.15.292), OpsLimits (0.15.312), CustomFieldsRead (0.15.264), CustomFieldsDoor (0.15.267), ListValuesRoundTrip (0.15.320), FinanceHub (0.15.361), OpsAlerts (0.15.350), LoginLimits (0.15.404), WorkflowLockMode (0.15.321), KpiThresholdAlerts (0.15.249), SectionAr (0.15.156), PsDetailTable (0.15.366), PhaseScope (0.15.367).
+- Documentation only: no code, no contract, and no rights.

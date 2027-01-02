@@ -1,0 +1,4 @@
+# Scheduling calendar and delivery subscriptions (0.15.11712)
+
+A calendar over the caller's schedules and subscriptions (occurrences, load, weekend flags, same-hour conflicts) and delivery subscriptions with their own cadence, format, channel, digest grouping and saved-layout descriptor for a report, saved design or pack. Subscriptions are off by default; delivery re-checks grants at send time. Holidays with flag/skip/next-working-day policy, recipient conflicts, missed-run alerts, pause from the calendar, and definition-version pin/follow complete the scheduling calendar.
+- 2026-12-14 completion (8424): month/week calendar surface with navigation, pause/resume and reschedule from each occurrence, full settings editing on the panel, and missed-run owner notifications from the hourly pass (`report_calendar_missed_alerts()`, once per due instant). Mock/real-API coverage and generated web types completed for the calendar doors.
