@@ -6,8 +6,9 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/ui/Select';
 
 const FLAGS = ['allow_timer', 'billable_flag', 'require_note'] as const;
 
@@ -31,7 +32,7 @@ export function TimeTrackingSettings() {
   const num = (k: 'max_hours_per_day' | 'lock_days', min: number, max: number) => (
     <label className="block text-sm font-semibold">{t(`tts.${k}`)}
       <input type="number" min={min} max={max} disabled={!can || !v.enabled} className="input mt-1 w-28 font-normal" data-testid={`tts-${k}`} value={v[k]}
-        onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })} />
+        onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })}  {...fieldAria(errs, `/sections/time_tracking/${k}`)}/>
       <span className="block text-xs font-normal text-mute">{t('rules.range', { min, max })}</span>
       <FieldErr errs={errs} path={`/sections/time_tracking/${k}`} />
     </label>
@@ -50,9 +51,9 @@ export function TimeTrackingSettings() {
         </label>
       ))}
       <label className="block text-sm font-semibold">{t('tts.week_start')}
-        <select disabled={!can || !v.enabled} className="input mt-1 w-40 font-normal" data-testid="tts-week-start" value={v.week_start} onChange={(e) => setF({ ...v, week_start: e.target.value as UiTimeTracking['week_start'] })}>
+        <Select disabled={!can || !v.enabled} className="input mt-1 w-40 font-normal" data-testid="tts-week-start" value={v.week_start} onChange={(e) => setF({ ...v, week_start: e.target.value as UiTimeTracking['week_start'] })}>
           {(['sat', 'sun', 'mon'] as const).map((d) => <option key={d} value={d}>{t(`tts.day_${d}`)}</option>)}
-        </select>
+        </Select>
       </label>
       {num('max_hours_per_day', 1, 24)}
       {num('lock_days', 0, 30)}

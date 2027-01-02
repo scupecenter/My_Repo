@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login, withStepUp, type DemoAccount } from './helpers';
+import { login, saveSettingsBar, withStepUp, type DemoAccount } from './helpers';
+import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
-  await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
+  await page.addInitScript((l) => { if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l); }, locale);
   await login(page, account);
 }
 
@@ -11,6 +12,7 @@ for (const locale of ['en', 'ar'] as const) {
     test('settings: calendar, notification policy rules, retention reduction', async ({ page }) => {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
+      await page.getByTestId('settings-tab-sla').click();
       await page.getByTestId('settings-section-sla-calendar').click(); // Calendar sits under SLA and time (Settings merge)
       await expect(page.getByTestId('cal-banner-tentative')).toBeVisible();
       await page.getByTestId('cal-add').click();
@@ -64,9 +66,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('sla-min-D14').fill('2');
       await expect(page.getByTestId('sla-err-D14')).toHaveCount(0);
       await page.getByTestId('sla-max-A2').fill('6');
-      await page.getByTestId('sla-save').click();
-      await page.getByTestId('sla-save-dialog-reason').fill('A2 gets one more day');
-      await page.getByTestId('sla-save-dialog-submit').click();
+      await saveSettingsBar(page, 'A2 gets one more day');
       await expect(page.getByTestId('sla-dirty')).toHaveCount(0);
       await page.getByTestId('sla-preview').click();
       await expect(page.getByTestId('sla-preview-changed')).toHaveText('14');
@@ -83,8 +83,9 @@ for (const locale of ['en', 'ar'] as const) {
     test('weight sets: the 100% rule per level, then draft, save, publish', async ({ page }) => {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
+      await page.getByTestId('settings-tab-sla').click();
       await page.getByTestId('settings-section-sla-weights').click();
-      await page.getByTestId('weights-code').selectOption('health_index');
+      await pickSelect(page, page.getByTestId('weights-code'), 'health_index');
       await expect(page.getByTestId('weights-sum-activities')).toHaveAttribute('data-ok', 'false');
       await page.getByTestId('weights-publish-health_index').click();
       await page.getByTestId('weights-publish-dialog-reason').fill('Try to publish');
@@ -93,7 +94,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('weights-publish-error--activities-0-items')).toBeVisible();
       await page.keyboard.press('Escape');
 
-      await page.getByTestId('weights-code').selectOption('project_status');
+      await pickSelect(page, page.getByTestId('weights-code'), 'project_status');
       await page.getByTestId('weights-create-draft').click();
       await page.getByTestId('weights-create-dialog-reason').fill('Shift one point to CW');
       await page.getByTestId('weights-create-dialog-submit').click();
@@ -117,6 +118,7 @@ for (const locale of ['en', 'ar'] as const) {
     test('holiday import asks for a reason', async ({ page }) => {
       await signIn(page, locale, 'pm');
       await page.getByTestId('nav-admin.settings').click();
+      await page.getByTestId('settings-tab-sla').click();
       await page.getByTestId('settings-section-sla-calendar').click();
       await page.getByTestId('cal-import-file').setInputFiles({ name: 'holidays.csv', mimeType: 'text/csv', buffer: Buffer.from('date,name_en\n2026-12-30,Test day\n') });
       await page.getByTestId('holiday-import-dialog-submit').click();
@@ -133,7 +135,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('integrity-audit').click();
       await expect(page.getByTestId('integrity-status-audit')).toBeVisible();
       await expect(page.getByTestId('integrity-count-audit')).toHaveText('1842');
-      await page.getByTestId('seclog-outcome').selectOption('failure');
+      await pickSelect(page, page.getByTestId('seclog-outcome'), 'failure');
       await expect(page.getByTestId('seclog-list').locator('tr').first()).toBeVisible();
       await page.getByTestId('nav-admin.users').click(); await page.getByTestId('users-tab-online').click();
       await expect(page.getByTestId('session-own')).toBeVisible();
@@ -160,7 +162,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('user-act-dialog-reason').fill('Duplicate account');
       await withStepUp(page, () => page.getByTestId('user-act-dialog-submit').click());
       await expect(page.getByTestId('user-row-1305')).toHaveCount(0);
-      await page.getByTestId('users-filter-status').selectOption('deleted');
+      await pickSelect(page, page.getByTestId('users-filter-status'), 'deleted');
       await expect(page.getByTestId('user-restore-9001')).toBeDisabled();
       await expect(page.getByTestId('restore-blocked-9001')).toBeVisible();
       await page.getByTestId('user-restore-1305').click();

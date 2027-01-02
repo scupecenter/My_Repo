@@ -1,3 +1,3 @@
-## 2026-12-04: مواصفة هيكل التحميل بشكل المخطط
-**قرارات**
-- مواصفة وخطة فقط: حركة ظهور المخططات وهيكل التحميل ومفتاح الإعدادات موجودة في #1905، والمتبقي هو أن يأخذ هيكل التحميل شكل المخطط (أعمدة أو خط أو حلقة) حسب نوعه. لا إعداد جديد.
+## 2026-12-04: Specification of the loading skeleton in the chart's shape
+**Decisions**
+- Specification and plan only: the chart entrance animation, the loading skeleton and the settings switch exist in #1905, and what remains is for the loading skeleton to take the chart's shape (bars, line or ring) according to its type. No new setting.
