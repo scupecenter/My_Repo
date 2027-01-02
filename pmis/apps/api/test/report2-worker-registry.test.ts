@@ -7,8 +7,8 @@ import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/jobs/job-gate';
 
 /** Report2 A1/A2 (migration 8040): process role defaults, the complete registry list and the shared gate. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
-const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8040_worker_registry_complete', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_complete.sql'), 'utf8');
+const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021705_worker_registry_complete', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021705_worker_registry_complete.sql'), 'utf8');
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {

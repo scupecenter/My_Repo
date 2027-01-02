@@ -1,6 +1,6 @@
 # AU-09: claimed tasks return when a user is deactivated
 
-Story: docs/spec/stories-auth-and-users.md, AU-09. Migration 5087 (mirror db/sql/5087_return_claims_on_deactivation.sql, byte-identical). The number was checked against main and every open PR head: free.
+Story: docs/spec/stories-auth-and-users.md, AU-09. Migration 5087 (mirror db/sql/202701021700_return_claims_on_deactivation.sql, byte-identical). The number was checked against main and every open PR head: free.
 
 ## Design
 - AFTER UPDATE OF status trigger on users, when the new status is disabled and the old one is not. It sits on the table, so idm_set_user_status, idm_delete_user and any later path are covered.

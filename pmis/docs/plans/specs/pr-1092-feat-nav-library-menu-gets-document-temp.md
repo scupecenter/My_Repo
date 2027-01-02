@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 11 files changed, 69 insertions(+), 6 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, db
-- Migration: 0981_library_menu.sql
+- Migration: 202701021655_library_menu.sql
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: en and ar changed
 
@@ -36,13 +36,13 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/0981_library_menu/migration.sql`
+- `apps/api/prisma/migrations/202701021655_library_menu/migration.sql`
 - `apps/web/src/components/Shell.tsx`
 - `apps/web/src/components/navItems.ts`
 - `apps/web/src/i18n/ar.json`
 - `apps/web/src/i18n/en.json`
 - `apps/web/src/pages/Profile.tsx`
-- `db/sql/0981_library_menu.sql`
+- `db/sql/202701021655_library_menu.sql`
 Tests:
 - `apps/web/src/components/navLayout.test.tsx`
 Docs:

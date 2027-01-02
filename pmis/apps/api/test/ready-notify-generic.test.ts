@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** G10 (migration 4216): the shape of the generic ready notices, read from the migration itself (no database). */
-const sql = readFileSync(join(__dirname, '../../../db/sql/4216_ready_notify_generic.sql'), 'utf8');
-const mirror = readFileSync(join(__dirname, '../prisma/migrations/4216_ready_notify_generic/migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '../../../db/sql/202701021657_ready_notify_generic.sql'), 'utf8');
+const mirror = readFileSync(join(__dirname, '../prisma/migrations/202701021657_ready_notify_generic/migration.sql'), 'utf8');
 
 describe('4216 ready notices', () => {
   it('is additive, mirrored and adds no table, trigger, grant or permission', () => {

@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9160_settings_read_regions', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9160_settings_read_regions.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '202701021712_settings_read_regions', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '202701021712_settings_read_regions.sql'), 'utf8');
 
 describe('settings read doors and region delegates (L-7)', () => {
   it('the migration and its mirror are identical', () => {

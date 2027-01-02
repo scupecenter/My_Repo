@@ -35,7 +35,7 @@ describe('matrix holder cells (4148)', () => {
     );
     expect(c.rows.length).toBe(16);
     // the migration names no holder: it never writes matrix_cell_assignees (other test files may add assignees to these cells in the shared database)
-    const sql = readFileSync(resolve(__dirname, '../../../db/sql/4148_matrix_holder_cells.sql'), 'utf8');
+    const sql = readFileSync(resolve(__dirname, '../../../db/sql/202701021656_matrix_holder_cells.sql'), 'utf8');
     expect(sql).not.toMatch(/matrix_cell_assignees/);
   });
 });
