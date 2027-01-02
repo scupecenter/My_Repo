@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // Alert rules (item 13), against the mock layer: EN/light and AR/dark. The seeded rule is listed, the form opens with the closed
 // catalogues (kind, audience, and the register/state/days of record_idle), and a create goes through the reason dialog.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`alert rules: list, form and create (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    test.setTimeout(120_000); // lazy Settings chunk compiles on first navigation in the dev server (N-020)
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/rules');
     await expect(page.getByTestId('page-alert-rules')).toBeVisible();
@@ -15,8 +17,8 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await page.getByTestId('ar-new').click();
     await expect(page.getByTestId('ar-form')).toBeVisible();
     await page.getByTestId('ar-code').fill('idle-issues');
-    await page.getByTestId('ar-kind').selectOption('record_idle');
-    await page.getByTestId('ar-register').selectOption('issues');
+    await pickSelect(page, page.getByTestId('ar-kind'), 'record_idle');
+    await pickSelect(page, page.getByTestId('ar-register'), 'issues');
     await page.getByTestId('ar-state').fill('open');
     await page.getByTestId('ar-days').fill('30');
     await page.getByTestId('ar-title_en').fill('Idle issues');

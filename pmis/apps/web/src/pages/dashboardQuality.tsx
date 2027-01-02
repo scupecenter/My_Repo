@@ -15,6 +15,8 @@ const pctText = (p: number | null | undefined) =>
  * Item 6 (contract 0.15.203; owner approval 2026-11-26, dashboard proposals): quality, snags and NCR. The open snags
  * and NCRs of the sites in scope, the average closure age of each, and the first-time acceptance rate (Pass over
  * Pass + Fail of the decided inspections). Read only. Answers unavailable without the quality view right.
+ * ISDP-05 (migration 1510): the same card shows the KCP/Smart QC control points live — pass/fail, points waiting
+ * for a decision, critical failures, blocking points still open, and the Snag/NCR records created at a failure.
  */
 export function OpsQualityCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
@@ -82,6 +84,42 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
             {t("dash.ops.quality_first_pass")}{" "}
             <b className="ms-1 tnum">{pctText(q.first_pass_pct)}</b>
           </span>
+          {q.qc_points && (
+            <span className="flex flex-wrap items-center gap-2" data-testid="dash-quality-qc-points">
+              <span className="font-semibold">{t("dash.ops.quality_qc_title")}</span>
+              <span className="chip border border-line" data-testid="dash-quality-qc-pass-fail">
+                {t("dash.ops.quality_qc_pass_fail", {
+                  pass: q.qc_points.pass,
+                  fail: q.qc_points.fail,
+                  rate: pctText(q.qc_points.pass_rate),
+                })}
+              </span>
+              <span className="chip border border-line" data-testid="dash-quality-qc-pending">
+                {t("dash.ops.quality_qc_pending")}{" "}
+                <b className={`ms-1 tnum ${q.qc_points.pending > 0 ? "text-waitInk" : ""}`}>
+                  {q.qc_points.pending}
+                </b>
+                <span className="ms-1 text-xs text-mute">
+                  {t("dash.ops.quality_qc_kinds", { kcp: q.qc_points.kcp, smart: q.qc_points.smart_qc })}
+                </span>
+              </span>
+              <span className="chip border border-line" data-testid="dash-quality-qc-critical">
+                {t("dash.ops.quality_qc_critical")}{" "}
+                <b className={`ms-1 tnum ${q.qc_points.critical_failed > 0 ? "text-lateInk" : ""}`}>
+                  {q.qc_points.critical_failed}
+                </b>
+                <span className="ms-1 text-xs text-mute">
+                  {t("dash.ops.quality_qc_blocking", { n: q.qc_points.blocking_open })}
+                </span>
+              </span>
+              <span className="chip border border-line" data-testid="dash-quality-qc-created">
+                {t("dash.ops.quality_qc_created", {
+                  snags: q.qc_points.snags_created,
+                  ncrs: q.qc_points.ncrs_created,
+                })}
+              </span>
+            </span>
+          )}
         </div>
       )}
     </Card>

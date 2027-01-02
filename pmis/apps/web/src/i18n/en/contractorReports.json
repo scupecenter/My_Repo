@@ -1,0 +1,37 @@
+{
+  "contractorReports": {
+    "title": "Contractor reports",
+    "mismatch": "Running orders that no longer match",
+    "mismatch_note": "Approved orders are never changed. These running orders have a problem today; correct them with a new version of the order.",
+    "completeness": "Contractors data to complete",
+    "completeness_note": "Teams, companies and contracts that need data before they can take new orders.",
+    "none": "Nothing to show.",
+    "site": "Site",
+    "team": "Team",
+    "party": "Contractor",
+    "problems": "Problems",
+    "action": "What to do",
+    "info_only": "information only",
+    "code": {
+      "specialization_mismatch": "Specialization does not match",
+      "team_inactive": "Team inactive",
+      "party_inactive": "Contractor inactive",
+      "no_active_contract": "No active contract",
+      "stop_work": "Stop Work on the site",
+      "safety_cert_expired": "Safety certificate expired",
+      "safety_cert_due": "Safety certificate expires soon",
+      "no_specialization": "No specialization",
+      "unknown_specialization": "Specialization not in the catalogue",
+      "type_review": "Company type to review",
+      "scope_not_specified": "Contract scope not specified",
+      "past_end_date": "Past its end date"
+    },
+    "fix": {
+      "specialization_mismatch": "Open a new version of the order and name a matching team, or ask the System Admin to review the team / scope match.",
+      "team_inactive": "Open a new version of the order with an active team.",
+      "party_inactive": "Check the company in the Contractors register, or move the order to another contractor.",
+      "no_active_contract": "Register the contract for this scope in the Contractors register, or move the order to a contractor with one.",
+      "stop_work": "Follow the safety rules: the work waits until the Stop Work is lifted in Permits & HSE."
+    }
+  }
+}

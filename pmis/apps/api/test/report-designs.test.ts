@@ -4,13 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.609 (migration 1870): saved report designs, private or shared read only. */
+/** Contract 0.15.10810 (migration 10810): saved report designs, private or shared read only. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => { app = await startApp(); db = await superDb(); });
 afterAll(async () => { await db.end(); await app.close(); });
 
-const options = { view: 'table', group_by: 'state', calc: [{ label_en: 'Done %', op: 'pct', a: 'done', b: 'qty' }], colours: [{ column: 'qty', op: 'gt', value: 5, colour: 'red' }] };
+const options = { view: 'table', group_by: 'state', join: { source: 'issues_overview', left: 'site_code', right: 'site_code', type: 'left' } };
 
 describe('report designs', () => {
   it('saves a private design, shares it read only, and only the owner changes or hides it', async () => {
@@ -19,7 +19,7 @@ describe('report designs', () => {
     const made = await a.api.call('put', '/reports/designs', { report_key: 'procurement_status', name: 'My table', options });
     expect(made.status).toBe(200);
     expect(made.body).toMatchObject({ name: 'My table', shared: false, mine: true });
-    expect(made.body.options.calc[0].op).toBe('pct');
+    expect(made.body.options.join.source).toBe('issues_overview');
     const ids = (r: { body: { items: { id: string }[] } }) => r.body.items.map((i) => i.id);
     expect(ids(await b.api.call('get', '/reports/designs?report_key=procurement_status'))).not.toContain(made.body.id);   // private
     const shared = await a.api.call('put', '/reports/designs', { id: made.body.id, report_key: 'procurement_status', name: 'Team table', options, shared: true });

@@ -1,0 +1,223 @@
+# arc20-order: 579
+  /assignments:
+    get:
+      tags: [assignments]
+      operationId: listAssignments
+      summary: Assignment rows (by-role view)
+      description: Assignment rows (by-role view)
+      parameters:
+        - { name: role_id, in: query, schema: { type: string, format: uuid } }
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: profile_id, in: query, schema: { type: string, format: uuid } }
+        - { name: active_on, in: query, description: 'Rows active on this date (default today).', schema: { type: string, format: date } }
+        - { name: include_ended, in: query, schema: { type: boolean, default: false } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Assignments.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/Assignment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 580
+  /assignments/unknown-modules:
+    get:
+      tags: [assignments]
+      operationId: listUnknownAssignmentModules
+      summary: Module keys of current assignments that name no module (read only)
+      description: |
+        Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+        of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+      responses:
+        '200':
+          description: The keys, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, assignments, users]
+                      properties:
+                        module_key: {type: string}
+                        assignments: {type: integer}
+                        users: {type: integer}
+                  total: {type: integer}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 581
+  /assignments/bulk-assign:
+    post:
+      tags: [assignments]
+      operationId: bulkAssign
+      summary: Assign one role to many people, or many roles to one person
+      description: |
+        Creates one row per (user, role). Existing overlapping rows are skipped with `already_assigned` (AU-11). **0.12.6 (Q18):** a row
+        overlaps only when the same person holds the same role in an overlapping period **and** the two rows share a region **and** a module
+        (`all` shares everything); rows for other regions or modules are created. The skipped item lists the conflicting assignment ids in
+        `conflicts`. `bulk-update` refuses (failed, `already_assigned`) a change that makes a row overlap another row, and `copy` skips the same way.
+        Rows whose beneficiary is the caller are refused with `self_beneficiary` unless the caller is a System Admin without delegation.
+        All rows share one `bulk_action_id` in the audit log. `dry_run=true` returns the same result without writing.
+      x-step-up: true
+      x-db-path: idm_assign
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkAssignRequest' }
+      responses:
+        '200':
+          description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 582
+  /assignments/bulk-update:
+    post:
+      tags: [assignments]
+      operationId: bulkUpdateAssignments
+      summary: Edit level, regions, modules, profiles or dates of many rows
+      description: A change (lower level, narrower scope, earlier `valid_to`) that would leave no active System Admin is refused with `last_admin`, per row in `failed`, or 409 when every row is refused.
+      x-step-up: true
+      x-db-path: idm_update_assignment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, patch, reason]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { $ref: '#/components/schemas/VersionedRef' }
+                patch: { $ref: '#/components/schemas/AssignmentPatch' }
+                reason: { $ref: '#/components/schemas/Reason' }
+                dry_run: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 583
+  /assignments/bulk-end:
+    post:
+      tags: [assignments]
+      operationId: bulkEndAssignments
+      summary: Remove (end) assignment rows
+      description: |
+        Sets `valid_to` (default now); rows are never deleted (AU-13). Claimed tasks of the ended role return to their cell.
+        A row whose end would leave no active System Admin is refused with `last_admin`: reported in `failed` of the result, and the whole request answers 409 `last_admin` when every row is refused.
+      x-step-up: true
+      x-db-path: idm_end_assignment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, reason]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { $ref: '#/components/schemas/VersionedRef' }
+                valid_to: { type: string, format: date-time }
+                reason: { $ref: '#/components/schemas/Reason' }
+                dry_run: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+# arc20-order: 584
+  /assignments/copy:
+    post:
+      tags: [assignments]
+      operationId: copyAssignments
+      summary: Copy the active rows of one person to others (add or replace)
+      description: Use `dry_run=true` for the preview shown before confirming (AU-13). A `to_user_ids` entry equal to the caller is refused with 403 `self_beneficiary` (also in the dry run) unless the caller is a System Admin acting without delegation, so nobody can copy another person's rights to themselves; `idm_copy_assignments` enforces it like `idm_assign`.
+      x-step-up: true
+      x-db-path: idm_copy_assignments
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_user_id, to_user_ids, mode, reason]
+              properties:
+                from_user_id: { type: string, format: uuid }
+                to_user_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: string, format: uuid }
+                mode: { type: string, enum: [add, replace] }
+                reason: { $ref: '#/components/schemas/Reason' }
+                dry_run: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ------------------------------------------------------------------ roles

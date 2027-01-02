@@ -27,7 +27,7 @@ Entry template:
 - Keys: the offline copy was read and worked (yes/no; never write the key):
 - Result: pass / fail. If fail, the incident reference and the owner informed (name and date):
 
-Entries (newest first): none yet. The first drill is due before go-live (RUNBOOK 8.8, checklist).
+Entries (newest first): the logical drill below; no server drill yet. The first server drill is due before go-live (RUNBOOK 8.8, checklist). Run and record a logical drill in one step with `infra/backup/restore-drill-record.sh <source-database>` (OPERATOR set); it appends the entry itself, pass or fail.
 
 The automated test on a throw-away cluster (`sudo bash pmis/infra/backup/test-db-backup.sh`) is not a drill: it proves the scripts, not the
 owner's repositories and keys. Record it separately if it is run on a server.
@@ -47,4 +47,45 @@ the production host: those drills are still due before go-live.
 - Tables compared (row counts): 229; mismatches: 0
 - Result: pass
 
+No server drill has been run yet: that acceptance is physical (owner repositories, keys, RTO on the production host) and is not claimed by the logical drill or its record writer. The first server drill is due within one quarter of the first nightly backup, and before go-live.
+
 No server drill has been run yet. The first server drill is due within one quarter of the first nightly backup, and before go-live.
+
+## ARC-12 KEK recovery (decision 806)
+
+Every drill includes the KEK step: export the encrypted recovery copy once
+per key rotation with `node pmis/tools/backup/kek-recovery.mjs export
+--key-file <KEK.hex 0600> --key-id <id> --out-dir <dir>
+--passphrase-files p1,p2,p3` (Shamir 2-of-3, each share encrypted under its
+custodian passphrase, stored separately offline, never in the database).
+During the drill, two custodians supply shares and passphrase files:
+`KEK_RECOVERY_SHARES="s1.json,s2.json" KEK_RECOVERY_PASSPHRASE_FILES="p1,p2"
+sudo bash pmis/tools/install/restore-drill.sh` reconstructs the KEK,
+verifies its SHA-256 fingerprint, and checks a sealed-secret envelope in
+the restored scratch database. Record in the entry: shares used (indexes
+only), fingerprint verified (yes/no), sealed-secret proof result. Never
+record a share, passphrase or key in this file.
+
+## Acceptance gate (engines batch 3/3)
+
+Go-live acceptance requires, in this file, one signed server drill entry
+(operator, snapshot id, scratch database, verification SQL, RTO result)
+and, for the mobile surface, a signed real-device run sheet from
+`deviceRunSheetCsv()` (apps/connectmobile/src/device-acceptance.ts)
+with every matrix case passed on a real reference device. Until both
+exist, restore and device acceptance are outstanding — an automated
+script test or an emulator pass never satisfies either gate.
+
+The gate has one checker, run by the operator before go-live (it is not a
+CI gate: it must stay red until the signed evidence exists):
+
+    node pmis/tools/checks/check-acceptance-gates.mjs [device-run-sheet.csv]
+
+A signed server drill entry in this file carries all of: a heading under
+`## Entries`, `- Signed: <operator name> <YYYY-MM-DD>`, a snapshot id line
+(`- Snapshot id: <id>`), a scratch database line
+(`- Scratch database: <name>`), an RTO line (`- RTO: <result>`) and
+`- Result: pass`. The local demo entry above has none of the signed
+markers and never satisfies the gate. The device sheet comes from
+`npm --prefix pmis/apps/connectmobile run device-acceptance -- sheet`
+and is checked with `... run device-acceptance -- check <sheet.csv>`.

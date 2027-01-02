@@ -8,7 +8,7 @@ const USERS = ['1001', '1102', '1204', '1103', '1211'];
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const actor = (e: string) => ({ id: uid(e), name: byId(e).name_en, employee_id: e });
 
-export const DEVICES: DeviceInfo[] = [
+const DEVICES: DeviceInfo[] = [
   { browser: 'Chrome 131', os: 'Windows 11', type: 'desktop' }, { browser: 'Safari 18', os: 'iOS 18', type: 'mobile' }, { browser: 'Edge 130', os: 'Windows 10', type: 'desktop' },
   { browser: 'Firefox 132', os: 'Ubuntu 24.04', type: 'desktop' }, { browser: 'Chrome 131', os: 'Android 15', type: 'mobile' }, { browser: 'Safari 18', os: 'iPadOS 18', type: 'tablet' },
 ];

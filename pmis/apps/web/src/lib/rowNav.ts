@@ -16,7 +16,7 @@ export function stepRow(rows: HTMLElement[], from: HTMLElement | null, dir: 1 | 
 }
 
 /** What the menu attaches to: grid rows, marked cards and bars, table body rows, list items and ARIA rows. Not the navigation, the headers or anything marked `data-no-ctx`. */
-export const CTX_TARGET = '.gx-row,[data-ctx],tbody tr,li[data-testid],[role="listitem"],[role="row"]';
+const CTX_TARGET = '.gx-row,[data-ctx],tbody tr,li[data-testid],[role="listitem"],[role="row"]';
 
 function excluded(el: Element): boolean {
   return !!el.closest('nav,header,thead,[data-no-ctx],[role="menu"],[role="menubar"],[role="listbox"],[role="tablist"]') && !el.matches('[data-ctx]');
@@ -37,7 +37,7 @@ export function rowText(row: HTMLElement): string {
 }
 
 /** The row keys beyond J and K (N-071): what each key drives on the row that has the focus. Only controls the row already carries are used. */
-export type RowKey = 'enter' | 'x' | 'e' | 'n' | 'space';
+type RowKey = 'enter' | 'x' | 'e' | 'n' | 'space';
 export function rowKeyOf(e: { key: string }): RowKey | null {
   if (e.key === 'Enter') return 'enter';
   if (e.key === ' ') return 'space';
