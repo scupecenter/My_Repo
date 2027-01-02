@@ -76,8 +76,8 @@ export function useHomePinOps() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- subscriptions (9523, F10)
-export type ViewSubscription = S['ViewSubscription'];
-export type ViewSubscriptionMode = ViewSubscription['mode'];
+type ViewSubscription = S['ViewSubscription'];
+type ViewSubscriptionMode = ViewSubscription['mode'];
 const SUB_KEY = ['view-subscriptions'] as const;
 /** The caller's subscriptions to views they can still read, each with a `changed` flag. */
 export const useViewSubscriptions = () =>
