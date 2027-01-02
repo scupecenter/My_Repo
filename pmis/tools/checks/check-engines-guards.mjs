@@ -80,8 +80,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 11, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds no *settings* table (audit_anchor_state is sealed state, INT-13); exact union count, shrink-only from here
-  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
-  controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
+  distinctTriggers: 446, // exact union count with carrier #4692: bi tombstones doors (3) and bi_tombstone_site_deleted trigger; shrink-only from here
+  controllerRoutes: 3263, // exact union count with carrier #4692: bi tombstones doors (3) and bi_tombstone_site_deleted trigger; shrink-only from here
   // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
 };
 
