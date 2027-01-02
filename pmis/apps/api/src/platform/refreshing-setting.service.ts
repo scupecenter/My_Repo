@@ -24,7 +24,7 @@ export abstract class RefreshingSettingService implements OnModuleInit, OnModule
     loggerName: string,
   ) {
     this.log = new Logger(loggerName);
-    this.code = 'refresh_' + loggerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    this.code = 'refresh_' + loggerName.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('_');
   }
 
   onModuleInit(): void {

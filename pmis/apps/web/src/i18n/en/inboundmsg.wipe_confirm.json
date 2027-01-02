@@ -1,0 +1,3 @@
+{
+  "inboundmsg.wipe_confirm": "Delete the whole inbound configuration and every sealed secret? Inbound returns to off."
+}

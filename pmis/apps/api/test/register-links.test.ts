@@ -159,6 +159,9 @@ describe('link health (migration 8019)', () => {
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}H`.toUpperCase() });
     const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-HPO1`, order_status: 'Active' });
     await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    // REL-19 guard refuses new dangling references; relax it inside this
+    // transaction only to plant the legacy broken link the health report counts.
+    await db.query(`UPDATE polymorphic_ref_registry SET enforce_mode = 'report' WHERE child_table = 'record_links'`);
     const bad = await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000002' });
     await insert('issues', site.id, 'approved', {});
     const j = (await db.query(`SELECT register_link_health(5) AS j`)).rows[0].j as { items: { register_key: string; field_code: string; orphan_rows: number; empty_rows: number; orphans: { record_id: string }[] }[] };
@@ -180,6 +183,7 @@ describe('relations map of a site (migration 0859)', () => {
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}M`.toUpperCase() });
     const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-MPO1`, order_status: 'Active' });
     await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    await db.query(`UPDATE polymorphic_ref_registry SET enforce_mode = 'report' WHERE child_table = 'record_links'`);
     await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000001' });
     await insert('issues', site.id, 'approved', {});
     const r = await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id]);

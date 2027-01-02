@@ -1,0 +1,344 @@
+# arc20-order: 975
+  /notifications/initiation-communications/assess:
+    post:
+      tags: [notifications]
+      operationId: assessInitiationCommunications
+      summary: Assess the initiation Communications/Stakeholder plan, dry (INIT-04)
+      description: Stakeholders by reference with owners and quadrants, project role audiences, channels inside the stored settings, declared initiation events, PMO/Dashboard projection and one-event/one-trigger/one-message/one-audit/idempotency triggers. Nothing is sent; an AI draft is never official or sent before authorised human approval. Needs dashboard view scope.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Readiness verdict with problems, warnings, dashboard row and triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 976
+  /notifications/initiation-communications/ai-drafts:
+    post:
+      tags: [notifications]
+      operationId: createInitiationCommunicationsDraft
+      summary: Save a governed initiation communications AI draft (INIT-AI, 12224)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [notifications]
+      operationId: listInitiationCommunicationsDrafts
+      summary: List saved initiation communications AI drafts (12224)
+      description: List saved initiation communications AI drafts (12224)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 977
+  /notifications/initiation-communications/ai-drafts/{id}:
+    get:
+      tags: [notifications]
+      operationId: getInitiationCommunicationsDraft
+      summary: One saved initiation communications AI draft (12224)
+      description: One saved initiation communications AI draft (12224)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 978
+  /notifications/initiation-communications/ai-drafts/{id}/transition:
+    post:
+      tags: [notifications]
+      operationId: transitionInitiationCommunicationsDraft
+      summary: Review, approve, reject or undo an initiation communications AI draft (12224)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 979
+  /notifications/pmi-communications/plan:
+    post:
+      tags: [notifications]
+      operationId: planPmiCommunications
+      summary: Plan a PMI/PRINCE2 communication event, dry (0.15.12112)
+      description: One message per recipient+root event+channel+template; duplicates, not-due cadence, fatigue deferral and SLA wait are named. Nothing is sent.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Plan., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 980
+  /notifications/pmi-communications/dispatch:
+    post:
+      tags: [notifications]
+      operationId: dispatchPmiCommunications
+      summary: Dispatch a PMI/PRINCE2 communication event (0.15.12112)
+      description: Sends planned in-app messages through the one centralized notifications unit; exception events require a decision reference.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Plan plus written count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1762
+  /notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: My in-app notifications
+      description: 'The bell polls this with `X-Workspace-Live: 1`; such a call does not extend the idle timeout. Only the caller''s own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).'
+      parameters:
+      - {$ref: '#/components/parameters/LivePoll'}
+      - name: unread_only
+        in: query
+        schema: {type: boolean, default: false}
+      - name: snoozed
+        in: query
+        description: 'hide (default): a snoozed notification is hidden until its date. only: just the snoozed ones. include: both.'
+        schema: {type: string, enum: [hide, only, include], default: hide}
+      - name: kind
+        in: query
+        schema: {$ref: '#/components/schemas/NotificationKind'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Notifications.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - allOf:
+                  - {$ref: '#/components/schemas/PageEnvelope'}
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Notification'}
+                - type: object
+                  properties:
+                    unread_count: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1763
+  /notifications/{notification_id}/read:
+    parameters:
+    - {$ref: '#/components/parameters/NotificationId'}
+    post:
+      tags: [notifications]
+      operationId: markNotificationRead
+      summary: Mark one as read
+      description: Mark one as read
+      responses:
+        '200':
+          description: Read.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1764
+  /notifications/{notification_id}/unread:
+    parameters:
+    - {$ref: '#/components/parameters/NotificationId'}
+    post:
+      tags: [notifications]
+      operationId: markNotificationUnread
+      summary: Mark one as unread (0.4.10, X1)
+      description: Only the owner of the notification; anyone else gets 404. Audited.
+      responses:
+        '200':
+          description: Unread.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 1765
+  /notifications/{notification_id}/snooze:
+    parameters:
+    - {$ref: '#/components/parameters/NotificationId'}
+    post:
+      tags: [notifications]
+      operationId: snoozeNotification
+      summary: Hide a notification until a date (0.4.10, X1)
+      description: '`until` is a date-time, or a plain date (the start of that day in Tripoli time), in the future and within one year (else 422). `null` clears the snooze. Snoozing does not mark it read. Audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [until]
+              additionalProperties: false
+              properties:
+                until: {oneOf: [{type: string, format: date-time}, {type: string, format: date}, {type: 'null'}]}
+      responses:
+        '200':
+          description: Snoozed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1804
+  /notifications/conflict-resolution:
+    post:
+      tags: [notifications]
+      operationId: resolveOfflineConflict
+      summary: Audit an offline conflict resolution and notify the record owner (0.15.12086)
+      description: 'Explicit per-field mine/theirs/merge choices; attachment fields keep both versions; a server version moved past the base version is 422 and nothing is overwritten. The resolution is audited (`offline_conflict_resolved`) and, when notification intelligence and `conflict_notify_owner` are on, the record owner is notified through the one centralized notifications unit with the stored dedupe window.'
+      x-db-path: conflict_resolution_notify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [record_ref, owner_user_id, server_version, base_version, fields]
+              properties:
+                record_ref: { type: string, maxLength: 200 }
+                owner_user_id: { type: string, format: uuid }
+                server_version: { type: integer, minimum: 0 }
+                base_version: { type: integer, minimum: 0 }
+                fields:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [field, choice]
+                    properties:
+                      field: { type: string, maxLength: 120 }
+                      choice: { type: string, enum: [mine, theirs, merge] }
+                      attachment: { type: boolean }
+                recovered_fields: { type: array, items: { type: string } }
+                keep_both: { type: boolean }
+                link: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200':
+          description: Audited, with the owner-notify outcome and the named explain parts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audited, notified, record_ref, explain, dedupe_key]
+                properties:
+                  audited: { type: boolean }
+                  notified: { type: boolean }
+                  notification_id: { type: [string, 'null'], format: uuid }
+                  record_ref: { type: string }
+                  explain: { type: array, items: { type: string } }
+                  dedupe_key: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1805
+  /notifications/read-all:
+    post:
+      tags: [notifications]
+      operationId: markAllNotificationsRead
+      summary: Mark all as read
+      description: Mark all as read
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2681
+  /notifications/inbound/whatsapp:
+    get:
+      operationId: inboundWhatsappVerify
+      summary: Meta webhook registration handshake (hub.challenge with Settings verify token)
+      responses: { '200': { description: Challenge echoed }, '403': { description: Verify token refused } }
+    post:
+      operationId: inboundWhatsapp
+      summary: WhatsApp inbound webhook (signature-verified replies, commands, statuses)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded messages and statuses }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2682
+  /notifications/inbound/telegram:
+    post:
+      operationId: inboundTelegram
+      summary: Telegram inbound webhook (secret-token verified)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2683
+  /notifications/inbound/sms:
+    post:
+      operationId: inboundSms
+      summary: SMS inbound message linked to ticket/permit/register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
+# arc20-order: 2684
+  /notifications/inbound/settings:
+    get:
+      operationId: inboundSettings
+      summary: Inbound messaging settings (config, sealed-secret presence and test fingerprint; no secret shown)
+      responses: { '200': { description: Settings with has_secret and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+    put:
+      operationId: inboundSettingsSave
+      summary: Save inbound settings (SMPP TLS optional, certificate verified); secrets are write-only and sealed in the integration vault, enabling requires a fingerprint-matched Test Connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Saved settings }, '400': { description: Reason missing or test fingerprint mismatch } }
+# arc20-order: 2685
+  /notifications/inbound/messages:
+    get:
+      operationId: inboundMessages
+      summary: Recorded inbound messages, newest first, cursor pagination (limit, before, before_id)
+      parameters:
+      - name: limit
+        in: query
+        schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
+      - name: before
+        in: query
+        schema: { type: string, format: date-time }
+      - name: before_id
+        in: query
+        schema: { type: string, format: uuid }
+      responses: { '200': { description: Inbound messages with apply state }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+# arc20-order: 2686
+  /notifications/inbound/test:
+    post:
+      operationId: inboundTest
+      summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind, over TLS when smpp_tls is on) stored with its fingerprint; no secret shown
+      responses: { '200': { description: Per-channel checks and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+# arc20-order: 2687
+  /notifications/inbound/wipe:
+    post:
+      operationId: inboundWipe
+      summary: Full delete of inbound messaging config and secrets
+      responses: { '200': { description: 'Wiped, back to OFF' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }

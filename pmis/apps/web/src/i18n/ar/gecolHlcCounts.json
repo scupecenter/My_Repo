@@ -1,0 +1,24 @@
+{
+  "gecolHlcCounts": {
+    "title": "أعداد GECOL / HLC",
+    "note": "للقراءة فقط. يعدّ آخر نسخة من كل سجل. لا يغيّر شيئاً؛ يبيّن ما في النظام قبل أي نقل لبيانات GECOL أو HLC.",
+    "as_of": "حتى",
+    "gecol": "سجل GECOL",
+    "hlc": "سجل HLC",
+    "procurement": "سجل المشتريات",
+    "total": "المجموع",
+    "by_state": "حسب الحالة",
+    "with_pr_no": "لها رقم PR",
+    "with_request_date": "لها تاريخ طلب",
+    "linked": "مرتبطة بطلب مشتريات",
+    "not_linked": "غير مرتبطة",
+    "scope": "النطاق",
+    "state": "الحالة",
+    "count": "العدد",
+    "no_scope": "(بدون نطاق)",
+    "sites": "المواقع",
+    "sites_gecol": "مواقع نطاق GECOL",
+    "sites_hlc": "مواقع نطاق HLC",
+    "empty": "لا سجلات"
+  }
+}

@@ -232,7 +232,7 @@ describe("inbound messaging 45 review repairs", () => {
   });
   it("migration: FORCE RLS, one outbox emit door, no direct outbox row, OFF default", () => {
     const sql = readFileSync(
-      join(__dirname, "..", "prisma", "migrations", "999764_inbound_messaging", "migration.sql"), "utf8");
+      join(__dirname, "..", "prisma", "migrations", "202701021529_inbound_messaging", "migration.sql"), "utf8");
     expect(sql).not.toContain("CREATE TABLE IF NOT EXISTS public.inbound_secrets");
     expect(sql).toContain("DROP TABLE IF EXISTS public.inbound_secrets");
     expect(sql).toContain("public.intfw_connections");
@@ -302,8 +302,8 @@ describe("inbound messaging 45 union repairs", () => {
 describe("inbound messaging 45 surface sync", () => {
   const read = (rel: string) => readFileSync(join(__dirname, rel), "utf8");
   it("DB triggers guard the settings door and terminal message states", () => {
-    const sql = read("../prisma/migrations/999764_inbound_messaging/migration.sql");
-    const mirror = read("../../../db/sql/999764_inbound_messaging.sql");
+    const sql = read("../prisma/migrations/202701021529_inbound_messaging/migration.sql");
+    const mirror = read("../../../db/sql/202701021529_inbound_messaging.sql");
     expect(mirror).toBe(sql);
     expect(sql).toContain("CREATE TRIGGER inbound_settings_guard");
     expect(sql).toContain("CREATE TRIGGER inbound_messages_guard");
@@ -311,7 +311,7 @@ describe("inbound messaging 45 surface sync", () => {
     expect(sql).toContain("inbound_messages_guard_fn");
   });
   it("settings registry declares web, mobile and report consumers", () => {
-    const sql = read("../prisma/migrations/999764_inbound_messaging/migration.sql");
+    const sql = read("../prisma/migrations/202701021529_inbound_messaging/migration.sql");
     expect(sql).toContain('"surface":"mobile"');
     expect(sql).toContain('"surface":"report"');
     expect(sql).toContain('"surface":"web"');

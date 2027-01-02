@@ -408,6 +408,46 @@ describe('SSO settings (9632)', () => {
     }
   });
 
+  it('ARC-01: a fresh SSO proof creates a session (identity owner can read sso_signin_proofs)', async () => {
+    const priv = await db.query(
+      "SELECT has_table_privilege('sham_identity_owner', 'sso_signin_proofs', 'SELECT') AS ok");
+    expect(priv.rows[0].ok).toBe(true);
+    // employee_id is CHAR(4) (4-digit): pick a free id in the test range, as helpers.makeUser does,
+    // and retry if a parallel suite takes it between the check and the insert.
+    let uid!: string;
+    for (let attempt = 0; ; attempt++) {
+      const free = await db.query(
+        `SELECT candidate::text AS id FROM generate_series(1021, 8999) AS candidate
+          WHERE NOT EXISTS (SELECT 1 FROM users WHERE employee_id = candidate::text)
+          ORDER BY random() LIMIT 1`);
+      try {
+        const u = await db.query(
+          `INSERT INTO users (email, display_name, employee_id, phone, status, updated_at)
+           VALUES ($1, 'SSO Proof User', $2, $3, 'active'::"UserStatus", now()) RETURNING id`,
+          [`sso-proof-${TAG}@example.test`, free.rows[0].id, `+2189${TAG.slice(-8)}`]);
+        uid = u.rows[0].id as string;
+        break;
+      } catch (e) {
+        if ((e as { code?: string }).code !== '23505' || attempt >= 8) throw e;
+      }
+    }
+    await db.query(
+      "INSERT INTO sso_signin_proofs (user_id, provider, external_id, verified_at) VALUES ($1, 'oidc', 'proof-1', now())",
+      [uid]);
+    await db.query('BEGIN');
+    try {
+      await db.query("SELECT set_config('app.user_id', $1, true)", [uid]);
+      const sid = await db.query(
+        "SELECT auth_session_create_sso($1, repeat('a', 64), repeat('c', 40), '127.0.0.1'::inet, 'vitest') AS id",
+        [uid]);
+      expect(sid.rows[0].id).toBeTruthy();
+      const sess = await db.query('SELECT count(*)::int AS n FROM user_sessions WHERE user_id = $1', [uid]);
+      expect(sess.rows[0].n).toBe(1);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
   it('no SSO door signs a System Admin in or links one (ARCH46-23)', async () => {
     const rows = await db.query(
       `SELECT proname, prosrc FROM pg_proc WHERE proname IN ('sso_identity_provision', 'auth_session_create_sso')`);

@@ -1,0 +1,16 @@
+{
+  "mock": {
+    "title": "Company sign-in (mock)",
+    "pick": "Pick an account",
+    "hint": "Pre-filled account",
+    "pm": "Project Manager (final approver)",
+    "reviewer": "Team Lead (reviewer)",
+    "newbie": "First sign-in (no employee ID yet)",
+    "pending": "Linked, pending assignment",
+    "stepTitle": "Confirm it is you",
+    "stepBody": "Re-authenticate to continue.",
+    "verify": "Verify",
+    "done": "Verified. You can close this window.",
+    "auditor": "Security auditor (view_security_log)"
+  }
+}

@@ -55,7 +55,7 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- Env closure (items 334/335, Gemini 100% coding closure): the functional
+-- Env closure (items 334/335, 100% coding closure): the functional
 -- values that still lived in process.env move to settings_registry with
 -- Arabic/English labels and validation, each with a production consumer:
 --   engines.background_tick  -> Ai48Store.backgroundTick (per-group disable,

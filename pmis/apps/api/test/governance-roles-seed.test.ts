@@ -140,7 +140,7 @@ describe('standard governance roles seed (12711)', () => {
   });
 });
 
-describe('QA_ASSURANCE independence (Gemini 15:17)', () => {
+describe('QA_ASSURANCE independence (review 15:17)', () => {
   it('read+audit+escalate only: audit_full_reader, no matrix levels, inbox hidden by default', async () => {
     const qa = (await db.query(
       `SELECT r.can_hold_matrix_levels, r.capabilities, r.hide_messages_inbox, p.code AS profile
