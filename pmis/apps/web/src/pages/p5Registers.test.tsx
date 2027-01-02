@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import type { ListCatalogue, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { pathToField, validateRecord } from '@/lib/registerForms';
 import { meetings, recId } from '@/mocks/registersData';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, selectHasOption, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -80,7 +80,7 @@ describe('Meetings: structured fields and the conversion of the old text (Q12, Q
     expect(screen.getByTestId('reg-list-pending-meeting_type')).toHaveTextContent('Draft list');
     await u.click(screen.getByTestId('reg-field-action_items_list-add'));
     expect(screen.getByTestId('reg-field-action_items_list-0-description')).toBeInTheDocument();
-    expect(screen.getByTestId('reg-field-action_items_list-0-status')).toHaveTextContent('Open');
+    expect(await selectHasOption(u, screen.getByTestId('reg-field-action_items_list-0-status'), 'Open')).toBe(true);
     // F3 (0883): an action can name the issue and the risk it belongs to, like its task
     expect(screen.getByTestId('reg-field-action_items_list-0-issue_id')).toBeInTheDocument();
     expect(screen.getByTestId('reg-field-action_items_list-0-risk_id')).toBeInTheDocument();

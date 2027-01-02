@@ -1,0 +1,12 @@
+{
+  "siteActivity": {
+    "c_entity": "Entity",
+    "c_action": "Action",
+    "c_actor": "Who",
+    "c_at": "When",
+    "tab": "Activity",
+    "empty": "No activity recorded for this site.",
+    "system": "System",
+    "more": "Load more"
+  }
+}

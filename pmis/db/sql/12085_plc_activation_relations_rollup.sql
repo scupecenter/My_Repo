@@ -1,5 +1,5 @@
 -- 12085_plc_activation_relations_rollup (contract 0.15.12085, carrier #3916):
--- items 1-3 of the joint Muse+Instinct final proposal.
+-- items 1-3 of the joint final proposal.
 --
 -- 1. One activation contract. A project is created as a draft, always,
 --    server-side: status 'active' at creation or through the general edit

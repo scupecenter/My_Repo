@@ -4,6 +4,7 @@ import type { components } from './schema';
 
 /** Personal record templates (contract 0.15.621). Everything here is the caller's own. */
 export type RecordTemplate = components['schemas']['RecordTemplate'];
+type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
 export type SharedRecordTemplate = components['schemas']['SharedRecordTemplate'];
 export type SharedRecordTemplateInput = components['schemas']['SharedRecordTemplateInput'];
 export type RecordTemplateInput = components['schemas']['RecordTemplateInput'];

@@ -1,3 +1,3 @@
-## 2026-12-11: اختبار إعادة ضبط بيانات المشروع يعمل منفرداً بعد المجموعة
-**تغيير**
-- اختبار إعادة ضبط بيانات المشروع (`settings-data-reset.test.ts`) يعمل الآن منفرداً بعد المجموعة (`npm run test:reset`)، مثل اختبار أداء لوحة المعلومات: تشغيلاته تضع العملية في وضع الصيانة، وتحت حمل التشغيل الكامل المتوازي كانت الاختبارات التي تنشر بعد تشغيل تلقى 503 بدل الحالة المتوقعة. والبدء الثاني المتزامن يقبل الآن 503 رفضاً صحيحاً إلى جانب 409 و412.
+## 2026-12-11: The project data-reset test runs alone after the suite
+**Changed**
+- The project data-reset test (`settings-data-reset.test.ts`) now runs alone after the suite (`npm run test:reset`), like the dashboard performance test: its runs put the process in maintenance mode, and under the full parallel run load the tests publishing after a run received 503 instead of the expected state. And a second simultaneous start now accepts 503 as a correct refusal alongside 409 and 412.

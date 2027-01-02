@@ -1,6 +1,6 @@
-## 2026-11-29 (DI-4): الأسماء المتعلَّمة من المراجعة
-**إضافة**
-- الاسم الذي يُقبل في طابور المراجعة يُحفظ مرادفا موسوما «مُتعلَّم»، فإذا كتبه ملف آخر عُرف فورا ولا يدخل الطابور مرة ثانية (الهجرة 5061).
-- في قائمة المرادفات علامة «مُتعلَّم»؛ وإيقاف أي مرادف يبقى تغييرا عاديا بسبب وتدقيق.
-**أمان**
-- لا صلاحية جديدة، والمرادف المتعلَّم لا يمنح شيئا.
+## 2026-11-29 (DI-4): names learned from review
+**Addition**
+- A name accepted in the review queue is saved as a synonym labelled "learned", so if another file writes it, it is recognised immediately and does not enter the queue a second time (migration 5061).
+- In the synonyms list a "learned" label; disabling any synonym remains an ordinary change with reason and audit.
+**Security**
+- No new permission, and a learned synonym grants nothing.

@@ -15,9 +15,9 @@ const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara
 
 async function paint(page: Page, locale: string, theme: string, brand: string) {
   await page.evaluate(([l, t, b]) => {
-    localStorage.setItem('sham.locale', l);
-    localStorage.setItem('sham.theme', t);
-    localStorage.setItem('sham.brand', b);
+    localStorage.setItem('workspace.locale', l);
+    localStorage.setItem('workspace.theme', t);
+    localStorage.setItem('workspace.brand', b);
     document.documentElement.lang = l;
     document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
     if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
@@ -34,9 +34,9 @@ for (const brand of BRANDS) {
       test(`carbon shell ${brand} ${locale} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.addInitScript(([l, t, b]) => {
-          localStorage.setItem('sham.locale', l);
-          localStorage.setItem('sham.theme', t);
-          localStorage.setItem('sham.brand', b);
+          localStorage.setItem('workspace.locale', l);
+          localStorage.setItem('workspace.theme', t);
+          localStorage.setItem('workspace.brand', b);
         }, [locale, theme, brand]);
         await login(page, 'pm');
         await expect(page.getByTestId('sidebar')).toBeVisible({ timeout: 15000 });

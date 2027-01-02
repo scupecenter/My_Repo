@@ -11,7 +11,7 @@ export function flat(o: unknown, p = ''): string[] {
   if (typeof o !== 'object' || o === null) return [];
   return Object.entries(o as Record<string, unknown>).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? flat(v, `${p}${k}.`) : [`${p}${k}`]));
 }
-export function arOrphans(enTree: unknown, arTree: unknown): string[] {
+function arOrphans(enTree: unknown, arTree: unknown): string[] {
   const e = new Set(flat(enTree));
   const base = (k: string) => k.replace(PLURAL, '');
   const enBases = new Set([...e].map(base));

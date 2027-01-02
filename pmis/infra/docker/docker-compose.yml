@@ -6,7 +6,7 @@ name: sham
 services:
   db:
     # pgvector image (PostgreSQL 16 + the vector extension migration 9735 requires)
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD:?run infra/docker/setup.sh}
@@ -33,7 +33,10 @@ services:
       DB_NAME: ${DB_NAME:-sham}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?run infra/docker/setup.sh}
       SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY:?run infra/docker/setup.sh}
-      # First start only, from the shell. Never written to a file.
+      # First start only, from the shell. Never written to a file. TEST2-50 (A14): these stay
+      # optional here so later starts need no admin values, but migrate.sh refuses to complete
+      # while no System Admin exists and any of them is empty, and hash-password refuses a weak
+      # password; the api service only starts after migrate completes successfully.
       ADMIN_NAME: ${ADMIN_NAME:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -43,21 +46,29 @@ services:
     restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}
-    environment:
+      clamav: {condition: service_healthy}
+    environment: &api-env
       NODE_ENV: production
+      PROCESS_ROLE: api
       HOST: 0.0.0.0
       PORT: "3000"
       APP_URL: https://${SERVER_NAME:-localhost}${APP_URL_PORT:-}
       COOKIE_SECURE: "true"
-      DATABASE_URL: postgresql://pmis_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
+      DATABASE_URL: postgresql://sham_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
       LOG_HMAC_KEY: ${LOG_HMAC_KEY:?run infra/docker/setup.sh}
       TOTP_ENC_KEY: ${TOTP_ENC_KEY:?run infra/docker/setup.sh}
+      # TEST2-09: dedicated key for external-integration secrets; empty on an older .env means the
+      # API derives a domain-separated key and still reads pre-fix rows (setup.sh writes a fresh one).
+      INTEGRATION_ENC_KEY: ${INTEGRATION_ENC_KEY:-}
       FILE_ENC_KEY: ${FILE_ENC_KEY:?run infra/docker/setup.sh}
       FILE_ENC_KEY_ID: ${FILE_ENC_KEY_ID:-k1}
       SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY}
       STORAGE_DIR: /var/lib/sham/storage
       LOG_ANCHOR_DIR: /var/lib/sham/log-anchors
-      MALWARE_SCAN: ${MALWARE_SCAN:-off}
+      MALWARE_SCAN: ${MALWARE_SCAN:-clamd}
+      CLAMD_HOST: ${CLAMD_HOST:-clamav}
+      CLAMD_PORT: ${CLAMD_PORT:-3310}
+      SCAN_FAILURE: ${SCAN_FAILURE:-fail_closed}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS: ${SMTP_TLS:-starttls}
@@ -73,6 +84,66 @@ services:
       timeout: 5s
       retries: 30
 
+  worker:
+    # ARC-10: background jobs in their own process; no HTTP port.
+    image: sham-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      clamav: {condition: service_healthy}
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: worker
+    volumes:
+      - storage:/var/lib/sham/storage
+      - anchors:/var/lib/sham/log-anchors
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  collector:
+    # INT-10/REL-22: SNMP/syslog collector (same image, worker role, single replica).
+    # Idle until a source is enabled in O&M > Connectors; host 514/162 map to 1514/1162.
+    # JOBS_ENABLED=false: the worker service above owns every background loop, so the
+    # collector never duplicates them; it only holds the packet ports.
+    image: sham-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      clamav: {condition: service_healthy}
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: worker
+      JOBS_ENABLED: "false"
+      OM_COLLECTOR_SYSLOG_PORT: "1514"
+      OM_COLLECTOR_SNMP_PORT: "1162"
+    ports:
+      - "514:1514/udp"
+      - "514:1514/tcp"
+      - "162:1162/udp"
+    volumes:
+      - storage:/var/lib/sham/storage
+      - anchors:/var/lib/sham/log-anchors
+    deploy:
+      replicas: 1
+
+  clamav:
+    # Virus scan for uploads, on by default and fail_closed (Strix 2026-12-18), the same
+    # posture as the Ubuntu installer. Exact patch tag; Dependabot (docker ecosystem)
+    # proposes digest-pinned updates for every image in this file and the Dockerfiles.
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    restart: unless-stopped
+    volumes:
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
   web:
     build: {context: ../.., dockerfile: infra/docker/Dockerfile.web}
     image: sham-web:local
@@ -82,7 +153,7 @@ services:
     environment:
       SERVER_NAME: ${SERVER_NAME:-localhost}
       PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
-      CSP_MODE: ${CSP_MODE:-report-only}
+      CSP_MODE: ${CSP_MODE:-enforce}
     ports:
       - "${HTTP_PORT:-80}:8080"
       - "${HTTPS_PORT:-443}:8443"
@@ -90,6 +161,7 @@ services:
       - certs:/certs
 
 volumes:
+  clamav-db:
   pgdata:
   storage:
   anchors:

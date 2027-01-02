@@ -14,6 +14,7 @@ import { RequiredMark } from '@/components/RequiredMark';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { Select } from '@/components/ui/Select';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -94,9 +95,9 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('roles.default_profile')}
-          <select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
             <option value="">{t('roles.no_profile')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}
-          </select></label>
+          </Select></label>
       </div>
       <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
@@ -144,6 +145,7 @@ export function Roles() {
         <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('roles.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th>{meaning && <th className="p-2 text-start">{t('roles.meaning')}</th>}<th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="roles-list">
           {(roles.data ?? []).map((r) => (

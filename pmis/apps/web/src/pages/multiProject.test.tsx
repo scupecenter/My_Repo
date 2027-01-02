@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { ProjectPicker } from './ProjectPicker';
 import { SettingsRoutes } from './settings/Settings';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
@@ -47,7 +47,7 @@ describe('multi project', () => {
     renderApp(<ProjectSwitcher />);
     const sel = await screen.findByTestId('project-switcher');
     expect(sel).toHaveValue('program');
-    await userEvent.selectOptions(sel, 'north');
+    await pickSelect(userEvent, sel, 'north');
     await waitFor(() => expect(screen.getByTestId('project-switcher')).toHaveValue('north'));
   });
 

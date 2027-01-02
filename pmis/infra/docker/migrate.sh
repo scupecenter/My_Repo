@@ -18,11 +18,24 @@ die() { echo "xx $*" >&2; exit 1; }
 for i in $(seq 1 30); do psql_su -d postgres -c "SELECT 1" >/dev/null 2>&1 && break; sleep 1; done
 psql_su -d postgres -c "SELECT 1" >/dev/null || die "The database does not answer."
 
-if [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
-  printf 'ALTER ROLE pmis_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
+# ARC-07: the login role is sham_app (8853 renames pmis_app -> sham_app and
+# leaves pmis_app NOLOGIN with no table rights). Never give pmis_app LOGIN:
+# if sham_app exists set its password, else if pmis_app exists rename it,
+# else create sham_app LOGIN (the installer block).
+if [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
+  printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
+elif [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
+  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\nALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
+  echo "Role pmis_app renamed to sham_app."
 else
-  printf 'CREATE ROLE pmis_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
-  echo "Role pmis_app created."
+  printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
+  echo "Role sham_app created."
+fi
+# Early migrations grant to pmis_app; keep it as a NOLOGIN alias on every
+# start (including after the rename above), exactly as the Ubuntu installer.
+if [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
+  psql_su -d postgres -c "CREATE ROLE pmis_app NOLOGIN" >/dev/null
+  echo "Role pmis_app NOLOGIN alias created."
 fi
 [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") == 1 ]] || { createdb "$DB_NAME"; echo "Database $DB_NAME created."; }
 
@@ -43,9 +56,14 @@ ADMINS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM group_members gm JOIN gr
 if (( ADMINS > 0 )); then
   echo "A System Admin already exists ($ADMINS)."
 else
+  # TEST2-50 (A14): compose passes these as optional so later starts need no admin values, but
+  # while no System Admin exists an empty value refuses completion here (the api service only
+  # starts after this step succeeds), and hash-password below refuses a weak password.
   [[ -n ${ADMIN_NAME:-} && -n ${ADMIN_EMAIL:-} && -n ${ADMIN_PASSWORD:-} ]] || die "No System Admin exists yet. Set ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD in the shell and run docker compose up again."
+  [[ $ADMIN_EMAIL == *@*.* ]] || die "ADMIN_EMAIL does not look like an email address."
   echo "Creating the first System Admin"
   ADMIN_HASH=$(printf '%s' "$ADMIN_PASSWORD" | SHAM_EMAIL="$ADMIN_EMAIL" node /opt/sham/api/dist/cli.js hash-password) || die "The password was refused (see the message above)."
+  unset ADMIN_PASSWORD
   printf 'SELECT idm_bootstrap_admin(%s, %s, NULL::text, NULL::text, %s);\n' "$(sql_lit "$ADMIN_EMAIL")" "$(sql_lit "$ADMIN_NAME")" "$(sql_lit "$ADMIN_HASH")" | psql_su -d "$DB_NAME" >/dev/null
   echo "Created. Two-factor is off for this account until a second System Admin turns it on."
 fi

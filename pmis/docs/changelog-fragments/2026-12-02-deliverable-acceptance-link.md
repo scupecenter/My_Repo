@@ -1,1 +1,1 @@
-يمكن ربط المخرج باختبار القبول الخاص به من سجل المخرجات، مع لوحة السجلات المرتبطة على الجانبين.
+A deliverable can be linked to its acceptance test from the deliverables register, with the related-records panel on both sides.

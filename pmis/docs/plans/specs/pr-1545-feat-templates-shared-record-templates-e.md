@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 21 files changed, 854 insertions(+), 11 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1457_shared_record_templates.sql
+- Migration: 202701021323_shared_record_templates.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -45,7 +45,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1457_shared_record_templates/migration.sql`
+- `apps/api/prisma/migrations/202701021323_shared_record_templates/migration.sql`
 - `apps/api/src/record-templates/record-templates.controller.ts`
 - `apps/api/src/record-templates/record-templates.service.ts`
 - `apps/web/src/api/recordTemplates.ts`
@@ -59,7 +59,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1457_shared_record_templates.sql`
+- `db/sql/202701021323_shared_record_templates.sql`
 Tests:
 - `apps/api/test/ui-features.test.ts`
 - `apps/web/src/components/recordTemplates.test.tsx`

@@ -8,7 +8,7 @@ import { snagError } from '@/components/SiteSnags';
 import { resetQcMocks, siteProposals } from '@/mocks/handlers.qc';
 import { recId } from '@/mocks/registersData';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 import { Site } from './Site';
 
@@ -90,11 +90,11 @@ describe('Q132: QC snag photos', () => {
     const u = userEvent.setup({ applyAccept: false });
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags` });
     await u.click(await screen.findByTestId('snag-raise'));
-    await u.selectOptions(await screen.findByTestId('snag-raise-type'), await screen.findByRole('option', { name: 'Concrete crack' }));
+    await pickSelect(u, await screen.findByTestId('snag-raise-type'), { name: 'Concrete crack' });
     await u.type(screen.getByTestId('snag-raise-title'), 'Crack at plinth');
     // a snag needs a severity (Q233, contract 0.12.4)
     expect(screen.getByTestId('snag-raise-send')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Major' }));
+    await pickSelect(u, screen.getByTestId('snag-raise-severity'), { name: 'Major' });
     await u.click(screen.getByTestId('snag-raise-send'));
     const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
     const sid = card.dataset.testid!.replace('snag-', '');
@@ -109,7 +109,7 @@ describe('Q132: QC snag photos', () => {
     // the mock photo has no EXIF date: the flag for L2
     expect(screen.getAllByTestId(/^snag-photo-unknown-/)).toHaveLength(1);
     expect(screen.queryByTestId(`snag-submit-${sid}`)).toBeNull();
-    await u.selectOptions(screen.getByTestId(`snag-shot-${sid}`), 'close');
+    await pickSelect(u, screen.getByTestId(`snag-shot-${sid}`), 'close');
     await u.upload(screen.getByTestId(`snag-input-${sid}`), jpg('close.jpg'));
     await u.click(await screen.findByTestId(`snag-submit-${sid}`));
     await waitFor(() => expect(screen.getByTestId(`snag-state-${sid}`)).toHaveTextContent('Waiting for L2'));

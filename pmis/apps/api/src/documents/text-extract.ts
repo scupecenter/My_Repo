@@ -3,7 +3,7 @@ import mammoth from 'mammoth';
 
 /** Largest file the indexer reads (bytes) and the longest it waits for one file (ms). Beyond either the file is marked too_large or failed, never retried in a loop. */
 const MAX_EXTRACT_BYTES = 25 * 1024 * 1024;
-const EXTRACT_TIMEOUT_MS = 30_000;
+export const EXTRACT_TIMEOUT_MS = 30_000;
 
 type ExtractKind = 'pdf' | 'docx';
 export type ExtractResult = { status: 'done' | 'empty' | 'unsupported' | 'too_large' | 'failed'; text: string };
@@ -18,7 +18,7 @@ function kindOf(name: string, mime: string): ExtractKind | null {
   return null;
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: NodeJS.Timeout;
   const timer = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('extract timeout')), ms); t.unref(); });
   return Promise.race([p, timer]).finally(() => clearTimeout(t));

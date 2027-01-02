@@ -1,0 +1,21 @@
+{
+  "recTpl": {
+    "start_from": "Start from",
+    "mine": "My templates",
+    "previous": "Previous records",
+    "save_as": "Save as template",
+    "name": "Template name",
+    "save": "Save",
+    "saved": "Template saved",
+    "exists": "You already have a template with this name.",
+    "shared": "Shared",
+    "share_as": "Save as shared template",
+    "share_hint": "Keep these values as a template that readers of the register can start a new record from. Needs a reason; recorded in the audit.",
+    "reason": "Reason",
+    "share_save": "Share",
+    "shared_saved": "Shared template saved",
+    "shared_hidden": "Shared template hidden",
+    "hide_shared": "Hide shared: {{name}}",
+    "hide_hint": "Hide this shared template (needs a reason above). It stays stored."
+  }
+}

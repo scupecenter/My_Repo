@@ -47,6 +47,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | @nestjs/common@11.2.8 | MIT |
 | @nestjs/core@11.2.8 | MIT |
 | @nestjs/platform-express@11.2.8 | MIT |
+| @node-saml/node-saml@5.2.0 | MIT |
 | @phc/format@1.0.0 | MIT |
 | @prisma/client@6.19.3 | Apache-2.0 |
 | @prisma/config@6.19.3 | Apache-2.0 |
@@ -64,6 +65,10 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | @standard-schema/spec@1.1.0 | MIT |
 | @tokenizer/inflate@0.4.1 | MIT |
 | @tokenizer/token@0.3.0 | MIT |
+| @types/xml-encryption@1.2.4 | MIT |
+| @types/xml2js@0.4.14 | MIT |
+| @xmldom/is-dom-node@1.0.1 | MIT |
+| @xmldom/xmldom@0.9.12 | MIT |
 | accepts@2.0.0 | MIT |
 | append-field@1.0.0 | MIT |
 | argon2@0.45.1 | MIT |
@@ -189,7 +194,9 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | isexe@2.0.0 | ISC |
 | iterare@1.2.1 | ISC |
 | jiti@2.7.0 | MIT |
+| jose@6.3.1 | MIT |
 | jszip@3.10.2 | (MIT OR GPL-3.0-or-later) |
+| ldapts@9.3.6 | MIT |
 | lie@3.3.0 | MIT |
 | listenercount@1.0.1 | ISC |
 | load-esm@1.0.3 | MIT |
@@ -211,6 +218,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | node-fetch-native@1.6.7 | MIT |
 | node-gyp-build@4.8.4 | MIT |
 | nypm@0.6.12 | MIT |
+| oauth4webapi@3.8.9 | MIT |
 | object-assign@4.1.1 | MIT |
 | object-inspect@1.13.4 | MIT |
 | object-keys@1.1.1 | MIT |
@@ -218,6 +226,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | ohash@2.0.12 | MIT |
 | on-finished@2.4.2 | MIT |
 | once@1.4.0 | ISC |
+| openid-client@6.9.1 | MIT |
 | own-keys@1.0.2 | MIT |
 | pako@1.0.11 | (MIT AND Zlib) |
 | parseurl@1.3.3 | MIT |
@@ -250,6 +259,8 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | safe-push-apply@1.0.0 | MIT |
 | safe-regex-test@1.1.0 | MIT |
 | safer-buffer@2.1.2 | MIT |
+| sax@2.0.0 | BlueOak-1.0.0 |
+| scimmy@1.3.5 | MIT |
 | send@1.2.1 | MIT |
 | serve-static@2.2.1 | MIT |
 | set-function-length@1.2.2 | MIT |
@@ -266,6 +277,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | statuses@2.0.2 | MIT |
 | stop-iteration-iterator@1.1.0 | MIT |
 | streamsearch@1.1.0 | MIT |
+| strict-event-emitter-types@2.0.0 | ISC |
 | string.prototype.trim@1.2.11 | MIT |
 | string.prototype.trimend@1.0.10 | MIT |
 | string.prototype.trimstart@1.0.8 | MIT |
@@ -296,6 +308,11 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | which-typed-array@1.1.24 | MIT |
 | which@2.0.2 | ISC |
 | wrappy@1.0.2 | ISC |
+| xml-crypto@6.4.0 | MIT |
+| xml-encryption@3.1.0 | MIT |
+| xml2js@0.6.2 | MIT |
+| xmlbuilder@10.1.1 | MIT |
+| xpath@0.0.35 | MIT |
 | zod@4.6.7 | MIT |
 
 ## apps/web (production dependencies)
