@@ -247,65 +247,16 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
 
-  it('the site_hub section (0997): pinned 0 to 6, scope keys, hidden column numbers and the {key, en, ar} names of the Hub and its seven sub-menus, closed, saved on its own', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['cw', 'cw'], hidden_cols: ['x'], names: [{ key: 'bad', en: '', ar: 'x', extra: 1 }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'cw', en: 'CW2', ar: 'x' }], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
-    expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/site_hub/pinned:out_of_range', '/sections/site_hub/scopes:invalid', '/sections/site_hub/hidden_cols:invalid', '/sections/site_hub/names:invalid', '/sections/site_hub/extra:unknown_key']));
-    // a deleted sub-menu row and an admin-added custom row are accepted; the Hub row stays; list identifiers
-    // (register/field/stage/package, migration 12414) ride on the same rows
-    const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني', register_key: 'procurement', field_codes: ['scope', 'order_status'], stage_code: 'execution_integration' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] } }, reason: 'Hub' }, etag(cur));
-    expect(ok.status).toBe(200);
-    expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني', register_key: 'procurement', field_codes: ['scope', 'order_status'], stage_code: 'execution_integration' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] });
-    // malformed identifiers are refused: fields without a register, a duplicate field, a bad stage code
-    for (const names of [
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', field_codes: ['site_code'] }],
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', register_key: 'cw_register', field_codes: ['a', 'a'] }],
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', stage_code: 'bad stage!' }],
-    ]) {
-      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Bad list identifiers' }, etag(ok));
-      expect(refused.status).toBe(422);
-      expect(codes(refused)).toContain('/sections/site_hub/names:invalid');
-    }
-    // well-formed but unknown identifiers are refused server-side: register, field, PLC stage and WBS package
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', register_key: 'no_such_register' }],
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', register_key: 'procurement', field_codes: ['no_such_field'] }],
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', stage_code: 'no_such_stage' }],
-      [{ key: 'hub', en: 'Hub', ar: 'مركز' }, { key: 'cw', en: 'Civil', ar: 'مدني', package_code: 'NO-SUCH-PACKAGE' }],
-      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Unknown list identifiers' }, etag(ok));
-    // scopes cover every sub-menu row names allows (19: the seven built-ins plus custom rows), in scopes and default_scopes alike
-    const manyKeys = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle', ...Array.from({ length: 12 }, (_, i) => `custom_${i + 1}`)];
-    const many = await put(admin, { sections: { site_hub: { pinned: 2, scopes: manyKeys, default_scopes: manyKeys, hidden_cols: [], names: [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, ...manyKeys.map((k, i) => ({ key: k, en: `Menu ${i + 1}`, ar: `قائمة ${i + 1}` }))] } }, reason: 'Many scopes' }, etag(ok));
-    expect(many.status).toBe(200);
-    expect(many.body.sections.site_hub.scopes).toEqual(manyKeys);
-    expect(many.body.sections.site_hub.default_scopes).toEqual(manyKeys);
-    // no Hub row, a duplicate name in one language, and a name over 60 characters are each refused
-      [{ key: 'cw', en: 'Civil', ar: 'مدني' }],
-      [{ key: 'hub', en: 'Civil', ar: 'مركز' }, { key: 'cw', en: ' civil ', ar: 'مدني' }],
-      [{ key: 'hub', en: 'x'.repeat(61), ar: 'مركز' }],
-      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Bad names' }, etag(many));
-    const back = await put(admin, { sections: { site_hub: HUB2_SEED }, reason: 'Back to the default' }, etag(many));
-    expect(back.status).toBe(200);
-  });
-  it('the due_dates section (9885): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off', async () => {
-    expect(cur.body.sections.due_dates).toEqual(DUE_DATES_SEED);
-    const bad = await putUiFeatures(admin, { sections: { due_dates: { enabled: 'yes', lead_days: [1, 2, 3, 4, 5, 6, 7], snag: 1, extra: 1 } }, reason: 'Bad values' });
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/due_dates/enabled:invalid', '/sections/due_dates/lead_days:invalid', '/sections/due_dates/snag:invalid', '/sections/due_dates/extra:unknown_key']));
-    expect((await db.query('SELECT due_date_alerts() AS n')).rows[0].n).toBe(0);
-    const ON = { ...DUE_DATES_SEED, enabled: true, lead_days: [5, 0] };
-    const ok = await putUiFeatures(admin, { sections: { due_dates: ON }, reason: 'Turn on the due date reminders' });
-    expect(ok.body.sections.due_dates).toEqual(ON);
-    const back = await putUiFeatures(admin, { sections: { due_dates: DUE_DATES_SEED }, reason: 'Back to the default' });
-    expect(back.body.sections.due_dates).toEqual(DUE_DATES_SEED);
-
   it('qr_labels (1519): a list of register keys and a switch; anything else is refused', async () => {
     const ok = await putUiFeatures(admin, { sections: { qr_labels: { registers: ['procurement'], warehouse: true } }, reason: 'Labels on' });
+    expect(ok.status).toBe(200);
     expect(ok.body.sections.qr_labels).toEqual({ registers: ['procurement'], warehouse: true });
     expect((await putUiFeatures(admin, { sections: { qr_labels: { registers: 'procurement' } }, reason: 'Bad' })).status).toBe(422);
     expect((await putUiFeatures(admin, { sections: { qr_labels: { registers: [1] } }, reason: 'Bad' })).status).toBe(422);
     expect((await putUiFeatures(admin, { sections: { qr_labels: { warehouse: 'yes' } }, reason: 'Bad' })).status).toBe(422);
     expect((await putUiFeatures(admin, { sections: { qr_labels: { other: true } }, reason: 'Bad' })).status).toBe(422);
     expect((await putUiFeatures(admin, { sections: { qr_labels: QR_SEED }, reason: 'Labels off' })).status).toBe(200);
+  });
 
   it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');

@@ -28,10 +28,14 @@ CREATE INDEX warehouse_item_bins_site_idx ON warehouse_item_bins (site_id);
 
 ALTER TABLE warehouse_item_bins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE warehouse_item_bins FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON warehouse_item_bins FOR SELECT USING (app_region_check(region_id));
-CREATE POLICY rls_insert ON warehouse_item_bins FOR INSERT WITH CHECK (app_region_check(region_id));
-CREATE POLICY rls_update ON warehouse_item_bins FOR UPDATE USING (app_region_check(region_id)) WITH CHECK (app_region_check(region_id));
-CREATE POLICY rls_delete ON warehouse_item_bins FOR DELETE USING (app_region_check(region_id));
+CREATE POLICY rls_select ON warehouse_item_bins FOR SELECT TO sham_app, pmis_app
+  USING (app_region_check(region_id));
+CREATE POLICY rls_insert ON warehouse_item_bins FOR INSERT TO sham_app, pmis_app
+  WITH CHECK (app_region_check(region_id));
+CREATE POLICY rls_update ON warehouse_item_bins FOR UPDATE TO sham_app, pmis_app
+  USING (app_region_check(region_id)) WITH CHECK (app_region_check(region_id));
+CREATE POLICY rls_delete ON warehouse_item_bins FOR DELETE TO sham_app, pmis_app
+  USING (app_region_check(region_id));
 
 ALTER TABLE warehouse_reorder_limits ADD COLUMN IF NOT EXISTS max_level numeric(14,3) CHECK (max_level IS NULL OR max_level >= 0);
 COMMENT ON COLUMN warehouse_reorder_limits.max_level IS '1491: optional top stock level; the suggested order quantity is max_level minus the available stock (a suggestion only).';
@@ -172,4 +176,4 @@ BEGIN
   END IF;
   EXECUTE def;
 END $$;
-GRANT SELECT, UPDATE ON public.warehouse_item_bins TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.warehouse_item_bins TO sham_reset_owner;
