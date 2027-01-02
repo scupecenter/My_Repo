@@ -1,0 +1,1 @@
+- Ask presence settings (QAL-21): show mode, panel side/width, restricted mobile entry and excluded surfaces in the command bar; reserved header slot so Ask causes no layout shift.

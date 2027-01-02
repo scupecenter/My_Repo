@@ -1,0 +1,28 @@
+# arc20-order: 2477 blank-after: 1
+  /mail/bounce-webhook:
+    post:
+      tags: [settings]
+      operationId: mailBounceWebhook
+      summary: Provider bounce and complaint webhook (public, HMAC-signed, 99985)
+      description: |
+        0.15.99985. Public, no session: `x-mail-signature` (`sha256=<hex>`) is the HMAC-SHA256 of `<x-mail-timestamp>.<raw body>` under the sealed signing secret and the timestamp must be within 5 minutes. Off by default and rate-limited per minute; every refusal (disabled, bad signature, stale timestamp, unrecognised payload) answers the same 401 and records nothing. Generic, Resend, SendGrid, Mailgun and SES payload shapes normalise to hard or soft bounce, complaint or dropped; a redelivered event is a duplicate, not a second suppression hit. Answers carry `Cache-Control: no-store`.
+      security: []
+      parameters:
+      - {name: x-mail-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-mail-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - {type: object, additionalProperties: true}
+              - {type: array, items: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Accepted events recorded once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}

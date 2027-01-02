@@ -4,13 +4,14 @@ import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
+import { downloadHeaders } from '../documents/naming';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */
 function accepted(res: Response, dto: Record<string, unknown>): Record<string, unknown> {
@@ -45,10 +46,7 @@ export class TemplatesController {
   ): Promise<StreamableFile> {
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
     const { buffer, fileName } = await this.templates.download(auth, templateId, auth.ip ?? req.ip ?? null, q);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 }
@@ -98,10 +96,7 @@ export class ImportBatchesController {
   @Get(':id/error-report')
   async errorReport(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, fileName } = await this.imports.errorReport(auth, id);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 

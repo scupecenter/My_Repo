@@ -1,5 +1,7 @@
 # Dashboard alerts strip (FINAL-D3)
 
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+
 One strip on the dashboard over what the system already watches. Derived and read only: no table, no migration, no new setting.
 
 ## Sources

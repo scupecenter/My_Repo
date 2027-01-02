@@ -46,7 +46,7 @@ function withRegisterFields(grid: SiteTasks, site: number): SiteTasks {
 const scopeCache = new Map<string, number>();
 
 export const siteHandlers = [
-  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
+  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true, site_count: 0 })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
 
   http.get(`${B}/sites`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -112,8 +112,8 @@ export const siteHandlers = [
       milestone_current: { code: 'MS2', name_en: 'Civil works', name_ar: 'الأعمال المدنية', stream_code: null },
       milestone_next: { code: 'MS3', name_en: 'Telecom installation', name_ar: null, stream_code: null },
       progress: { done_tasks: 5, total_tasks: 10, progress_pct: 50 },
-      open_issues: [{ id: '90000000-0000-4000-8000-000000000099', title: 'Power outage at the site', status: 'open', raised_date: '2026-11-20', age_days: 8, owner: null }],
-      stopped_at: null,
+      open_issues: [{ id: '90000000-0000-4000-8000-000000000099', register_entity_id: '90000000-0000-4000-8000-0000000000aa', title: 'Power outage at the site', status: 'open', raised_date: '2026-11-20', age_days: 8, owner: null }],
+      stopped_at: i === 0 ? { task_id: '90000000-0000-4000-8000-0000000000bb', task_code: 'A2', task_name_en: 'Foundation', task_name_ar: null, stage_name: 'Civil', why: 'late', working_days_elapsed: 9, category: 'Other', blocker_reason: null, open_blocking_tasks: 1 } : null,
       text_en: 'Weekly status\nSite: ' + m.code + '\nMilestone: Civil works\nProgress: 50%',
       text_ar: 'الحالة الأسبوعية\nالموقع: ' + m.code,
     });

@@ -8,10 +8,10 @@ SELECT set_config('app.region_ids', '*', true);
 DO $$
 DECLARE
   def text;
-  seed_marker text := '"default_zoom": 6}';
-  seed_add text := '"default_zoom": 6, "route_link_url": ""}';
-  key_marker text := '''center_lon'', ''default_zoom'') THEN';
-  key_add text := '''center_lon'', ''default_zoom'', ''route_link_url'') THEN';
+  seed_marker text := '"weather_note_ar": ""}';
+  seed_add text := '"weather_note_ar": "", "route_link_url": ""}';
+  key_marker text := '''default_zoom'', ''weather_mode'', ''weather_note_en'', ''weather_note_ar'') THEN';
+  key_add text := '''default_zoom'', ''weather_mode'', ''weather_note_en'', ''weather_note_ar'', ''route_link_url'') THEN';
   block_marker text := '      IF jsonb_typeof(s -> ''default_zoom'') IS DISTINCT FROM ''number''';
   block_add text := $blk$      IF s ? 'route_link_url' AND (jsonb_typeof(s -> 'route_link_url') IS DISTINCT FROM 'string'
          OR ((s ->> 'route_link_url') <> '' AND ((s ->> 'route_link_url') !~ '^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$'

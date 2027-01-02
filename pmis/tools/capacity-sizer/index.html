@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حاسبة سعة البنية التحتية — PMIS</title>
+<title>حاسبة سعة البنية التحتية — Sham EPM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -131,7 +131,7 @@ var DEFAULTS={
  rpo:15,rto:4,standby:1,staging:1,stgCpu:25,stgDisk:10,offsite:1,retD:14,retW:8,retM:12,auditYears:10,sysDays:365,secDays:730,headroom:40,util:70,
  taskKB:2,auditKB:1.5,aPA:1.5,regKB:2,sysEvt:200,sysKB:0.5,secEvt:20,secKB:0.5,idx:1.6,rpsVcpu:40,qpr:8,qpsVcpu:400,hot:30,walAmp:3,comp:0.3,restoreMBs:150,workDays:250,upPct:10,upSec:10,fbk:1.1,workHours:8,peakF:5
 };
-var PRESETS={pilot:{S:150,U:40,C:20},full:{},growth:{S:2000,U:400,C:200}};
+var PRESETS={small:{S:150,U:40,C:20},full:{},growth:{S:2000,U:400,C:200}};
 var SANE={S:[10,10000],g:[0,100],H:[1,10],D:[0.5,10],U:[5,5000],C:[1,1000],r:[1,60],burst:[1,5],headroom:[20,100],util:[40,85]};
 
 function computeSizing(inputs){
@@ -240,7 +240,7 @@ var HKEYS=['org','by','contact','date','scen','notes'];
 function validateScenario(o){
  var bad=function(e,d){return {ok:false,error:e,detail:d||''};};
  if(!o||typeof o!=='object'||Array.isArray(o))return bad('errFormat');
- if(o.tool!=='gsdn-pmis-sizing')return bad('errTool');
+ if(o.tool!=='sham-sizing'&&o.tool!=='gsdn-pmis-sizing')return bad('errTool');
  if(o.version!==1)return bad('errVersion');
  if(!o.inputs||typeof o.inputs!=='object'||Array.isArray(o.inputs))return bad('errInputs');
  var inp={},k;
@@ -332,12 +332,12 @@ var COMP={proxy:['Reverse proxy + Web (nginx)','الوكيل العكسي + ال
 COMP.proxy=['الوكيل العكسي + الويب (nginx)','Reverse proxy + Web (nginx)'];COMP.api=['واجهة API (NestJS)','API (NestJS)'];COMP.workers=['العمّال (BullMQ + Chromium)','Workers (BullMQ + Chromium)'];COMP.minio=['MinIO (الملفات)','MinIO (files)'];COMP.staging=['Staging (خادم واحد)','Staging (single VM)'];
 
 var TX={
- title:['أداة تقدير البنية التحتية لنظام GSDN Workspace','GSDN Workspace — Infrastructure Sizing Tool'],
+ title:['أداة تقدير البنية التحتية لنظام Sham EPM','Sham EPM — Infrastructure Sizing Tool'],
  sub:['أداة مستقلة تعمل دون اتصال بالشبكة — خادم داخلي، Docker Compose.','Standalone offline tool — on-prem server, Docker Compose.'],
  assump:['<b>افتراضات:</b> هذه تقديرات تخطيطية مبنية على معاملات قابلة للتعديل، وليست ضماناً. يجب تأكيدها باختبار حمل (100 مستخدم متزامن و1000 موقع، الصفحات أقل من ثانيتين) قبل الشراء.','<b>Assumptions:</b> these are planning estimates built on editable coefficients, not a guarantee. Confirm them with a load test (100 concurrent users, 1000 sites, pages under 2 s) before purchasing hardware.'],
  presets:['إعدادات جاهزة','Presets'],inputs:['المدخلات','Inputs'],adv:['المعاملات المتقدمة (اضغط للفتح)','Advanced coefficients (click to expand)'],advNote:['قيم افتراضية معقولة؛ عدّلها فقط عند توفر قياسات فعلية.','Sensible defaults; change only when you have measurements.'],
  results:['النتائج','Results'],copy:['نسخ الملخص','Copy summary'],csv:['تنزيل CSV','Download CSV'],print:['طباعة / PDF','Print / PDF'],copied:['تم النسخ','Copied'],
- pilot:['تجريبي طرابلس','Pilot Tripoli'],full:['الإطلاق الكامل','Full rollout'],growth:['النمو','Growth'],
+ small:['صغير','Small'],full:['الكامل','Full'],growth:['النمو','Growth'],
  kRps:['ذروة الطلبات','Peak RPS'],kRpsS:['طلب/ثانية (مع الذروة اللحظية)','req/s (incl. burst)'],kProd:['الإنتاج (المجموع)','Production total'],kStore:['التخزين عند الأفق','Storage at horizon'],kBackup:['التخزين الاحتياطي','Backup storage'],kRestore:['زمن الاستعادة مقابل RTO','Restore time vs RTO'],
  hComp:['الموارد لكل مكوّن','Resources per component'],hGrow:['نمو التخزين سنوياً','Storage growth per year'],hWarn:['تحذيرات وملاحظات','Warnings & notes'],
  cName:['المكوّن','Component'],cNote:['ملاحظات','Notes'],ram:['RAM (GB)','RAM (GB)'],disk:['القرص (GB)','Disk (GB)'],
@@ -379,7 +379,7 @@ var WM={
  range:['«{f}» = {v} خارج النطاق المعتاد ({lo}–{hi}).','"{f}" = {v} is outside the usual range ({lo}–{hi}).']
 };
 
-var VER='1.0',VDATE='2026-10-26',SKEY='gsdn-pmis-sizing-scenarios-v1';
+var VER='1.0',VDATE='2026-10-26',SKEY='sham-sizing-scenarios-v1',OLD_SKEY='gsdn-pmis-sizing-scenarios-v1';
 var HF=[['org',['الجهة','Organization']],['by',['أعدّه','Prepared by']],['contact',['جهة الاتصال','Contact']],['date',['التاريخ','Date']],['scen',['اسم السيناريو','Scenario name']],['notes',['ملاحظات','Notes']]];
 function today(){var d=new Date(),z=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
 var HDR={org:'',by:'',contact:'',date:today(),scen:'',notes:''},scen=[];
@@ -391,7 +391,7 @@ function fill(s,p){return s.replace(/\{(\w+)\}/g,function(_,k){return p&&p[k]!=n
 var f0=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:0});};
 var f1=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1});};
 var f2=function(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:2});};
-var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 var label=function(id){var r=IN.filter(function(x){return x[0]===id;})[0];return r?L(r[2]):id;};
 var isBool=function(r){return r[5]==='b';};
 
@@ -418,9 +418,9 @@ function buildInputs(){
   var h='<div class="group"><h3>'+esc(L(GROUPS[g]))+'</h3>';
   IN.filter(function(r){return r[1]===g;}).forEach(function(r){
    var id=r[0],v=state[id];
-   h+='<div class="field"><label for="in-'+id+'">'+esc(L(r[2]))+'</label><div class="inl">'+
-    (isBool(r)?'<input type="checkbox" id="in-'+id+'" data-id="'+id+'"'+(Number(v)?' checked':'')+'>':
-     '<input type="number" id="in-'+id+'" data-id="'+id+'" inputmode="decimal" step="any" min="0" value="'+esc(v)+'">')+
+   h+='<div class="field"><label for="in-'+esc(id)+'">'+esc(L(r[2]))+'</label><div class="inl">'+
+    (isBool(r)?'<input type="checkbox" id="in-'+esc(id)+'" data-id="'+esc(id)+'"'+(Number(v)?' checked':'')+'>':
+     '<input type="number" id="in-'+esc(id)+'" data-id="'+esc(id)+'" inputmode="decimal" step="any" min="0" value="'+esc(v)+'">')+
     '<span class="unit">'+esc(L(r[3]))+'</span></div><div class="hint">'+esc(L(r[4]))+'</div></div>';
   });
   return h+'</div>';
@@ -437,8 +437,8 @@ function buildStatic(){
  $('h-comp').textContent=tx('hComp');$('h-grow').textContent=tx('hGrow');$('h-warn').textContent=tx('hWarn');$('foot').textContent=tx('foot');
  $('langBtn').textContent=lang==='ar'?'English':'العربية';
  $('themeBtn').textContent=lang==='ar'?'☾ / ☀ المظهر':'☾ / ☀ Theme';
- $('presets').innerHTML=[['pilot','Pilot Tripoli: 150 / 40 / 20'],['full','Full rollout: 1000 / 250 / 100'],['growth','Growth: 2000 / 400 / 200']].map(function(p){
-  return '<button class="btn" type="button" data-preset="'+p[0]+'">'+esc(tx(p[0]))+'<small dir="ltr">'+esc(p[1].split(': ')[1])+' ('+(lang==='ar'?'مواقع / مستخدمون / متزامنون':'sites / users / concurrent')+')</small></button>';
+ $('presets').innerHTML=[['small','Small: 150 / 40 / 20'],['full','Full: 1000 / 250 / 100'],['growth','Growth: 2000 / 400 / 200']].map(function(p){
+  return '<button class="btn" type="button" data-preset="'+esc(p[0])+'">'+esc(tx(p[0]))+'<small dir="ltr">'+esc(p[1].split(': ')[1])+' ('+(lang==='ar'?'مواقع / مستخدمون / متزامنون':'sites / users / concurrent')+')</small></button>';
  }).join('');
  buildInputs();
 }
@@ -458,11 +458,11 @@ var R=null;
 function warnText(w){var p=Object.assign({},w.p);['h','a','b','wal'].forEach(function(k){if(p[k]!=null)p[k]=f2(p[k]);});if(p.f)p.f=label(p.f);return fill(L(WM[w.code]),p);}
 function buildHdr(){
  $('hdrBody').innerHTML=HF.map(function(f){var k=f[0];
-  return k==='notes'?'<div class="wide"><label for="h-'+k+'">'+esc(L(f[1]))+'</label><textarea id="h-'+k+'" data-h="'+k+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
-   '<div><label for="h-'+k+'">'+esc(L(f[1]))+'</label><input id="h-'+k+'" data-h="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
+  return k==='notes'?'<div class="wide"><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><textarea id="h-'+esc(k)+'" data-h="'+esc(k)+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
+   '<div><label for="h-'+esc(k)+'">'+esc(L(f[1]))+'</label><input id="h-'+esc(k)+'" data-h="'+esc(k)+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
 }
-function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'gsdn-pmis-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
-function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));}catch(e){}}
+function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem(OLD_SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
+function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));localStorage.removeItem(OLD_SKEY);}catch(e){}}
 function setMsg(t,ok){var m=$('msg');m.textContent=t||'';m.className=t?(ok?'okm':'err'):'';}
 function cmpHtml(){
  var cols=[{name:tx('cur'),r:R}].concat(scen.map(function(x){return {name:x.name,r:computeSizing(Object.assign({},DEFAULTS,x.inputs))};}));
@@ -478,11 +478,11 @@ function cmpHtml(){
 function render(){
  R=computeSizing(state);writeHash();
  var T=R.totals,rok=R.restoreH<=R.inputs.rto;
- function kpi(l,v,s,cls){return '<div class="card kpi '+(cls||'')+'"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';}
+ function kpi(l,v,s,cls){return '<div class="card kpi '+esc(cls||'')+'"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';}
  var kp=
   kpi(tx('kRps'),f1(R.rps),esc(tx('kRpsS')))+
   kpi(tx('kProd'),f0(T.prod.vcpu)+' vCPU · '+f0(T.prod.ram)+' GB RAM','<span dir="ltr">'+f0(T.prod.disk)+' GB '+(lang==='ar'?'قرص':'disk')+'</span>')+
-  kpi(tx('kStore'),f1(R.storageHorizonGB)+' GB','<bdi>DB '+f1(R.db.totalGB)+' GB</bdi> + '+(lang==='ar'?'ملفات ':'files ')+'<bdi>'+f1(R.filesGB)+' GB</bdi> ('+(lang==='ar'?'السنة ':'year ')+R.inputs.H+(lang==='ar'?'، ':', ')+f0(R.SH)+' '+(lang==='ar'?'موقع':'sites')+')')+
+  kpi(tx('kStore'),f1(R.storageHorizonGB)+' GB','<bdi>DB '+f1(R.db.totalGB)+' GB</bdi> + '+(lang==='ar'?'ملفات ':'files ')+'<bdi>'+f1(R.filesGB)+' GB</bdi> ('+(lang==='ar'?'السنة ':'year ')+esc(R.inputs.H)+(lang==='ar'?'، ':', ')+f0(R.SH)+' '+(lang==='ar'?'موقع':'sites')+')')+
   kpi(tx('kBackup'),f1(R.backupLocalGB)+' GB',(lang==='ar'?'خارج الموقع: ':'off-site: ')+'<bdi>'+f1(R.backupOffsiteGB)+' GB</bdi> · '+(lang==='ar'?'قرص NAS: ':'NAS disk: ')+'<bdi>'+f0(R.backupServerDiskGB)+' GB</bdi>')+
   kpi(tx('kRestore'),'<bdi>'+f2(R.restoreH)+' h / '+f2(R.inputs.rto)+' h</bdi>',esc(tx(rok?'ok':'over'))+' · '+esc(tx('up'))+': <bdi>'+f1(R.uploadMbps)+' Mbps</bdi>',rok?'ok':'bad');
  $('kpis').innerHTML=kp;
@@ -499,27 +499,27 @@ function render(){
  var comp=hd+b;$('compTbl').innerHTML=comp;
 
  var grow='<thead><tr><th>'+esc(tx('yr'))+'</th><th class="n">'+esc(tx('sites'))+'</th><th class="n">'+esc(tx('gDb'))+'</th><th class="n">'+esc(tx('gFiles'))+'</th><th class="n">'+esc(tx('gAudit'))+'</th><th class="n">'+esc(tx('gBackup'))+'</th></tr></thead><tbody>'+
-  R.yearly.map(function(y){return '<tr><td>'+y.year+'</td><td class="n">'+f0(y.sites)+'</td><td class="n">'+f1(y.dbGB)+'</td><td class="n">'+f1(y.filesGB)+'</td><td class="n">'+f1(y.auditGB)+'</td><td class="n">'+f1(y.backupGB)+'</td></tr>';}).join('')+'</tbody>';
+  R.yearly.map(function(y){return '<tr><td>'+esc(y.year)+'</td><td class="n">'+f0(y.sites)+'</td><td class="n">'+f1(y.dbGB)+'</td><td class="n">'+f1(y.filesGB)+'</td><td class="n">'+f1(y.auditGB)+'</td><td class="n">'+f1(y.backupGB)+'</td></tr>';}).join('')+'</tbody>';
  $('growTbl').innerHTML=grow;
 
- var wl=R.warnings.map(function(w){return '<li class="'+w.sev+'" data-code="'+w.code+'">'+esc(warnText(w))+'</li>';}).join('');
+ var wl=R.warnings.map(function(w){return '<li class="'+esc(w.sev)+'" data-code="'+esc(w.code)+'">'+esc(warnText(w))+'</li>';}).join('');
  $('warnings').innerHTML=wl;
 
- $('slist').innerHTML=scen.length?scen.map(function(x,i){return '<li><b>'+esc(x.name)+'</b><button class="btn" type="button" data-sload="'+i+'">'+esc(tx('ld'))+'</button><button class="btn" type="button" data-sdel="'+i+'">'+esc(tx('del'))+'</button></li>';}).join(''):'<li><span class="unit">'+esc(tx('scenNone'))+'</span></li>';
+ $('slist').innerHTML=scen.length?scen.map(function(x,i){return '<li><b>'+esc(x.name)+'</b><button class="btn" type="button" data-sload="'+esc(i)+'">'+esc(tx('ld'))+'</button><button class="btn" type="button" data-sdel="'+esc(i)+'">'+esc(tx('del'))+'</button></li>';}).join(''):'<li><span class="unit">'+esc(tx('scenNone'))+'</span></li>';
  var cmp=scen.length?cmpHtml():'';
  $('cmpWrap').style.display=scen.length?'':'none';$('cmpTbl').innerHTML=cmp;
 
  var hf=HF.map(function(f){return '<div><span>'+esc(L(f[1]))+'</span><b>'+esc(HDR[f[0]]||'—')+'</b></div>';}).join('');
  var pi=IN.map(function(r){return '<div><span>'+esc(L(r[2]))+'</span><b dir="ltr">'+(isBool(r)?(Number(state[r[0]])?(lang==='ar'?'نعم':'yes'):(lang==='ar'?'لا':'no')):f2(state[r[0]]))+' '+esc(L(r[3]))+'</b></div>';}).join('');
  $('report').innerHTML=
-  '<div class="rsec"><h1>'+esc(tx('title'))+'</h1><p class="sub">'+esc(tx('ver'))+' '+VER+' · '+VDATE+'</p><div class="hf">'+hf+'</div><div class="assump">'+tx('assump')+'</div></div>'+
+  '<div class="rsec"><h1>'+esc(tx('title'))+'</h1><p class="sub">'+esc(tx('ver'))+' '+esc(VER)+' · '+esc(VDATE)+'</p><div class="hf">'+hf+'</div><div class="assump">'+tx('assump')+'</div></div>'+
   '<div class="rsec"><h2>'+esc(tx('rExec'))+'</h2><div class="cards">'+kp+'</div><div class="advice card">'+adv+'</div></div>'+
   '<div class="rsec"><h2>'+esc(tx('hComp'))+'</h2><div class="tw"><table>'+comp+'</table></div></div>'+
   '<div class="rsec"><h2>'+esc(tx('hGrow'))+'</h2><div class="tw"><table>'+grow+'</table></div>'+(scen.length?'<h2>'+esc(tx('rCmp'))+'</h2><div class="tw"><table>'+cmp+'</table></div>':'')+'</div>'+
   '<div class="rsec"><h2>'+esc(tx('hWarn'))+'</h2><ul class="warns">'+wl+'</ul></div>'+
   '<div class="rsec"><h2>'+esc(tx('rInputs'))+'</h2><div class="pi">'+pi+'</div><div class="assump" style="margin-top:16px">'+tx('assump')+'</div></div>';
 }
-function exportScenario(){var inp={};IN.forEach(function(r){inp[r[0]]=Number(state[r[0]]);});return {tool:'gsdn-pmis-sizing',version:1,toolVersion:VER,saved:today(),header:Object.assign({},HDR),inputs:inp};}
+function exportScenario(){var inp={};IN.forEach(function(r){inp[r[0]]=Number(state[r[0]]);});return {tool:'sham-sizing',version:1,toolVersion:VER,saved:today(),header:Object.assign({},HDR),inputs:inp};}
 function importScenarioText(text){
  var o,v;
  try{o=JSON.parse(text);}catch(e){setMsg(tx('errParse'),false);return false;}
@@ -585,7 +585,7 @@ $('langBtn').onclick=function(){lang=lang==='ar'?'en':'ar';buildStatic();render(
 $('themeBtn').onclick=function(){var dark=theme?theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;theme=dark?'light':'dark';applyTheme();writeHash();};
 $('bCopy').onclick=function(){copyText(summaryText());};
 $('bCsv').onclick=function(){
- var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csvText()],{type:'text/csv;charset=utf-8'}));a.download='pmis-capacity-sizing.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csvText()],{type:'text/csv;charset=utf-8'}));a.download='sham-capacity-sizing.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
 };
 $('bScen').onclick=function(){
  var name=(HDR.scen||'').trim()||('Scenario '+(scen.length+1)),i=scen.map(function(x){return x.name;}).indexOf(name);
@@ -595,7 +595,7 @@ $('bScen').onclick=function(){
 };
 $('bSave').onclick=function(){
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(exportScenario(),null,2)],{type:'application/json'}));
- a.download='gsdn-pmis-sizing-'+((HDR.scen||'scenario').replace(/[^\w\u0600-\u06FF-]+/g,'_'))+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+ a.download='sham-sizing-'+((HDR.scen||'scenario').replace(/[^\w\u0600-\u06FF-]+/g,'_'))+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
 };
 $('bLoad').onclick=function(){$('fLoad').click();};
 $('fLoad').onchange=function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){importScenarioText(String(rd.result));};rd.readAsText(f);this.value='';};

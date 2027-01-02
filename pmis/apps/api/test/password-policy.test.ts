@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import * as argon2 from 'argon2';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { COMMON_PASSWORDS } from '../src/auth/common-passwords';
-import { generateTemporaryPassword, passwordPolicyErrors } from '../src/auth/password.policy';
+import { generateTemporaryPassword, passwordPolicy, passwordPolicyErrors } from '../src/auth/password.policy';
+import { applyLimits, resetLimits } from '../src/common/ops-limits';
 import { hashPassword, verifyPassword } from '../src/auth/password.service';
-import { RateLimiter } from '../src/auth/rate-limiter';
 import { normaliseIdentifier } from '../src/auth/auth.service';
 
 // the argon2 library writes the parameters in the order m, p, t
@@ -66,21 +66,6 @@ describe('argon2id hashing', () => {
   });
 });
 
-describe('rate limiter', () => {
-  it('allows N per window, reports the wait, and forgets after the window', () => {
-    const rl = new RateLimiter();
-    let now = 1_000_000;
-    rl.setClock({ now: () => now });
-    for (let i = 0; i < 5; i++) expect(rl.hit('k', 5)).toBe(0);
-    expect(rl.hit('k', 5)).toBeGreaterThan(0);
-    expect(rl.hit('other', 5)).toBe(0);
-    now += 30_000;
-    expect(rl.hit('k', 5)).toBeGreaterThan(0);
-    now += 31_000;
-    expect(rl.hit('k', 5)).toBe(0);
-  });
-});
-
 describe('identifier normalisation', () => {
   it('keeps IDs and emails and turns typed phones into E.164', () => {
     expect(normaliseIdentifier(' 4821 ')).toBe('4821');
@@ -115,5 +100,30 @@ describe('cli hash-password', () => {
       expect(r.stderr).toMatch(/not accepted/);
       expect(r.stderr).not.toContain(weak.trim());
     }
+  });
+});
+
+describe('password policy from Settings (9632, card 17)', () => {
+  afterEach(() => resetLimits());
+  it('defaults are the previous numbers and no character class is required', () => {
+    expect(passwordPolicy()).toEqual({ min_length: 12, max_length: 128, require_upper: false, require_lower: false, require_digit: false, require_symbol: false });
+  });
+  it('a saved policy is enforced: lengths and required classes', () => {
+    applyLimits(
+      { 'password.min_length': 16, 'password.max_length': 64, 'password.require_upper': 1, 'password.require_digit': 1, 'password.require_symbol': 1 },
+      ['password.min_length', 'password.max_length', 'password.require_upper', 'password.require_digit', 'password.require_symbol'],
+    );
+    expect(codes('Violet-Lantern-Harbour')).toContain('needs_digit');
+    expect(codes('violet-lantern-harbour-77!')).toContain('needs_upper');
+    expect(codes('VioletLanternHarbour77')).toContain('needs_symbol');
+    expect(codes('Short-1!Aa')).toContain('too_short');
+    expect(codes('Violet-Lantern-Harbour-77!')).toEqual([]);
+    const temp = generateTemporaryPassword(ctx);
+    expect(temp.length).toBeGreaterThanOrEqual(16);
+    expect(passwordPolicyErrors(temp, ctx, '/p')).toEqual([]);
+  });
+  it('the longest length never reads below the shortest', () => {
+    applyLimits({ 'password.min_length': 40, 'password.max_length': 32 }, ['password.min_length', 'password.max_length']);
+    expect(passwordPolicy().max_length).toBe(40);
   });
 });

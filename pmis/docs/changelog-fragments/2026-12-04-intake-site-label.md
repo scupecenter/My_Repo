@@ -1,0 +1,1 @@
+- Accessibility in intake forms above #598: the site search field relied on placeholder alone, so an aria-label was added to it.

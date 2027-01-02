@@ -1,0 +1,15 @@
+{
+  "scopedValue": {
+    "effective": "القيمة الفعّالة من: {{scope}}",
+    "open": "الإعدادات المحددة النطاق",
+    "remove": "إزالة التجاوز",
+    "remove_title": "إزالة تجاوز {{key}}",
+    "remove_note": "ستعود القيمة إلى {{scope}}.",
+    "from_user": "اختيارك",
+    "from_device": "هذا الجهاز",
+    "from_project": "المشروع {{name}}",
+    "from_portfolio": "المحفظة {{name}}",
+    "from_organization": "المنظمة",
+    "from_default": "الافتراضي"
+  }
+}

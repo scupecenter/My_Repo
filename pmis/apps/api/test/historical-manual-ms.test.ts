@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ afterAll(async () => {
 /** A synthetic legacy Master: the Master sheet only (three header rows, data from row 5). */
 async function masterFile(rows: Record<string, string | number | Date | null>[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -45,7 +45,7 @@ async function masterFile(rows: Record<string, string | number | Date | null>[])
   rows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -57,7 +57,7 @@ async function masterFile(rows: Record<string, string | number | Date | null>[])
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 async function load(admin: Actor, file: Buffer, reapply = false): Promise<string> {
   const w = await admin.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -94,7 +94,7 @@ async function markHistorical(admin: Actor, siteId: string, code: string): Promi
   try {
     const b = (await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
         historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-      VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('f', 64), 'approved', $2, 'acquisition', 'submit', true, '2026-06-30', $3, $2, now(), true, now()) RETURNING id::text AS id`,
+      VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('f', 64), 'approved', $2, 'acquisition', 'submit', true, '2026-06-30', $3, $2, now(), true, now()) RETURNING id::text AS id`,
       [tv, admin.user.id, REASON]))[0]!.id;
     await db.query(`UPDATE task_instances t SET historical_direct_approved = true, historical_direct_batch_id = $3, historical_direct_approved_at = now()
       FROM task_definitions td WHERE td.id = t.task_def_id AND td.code = $2 AND t.site_id = $1`, [siteId, code, b]);
@@ -301,7 +301,7 @@ describe('0129: a Site RFI the site moved past is approved directly with its pre
       await app2.end();
     }
     const ms4 = (await tasks(idle.id)).MS4!.id;
-    for (const role of ['hmm_forger', 'pmis_definer']) {
+    for (const role of ['hmm_forger', 'sham_definer']) {
       await db.query('BEGIN');
       try {
         if (role === 'hmm_forger') {

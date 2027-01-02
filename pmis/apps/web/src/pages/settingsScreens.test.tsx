@@ -158,8 +158,22 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await errCode(api.get('/settings/mail-policy'))).toBe('403:action_forbidden');
   });
 
-  it('reports to company contacts: off by default, saved by an admin with step-up, then preview shows the exact text and sending needs the confirm', async () => {
+  it('approval limits: empty by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
     await signIn('pm');
+    const cur = await api.get<{ rows: unknown[]; version: number; can_edit: boolean }>('/settings/approvals/limits');
+    expect(cur).toMatchObject({ rows: [], can_edit: true });
+    const row = { register_key: 'permits_hse', role: 'Safety Officer', level: 1, max_amount: 5000, amount_field: 'amount' };
+    expect(await errCode(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    const errs = await errBody(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [{ ...row, level: 9, max_amount: -1 }], reason: 'A bad limit' } }));
+    expect(errs).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/rows/0/level' }), expect.objectContaining({ path: '/rows/0/max_amount' })]));
+    const saved = await api.put<{ rows: unknown[]; version: number }>('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'Set a first limit' } });
+    expect(saved).toMatchObject({ rows: [row], version: cur.version + 1 });
+    await signIn('engineer');
+    expect(await api.get('/settings/approvals/limits')).toMatchObject({ can_edit: false });
+  });
+
+  it('reports to company contacts: off by default, saved by an admin with step-up, then preview shows the exact text and sending needs the confirm', async () => {
     const party = '5a3d0c10-0000-4000-8000-0000000000aa';
     const off = await api.get<{ enabled: boolean; contacts: { id: string }[] }>('/reports/company-contacts/options', { query: { party_id: party } });
     expect(off).toMatchObject({ enabled: false, contacts: [] });
@@ -167,7 +181,6 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     const cur = await api.get<{ enabled: boolean; version: number }>('/settings/report-contacts');
     expect(cur.enabled).toBe(false);
     expect(await errCode(api.put('/settings/report-contacts', { version: cur.version, body: { enabled: true, reports: ['company_score'], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
-    await stepUpDone();
     await api.put('/settings/report-contacts', { version: cur.version, body: { enabled: true, reports: ['company_score'], reason: 'Share scores with contractors' } });
     const on = await api.get<{ enabled: boolean; contacts: { id: string; email: string }[] }>('/reports/company-contacts/options', { query: { party_id: party } });
     expect(on.enabled).toBe(true);
@@ -183,9 +196,7 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     await api.put('/settings/report-contacts', { version: now.version, body: { enabled: true, reports: ['company_score'], attachments_enabled: true, allowed_types: ['pdf'], max_attachment_kb: 2048, reason: 'Allow the PDF form' } });
     const pdf = await api.post<{ format: string; attachment: { filename: string } | null }>('/reports/company-contacts/preview', { body: { ...req, format: 'pdf' } });
     expect(pdf).toMatchObject({ format: 'pdf', attachment: { filename: 'performance-report.pdf' } });
-    await signIn('engineer');
     expect(await errCode(api.get('/settings/report-contacts'))).toBe('403:action_forbidden');
-  });
 
   it('the tab is hidden from a user who is not a System Admin', async () => {
     await signIn('engineer');
@@ -201,6 +212,23 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await screen.findByTestId('page-mail-kinds')).toHaveTextContent('أنواع الإشعارات المرسلة بالبريد');
     expect(screen.getByTestId('mail-kind-recommended-task_assigned')).toHaveTextContent('موصى به');
     expect(screen.getByTestId('settings-section-alerts-mail')).toHaveTextContent('أنواع البريد');
+  });
+});
+
+describe('ENG-28: the shared calendar engine switch (Settings, Work calendar)', () => {
+  it('is off by default, needs If-Match and a reason, and turns on with a reason', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ enabled: boolean; version: number }>('/settings/calendar/engine');
+    expect(cur.enabled).toBe(false);
+    expect(await errCode(api.put('/settings/calendar/engine', { body: { enabled: true, reason: 'No tag here' } }))).toBe('428:precondition_required');
+    expect(await errCode(api.put('/settings/calendar/engine', { version: cur.version + 7, body: { enabled: true, reason: 'Stale tag here' } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/calendar/engine', { version: cur.version, body: { enabled: true } }))).toBe('422:validation_failed');
+    const u = userEvent.setup();
+    settings('calendar');
+    expect(await screen.findByTestId('cal-engine-state')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('cal-engine-edit'));
+    await reasonAndSave(u, 'cal-engine-dialog', 'Count holidays in escalation');
+    await waitFor(() => expect(screen.getByTestId('cal-engine-edit')).toHaveTextContent(/off/i));
   });
 });
 

@@ -1,4 +1,6 @@
-# Unsaved-changes guard (Decision 11) / حماية التغييرات غير المحفوظة
+# Unsaved-changes guard (Decision 11)
+
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 **Setting:** `ui.features.unsaved_guard` (Settings > UI features). Migration 0401, contract 0.15.262. Component: `apps/web/src/lib/unsavedGuard.tsx`.
 
