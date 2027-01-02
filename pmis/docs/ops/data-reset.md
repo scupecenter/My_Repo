@@ -703,6 +703,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
 | slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
 | slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
+| saml_idps | KEEP | SAML identity providers (4264): organisation configuration, like the API tokens. |
+| saml_sp_config | KEEP | The SAML service-provider row (4264). |
+| saml_used_assertions | KEEP | Accepted assertion ids (4264): replay-protection probes; expired rows are pruned by the ACS door. |
 
 ### Logs (KEEP, append-only)
 

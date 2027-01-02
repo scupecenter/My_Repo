@@ -3,6 +3,8 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLoginPagePublic, useSigninBlockPublic } from '@/api/publicSettings';
 import { useSsoPublic } from '@/api/settings';
+import { useLoginPagePublic, useSigninBlockPublic } from '@/api/settings';
+import { samlLoginUrl, useSamlPublic } from '@/api/saml';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isPending, useLdapLogin, useLocalLogin } from '@/api/auth';
 import { ApiError } from '@/api/client';
@@ -34,6 +36,8 @@ export function Login() {
   const arLang = i18n.language === 'ar';
   const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title', { name: product });
   const welcomeSub = (arLang ? card?.welcome_subtitle_ar : card?.welcome_subtitle_en)?.trim() || (arLang ? card?.welcome_subtitle_en : card?.welcome_subtitle_ar)?.trim() || t('login.subtitle');
+  const saml = useSamlPublic().data;
+  const samlOn = !!saml?.enabled && saml.items.length > 0;
   const saved = readRememberedId();
   const [id, setId] = useState(saved);
   const [remember, setRemember] = useState(saved !== '');
@@ -118,6 +122,14 @@ export function Login() {
           <>
             <div className="flex items-center gap-2 text-xs text-faint"><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
             <a className="btn w-full" data-testid="login-m365" href={ssoPublic.oidc_login_url}>{t('login.m365')}</a>
+          </>
+        )}
+        {samlOn && (
+          <>
+            {!M365_ENABLED && <div className="flex items-center gap-2 text-xs text-faint"><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>}
+            {saml!.items.map((p) => (
+              <button key={p.id} className="btn w-full" data-testid={`login-saml-${p.id}`} type="button" onClick={() => window.location.assign(samlLoginUrl(p.id))}>{t('login.saml', { name: p.label })}</button>
+            ))}
           </>
         )}
         {showHelp && <p className="flex items-start gap-2 border-t border-line pt-3 text-xs text-faint" data-testid="login-help"><LifeBuoy size={14} className="mt-0.5 shrink-0" aria-hidden />{t('login.note')}</p>}

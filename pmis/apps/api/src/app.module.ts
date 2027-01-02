@@ -162,6 +162,8 @@ import { IssueStoppedService } from './issues/issue-stopped.service';
 import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { SamlController } from './auth/saml.controller';
+import { SamlService } from './auth/saml.service';
 import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
@@ -645,6 +647,11 @@ GuestAccessController,
       ErpFeedController, // 0.15.9569 (own line)
       ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
       ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
+      ProgressRagController, // 0.15.432 (own line)
+      ChangeLogController, // 0.15.433 (own line)
+      OutboundController, // 0.15.475 (own line)
+      SamlController, // FT-03 (4264: SAML SSO, own line)
+      InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
@@ -791,6 +798,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SelfHealingService, // 12702 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       SsoService, // 9632 SSO (own line)
+      SamlService, // FT-03 (4264: SAML SSO, own line)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       ...ERP_SYNC_PROVIDERS, // 0.15.12316 (own line)

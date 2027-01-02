@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { json, raw, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
+import { json, urlencoded } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -152,6 +153,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
   // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
   app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
+  // FT-03 (4264): the SAML IdP POSTs the Response to the ACS as application/x-www-form-urlencoded (SAMLResponse + RelayState). Parsed on that one path only.
+  app.use(`/${API_PREFIX}/auth/saml/acs`, urlencoded({ extended: false, limit: '512kb' }));
+  app.use(requestIdMiddleware);
+  app.use(securityHeaders);
+  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
   if (opts.logger !== false) {

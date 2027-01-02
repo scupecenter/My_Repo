@@ -218,13 +218,16 @@
   /auth/saml/providers:
     get:
       tags: [auth]
-      operationId: samlProviders
-      summary: Enabled SAML identity providers for the sign-in page (public, migration 9633)
-      description: Public list of the enabled SAML identity providers for the sign-in page; label and login address only.
+      operationId: listSamlProviders
+      summary: The enabled SAML identity providers for the sign-in page
+      description: 0.15.4264 (FT-03). No session. Labels and ids only; the response is not cached.
       security: []
       responses:
-        '200': {description: 'Enabled providers, label and login address only.', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, label, login_url], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, button_text_en: {type: string}, button_text_ar: {type: string}, login_url: {type: string}}}}}}}}}
-        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
 # arc20-order: 352
   /auth/saml/sign-in/{id}:
     get:
@@ -696,3 +699,53 @@
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   # ------------------------------------------------------------------ departments, manager (0.4.0)
+# arc20-order: 2682
+  /auth/saml/metadata:
+    get:
+      tags: [auth]
+      operationId: getSamlMetadata
+      summary: The service provider metadata document
+      description: 0.15.4264 (FT-03). No session. 409 `invalid_transition` until the service provider row is set.
+      security: []
+      responses:
+        '200':
+          description: The SAML 2.0 metadata document.
+          content:
+            application/xml:
+              schema: { type: string }
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 2683
+  /auth/saml/login/{id}:
+    get:
+      tags: [auth]
+      operationId: startSamlLogin
+      summary: Start a SAML sign-in at one identity provider (302 to the provider)
+      description: 0.15.4264 (FT-03). No session. Redirects to the provider with a deflated AuthnRequest (HTTP-Redirect binding). A provider that is missing or disabled answers 404.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '302':
+          description: Redirect to the identity provider.
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2684
+  /auth/saml/acs:
+    post:
+      tags: [auth]
+      operationId: samlAssertionConsumer
+      summary: The Assertion Consumer Service (the provider posts the SAML response here)
+      description: 0.15.4264 (FT-03). No session. A browser form POST from the provider (`SAMLResponse`; a value in the query string is never read). A valid assertion sets the session cookie and redirects (302) to the app root. A failed assertion answers the same 401 as local sign-in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                SAMLResponse: { type: string }
+                RelayState: { type: string }
+      responses:
+        '302':
+          description: Signed in; redirect to the app root with the session cookie set.
+        '401': {$ref: '#/components/responses/Unauthorized'}

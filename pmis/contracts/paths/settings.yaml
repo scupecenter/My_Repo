@@ -3711,118 +3711,129 @@
   /settings/integrations/saml:
     get:
       tags: [settings]
-      operationId: getSamlOverview
-      summary: SAML service provider and identity providers (migration 9633)
-      description: The SAML service-provider half and every configured identity provider; certificates are never returned.
+      operationId: getSamlSettings
+      summary: The SAML service provider row and every identity provider
+      description: 0.15.4264 (FT-03). Needs `admin.settings` view. Never returns a certificate private key; the response is not cached.
       responses:
-        '200': {description: The SP half and every IdP (certificates never returned)., content: {application/json: {schema: {type: object, required: [sp, items], properties: {sp: {type: object, required: [entity_id, acs_url, enabled, version], properties: {entity_id: {type: string}, acs_url: {type: string}, enabled: {type: boolean}, version: {type: integer}}}, items: {type: array, items: {type: object}}}}}}}
+        '200':
+          description: The service provider row (`sp`) and the identity providers (`idps`).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 348
   /settings/integrations/saml/sp:
     put:
       tags: [settings]
-      operationId: setSamlSp
-      summary: Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633)
-      description: Saves the SAML service-provider entity and ACS settings; settings admin, reason, step-up and If-Match, audited.
+      operationId: setSamlServiceProvider
+      summary: Save the SAML service provider row (entity id, ACS URL, on or off)
+      description: 0.15.4264 (FT-03). Needs `admin.settings` edit. `If-Match` carries the row version. A change needs a reason.
       parameters:
-        - {name: If-Match, in: header, required: true, schema: {type: string}}
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [entity_id, acs_url, enabled, reason]
               additionalProperties: false
+              required: [entity_id, acs_url, enabled, reason]
               properties:
-                entity_id: {type: string, maxLength: 500}
-                acs_url: {type: string, maxLength: 500}
-                enabled: {type: boolean}
-                reason: {type: string, minLength: 3, maxLength: 1000}
+                entity_id: { type: string, minLength: 1, maxLength: 512 }
+                acs_url: { type: string, pattern: '^https://[^/\s]+', description: An https URL. }
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
-        '200': {description: The saved SP half., content: {application/json: {schema: {type: object, required: [entity_id, acs_url, enabled, version], properties: {entity_id: {type: string}, acs_url: {type: string}, enabled: {type: boolean}, version: {type: integer}}}}}}
+        '200':
+          description: The saved row.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
 # arc20-order: 349
   /settings/integrations/saml/idps/{id}:
     put:
       tags: [settings]
       operationId: saveSamlIdp
-      summary: Create (id = new) or change one SAML identity provider (settings admin, reason, step-up, If-Match, migration 9633)
-      description: Complete per-IdP settings; the certificate is write-only, metadata XML/URL import fills entity, URLs and certificate.
+      summary: Create (id `new`) or save one identity provider
+      description: 0.15.4264 (FT-03). Needs `admin.settings` edit. `If-Match` carries the row version (any value for `new`). An empty or missing `certificate` on an update keeps the stored certificate; a new provider must bring one. A change needs a reason.
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-        - {name: If-Match, in: header, required: false, schema: {type: string}}
+        - { name: id, in: path, required: true, schema: { type: string, description: 'A provider id (uuid) or `new`.' } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [label, entity_id, sso_url, nameid_format, email_attribute, display_name_attribute, groups_attribute, jit_provision, enforce_sso, allowed_domains, enabled, reason]
               additionalProperties: false
+              required: [entity_id, label, sso_url, nameid_format, email_attribute, first_name_attribute, last_name_attribute, jit_provision, enforce_sso, enabled, reason]
               properties:
-                label: {type: string, minLength: 1, maxLength: 120}
-                label_ar: {type: string, maxLength: 120}
-                sort_order: {type: integer, minimum: -100000, maximum: 100000}
-                entity_id: {type: string, minLength: 1, maxLength: 500}
-                sso_url: {type: string, maxLength: 500}
-                slo_url: {type: string, maxLength: 500}
-                certificate: {type: string, writeOnly: true}
-                clear_cert: {type: boolean}
-                nameid_format: {type: string}
-                email_attribute: {type: string}
-                display_name_attribute: {type: string}
-                first_name_attribute: {type: string}
-                last_name_attribute: {type: string}
-                groups_attribute: {type: string}
-                group_sync_enabled: {type: boolean}
-                group_mapping: {type: array, maxItems: 100, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
-                jit_provision: {type: boolean}
-                jit_require_allowed_domain: {type: boolean}
-                enforce_sso: {type: boolean}
-                allowed_domains: {type: array, maxItems: 20, items: {type: string}}
-                enabled: {type: boolean}
-                require_signed_assertions: {type: boolean}
-                clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
-                metadata_url: {type: string, maxLength: 500}
-                metadata_xml: {type: string, maxLength: 200000}
-                import_from_metadata_url: {type: boolean}
-                button_text_en: {type: string, maxLength: 100}
-                button_text_ar: {type: string, maxLength: 100}
-                reason: {type: string, minLength: 3, maxLength: 1000}
+                entity_id: { type: string, minLength: 1, maxLength: 512 }
+                label: { type: string, minLength: 1, maxLength: 120 }
+                sso_url: { type: string, pattern: '^https://[^/\s]+' }
+                slo_url: { type: [string, 'null'], description: An https URL, empty or null. }
+                certificate: { type: [string, 'null'], maxLength: 8192 }
+                nameid_format:
+                  type: string
+                  enum:
+                    - urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+                    - urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
+                    - urn:oasis:names:tc:SAML:2.0:nameid-format:transient
+                    - urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified
+                email_attribute: { type: string, pattern: '^[A-Za-z0-9._:/-]{1,128}$' }
+                first_name_attribute: { type: string, pattern: '^[A-Za-z0-9._:/-]{1,128}$' }
+                last_name_attribute: { type: string, pattern: '^[A-Za-z0-9._:/-]{1,128}$' }
+                jit_provision: { type: boolean }
+                enforce_sso: { type: boolean }
+                allowed_domains: { type: array, maxItems: 50, items: { type: string, maxLength: 253 } }
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
-        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, cert_fingerprint: {type: string}, cert_expires_at: {type: [string, 'null'], format: date-time}, first_name_attribute: {type: string}, last_name_attribute: {type: string}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
+        '200':
+          description: The saved provider.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
     delete:
       tags: [settings]
       operationId: deleteSamlIdp
-      summary: Delete one SAML identity provider (refused while accounts link to it, migration 9633)
-      description: Deletes one SAML identity provider; refused while accounts link to it. Settings admin, reason, step-up and If-Match, audited.
+      summary: Delete one identity provider
+      description: 0.15.4264 (FT-03). Needs `admin.settings` edit. Refused with 409 while accounts link to it. A change needs a reason.
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-        - {name: If-Match, in: header, required: false, schema: {type: string}}
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [reason]
               additionalProperties: false
+              required: [reason]
               properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
+                reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
-        '200': {description: Deleted., content: {application/json: {schema: {type: object, required: [id, deleted], properties: {id: {type: string, format: uuid}, deleted: {type: boolean}}}}}}
+        '200':
+          description: The deletion result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 350
   /settings/integrations/saml/idps/{id}/test-connection:
     post:
@@ -3965,7 +3976,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 382 blank-after: 1
+# arc20-order: 382
   /settings/knowledge-governance:
     get:
       tags: [settings]
@@ -7125,7 +7136,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 864 blank-after: 1
+# arc20-order: 864
   /settings/automation-flows/governance-preview:
     get:
       tags: [settings]
@@ -7137,7 +7148,7 @@
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 865 blank-after: 1
+# arc20-order: 865
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -7149,7 +7160,7 @@
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 866 blank-after: 1
+# arc20-order: 866
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -7167,7 +7178,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 867 blank-after: 1
+# arc20-order: 867
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -7185,7 +7196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 868 blank-after: 1
+# arc20-order: 868
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -7203,7 +7214,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 869 blank-after: 1
+# arc20-order: 869
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -7241,7 +7252,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 870 blank-after: 1
+# arc20-order: 870
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -7259,7 +7270,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 871 blank-after: 1
+# arc20-order: 871
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -7279,7 +7290,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 872 blank-after: 1
+# arc20-order: 872
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -7297,7 +7308,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 873 blank-after: 1
+# arc20-order: 873
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -7317,7 +7328,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 874 blank-after: 1
+# arc20-order: 874
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -7337,7 +7348,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 875 blank-after: 1
+# arc20-order: 875
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -7355,7 +7366,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 876 blank-after: 1
+# arc20-order: 876
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -7375,7 +7386,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 877 blank-after: 1
+# arc20-order: 877
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -7395,7 +7406,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 878 blank-after: 1
+# arc20-order: 878
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -7413,7 +7424,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 879 blank-after: 1
+# arc20-order: 879
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -7431,7 +7442,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 880 blank-after: 1
+# arc20-order: 880
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -7449,7 +7460,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 881 blank-after: 1
+# arc20-order: 881
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -8816,7 +8827,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 984 blank-after: 1
+# arc20-order: 984
   /settings/ask-features:
     get:
       tags: [settings]
@@ -16580,7 +16591,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1572
   /settings/engine/value:
     put:
       tags: [settings]
@@ -18745,7 +18756,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2499
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -20196,7 +20207,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2676
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20256,7 +20267,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2679
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,7 +20287,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2680 blank-after: 1
+# arc20-order: 2680
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -20287,3 +20298,33 @@
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/integrations/saml/users/{id}/link:
+    put:
+      tags: [settings]
+      operationId: allowSamlLink
+      summary: Allow (or take back) the first SAML link of one existing account
+      description: 0.15.4264 (FT-03). Needs `admin.settings` edit. An account is never linked by email match alone; this is the administrator's explicit allowance. A change needs a reason.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [allowed, reason]
+              properties:
+                allowed: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The updated allowance.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

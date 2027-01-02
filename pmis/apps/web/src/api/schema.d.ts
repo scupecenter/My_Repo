@@ -7355,10 +7355,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * SAML service provider and identity providers (migration 9633)
-         * @description The SAML service-provider half and every configured identity provider; certificates are never returned.
+         * The SAML service provider row and every identity provider
+         * @description 0.15.4264 (FT-03). Needs `admin.settings` view. Never returns a certificate private key; the response is not cached.
          */
-        get: operations["getSamlOverview"];
+        get: operations["getSamlSettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7376,10 +7376,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633)
-         * @description Saves the SAML service-provider entity and ACS settings; settings admin, reason, step-up and If-Match, audited.
+         * Save the SAML service provider row (entity id, ACS URL, on or off)
+         * @description 0.15.4264 (FT-03). Needs `admin.settings` edit. `If-Match` carries the row version. A change needs a reason.
          */
-        put: operations["setSamlSp"];
+        put: operations["setSamlServiceProvider"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7396,14 +7396,14 @@ export interface paths {
         };
         get?: never;
         /**
-         * Create (id = new) or change one SAML identity provider (settings admin, reason, step-up, If-Match, migration 9633)
-         * @description Complete per-IdP settings; the certificate is write-only, metadata XML/URL import fills entity, URLs and certificate.
+         * Create (id `new`) or save one identity provider
+         * @description 0.15.4264 (FT-03). Needs `admin.settings` edit. `If-Match` carries the row version (any value for `new`). An empty or missing `certificate` on an update keeps the stored certificate; a new provider must bring one. A change needs a reason.
          */
         put: operations["saveSamlIdp"];
         post?: never;
         /**
-         * Delete one SAML identity provider (refused while accounts link to it, migration 9633)
-         * @description Deletes one SAML identity provider; refused while accounts link to it. Settings admin, reason, step-up and If-Match, audited.
+         * Delete one identity provider
+         * @description 0.15.4264 (FT-03). Needs `admin.settings` edit. Refused with 409 while accounts link to it. A change needs a reason.
          */
         delete: operations["deleteSamlIdp"];
         options?: never;
@@ -7439,10 +7439,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Enabled SAML identity providers for the sign-in page (public, migration 9633)
-         * @description Public list of the enabled SAML identity providers for the sign-in page; label and login address only.
+         * The enabled SAML identity providers for the sign-in page
+         * @description 0.15.4264 (FT-03). No session. Labels and ids only; the response is not cached.
          */
-        get: operations["samlProviders"];
+        get: operations["listSamlProviders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -58056,6 +58056,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/saml/users/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow (or take back) the first SAML link of one existing account
+         * @description 0.15.4264 (FT-03). Needs `admin.settings` edit. An account is never linked by email match alone; this is the administrator's explicit allowance. A change needs a reason.
+         */
+        put: operations["allowSamlLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The service provider metadata document
+         * @description 0.15.4264 (FT-03). No session. 409 `invalid_transition` until the service provider row is set.
+         */
+        get: operations["getSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/login/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a SAML sign-in at one identity provider (302 to the provider)
+         * @description 0.15.4264 (FT-03). No session. Redirects to the provider with a deflated AuthnRequest (HTTP-Redirect binding). A provider that is missing or disabled answers 404.
+         */
+        get: operations["startSamlLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The Assertion Consumer Service (the provider posts the SAML response here)
+         * @description 0.15.4264 (FT-03). No session. A browser form POST from the provider (`SAMLResponse`; a value in the query string is never read). A valid assertion sets the session cookie and redirects (302) to the app root. A failed assertion answers the same 401 as local sign-in.
+         */
+        post: operations["samlAssertionConsumer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -102661,7 +102741,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getSamlOverview: {
+    getSamlSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -102670,20 +102750,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The SP half and every IdP (certificates never returned). */
+            /** @description The service provider row (`sp`) and the identity providers (`idps`). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        sp: {
-                            entity_id: string;
-                            acs_url: string;
-                            enabled: boolean;
-                            version: number;
-                        };
-                        items: Record<string, never>[];
+                        [key: string]: unknown;
                     };
                 };
             };
@@ -102691,7 +102765,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setSamlSp: {
+    setSamlServiceProvider: {
         parameters: {
             query?: never;
             header: {
@@ -102704,6 +102778,7 @@ export interface operations {
             content: {
                 "application/json": {
                     entity_id: string;
+                    /** @description An https URL. */
                     acs_url: string;
                     enabled: boolean;
                     reason: string;
@@ -102711,30 +102786,29 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The saved SP half. */
+            /** @description The saved row. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        entity_id: string;
-                        acs_url: string;
-                        enabled: boolean;
-                        version: number;
+                        [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
     };
     saveSamlIdp: {
         parameters: {
             query?: never;
-            header?: {
-                "If-Match"?: string;
+            header: {
+                "If-Match": string;
             };
             path: {
                 id: string;
@@ -102744,85 +102818,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    label: string;
-                    label_ar?: string;
-                    sort_order?: number;
                     entity_id: string;
+                    label: string;
                     sso_url: string;
-                    slo_url?: string;
-                    certificate?: string;
-                    clear_cert?: boolean;
-                    nameid_format: string;
+                    /** @description An https URL */
+                    slo_url?: string | null;
+                    certificate?: string | null;
+                    /** @enum {string} */
+                    nameid_format: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress" | "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent" | "urn:oasis:names:tc:SAML:2.0:nameid-format:transient" | "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
                     email_attribute: string;
-                    display_name_attribute: string;
-                    first_name_attribute?: string;
-                    last_name_attribute?: string;
-                    groups_attribute: string;
-                    group_sync_enabled?: boolean;
-                    group_mapping?: {
-                        idp_group: string;
-                        local_group: string;
-                    }[];
+                    first_name_attribute: string;
+                    last_name_attribute: string;
                     jit_provision: boolean;
-                    jit_require_allowed_domain?: boolean;
                     enforce_sso: boolean;
-                    allowed_domains: string[];
+                    allowed_domains?: string[];
                     enabled: boolean;
-                    require_signed_assertions?: boolean;
-                    clock_skew_seconds?: number;
-                    metadata_url?: string;
-                    metadata_xml?: string;
-                    import_from_metadata_url?: boolean;
-                    button_text_en?: string;
-                    button_text_ar?: string;
                     reason: string;
                 };
             };
         };
         responses: {
-            /** @description The saved identity provider. */
+            /** @description The saved provider. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        label: string;
-                        label_ar?: string;
-                        sort_order?: number;
-                        entity_id: string;
-                        sso_url?: string;
-                        slo_url?: string;
-                        cert_set?: boolean;
-                        cert_fingerprint?: string;
-                        /** Format: date-time */
-                        cert_expires_at?: string | null;
-                        first_name_attribute?: string;
-                        last_name_attribute?: string;
-                        enabled: boolean;
-                        enforce_sso?: boolean;
-                        jit_provision?: boolean;
-                        allowed_domains?: string[];
-                        version: number;
-                        linked_users: number;
-                        login_url?: string;
+                        [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     deleteSamlIdp: {
         parameters: {
             query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
+            header?: never;
             path: {
                 id: string;
             };
@@ -102836,16 +102874,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Deleted. */
+            /** @description The deletion result. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        deleted: boolean;
+                        [key: string]: unknown;
                     };
                 };
             };
@@ -102853,6 +102889,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     testSamlIdp: {
@@ -102893,7 +102930,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    samlProviders: {
+    listSamlProviders: {
         parameters: {
             query?: never;
             header?: never;
@@ -102902,27 +102939,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Enabled providers, label and login address only. */
+            /** @description The providers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            /** Format: uuid */
-                            id: string;
-                            label: string;
-                            label_ar?: string;
-                            sort_order?: number;
-                            button_text_en?: string;
-                            button_text_ar?: string;
-                            login_url: string;
-                        }[];
+                        [key: string]: unknown;
                     };
                 };
             };
-            429: components["responses"]["TooManyRequests"];
         };
     };
     samlLoginIdp: {
@@ -189617,6 +189644,109 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    allowSamlLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allowed: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated allowance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SAML 2.0 metadata document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
+    startSamlLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the identity provider. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    samlAssertionConsumer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    SAMLResponse?: string;
+                    RelayState?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; redirect to the app root with the session cookie set. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

@@ -11,6 +11,11 @@ export class LogHmacService {
     this.key = Buffer.from(config.logHmacKey, 'utf8');
   }
 
+  /** A keyed signature of a value under a named purpose (domain separation), 32 hex characters. Used to make tokens the server can recognise without storing them. */
+  sign(purpose: string, value: string): string {
+    return createHmac('sha256', this.key).update(`${purpose}\0${value}`).digest('hex').slice(0, 32);
+  }
+
   /** 16 hex characters: enough to group repeated attempts, too short to be a dictionary oracle on its own. */
   mask(value: string): string {
     return createHmac('sha256', this.key).update(value.trim().toLowerCase()).digest('hex').slice(0, 16);
