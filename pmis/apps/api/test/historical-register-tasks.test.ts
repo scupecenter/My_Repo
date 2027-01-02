@@ -68,7 +68,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -245,7 +245,7 @@ describe('0123: the register records of the historical load close their tasks', 
       ] as [string, Record<string, string>][]) {
         const b = await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
             historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-          VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('c', 64), 'approved', $2, $3, 'submit', true, '2026-06-30', $4, $2, now(), true, now()) RETURNING id::text AS id`,
+          VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('c', 64), 'approved', $2, $3, 'submit', true, '2026-06-30', $4, $2, now(), true, now()) RETURNING id::text AS id`,
           [tv, admin.user.id, key, REASON]);
         const r = await q<{ id: string }>(db, `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, approved_by,
             current_level, levels_required, historical_direct_approved, historical_direct_batch_id, historical_direct_approved_at)

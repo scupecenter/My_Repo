@@ -27,6 +27,7 @@ CREATE UNIQUE INDEX record_column_locks_open_idx ON record_column_locks (target_
 REVOKE ALL ON record_column_locks FROM PUBLIC;
 -- Row-level security: on, and no policy for the app role, so only the definer functions (and the BYPASSRLS reset owner) reach it.
 ALTER TABLE record_column_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE record_column_locks FORCE ROW LEVEL SECURITY;  -- owner hole closed (9151); pmis_definer and pmis_reset_owner are BYPASSRLS, so the doors and the reset are unchanged
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     DROP POLICY IF EXISTS rls_definer ON record_column_locks;

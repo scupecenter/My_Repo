@@ -5,16 +5,16 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. creates a fresh database (default pmis_api_test) as the superuser,
+ *   1. creates a fresh database (default sham_api_test) as the superuser,
  *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
- *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
+ *   3. applies db/sql/app_grants.sql (the deployment step that narrows sham_app),
  *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
+ *   5. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
- *   TEST_PG_APP_PASSWORD   password of the existing database role pmis_app (created with it when it does not exist)
- *   TEST_DB_NAME           optional, default pmis_api_test
+ *   TEST_PG_APP_PASSWORD   password of the existing database role sham_app (created with it when it does not exist)
+ *   TEST_DB_NAME           optional, default sham_api_test
  */
 export const BOOTSTRAP_ADMIN = {
   email: 'bootstrap.admin@example.test',
@@ -24,7 +24,7 @@ export const BOOTSTRAP_ADMIN = {
   password: 'Bootstrap-Admin-Pass-2026',
 };
 
-/** 32 bytes as hex, test only. Loaded into pmis_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
+/** 32 bytes as hex, test only. Loaded into sham_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
@@ -36,9 +36,15 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${dbName}`);
-  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
-    await admin.query(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+    await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+  }
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  const alias = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  if (alias.rowCount === 0) {
+    await admin.query(`CREATE ROLE pmis_app NOLOGIN`);
   }
   await admin.end();
 
@@ -79,7 +85,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   }
 
   const app = new URL(adminUrl);
-  app.username = 'pmis_app';
+  app.username = 'sham_app';
   app.password = appPassword;
   app.pathname = `/${dbName}`;
   return { appUrl: app.toString(), superUrl };
@@ -104,15 +110,18 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   }
 }
 
-export default async function setup(): Promise<() => Promise<void>> {
+async function setupInner(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
+    // The reporter loses a global-setup throw (see the setup wrapper below), so the reason goes to stderr first, where no reporter can swallow it.
+    const missing = [!adminUrl && 'TEST_PG_ADMIN_URL', !appPassword && 'TEST_PG_APP_PASSWORD'].filter(Boolean).join(' and ');
+    console.error(`API test setup cannot start: ${missing} not set. The suites need a local PostgreSQL 16; see the header of test/global-setup.ts.`);
     throw new Error(
-      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role pmis_app) to run the tests.',
+      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
   }
-  const dbName = process.env.TEST_DB_NAME ?? 'pmis_api_test';
+  const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
@@ -404,4 +413,16 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
+}
+
+// vitest 5.0.5's reporter loses a global-setup throw: printing its stack crashes in vite's module-runner ("code.charCodeAt is not a
+// function") and the log shows only "No test files found" and that TypeError. The reason goes to stderr first, where no reporter can
+// swallow it; the throw still aborts the run and still carries the message where the reporter works.
+export default async function setup(): Promise<() => Promise<void>> {
+  try {
+    return await setupInner();
+  } catch (e) {
+    console.error('API test setup failed:', (e as Error)?.message ?? e);
+    throw e;
+  }
 }

@@ -1,4 +1,4 @@
--- Synthetic baseline for the security suite (run as the superuser, a member of pmis_migrator, in the scratch database).
+-- Synthetic baseline for the security suite (run as the superuser, a member of sham_migrator, in the scratch database).
 -- Every name, e-mail (example.test), phone (+218910000001 ...) and employee ID here is fictional.
 -- Direct inserts use the seeding role (0003). Everything else goes through the real functions as the System Admin
 -- (bootstrap, idm_*, msg_*, ann_*), so the baseline is produced by the paths the application uses.
@@ -46,7 +46,7 @@ INSERT INTO local_credentials (user_id, password_hash, must_change, enabled)
 SELECT id, (SELECT value FROM secsuite_ids WHERE name = 'HASH'), false, true
 FROM users WHERE id <> '00000000-0000-4000-8000-00000000a001';
 
--- The installer path. Only a member of pmis_migrator may call it (the function checks session_user).
+-- The installer path. Only a member of sham_migrator may call it (the function checks session_user).
 SELECT idm_bootstrap_admin('admin.sec@example.test', 'Sec Admin (synthetic)', '0001', '+218910000001',
   (SELECT value FROM secsuite_ids WHERE name = 'HASH'));
 

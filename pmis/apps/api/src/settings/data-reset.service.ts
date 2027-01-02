@@ -13,6 +13,8 @@ import { DbService } from '../db/db.service';
 import { applyContext, type RequestContext } from '../logs/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
+import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
 
@@ -66,6 +68,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly stepUp: StepUpService,
     private readonly maintenance: MaintenanceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly runs: JobRunsService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
@@ -86,11 +89,16 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** The notice before the run (P6, contract 0.15.268): the page calls it with the state, a one-minute timer calls it when jobs are on. Never throws into the caller. */
-  async notifyCooloff(): Promise<number> {
+  async notifyCooloff(record = false): Promise<number> {
+    // Report2 A2: the timer pass writes one job_runs row; the request-path call from state() does not.
+    const run = record ? await this.runs.start('data_reset_cooloff') : null;
     try {
       const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
-      return rows[0]?.n ?? 0;
+      const n = rows[0]?.n ?? 0;
+      if (record) await this.runs.finish(run, 'ok', n, null);
+      return n;
     } catch (e) {
+      if (record) await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
       this.log.warn(`cooloff notice failed: ${e instanceof Error ? e.message : 'error'}`);
       return 0;
     }
@@ -98,7 +106,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.cooloffTimer = setInterval(() => { void this.notifyCooloff(); }, 60 * 1000);
+    this.cooloffTimer = setInterval(() => { void gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)); }, 60 * 1000);
     this.cooloffTimer.unref();
   }
 

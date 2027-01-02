@@ -122,7 +122,7 @@ export function guardXlsx(fileName: string, buf: Buffer): GuardResult {
     }
   }
   const names = new Set(entries.map((e) => e.name));
-  if (!names.has('[Content_Types].xml') || !names.has('xl/workbook.xml')) return { ok: false, reason: 'not_xlsx', detail: 'The file is not an Excel workbook.' };
+  if (!names.has('[Content_Types].xml') || !names.has('xl/workbook.xml')) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a spreadsheet workbook.' };
   const ct = entries.find((e) => e.name === '[Content_Types].xml');
   const text = ct ? readSmall(buf, ct) : null;
   if (text !== null && /macroEnabled|vbaProject|ms-office\.vbaProject/i.test(text)) {
@@ -142,12 +142,12 @@ export function explainUnreadable(buf: Buffer, err: unknown): { detail: string; 
   const wb = entries?.find((e) => e.name === 'xl/workbook.xml');
   const wbXml = wb ? readSmall(buf, wb) : null;
   if (wbXml !== null && /purl\.oclc\.org\/ooxml\/spreadsheetml/i.test(wbXml)) {
-    return { logged: logged || 'strict_ooxml', detail: 'The file was saved as "Strict Open XML Spreadsheet". In Excel choose File › Save As › "Excel Workbook (*.xlsx)" and upload it again.' };
+    return { logged: logged || 'strict_ooxml', detail: 'The file was saved as "Strict Open XML Spreadsheet". In your spreadsheet program choose File › Save As › spreadsheet workbook (*.xlsx) and upload it again.' };
   }
   if (/shared formula/i.test(msg)) {
-    return { logged, detail: 'The file has formulas copied across cells. Paste the data as values only (Paste Special › Values), save as "Excel Workbook (*.xlsx)" and upload it again.' };
+    return { logged, detail: 'The file has formulas copied across cells. Paste the data as values only (Paste Special › Values), save as a spreadsheet workbook (*.xlsx) and upload it again.' };
   }
-  return { logged, detail: 'The file could not be read as an Excel workbook. Open it in Excel, paste the data as values only (no formulas), save it as "Excel Workbook (*.xlsx)" and upload it again.' };
+  return { logged, detail: 'The file could not be read as a spreadsheet workbook. Open it in a spreadsheet program, paste the data as values only (no formulas), save it as a spreadsheet workbook (*.xlsx) and upload it again.' };
 }
 
 const SSML_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';

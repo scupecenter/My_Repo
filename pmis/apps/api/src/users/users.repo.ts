@@ -103,7 +103,7 @@ interface UserDbRow {
 }
 
 /**
- * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (pmis_app cannot read
+ * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (sham_app cannot read
  * local_credentials). `version` is the microsecond epoch of users.updated_at: an integer that changes with every write to the row.
  */
 const USER_SELECT = Prisma.sql`u.id::text AS id, u.email, u.display_name, trim(u.employee_id) AS employee_id, u.phone, u.status::text AS status,
