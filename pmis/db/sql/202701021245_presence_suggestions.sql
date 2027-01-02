@@ -391,4 +391,4 @@ BEGIN
   END IF;
   EXECUTE def;
 END $$;
-GRANT SELECT, UPDATE ON public.record_suggestions, public.record_presence_settings TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.record_suggestions, public.record_presence_settings TO sham_reset_owner;
