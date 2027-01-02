@@ -8,22 +8,14 @@
 name: Dependency graph
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
-      - '.github/workflows/dependency-graph.yml'
   push:
     branches: [main]
     paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/**'
       - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
       - '.github/workflows/dependency-graph.yml'
+  schedule:
+    - cron: '57 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +44,13 @@ jobs:
       - name: Install dependency graph tools
         working-directory: pmis/tools/depgraph
         run: npm ci
+
+      # The 15 shared-contract modules are generated into the API tree at
+      # install/build time and gitignored (single source in
+      # pmis/packages/contracts); generate them here too, or every import of
+      # one reads as a broken internal import (21 on main 2cbcc43).
+      - name: Generate the shared-contract copies the API imports
+        run: node pmis/tools/checks/sync-contracts-shared.mjs
 
       - name: Draw the dependency graph
         working-directory: pmis/tools/depgraph

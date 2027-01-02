@@ -4,6 +4,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { usePurgeVoiceNotes, useSaveVoiceConfig, useVoiceConfig, type VoiceConfig } from '@/api/voice';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Administration > Settings > Screens > Voice notes (setting voice.config, contract 0.15.2520): the switch (off by default), the longest note, the largest file, whether a typed
@@ -41,10 +42,10 @@ function ConfigCard({ c }: { c: VoiceConfig }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="vns-emergency" checked={v.emergency} onChange={(e) => setV({ ...v, emergency: e.target.checked })} />{t('vns.emergency')}</label>
       </div>
       <div className="flex flex-wrap gap-3">
-        <label className="text-sm">{t('vns.language')}<select className="input mt-1 block w-32" data-testid="vns-language" value={v.language} onChange={(e) => setV({ ...v, language: e.target.value as typeof v.language })}><option value="auto">{t('vns.language_auto')}</option><option value="ar">{t('vns.language_ar')}</option><option value="en">{t('vns.language_en')}</option></select></label>
+        <label className="text-sm">{t('vns.language')}<Select className="input mt-1 block w-32" data-testid="vns-language" value={v.language} onChange={(e) => setV({ ...v, language: e.target.value as typeof v.language })}><option value="auto">{t('vns.language_auto')}</option><option value="ar">{t('vns.language_ar')}</option><option value="en">{t('vns.language_en')}</option></Select></label>
         <label className="text-sm">{t('vns.dialect')}<input className="input mt-1 block w-28" data-testid="vns-dialect" value={v.dialect} dir="ltr" onChange={(e) => setV({ ...v, dialect: e.target.value })} /></label>
         <label className="text-sm">{t('vns.rate')}<input inputMode="decimal" className="input mt-1 block w-24" data-testid="vns-rate" value={v.rate} dir="ltr" onChange={(e) => setV({ ...v, rate: e.target.value })} /></label>
-        <label className="text-sm">{t('vns.provider')}<select className="input mt-1 block w-36" data-testid="vns-provider" value={v.provider} onChange={(e) => setV({ ...v, provider: e.target.value as typeof v.provider })}><option value="browser">{t('vns.provider_browser')}</option><option value="local">{t('vns.provider_local')}</option><option value="external">{t('vns.provider_external')}</option></select></label>
+        <label className="text-sm">{t('vns.provider')}<Select className="input mt-1 block w-36" data-testid="vns-provider" value={v.provider} onChange={(e) => setV({ ...v, provider: e.target.value as typeof v.provider })}><option value="browser">{t('vns.provider_browser')}</option><option value="local">{t('vns.provider_local')}</option><option value="external">{t('vns.provider_external')}</option></Select></label>
         <label className="text-sm">{t('vns.raw_days')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-raw-days" value={v.rawDays} onChange={(e) => setV({ ...v, rawDays: e.target.value })} /></label>
       </div>
       <p className="text-xs text-mute">{t('vns.provider_note')}</p>

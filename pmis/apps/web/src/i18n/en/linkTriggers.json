@@ -1,0 +1,32 @@
+{
+  "linkTriggers": {
+    "title": "Link triggers",
+    "intro": "Per declared link, switch on a proposal: when the approved record that holds the link differs from the approved record it links to in a date or list field, the daily job proposes a new version of the linked record. It never writes a record; an entry holder of the linked register applies the proposal and it goes through the approval chain.",
+    "empty": "No link trigger yet. Add one below; it starts switched off.",
+    "open": "{{n}} open proposals",
+    "enabled": "On",
+    "enabled_help": "A change asks for a reason and is written to the audit log.",
+    "dry_run": "Dry run",
+    "dry_total": "A run would propose {{n}} updates now.",
+    "dry_note": "A dry run writes nothing.",
+    "link": "Link",
+    "source_field": "Copy from (this register)",
+    "target_field": "To (linked register)",
+    "reason": "Reason",
+    "add": "Add trigger",
+    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on.",
+    "draft_kind": "{{from}} approved → draft in {{to}}",
+    "draft_count": "{{today}} today, {{total}} in all, cap {{cap}} a day",
+    "dry_draft": "{{today}} drafts opened today of {{cap}} allowed. Latest approved records ({{n}} in all):",
+    "opened": "a draft was opened",
+    "would_open": "would open",
+    "rule_title": "Open a draft when a linked record is approved",
+    "rule_link": "Link (the draft opens in the register that holds it)",
+    "rule_type": "Record type",
+    "rule_from": "Copy from (approved record)",
+    "rule_to": "To (the draft)",
+    "rule_cap": "Drafts a day",
+    "rule_add": "Add draft rule",
+    "rule_help": "When a record of the linked register is approved, one entry draft opens in this register with the link back to it and the copied field. The draft is never submitted or approved for anyone, and the entry holders are told. It acts on approvals made after you switch it on, at most once per record, and a rule that would loop back to a register is refused. A new rule is off until you switch it on."
+  }
+}

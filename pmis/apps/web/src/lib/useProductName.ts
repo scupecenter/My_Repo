@@ -1,4 +1,4 @@
-import { useUiProductName } from '@/api/settings';
+import { useUiProductName } from '@/api/publicSettings';
 import { useClientBrandingPublic, useClientSetup } from '@/api/clientSetup';
 import { brandedName } from '@/lib/clientBranding';
 import { DEFAULT_DISPLAY_NAME } from '@/lib/engines';

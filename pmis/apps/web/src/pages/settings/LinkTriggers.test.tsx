@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { LinkProposals } from '../LinkProposals';
 import { SettingsRoutes } from './Settings';
 
@@ -16,11 +16,11 @@ describe('Link triggers (0.15.488)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
     await screen.findByTestId('link-triggers');
     expect(screen.getByTestId('lt-empty')).toBeInTheDocument();
-    await u.selectOptions(await screen.findByTestId('lt-link'), 'invoices.procurement_record_id');
-    await u.selectOptions(screen.getByTestId('lt-src'), 'due_date');
+    await pickSelect(u, await screen.findByTestId('lt-link'), 'invoices.procurement_record_id');
+    await pickSelect(u, screen.getByTestId('lt-src'), 'due_date');
     const dst = screen.getByTestId('lt-dst');
-    expect(Array.from(dst.querySelectorAll('option')).map((o) => o.textContent)).not.toContain('stage (list)');
-    await u.selectOptions(dst, 'delivery_date');
+    expect((await readSelectOptions(u, dst)).map((o) => o.label)).not.toContain('stage (list)');
+    await pickSelect(u, dst, 'delivery_date');
     expect(screen.getByTestId('lt-add')).toBeDisabled();
     await u.type(screen.getByTestId('lt-reason'), 'keep dates in step');
     await u.click(screen.getByTestId('lt-add'));

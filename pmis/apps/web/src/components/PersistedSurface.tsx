@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { PersistedSurfaceClient, PersistedSurfaceRecord, PersistedSurfaceData } from '@/api/persistedSurface';
+import { Select } from '@/components/ui/Select';
 
 const TRANSITIONS = ['pending', 'awaiting-approval', 'approved', 'rejected', 'done', 'closed', 'stopped'];
 
@@ -75,9 +76,9 @@ export function PersistedSurface({ client, title, placeHref, placeLabel, prefix,
         <p>{t(`${prefix}.settings_layers`)}: {s.settingsScopes.join(' ← ')}</p>
         <pre data-testid={`${prefix}-settings-effective`}>{JSON.stringify(s.settings, null, 2)}</pre>
         <label>{t(`${prefix}.layer`)}
-          <select data-testid={`${prefix}-settings-scope`} value={scope} onChange={(e) => setScope(e.target.value)}>
+          <Select data-testid={`${prefix}-settings-scope`} value={scope} onChange={(e) => setScope(e.target.value)}>
             {s.settingsScopes.map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+          </Select>
         </label>
         <label>{t(`${prefix}.scope_id`)}
           <input data-testid={`${prefix}-settings-scope-id`} value={scopeId} onChange={(e) => setScopeId(e.target.value)} />
@@ -110,17 +111,17 @@ export function PersistedSurface({ client, title, placeHref, placeLabel, prefix,
       <section aria-label={t(`${prefix}.operation`)}>
         <h2>{t(`${prefix}.operation`)}</h2>
         <label>{t(`${prefix}.operation`)}
-          <select data-testid={`${prefix}-op`} value={selectedOp?.op ?? ''} onChange={(e) => { setOp(e.target.value); setFields({}); }}>
+          <Select data-testid={`${prefix}-op`} value={selectedOp?.op ?? ''} onChange={(e) => { setOp(e.target.value); setFields({}); }}>
             {s.operations.map((o) => <option key={o.op} value={o.op}>{o.item} · {o.op}</option>)}
-          </select>
+          </Select>
         </label>
         {selectedOp?.fields.map((fld) => (
           <label key={fld.name}>{ar ? fld.label_ar : fld.label_en}
             {fld.type === 'select' ? (
-              <select data-testid={`${prefix}-field-${fld.name}`} value={fields[fld.name] ?? fld.options?.[0] ?? ''}
+              <Select data-testid={`${prefix}-field-${fld.name}`} value={fields[fld.name] ?? fld.options?.[0] ?? ''}
                 onChange={(e) => setFields({ ...fields, [fld.name]: e.target.value })}>
                 {fld.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
+              </Select>
             ) : fld.type === 'textarea' ? (
               <textarea data-testid={`${prefix}-field-${fld.name}`} rows={4} value={fields[fld.name] ?? ''}
                 onChange={(e) => setFields({ ...fields, [fld.name]: e.target.value })} />

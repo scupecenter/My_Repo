@@ -1,5 +1,5 @@
-## 2026-12-04 (D5): حزمة الموقع في التصدير
+## 2026-12-04 (D5): site pack in export
 
-**إضافة**
-- زر «حزمة الموقع» يبدأ تصدير ملف مضغوط لموقع واحد: مصنف لكل جزء يحق لك تصديره، وبالأعمدة التي يحق لك قراءتها فقط.
-- يظهر الملف في سجل التصديرات مثل أي تصدير آخر.
+**Addition**
+- A "Site pack" button starts exporting a zip file for one site: a workbook for each part you may export, with only the columns you may read.
+- The file appears in the exports log like any other export.

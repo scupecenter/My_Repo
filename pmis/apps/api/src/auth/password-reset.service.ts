@@ -79,7 +79,10 @@ export class PasswordResetService {
       return;
     }
     // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
-    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId)
+      // TEST2-20261218-08: the answer stays uniform, but a delivery failure is no longer silent.
+      .catch(async (err: unknown) => { await this.syslog.write('error', 'password_reset_delivery_failed', { identifier_hmac: masked, ip, error: err instanceof Error ? err.name : 'unknown' }, undefined, requestId).catch(() => undefined); })
+      .finally(() => this.pending.delete(job));
     this.pending.add(job);
     await this.enforceMinTiming(started);
   }
@@ -93,6 +96,11 @@ export class PasswordResetService {
     const queued = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, ctx);
       return this.db.runIn(tx, async () => {
+        // Enforce SSO (9633, slice 2): a linked, enforced account gets no reset token and no
+        // mail; the answer stays the same accepted response as every other request.
+        const who = await this.db.tx.$queryRaw<{ user_id: string; b: boolean }[]>(Prisma.sql`
+          SELECT l.user_id::text AS user_id, sso_local_blocked(l.user_id) AS b FROM auth_local_lookup(${identifier}) l`);
+        if (who[0]?.b === true) return false;
         const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
           SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
         const row = rows[0];
@@ -101,8 +109,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(row.user_id, {
             kind: 'identity.password_reset',
-            subject: 'Sham EPM: reset your password',
-            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+            subject: 'Workspace: reset your password',
+            text: `Someone asked to reset the password of your Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
               + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
             sensitive: true,
           });
@@ -148,6 +156,13 @@ export class PasswordResetService {
       await this.syslog.write('warn', 'password_reset_failed', { reason: 'bad_link', ip }, undefined, requestId);
       throw this.badLink();
     }
+    // Enforce SSO: a link issued before enforcement was switched on dies with the same generic
+    // 422 as a wrong, used or expired link; the local password is not changed.
+    const blocked = await this.db.client.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT sso_local_blocked(${who.user_id}::uuid) AS b`);
+    if (blocked[0]?.b === true) {
+      await this.syslog.write('warn', 'password_reset_failed', { reason: 'sso_enforced', ip }, who.user_id, requestId);
+      throw this.badLink();
+    }
     const errors = passwordPolicyErrors(body.data.new_password, { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone }, '/new_password');
     if (await this.passwords.verify(who.password_hash, body.data.new_password)) {
       errors.push({ path: '/new_password', code: 'same_as_current', message: 'The new password must differ from the current one.' });
@@ -164,8 +179,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'Sham EPM: your password was changed',
-            text: 'The password of your Sham EPM account was just changed with a reset link, and every open session ended.\n\n'
+            subject: 'Workspace: your password was changed',
+            text: 'The password of your Workspace account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
           await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;

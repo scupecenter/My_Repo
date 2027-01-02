@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { manifestOf, UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiProductNameDto, UiPublicIdentityDto } from './ui-identity.service';
+import { manifestOf, UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiProductNameDto, UiPublicIdentityDto } from '../platform/ui-identity.service';
 import { downloadHeaders } from '../documents/naming';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */

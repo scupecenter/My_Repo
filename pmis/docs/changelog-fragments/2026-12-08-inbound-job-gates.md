@@ -1,3 +1,3 @@
-## أمان: بوابات التكامل الوارد تطلب إثباتاً داخل قاعدة البيانات
+## Security: Inbound integration gates require proof inside the database
 
-- أمان: أبواب الاستقبال الوارد (inbound_receive وinbound_reject) كانت تكتفي بتحقق التوقيع في طبقة التطبيق؛ صارت تشترط سياق مهمة موقّعاً باسم inbound_receive لا تستطيع صلاحية التطبيق توليده بنفسها، وقارئ اللوحة inbound_overview_json صار يشترط صلاحية مدير النظام مثل admin_inbound_overview (تدقيق 2026-12-08 على ‏#2101، الهجرة 9421).
+- Security: the inbound receive doors (inbound_receive and inbound_reject) used to settle for signature verification in the application layer; they now require a signed job context named inbound_receive that the application permission cannot generate by itself, and the dashboard reader inbound_overview_json now requires the System Admin permission like admin_inbound_overview (audit 2026-12-08 on #2101, migration 9421).

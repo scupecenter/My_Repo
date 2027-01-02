@@ -10,9 +10,11 @@ const embeds = [
   { id: 'e1', report_view_id: 'v1', report_name: 'Monthly', label: 'Monthly progress', expires_at: null, revoked_at: null, max_views: 5, view_count: 3, last_opened_at: null, has_password: true, created_at: '2026-12-12T00:00:00Z' },
   { id: 'e2', report_view_id: 'v2', label: '', expires_at: null, revoked_at: null, max_views: null, view_count: 7, last_opened_at: null, has_password: false, created_at: '2026-12-12T00:00:00Z' },
 ];
+let queryState: { data?: typeof embeds; isLoading: boolean; isError: boolean } = { data: embeds, isLoading: false, isError: false };
+const refetchMock = vi.fn();
 vi.mock('@/api/reportSignedEmbed', () => ({
   embedUrl: (token: string) => `/embed/reports/${token}`,
-  useSignedEmbeds: () => ({ data: embeds }),
+  useSignedEmbeds: () => ({ ...queryState, refetch: refetchMock }),
   useCreateSignedEmbed: () => ({ mutate: createMock, isPending: false }),
   useSetEmbedPassword: () => ({ mutate: setPasswordMock, isPending: false }),
   useRemoveEmbedPassword: () => ({ mutate: vi.fn(), isPending: false }),
@@ -38,7 +40,7 @@ describe('passwordHint', () => {
 });
 
 describe('SignedEmbeds', () => {
-  beforeEach(() => { revokeMock.mockReset(); setPasswordMock.mockReset(); setLimitMock.mockReset(); });
+  beforeEach(() => { revokeMock.mockReset(); setPasswordMock.mockReset(); setLimitMock.mockReset(); refetchMock.mockReset(); queryState = { data: embeds, isLoading: false, isError: false }; });
 
   it('shows the live counter and the password flag per embed', () => {
     render(<SignedEmbeds />);
@@ -46,6 +48,21 @@ describe('SignedEmbeds', () => {
     expect(screen.getByTestId('embed-opens-e2')).toHaveTextContent('7 opens (no limit)');
     expect(screen.getByTestId('embed-password-e1')).toHaveTextContent('Password set');
     expect(screen.getByTestId('embed-password-e2')).toHaveTextContent('No password');
+  });
+
+  it('shows loading, error with retry, and empty as three distinct states (TEST2-20261218-19)', () => {
+    queryState = { data: undefined, isLoading: true, isError: false };
+    const { rerender } = render(<SignedEmbeds />);
+    expect(screen.getByTestId('embed-loading')).toBeTruthy();
+    expect(screen.queryByTestId('embed-empty')).toBeNull();
+    queryState = { data: undefined, isLoading: false, isError: true };
+    rerender(<SignedEmbeds />);
+    expect(screen.getByTestId('embed-error')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('embed-retry'));
+    expect(refetchMock).toHaveBeenCalledTimes(1);
+    queryState = { data: [], isLoading: false, isError: false };
+    rerender(<SignedEmbeds />);
+    expect(screen.getByTestId('embed-empty')).toBeTruthy();
   });
 
   it('sets a password and a limit, and revokes, each with a reason', async () => {

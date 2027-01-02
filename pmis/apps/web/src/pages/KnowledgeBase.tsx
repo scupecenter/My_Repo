@@ -16,6 +16,7 @@ import { SearchBox } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { Markdown } from '@/lib/markdown';
 import { fmtDate } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const STATUSES: KbStatus[] = ['draft', 'published', 'archived'];
 const pick = (lang: string, en: string, ar?: string | null) => (lang.startsWith('ar') && ar ? ar : en);
@@ -218,15 +219,15 @@ export function KnowledgeBase() {
         <>
           <div role="toolbar" className="mb-3 flex flex-wrap items-center gap-2">
             <SearchBox value={q} onChange={setQ} testid="kb-search" placeholder={t('kb.search')} label={t('kb.search')} />
-            <select className="input w-auto" data-testid="kb-category" aria-label={t('kb.category')} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <Select className="input w-auto" data-testid="kb-category" aria-label={t('kb.category')} value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">{t('kb.all_categories')}</option>
               {(list.data?.categories ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
             {list.data?.can_edit && (
-              <select className="input w-auto" data-testid="kb-status-filter" aria-label={t('kb.status')} value={status} onChange={(e) => setStatus(e.target.value as KbStatus | '')}>
+              <Select className="input w-auto" data-testid="kb-status-filter" aria-label={t('kb.status')} value={status} onChange={(e) => setStatus(e.target.value as KbStatus | '')}>
                 <option value="">{t('kb.all_statuses')}</option>
                 {STATUSES.map((s) => <option key={s} value={s}>{t(`kb.status_${s}`)}</option>)}
-              </select>
+              </Select>
             )}
             {list.data?.can_edit && <button type="button" className="btn btn-accent ms-auto" data-testid="kb-new" onClick={() => setCreating(true)}><Plus size={14} aria-hidden />{t('kb.new_page')}</button>}
           </div>

@@ -42,7 +42,7 @@ export class PackVersionsService {
 
   private async audit(auth: AuthContext, action: string, entityId: string, after: Record<string, unknown>): Promise<void> {
     await this.door.execute(
-      Prisma.sql`INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after) VALUES (${action}::text, 'pmo_pack_version'::text, ${entityId}::text, ${auth.user.id}::uuid, ${JSON.stringify(after)}::jsonb)`,
+      Prisma.sql`SELECT log_audit_write(${action}::text, 'pmo_pack_version', ${entityId}::text, NULL, ${JSON.stringify(after)}::jsonb, NULL)`,
     );
   }
 

@@ -1,11 +1,11 @@
-## اختبارات أمان قاعدة البيانات: تحديث التوقعات القديمة بعد جولتي 11 و13 كانون الأول
+## Database security tests: updating stale expectations after the 11 and 13 December rounds
 
-### تعديل
-- توقع الحالة NL-31 يرتفع من 67 إلى 73 مفتاحاً في كتالوج القائمة: «mail» من الترحيل 2200 (قسم البريد) ومفتاحا «library.templates» و«library.media» من الترحيل 0981 (قائمة المكتبة) ومفتاح «site_daily_reports» من الترحيل 1770 ومفتاحا «sms_connectors» و«calendar_connectors» من الترحيل 3830. لا تغيير في أي صلاحية أو سياسة.
-- توقع الحالة WL-17 يتبع الترحيل 9611 (لا حد أعلى لعدد المواقع): الرسالة صارت «Choose at least one site.» بدل «Choose 1 to 5000 sites».
-- الحالتان HW-23 وHW-25 تستخدمان الآن الإعداد «logs.retention» (غير المحمي، من الترحيل 0044) بدل أصغر مفتاح: أصغر مفتاح صار «advanced_ops» وهو محمي منذ الترحيل 9120، فكان حارس 0072 يرفضه قبل حارس الإعفاء. لا تغيير في الحارسين.
-- توقع الحالة EXT-07 يتبع إعادة التسمية إلى Sham (8853): المالك الآن «sham_definer» والتنفيذ لدور التطبيق «sham_app» بدل الاسمين القديمين.
-- توقعات أبواب EXT-DOOR الست تتبع نص الرسالة الذي يسمي المهمة المطلوبة («signed scim_inbound job» ونحوها) بدل السلسلة العامة «signed job».
-- الحالة LOG-21 تنادي الآن «log_set_retention» بخمسة وسائط كما صارت في الترحيل 1844 (أيام سجل التدقيق وسيط ثالث): الرفض لغير المشرف كما هو (42501) ولا تغيير في الدالة.
-- توقع الحالة SCR-27 يرتفع من 49 إلى 52 نوعاً في كتالوج أنواع البريد: «due_date» من الترحيل 9885 و«due_date_overdue» و«due_date_escalation» من الترحيل 9886، وكلها غير موصى بها فعدد الموصى بها ثابت.
-- توقع الحالة DR-20 يضيف إلى نطاق إعادة التعيين المرتبط بالمواقع الأجزاء «calendar_connectors» و«site_daily_reports» و«sms_connectors» (الترحيلان 1770 و3830، كلها بنطاق «{sites}»).
+### Changed
+- The NL-31 case expectation rises from 67 to 73 keys in the menu catalogue: "mail" from migration 2200 (the mail section), the two keys "library.templates" and "library.media" from migration 0981 (the library menu), the "site_daily_reports" key from migration 1770, and the two keys "sms_connectors" and "calendar_connectors" from migration 3830. No change to any permission or policy.
+- The WL-17 case expectation follows migration 9611 (no upper limit on the number of sites): the message is now "Choose at least one site." instead of "Choose 1 to 5000 sites".
+- Cases HW-23 and HW-25 now use the "logs.retention" setting (unprotected, from migration 0044) instead of the smallest key: the smallest key became "advanced_ops", which is protected since migration 9120, so guard 0072 rejected it before the exemption guard. No change to the two guards.
+- The EXT-07 case expectation follows the rename to Sham (8853): the owner is now "sham_definer" and execution belongs to the application role "sham_app" instead of the two old names.
+- The six EXT-DOOR door expectations follow the message text that names the required job ("signed scim_inbound job" and the like) instead of the generic string "signed job".
+- Case LOG-21 now calls "log_set_retention" with five arguments as it became in migration 1844 (audit-log days as a third argument): the rejection for a non-admin is unchanged (42501) and there is no change to the function.
+- The SCR-27 case expectation rises from 49 to 52 types in the mail-type catalogue: "due_date" from migration 9885 and "due_date_overdue" and "due_date_escalation" from migration 9886, all of them not recommended, so the recommended count is unchanged.
+- The DR-20 case expectation adds to the site-linked reset scope the parts "calendar_connectors", "site_daily_reports" and "sms_connectors" (migrations 1770 and 3830, all with scope "{sites}").

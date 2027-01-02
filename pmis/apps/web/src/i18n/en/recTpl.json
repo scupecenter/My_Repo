@@ -1,0 +1,12 @@
+{
+  "recTpl": {
+    "start_from": "Start from",
+    "mine": "My templates",
+    "previous": "Previous records",
+    "save_as": "Save as template",
+    "name": "Template name",
+    "save": "Save",
+    "saved": "Template saved",
+    "exists": "You already have a template with this name."
+  }
+}

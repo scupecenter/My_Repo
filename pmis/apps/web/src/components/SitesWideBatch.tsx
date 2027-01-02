@@ -6,7 +6,7 @@ import { useBatchEdit } from '@/lib/useBatchEdit';
 import type { SiteMasterMenuItem } from '@/api/siteMaster';
 
 type Cell = { task_id: string; version: number; field?: string; values?: unknown };
-export type SiteCellSave = (a: { task_id: string; version: number; field: never; values: never; value: string | number | boolean }) => Promise<unknown>;
+type SiteCellSave = (a: { task_id: string; version: number; field: never; values: never; value: string | number | boolean }) => Promise<unknown>;
 
 /** What the cell holds before the edit, in the type of the new value, so putting the old value back removes the edit from the draft. */
 const typed = (from: string | null | undefined, like: unknown): unknown => (typeof like === 'number' ? (from === null || from === undefined || from === '' ? null : Number(from)) : typeof like === 'boolean' ? /^(true|yes|1)$/i.test(from ?? '') : (from ?? ''));

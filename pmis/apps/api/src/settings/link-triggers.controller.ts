@@ -35,6 +35,18 @@ export class LinkTriggersController {
     return this.svc.save(id, body);
   }
 
+  @Post('settings/link-rules')
+  @HttpCode(200)
+  saveRule(@Body() body: unknown) {
+    return this.svc.saveRule(body);
+  }
+
+  @Post('settings/link-rules/convert-chain')
+  @HttpCode(200)
+  convertChain() {
+    return this.svc.convertChainRules();
+  }
+
   @Post('settings/link-triggers/:id/preview')
   @HttpCode(200)
   preview(@Param('id') id: string) {

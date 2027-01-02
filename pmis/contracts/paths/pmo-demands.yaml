@@ -1,0 +1,164 @@
+# arc20-order: 1939
+  /pmo-demands:
+    get:
+      tags: [pmo]
+      operationId: listPmoDemands
+      summary: List project demands (PMO-02)
+      description: |
+        0.15.9612. The full list needs `admin.settings` view (403 `action_forbidden`); `mine=1` lists the caller's
+        own demands for any signed-in user. `status` filters to submitted, scored, accepted, deferred, rejected or
+        withdrawn. Newest first.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [submitted, scored, accepted, deferred, rejected, withdrawn] } }
+        - { name: mine, in: query, required: false, schema: { type: string, enum: ['1'] }, description: '1 = only the caller''s own demands.' }
+      responses:
+        '200':
+          description: The demands.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PmoDemand' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [pmo]
+      operationId: submitPmoDemand
+      summary: Submit a project demand for a site (PMO-02)
+      description: |
+        0.15.9612. Any signed-in user. The demand links an existing site (the project/site structure; there is no
+        projects table yet) and the requester, and gets a code `PMO-D-0001` and up. Audited
+        `pmo_demand_submitted`.
+      x-db-path: me_pmo_demand_submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandInput' }
+      responses:
+        '201':
+          description: Submitted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 1940
+  /pmo-demands/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemand
+      summary: One project demand with its per-criterion scores (PMO-02)
+      description: |
+        0.15.9612. `admin.settings` view sees every demand; anyone else sees only an own demand (404 otherwise).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The demand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+# arc20-order: 1941
+  /pmo-demands/{id}/score:
+    post:
+      tags: [pmo]
+      operationId: scorePmoDemand
+      summary: Score a demand against the criteria in force (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. One score of 0 to 5
+        per criterion in force, all of them; the weighted total (0 to 5) is stored with the weight in force when
+        scored. A submitted demand becomes scored; a scored demand may be re-scored while undecided. One audit row
+        `pmo_demand_scored`.
+      x-step-up: true
+      x-db-path: pmo_demand_score
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandScoreInput' }
+      responses:
+        '200':
+          description: Scored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1942
+  /pmo-demands/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoDemand
+      summary: Accept, defer or reject a demand (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match; the requester may
+        not decide an own demand. Accept needs a scored demand and a funding amount within the requested amount,
+        and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
+        carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
+        (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
+        audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
+        the demand-to-project conversion belongs to the pipeline bundle.
+      x-step-up: true
+      x-db-path: pmo_demand_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandDecideInput' }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 1943
+  /pmo-demands/{id}/withdraw:
+    post:
+      tags: [pmo]
+      operationId: withdrawPmoDemand
+      summary: Withdraw an own demand (PMO-02)
+      description: |
+        0.15.9612. The requester withdraws an own demand that is still submitted or scored. Audited
+        `pmo_demand_withdrawn`.
+      x-db-path: me_pmo_demand_withdraw
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandWithdrawInput' }
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
