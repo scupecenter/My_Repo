@@ -76722,7 +76722,7 @@ paths:
       summary: 'FEAT-10/DOM-30 lease write door by body action: save (create or edit the one legal lease record, rent payments included), approve/renew/terminate (with id; approve is second-person and generates the rent schedule), pay-line (with line_id and amount), sharing (tower sharing agreement in or out)'
       responses:
         '200': { description: 'Saved draft lease, transitioned lease, paid line or saved sharing agreement, by action.' }
-        '422': { description: Frequency/escalation not enabled, bank details missing, or the transition is not allowed in the current state. }
+        '422': { description: 'Frequency/escalation not enabled, bank details missing, or the transition is not allowed in the current state.' }
 components:
   securitySchemes:
     cookieAuth:
