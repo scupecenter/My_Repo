@@ -35,6 +35,7 @@ CREATE OR REPLACE FUNCTION layout_my_save(p_screen text, p_layout jsonb) RETURNS
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); ts timestamptz := now();
 BEGIN
+  PERFORM public.arc19_caller_check('layout_my_save');
   IF p_screen IS NULL OR p_screen !~ '^[a-z][a-z0-9_-]{1,80}$' THEN
     PERFORM public.sv_fail('validation_failed', 'Unknown screen.', '{"errors":[{"path":"/screen","code":"invalid"}]}');
   END IF;
@@ -54,6 +55,7 @@ CREATE OR REPLACE FUNCTION layout_my_reset(p_screen text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  PERFORM public.arc19_caller_check('layout_my_reset');
   DELETE FROM public.user_screen_layouts l WHERE l.user_id = a AND l.screen_key = p_screen;
   RETURN jsonb_build_object('screen_key', p_screen, 'reset', true);
 END $$;
@@ -73,15 +75,7 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): a personal display preference (KEEP, with saved_views). Patch the stored plan text idempotently (0361 pattern).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''user_screen_layouts''' IN def) = 0 THEN
-    IF position('''saved_views''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''saved_views''', '''saved_views'', ''user_screen_layouts''');
-  END IF;
-  EXECUTE def;
-END $$;
+-- ARC-03: data-reset classification as cat_reset_table rows (data_reset_plan reads the catalogue; converted from the stored-text patch in 202701021406_user_screen_layouts).
+SELECT public.cat_reset_table_upsert('user_screen_layouts', 'keep', NULL, NULL, 0, NULL, 'ARC-03 catalogue row (202701021406_user_screen_layouts)');
 
 GRANT SELECT, UPDATE ON public.user_screen_layouts TO sham_reset_owner;
