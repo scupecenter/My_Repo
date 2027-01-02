@@ -1,6 +1,6 @@
 # Task options: D6 default start and comment edit window (AUD-WF-03-DEFAULT-START-TE-MOS, AUD-WF-07-COMMENT-EDIT-15MIN)
 
-Migration 5157 (mirror `db/sql/5157_task_options.sql`, byte-identical). Settings > Workflow > Task options. Both options are OFF by default. No new permission key, no new table.
+Migration 5157 (mirror `db/sql/202701021239_task_options.sql`, byte-identical). Settings > Workflow > Task options. Both options are OFF by default. No new permission key, no new table.
 
 Source: `docs/spec/stories-workflow.md`, WF-03 ("the default start date is today (or the TE MOS date for D6)") and WF-07 ("comments cannot be edited after 15 minutes and cannot be deleted", marked ASSUMPTION). The engine did neither: `wf_start` always defaulted to today and a comment could not be changed at all.
 

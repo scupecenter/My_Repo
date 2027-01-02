@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
 import { MyDayService } from './my-day.service';
@@ -13,7 +13,6 @@ import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
 import { downloadHeaders } from '../documents/naming';
-
 
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
 function reactionEmoji(body: unknown): string {
@@ -158,29 +157,19 @@ export class TasksController {
   @Put('settings/comment-threads')
   async setThreadSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.workflow.setThreadSettings(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 
   // AUD-WF-03 and AUD-WF-07 (5157): the D6 default start and the comment edit window (Settings > Workflow > Task options).
   @Get('settings/task-options')
   async taskOptions(@Res({ passthrough: true }) res: Response) {
     const r = await this.workflow.taskOptions();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 
   @Put('settings/task-options')
   async setTaskOptions(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.workflow.setTaskOptions(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 
   @Patch('comments/:id')
   editComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.workflow.editComment(auth, id, body);
-  }
 
   @Get('tasks/:id/comments')
   comments(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {

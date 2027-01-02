@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -40,6 +40,13 @@ export class PermissionsController {
     await this.permissions.decideRequest(auth, id, body);
   }
 
+  /** K-4 (N-045): one click grants View on the request's module to a profile and marks the request granted. */
+  @Post('access-requests/:id/grant')
+  @HttpCode(204)
+  async grantRequest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.permissions.grantRequest(auth, id, body);
+  }
+
   @Get('permissions/unopenable-modules')
   unopenable(@Auth() auth: AuthContext) {
     return this.permissions.unopenableModules(auth);
@@ -77,4 +84,16 @@ export class PermissionsController {
     res.setHeader('ETag', etagHeader(p.version));
     return p;
   }
+
+  @Get('permission-profiles/:id/impact')
+  impact(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.permissions.impact(auth, id);
+  }
+
+  @Delete('permission-profiles/:id')
+  @HttpCode(204)
+  async remove(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.permissions.remove(auth, id, body);
+  }
+
 }

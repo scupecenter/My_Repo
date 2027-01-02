@@ -9,6 +9,7 @@ import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
+import { Select } from '@/components/ui/Select';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
@@ -83,6 +84,8 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * N-062 (0.15.833): a comment can be answered (one level of replies, shown under it), and a comment can be about one field of the record (`cells` lists the
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
+type CommentSendOpts = { parent_id?: string; cell_key?: string };
+export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
 export type CommentSendOpts = { parent_id?: string; cell_key?: string };
 export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, onEdit, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
@@ -178,10 +181,10 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
       {threads && !!cells?.length && (
         <label className="mt-2 flex items-center gap-2 text-xs text-mute">{t('comment.about_field')}
-          <select className="input w-auto py-1 text-xs" data-testid="comment-cell" value={cell} onChange={(e) => setCell(e.target.value)}>
+          <Select className="input w-auto py-1 text-xs" data-testid="comment-cell" value={cell} onChange={(e) => setCell(e.target.value)}>
             <option value="">{t('comment.about_none')}</option>
             {cells.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />

@@ -1,0 +1,201 @@
+# arc20-order: 1142
+  /support-centre/config:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreConfig
+      summary: Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+      description: Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportCentreConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1144
+  /support-centre/diagnostics/preview:
+    post:
+      tags: [settings]
+      operationId: previewSupportDiagnostics
+      summary: Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+      description: Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportDiagnosticsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportDiagnosticsPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1145
+  /support-centre/tickets:
+    get:
+      tags: [settings]
+      operationId: listSupportTickets
+      summary: Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+      description: A caller sees own tickets; a System Admin sees all.
+      x-db-path: support_ticket_list
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createSupportTicket
+      summary: Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+      description: Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
+      x-db-path: support_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTicketInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1146
+  /support-centre/tickets/{ticket_id}:
+    get:
+      tags: [settings]
+      operationId: getSupportTicket
+      summary: One ticket with attachments and deliveries (0.15.9704)
+      description: Returns one ticket with its attachments and deliveries.
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1147
+  /support-centre/tickets/{ticket_id}/attachments:
+    post:
+      tags: [settings]
+      operationId: attachSupportTicket
+      summary: Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+      description: The file is type/size checked and virus-scanned before it is stored on the draft ticket.
+      x-db-path: support_ticket_attach
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportAttachmentInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAttachment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1148
+  /support-centre/tickets/{ticket_id}/send:
+    post:
+      tags: [settings]
+      operationId: sendSupportTicket
+      summary: Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+      description: Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
+      x-db-path: support_delivery_record
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1149
+  /support-centre/tickets/{ticket_id}/transition:
+    post:
+      tags: [settings]
+      operationId: transitionSupportTicket
+      summary: Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+      description: Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
+      x-db-path: support_ticket_transition
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTransitionInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1150
+  /support-centre/tickets/{ticket_id}/file:
+    get:
+      tags: [settings]
+      operationId: downloadSupportTicketFile
+      summary: Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+      description: Returns the air-gapped ticket file used as the delivery fallback.
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The ticket file.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}

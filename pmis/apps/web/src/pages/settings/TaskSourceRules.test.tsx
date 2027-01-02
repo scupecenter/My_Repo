@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetRegisterRules } from '@/mocks/handlers.registerRules';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { TaskSourceRules } from './TaskSourceRules';
 
 beforeEach(() => resetRegisterRules());
@@ -12,10 +12,10 @@ describe('task source rules (0770)', () => {
     await signIn('pm');
     renderApp(<TaskSourceRules />);
     expect(await screen.findByTestId('tsr-row-procurement-B2')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-register'), 'procurement');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-task'), 'B3');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-date'), 'po_wo_date');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-cond'), 'order_status');
+    await pickSelect(userEvent, screen.getByTestId('tsr-new-register'), 'procurement');
+    await pickSelect(userEvent, screen.getByTestId('tsr-new-task'), 'B3');
+    await pickSelect(userEvent, screen.getByTestId('tsr-new-date'), 'po_wo_date');
+    await pickSelect(userEvent, screen.getByTestId('tsr-new-cond'), 'order_status');
     await userEvent.click(within(screen.getByTestId('tsr-new-values')).getByLabelText('Delivered'));
     await userEvent.click(screen.getByTestId('tsr-new-add'));
     expect(screen.getByTestId('tsr-row-procurement-B3').textContent).toMatch(/Delivered/);
