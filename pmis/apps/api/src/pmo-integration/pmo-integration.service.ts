@@ -10,7 +10,7 @@ import { DoorService } from '../platform/db-door';
 
 type Probe = { table?: string; fn?: string };
 type ModuleDef = { key: string; title: string; pr: number; migration: number | null; probes: Probe[]; note: string };
-type LinkDef = { key: string; from: string; to: string; via: string; flow: Prisma.Sql };
+type LinkDef = { key: string; from: string; to: string; via: string; flow?: Prisma.Sql };
 
 /**
  * PMO-15 (migration 9614): the integration wiring of the PMO. The module and link tables below are
@@ -52,13 +52,13 @@ export const PMO_LINKS: LinkDef[] = [
   // pmo_type_get). The WBS nodes carry no cost class and the ledger entries no site key, so the wbs->finance
   // flow joins on the site cost class (pmo_budget_cost_class, 9613); the risk->reports flow asks the reports
   // scope itself (pmo_in_scope_site, 9649) whether a snapshot site is in scope.
-  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_demands` },
-  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_demands d JOIN pmo_stage_gate_decisions g ON g.subject_kind = 'site' AND g.subject_id = d.site_id WHERE d.status = 'accepted' AND g.gate_key = 'idea' AND g.decision = 'go'` },
-  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_stage_gate_decisions g JOIN pmo_allocations a ON a.site_id = g.subject_id WHERE g.subject_kind = 'site' AND g.decision = 'go' AND a.status = 'committed'` },
-  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_allocations a JOIN pmo_wbs_nodes w ON w.site_id = a.site_id AND w.skill_code = a.skill_code WHERE a.status = 'committed' AND w.removed_at IS NULL` },
-  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_wbs_nodes w JOIN pmo_budget_cost_class b ON b.scope = 'site' AND b.ref = w.site_id WHERE w.removed_at IS NULL` },
-  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_funding_sources f JOIN pmo_risk_exposure_snapshots s ON s.scope = 'site' AND s.site_id = f.site_id` },
-  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_risk_exposure_snapshots s WHERE s.scope = 'site' AND s.site_id IS NOT NULL AND public.pmo_in_scope_site(s.site_id, NULL)` },
+  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.' },
+  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.' },
+  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.' },
+  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.' },
+  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.' },
+  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.' },
+  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.' },
   { key: 'reports->exports', from: 'reports', to: 'exports', via: 'A scheduled report run is what the site PDF package exports.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_report_runs r WHERE public.pmo_export_settings_json() IS NOT NULL` },
   { key: 'exports->contracts', from: 'exports', to: 'contracts', via: 'The exported package carries the contract state (expiry, renewal) of the site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_contracts c WHERE c.site_id IS NOT NULL AND public.pmo_export_settings_json() IS NOT NULL` },
   { key: 'contracts->benefits', from: 'contracts', to: 'benefits', via: 'A contract delivers the benefits registered against the same site.', flow: Prisma.sql`SELECT count(*)::int AS n FROM pmo_contracts c JOIN register_records r ON r.register_key = 'benefits_realization' AND r.site_id = c.site_id AND r.is_current AND r.state <> 'voided' WHERE c.site_id IS NOT NULL` },
@@ -148,11 +148,13 @@ export class PmoIntegrationService extends DoorService {
     return updated ? normalizeConnector(updated) : updated;
   }
 
-  async wiring(): Promise<unknown> {
+  async wiring(auth: AuthContext): Promise<unknown> {
+    await this.access.requireModuleView(auth, 'admin.settings');
     return this.buildStatus();
   }
 
-  async errorStates(): Promise<unknown> {
+  async errorStates(auth: AuthContext): Promise<unknown> {
+    await this.access.requireModuleView(auth, 'admin.settings');
     const status = await this.buildStatus() as { modules: { key: string; title: string; pr: number; status: WiringStatus; detail: string }[]; links: { key: string; status: WiringStatus; detail: string }[]; connectors: ConnectorRow[]; gaps: number };
     const moduleErrors = status.modules
       .filter((m) => m.status !== 'verified')
@@ -178,6 +180,7 @@ export class PmoIntegrationService extends DoorService {
   }
 
   async verify(auth: AuthContext): Promise<unknown> {
+    await this.access.requireModuleView(auth, 'admin.settings');
     await this.limit(auth);
     const status = await this.buildStatus() as { modules: { key: string; status: WiringStatus; detail: string; evidence: string }[]; links: { key: string; status: WiringStatus; detail: string; evidence: string }[] };
     const rows = [
@@ -213,6 +216,8 @@ export class PmoIntegrationService extends DoorService {
       return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'missing' as WiringStatus, detail: `Partly present (${present} of ${m.probes.length} probes): a complete module must have all of them.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
     });
     const byKey = new Map(modules.map((m) => [m.key, m.status]));
+    const flowCounts = (await this.callJ(
+      Prisma.sql`SELECT pmo_integration_flow_counts_json() AS j`)) as Record<string, number> | null;
     const links: { key: string; from: string; to: string; via: string; status: WiringStatus; detail: string; evidence: string; flow_proven: boolean; flow_rows: number | null }[] = [];
     for (const l of PMO_LINKS) {
       const from = byKey.get(l.from) as WiringStatus;
@@ -235,7 +240,9 @@ export class PmoIntegrationService extends DoorService {
       // failure so the verify journal insert that follows still works in the same transaction.
       await this.db.tx.$executeRaw(Prisma.sql`SAVEPOINT pmo_flow`);
       try {
-        const rows = await this.db.tx.$queryRaw<{ n: number }[]>(l.flow);
+        const rows = l.flow
+          ? await this.db.tx.$queryRaw<{ n: number }[]>(l.flow)
+          : [{ n: Number(flowCounts?.[l.key] ?? 0) }];
         await this.db.tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT pmo_flow`);
         const n = Number(rows[0]?.n ?? 0);
         links.push({ ...base, status: 'verified' as WiringStatus, detail: `Both ends exist in this database; the flow query ran and found ${n} flowing row(s).`, evidence: `${l.from} verified; ${l.to} verified; flow_rows: ${n}`, flow_proven: true, flow_rows: n });

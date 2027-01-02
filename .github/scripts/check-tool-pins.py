@@ -12,6 +12,11 @@ Fails (exit 1) when any workflow under .github/workflows:
   * fetches Semgrep rules remotely (`p/default`, `--config http...`) instead
     of the vendored, hash-pinned rules file, or that file's sha256 differs
     from the registry;
+  * does not use a registered tool image at all: usage is either the exact
+    pinned reference in a workflow, or `tool-image.py ensure|warm <name>`
+    together with the image's exact digest `cache_key` (tool-image.py reads
+    the pinned reference from the registry and verifies the digest, so an
+    image used only that way never appears as a literal reference);
   * restores a tool-image cache with `restore-keys` or a key that does not
     contain the pinned digest, or grants `packages: write` anywhere (the
     image cache needs no package permission; a future GHCR mirror must add
@@ -80,8 +85,18 @@ for im in PINS["images"]:
             for m in re.finditer(r"(?<![\w/.-])" + repo + r":[A-Za-z0-9][A-Za-z0-9._-]*(?:@sha256:[0-9a-f]+)?", line):
                 if m.group(0) != im["ref"]:
                     err(fname, lineno, f"image reference {m.group(0)!r} != pinned {im['ref']!r}")
-    if im["ref"] not in all_text:
-        err("tool-pins.json", 0, f"pinned image {im['name']} ({im['ref']}) is not used in any workflow")
+    # Usage via tool-image.py: the exact image name as an ensure/warm
+    # argument on one line (other image names may precede it), plus the
+    # exact digest cache_key checked below. Any literal repository mention
+    # was already required above to equal the pinned ref exactly.
+    via_tool_image = bool(re.search(
+        r"tool-image\.py[^\S\n]+(?:ensure|warm)[^\S\n]+"
+        r"(?:[A-Za-z0-9_-]+[^\S\n]+)*" + re.escape(im["name"]) + r"(?![\w-])",
+        all_text))
+    if im["ref"] not in all_text and not via_tool_image:
+        err("tool-pins.json", 0,
+            f"pinned image {im['name']} ({im['ref']}) is not used in any workflow "
+            f"(exact ref, or tool-image.py ensure/warm {im['name']} with its cache_key)")
     if im["cache_key"] not in all_text:
         err("tool-pins.json", 0, f"cache key for {im['name']} not found in any workflow")
 
@@ -95,6 +110,12 @@ for fname, text in workflows.items():
                 err(fname, i + 1, "tool-image cache restore must not use restore-keys")
             if not re.search(r"tool-image-[a-z-]+-[0-9a-f]{64}-linux-amd64-v1", line):
                 err(fname, i + 1, "tool-image cache key must contain the full pinned digest")
+
+for b in PINS.get("binaries", []):
+    if b["url"] not in all_text:
+        err("tool-pins.json", 0, "pinned binary %s url not used in any workflow" % b["name"])
+    if b["sha256"] not in all_text:
+        err("tool-pins.json", 0, "pinned binary %s sha256 not verified in any workflow" % b["name"])
 
 rules = PINS["semgrep_rules"]
 rules_path = os.path.join(ROOT, rules["path"])

@@ -157,7 +157,7 @@ export function assertPlcRiskResponsePlan(
   }
 }
 
-export function plcOverdueResponses(
+function plcOverdueResponses(
   responses: readonly PlcRiskResponse[],
   todayIso: string,
 ): PlcRiskResponse[] {
@@ -427,7 +427,7 @@ export function assessPlcGateRisks(input: {
 /* AI/Ask: proposal + diff + draft only, no write door                */
 /* ------------------------------------------------------------------ */
 
-export const PLC_RISK_AI_FORBIDDEN_ACTIONS = [
+const PLC_RISK_AI_FORBIDDEN_ACTIONS = [
   'realise',
   'close',
   'approve',

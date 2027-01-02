@@ -1,0 +1,23 @@
+{
+  "dailyPlanSettings": {
+    "title": "Daily Plan",
+    "note": "The columns of each tab and their order, the regions the screen opens with, the time after which today's plan locks itself, and the hour of the reminder to the L1 holders when the next working day is still empty. Export and Copy for email always keep the column order of the owner's sheet.",
+    "move_up": "Move {{col}} up",
+    "move_down": "Move {{col}} down",
+    "scope": "Default region scope",
+    "scope_mine": "My regions (where I hold the Daily Plan)",
+    "scope_all": "Every region I can see",
+    "lock_time": "Automatic lock time",
+    "lock_time_hint": "Empty: no automatic lock.",
+    "reminder": "Reminder when Tomorrow is empty",
+    "no_reminder": "No reminder",
+    "reminder_hint": "In-app notice to the L1 holders of the region, once a day.",
+    "defaults": "Columns of the owner sheet",
+    "discipline_view": "Discipline default view (CW/TE)",
+    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission).",
+    "request_gate": "Field-trip request prerequisites",
+    "request_gate_hint": "A site that misses a checked prerequisite stays on the plan with a warning; only its field-trip request waits.",
+    "gate_procurement": "Procurement approved",
+    "gate_access": "Access request registered"
+  }
+}

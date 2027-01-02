@@ -1,4 +1,4 @@
-/** Adapted Primer foundation: a loading spinner. With `label` it is announced once as a
+/** Adapted Carbon foundation: a loading spinner. With `label` it is announced once as a
  *  status; without one it is decorative and the surrounding region must announce loading.
  *  Reduced-motion users get a slow pulse instead of rotation (index.css). */
 interface SpinnerProps { label?: string; size?: 'sm' | 'md' | 'lg'; className?: string }

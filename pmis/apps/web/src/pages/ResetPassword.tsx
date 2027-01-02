@@ -56,6 +56,8 @@ export function ResetPassword() {
               <h1 className="text-2xl font-bold">{t('reset.title')}</h1>
               <p className="mt-1 text-mute">{t('reset.subtitle')}</p>
             </div>
+            <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy={weak.length > 0 ? 'reset-rules reset-weak' : 'reset-rules'} invalid={weak.length > 0} />
+            <PasswordField id="confirm-password" label={t('reset.confirm_password')} testid="reset-password2" autoComplete="new-password" value={pw2} onChange={setPw2} describedBy={mismatch ? 'reset-mismatch' : undefined} invalid={mismatch} />
             <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy="reset-rules" />
             <PasswordField id="confirm-password" label={t('reset.confirm_password')} testid="reset-password2" autoComplete="new-password" value={pw2} onChange={setPw2} />
             <div>

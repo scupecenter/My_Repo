@@ -1,0 +1,14 @@
+{
+  "module": {
+    "sites": "Sites",
+    "approvals": "Approvals",
+    "my_work": "My Work",
+    "dashboard": "Dashboard",
+    "procurement": "Procurement",
+    "warehouse": "Warehouse",
+    "quality": "Quality",
+    "issues": "Issue Log",
+    "risks": "Risk Register",
+    "reports": "Reports"
+  }
+}

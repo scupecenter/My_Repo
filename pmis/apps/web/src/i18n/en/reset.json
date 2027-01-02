@@ -1,0 +1,20 @@
+{
+  "reset": {
+    "title": "Choose a new password",
+    "subtitle": "Use at least 12 characters. It cannot be a common password or contain your email, ID or phone.",
+    "new_password": "New password",
+    "confirm_password": "Repeat the new password",
+    "rules": "After the change, every open session ends and you sign in again (with your authenticator code if it is on).",
+    "mismatch": "The two passwords are not the same.",
+    "weak": "This password does not meet the rules. Use at least 12 characters, not a common password, not your email, ID or phone, and not your current password.",
+    "button": "Change password",
+    "done_title": "Password changed",
+    "done_body": "Sign in with your new password.",
+    "to_login": "Go to sign in",
+    "bad_title": "This link cannot be used",
+    "bad_body": "It is not valid, was already used or has expired. Ask for a new link.",
+    "new_link": "Ask for a new link",
+    "factor": "Authenticator or recovery code (only if asked)",
+    "factor_hint": "Leave empty unless your administrator requires an extra factor for recovery."
+  }
+}

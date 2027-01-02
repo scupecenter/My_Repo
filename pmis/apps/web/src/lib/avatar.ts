@@ -1,7 +1,7 @@
 /** Generated avatars (interface features, item 15): a stable colour and the initials of a name. No image is stored or fetched. */
 export type AvatarStyle = 'initials' | 'gradient' | 'geometric' | 'none';
 export type AvatarShape = 'circle' | 'rounded';
-export type AvatarPalette = 'brand' | 'varied';
+type AvatarPalette = 'brand' | 'varied';
 
 /** The first letter of the first two words (Arabic and Latin), upper-cased for Latin; a name with no letters gives "?". */
 export function initialsOf(name: string | null | undefined): string {
@@ -22,7 +22,7 @@ export function hashOf(text: string): number {
 /** Twelve hues kept apart; with 38 to 42 percent lightness white text keeps a contrast above 4.5. */
 const HUES = [212, 256, 288, 330, 352, 14, 28, 150, 172, 190, 232, 96] as const;
 
-export interface AvatarLook { background: string; shapeIndex: number; hue: number }
+interface AvatarLook { background: string; shapeIndex: number; hue: number }
 
 export function avatarLook(seed: string, style: AvatarStyle, palette: AvatarPalette): AvatarLook {
   const h = hashOf(seed);

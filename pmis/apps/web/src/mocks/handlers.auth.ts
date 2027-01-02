@@ -1,14 +1,13 @@
 // MSW handlers for local sign-in (ADR 0012): login, change password, step-up by password, create user, admin reset. Synthetic only.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import { accountKeyOf, ACCOUNTS, attempts, cred, db, save, sessionBody, STAFF, stepUpValid, tfLabel, viewer, type Cred } from './db';
+import { sblock, accountKeyOf, ACCOUNTS, attempts, cred, db, save, sessionBody, STAFF, stepUpValid, tfLabel, viewer, type Cred } from './db';
 import { ENROL_CODE_MS, matchStep, newEnrolCode, newRecoveryCodes, newSecret, normaliseEnrolCode, otpauth } from './totp';
 import { guard, problem, stepUp } from './handlers';
 import { userOf } from './handlers.admin';
 import { uid } from './ids';
 import { NEW_DEVICE_MOCK_CODE, newDeviceState } from './newDevice';
 import { passkeyState } from './passkeys';
-import { sblock } from './signinBlock';
 
 const B = API_BASE;
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60_000, RATE_PER_MIN = 10;

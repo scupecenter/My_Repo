@@ -20,6 +20,7 @@ const REPORT22_OUT_OF_SCOPE = ["report approval is never data approval: publish 
 export class Design48Report22Service extends Design48SurfaceService {
   constructor(door: DbDoorService, access: AccessService) {
     super(door.database(), access, {
+      governanceLayer: true,
       group: 'report22', route: 'ai/design48/report22', items: REPORT22_ITEMS,
       settingsKey: REPORT22_SETTINGS_KEY, defaults: REPORT22_DEFAULTS,
       operations: REPORT22_OPS, outOfScope: REPORT22_OUT_OF_SCOPE, run: runReport22,

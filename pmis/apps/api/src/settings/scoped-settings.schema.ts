@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonValueSchema } from "../common/json-value";
 
 const key = z.string().trim().min(1).max(128);
 const reason = z.string().trim().min(3).max(1000);
@@ -34,7 +35,7 @@ export const scopedSaveSchema = z
     project,
     user,
     device,
-    value: z.unknown(),
+    value: jsonValueSchema,
   })
   .strict()
   .refine((b) => b.value !== null && b.value !== undefined, { message: "value is required; delete the row to clear it." });

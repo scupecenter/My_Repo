@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { SavedViews } from '@/components/SavedViews';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 type F = { q: string };
 const props = { screen: 'pill-test', value: { q: '' }, empty: { q: '' }, onApply: vi.fn() };
@@ -43,7 +43,7 @@ describe('Saved-view pills', () => {
     localStorage.setItem(`pmis.viewpills.${screenKey}`, JSON.stringify([gamma.id, alpha.id, delta.id, beta.id]));
     renderApp(<SavedViews<F> {...props} screen={screenKey} />);
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('views-folder'), 'F1');
+    await pickSelect(u, await screen.findByTestId('views-folder'), 'F1');
     await u.click(await screen.findByTestId(`views-tab-${screenKey}-${alpha.id}`));
     expect(screen.queryByTestId(`views-tab-${screenKey}-${gamma.id}`)).toBeNull();
     await u.click(await screen.findByTestId('views-pill-later'));

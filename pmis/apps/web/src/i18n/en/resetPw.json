@@ -1,0 +1,20 @@
+{
+  "resetPw": {
+    "open": "Reset password",
+    "title": "Reset password for {{name}}",
+    "submit": "Reset password",
+    "note": "The user gets a new temporary password, is signed out everywhere, and must change it at the next sign-in. Your password is asked once.",
+    "done_title": "Password reset",
+    "self": "Use Change password for your own account.",
+    "recovery_open": "Issue recovery code",
+    "recovery_title": "Recovery code for {{name}}",
+    "recovery_submit": "Issue code",
+    "recovery_note": "A one-time 6-digit code is shown once for you to give the person. They confirm with their email and the code, choose a new password, and every session ends. Your password is asked once.",
+    "recovery_done_title": "Recovery code issued",
+    "unlock_open": "Unlock account",
+    "unlock_title": "Unlock {{name}}",
+    "unlock_submit": "Unlock",
+    "unlock_note": "Clears a temporary or permanent lock and the failure counters. The person is told in-app. Your password is asked once.",
+    "unlock_done": "Account unlocked"
+  }
+}

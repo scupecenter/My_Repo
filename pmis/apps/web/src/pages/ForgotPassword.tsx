@@ -93,8 +93,10 @@ export function ForgotPassword() {
             </div>
             <div>
               <label className="block text-sm font-semibold" htmlFor="forgot-identifier">{t('login.label')}</label>
-              <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+              <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} aria-invalid={!!err} aria-describedby={err ? 'forgot-error' : undefined} />
             </div>
+            {err && <p role="alert" id="forgot-error" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
+            <button className="btn btn-accent w-full" data-testid="forgot-submit" type="submit" disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</button>
             <fieldset>
               <legend className="text-sm font-semibold">{t('forgot.channel')}</legend>
               <div className="mt-1 flex gap-2">
@@ -102,10 +104,8 @@ export function ForgotPassword() {
                   <input type="radio" name="forgot-channel" data-testid="forgot-channel-email" checked={channel === 'email'} onChange={() => setChannel('email')} />
                   {t('forgot.channel_email')}
                 </label>
-                <label className="flex items-center gap-2 text-sm">
                   <input type="radio" name="forgot-channel" data-testid="forgot-channel-sms" checked={channel === 'sms'} onChange={() => setChannel('sms')} />
                   {t('forgot.channel_sms')}
-                </label>
               </div>
             </fieldset>
             {err && <p role="alert" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}

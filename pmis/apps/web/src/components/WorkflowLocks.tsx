@@ -74,6 +74,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('locks.sites_title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>
             <th className="px-2 text-start">{t('locks.milestone')}</th><th className="px-2 text-start">{t('locks.done')}</th><th className="px-2 text-start">{t('locks.column')}</th>

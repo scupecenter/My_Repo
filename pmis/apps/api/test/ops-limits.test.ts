@@ -155,10 +155,31 @@ describe('sign-in rate limits (migration 0563)', () => {
   });
 });
 
-describe('account recovery and permanent lock (migration 12310, SEC27-04)', () => {
-  it('are in the catalogue with safe defaults, range-checked, and cross-checked', async () => {
+describe('password policy, lockout and invitations (9632, card 17)', () => {
+  it('are in the catalogue with the previous numbers, refuse max below min, and follow a saved value', async () => {
     await reset();
     const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string }[]).map((i) => [i.key, i]));
+    const keys = ['password.min_length', 'password.max_length', 'password.require_upper', 'password.require_lower', 'password.require_digit', 'password.require_symbol', 'login.lock_attempts', 'login.lock_minutes', 'invitations.enabled'];
+    expect(keys.map((k) => byKey[k]?.value)).toEqual([12, 128, 0, 0, 0, 0, 5, 15, 1]);
+    expect(keys.every((k) => byKey[k]?.group === 'security')).toBe(true);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'password.min_length': 40, 'password.max_length': 32 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'password.min_length': 4 }, reason: REASON }, tag)).status).toBe(422);
+    const ok = await put(admin, { values: { 'password.min_length': 16, 'password.require_digit': 1, 'login.lock_attempts': 3, 'login.lock_minutes': 30, 'invitations.enabled': 0 }, reason: REASON }, tag);
+    expect(ok.status).toBe(200);
+    await app.get(OpsLimitsService).refresh();
+    expect(limit('password.min_length')).toBe(16);
+    expect(limit('login.lock_attempts')).toBe(3);
+    expect(limit('invitations.enabled')).toBe(0);
+    expect((await q<{ n: number }>(db, `SELECT ops_limit('login.lock_minutes') AS n`))[0]!.n).toBe(30);
+    resetLimits();
+    expect(limit('password.min_length')).toBe(12);
+  });
+});
+
+describe('account recovery and permanent lock (migration 12310, SEC27-04)', () => {
+  it('are in the catalogue with safe defaults, range-checked, and cross-checked', async () => {
     const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string; unit: string }[]).map((i) => [i.key, i]));
     const keys = ['recovery.email_enabled', 'recovery.sms_enabled', 'recovery.admin_enabled', 'recovery.link_minutes', 'recovery.code_minutes',
       'recovery.request_ip_limit', 'recovery.request_identifier_limit', 'recovery.request_window_minutes', 'recovery.confirm_ip_limit',
@@ -166,15 +187,10 @@ describe('account recovery and permanent lock (migration 12310, SEC27-04)', () =
       'recovery.notify_admin', 'lockout.permanent_failures', 'lockout.notify_admin'];
     expect(keys.map((k) => byKey[k]?.value)).toEqual([1, 1, 1, 30, 10, 10, 3, 60, 20, 5, 2, 60, 0, 1, 0, 1]);
     expect(keys.every((k) => byKey[k]?.group === 'sessions')).toBe(true);
-    const tag = etag(r);
     expect((await put(admin, { values: { 'recovery.code_minutes': 1 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'recovery.delay_base_seconds': 30, 'recovery.delay_max_seconds': 10 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'lockout.permanent_failures': 5 }, reason: REASON }, tag)).status).toBe(422); // must exceed lockout.failures
     expect((await put(admin, { values: { 'lockout.permanent_failures': 10, 'recovery.sms_enabled': 0 }, reason: REASON }, tag)).status).toBe(200);
-    await reset();
-    resetLimits();
-  });
-});
 
 describe('volume limits are raisable and removable (item 20)', () => {
   it('0 removes a volume limit in code; safety limits are untouched', () => {
@@ -193,5 +209,3 @@ describe('volume limits are raisable and removable (item 20)', () => {
       resetLimits();
     }
     expect(limit('import.max_rows')).toBe(OPS_LIMIT_DEFAULTS['import.max_rows']);
-  });
-});
