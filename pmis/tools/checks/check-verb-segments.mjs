@@ -46,7 +46,7 @@ export const BASELINE = {
   deactivate: 4,
   decide: 15,
   deindex: 1,
-  delete: 8,
+  delete: 9,
   disable: 2,
   discard: 1,
   dismiss: 1,

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -11,6 +11,74 @@ export class ExternalSettingsController {
   @Header('Cache-Control', 'no-store')
   list() {
     return this.svc.listSettings();
+  }
+
+  @ExternalCall()
+  @HttpCode(200)
+  @Post('pbx/test-connection')
+  pbxTest(@Body() body: unknown) {
+    return this.svc.pbxTestConnection(body);
+  }
+
+  @ExternalCall()
+  @HttpCode(200)
+  @Post('pbx/calls')
+  pbxCall(@Body() body: unknown) {
+    return this.svc.pbxOriginate(body);
+  }
+
+  @Post('pbx/calls/:id/hangup')
+  pbxHangup(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pbxHangup(id, body);
+  }
+
+  @Get('pbx/calls')
+  @Header('Cache-Control', 'no-store')
+  pbxCalls(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxCalls(limit, offset);
+  }
+
+  @Get('pbx/extensions')
+  @Header('Cache-Control', 'no-store')
+  pbxExtensions(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxExtensions(limit, offset);
+  }
+
+  @HttpCode(200)
+  @Post('pbx/extensions/:id/link-user')
+  pbxExtensionLinkUser(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pbxExtensionLinkUser(id, body);
+  }
+
+  @Get('pbx/recordings')
+  @Header('Cache-Control', 'no-store')
+  pbxRecordings(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxRecordings(limit, offset);
+  }
+
+  @Get('pbx/cdr')
+  @Header('Cache-Control', 'no-store')
+  pbxCdr(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxCdr(limit, offset);
+  }
+
+  @Get('pbx/report')
+  @Header('Cache-Control', 'no-store')
+  pbxReport() {
+    return this.svc.pbxReport();
+  }
+
+  @ExternalCall()
+  @HttpCode(200)
+  @Post('pbx/sync')
+  pbxSync(@Body() body: unknown) {
+    return this.svc.pbxSync(body);
+  }
+
+  @HttpCode(200)
+  @Post('pbx/delete')
+  pbxDelete(@Body() body: unknown) {
+    return this.svc.pbxDelete(body);
   }
 
   @Put(':kind')

@@ -130,7 +130,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
 | `compare` | 4 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
-| `delete` | 8 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason) |
+| `delete` | 9 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason), `POST /settings/integrations/external/pbx/delete` (full PBX connection and local-row removal with reason) |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
 | `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |

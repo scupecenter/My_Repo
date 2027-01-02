@@ -58056,6 +58056,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/pbx/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the PBX connection before activation (reason, audited)
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones. Native SIP (`sip_mode: native`) is proved by a real SIP REGISTER with digest auth plus an OPTIONS probe against the registrar with the sealed `sip_password`; only a 2xx REGISTER proves the credential, and missing provider, `sip_domain`, `sip_username`, extension or `sip_password` is 422. Api mode is proved by one pinned-https GET to base_url + test_path carrying the sealed api_token as Bearer; missing provider, base_url, extension or api_token is 422. The secret is never returned; a failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested mode, provider, SIP registrar/domain/transport/port/username/listener or base URL and paths, extension, caller, trunk, direction, conflict policy, switches and credentials for 10 minutes and answers activation_proof_expires_at; enabling PBX without such a fresh proof is refused. `reason` 3 to 1000 characters.
+         */
+        post: operations["pbxTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PBX call log
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated originated, native SIP and webhook-recorded calls with total/next_offset; no secrets.
+         */
+        get: operations["pbxListCalls"];
+        put?: never;
+        /**
+         * Originate a PBX click-to-call (reason, audited)
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX is off or direction is inbound). One deduped call row is written first; a duplicate dedup_key returns the existing call and never originates twice. Native SIP registers (REGISTER with digest auth) and originates a real SIP INVITE with SDP through the sealed `sip_password`, keeping the live dialog for the hangup path (CANCEL while ringing, BYE once answered); a non-2xx INVITE or transport failure is recorded dead_letter with its reason. Api mode sends one pinned-https POST to base_url + originate_path with the sealed api_token and the dedup_key as Idempotency-Key; provider failure is recorded dead_letter with its reason and attempt count and retries honor Retry-After. The secret is never returned. `reason` 3 to 1000 characters.
+         */
+        post: operations["pbxOriginateCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/calls/{id}/hangup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hang up a live native SIP call (BYE, reason, audited)
+         * @description 0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX or native SIP is off). Sends SIP BYE on the live dialog, records the completed call and CDR through the one apply door; an unknown or finished call answers 404. `reason` 3 to 1000 characters.
+         */
+        post: operations["pbxHangupCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Local PBX SIP extensions
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated local extension entities applied from native SIP registration/calls, webhook or sync; no secrets.
+         */
+        get: operations["pbxListExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/extensions/{id}/link-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a PBX extension to its system user (reason, audited)
+         * @description 0.15.999989. System Admin (403 `action_forbidden` otherwise). Fills or clears (`user_id: null`) the local extension's `user_id` foreign key; an unknown extension or user answers 404. `reason` 3 to 1000 characters; the audit log carries ids only.
+         */
+        post: operations["pbxExtensionLinkUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Local PBX recording metadata
+         * @description 0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated recording metadata by call FK; never a signed URL or secret.
+         */
+        get: operations["pbxListRecordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/cdr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Local PBX CDR rows
+         * @description 0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated call detail records by call/extension FK.
+         */
+        get: operations["pbxListCdr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PBX CDR report
+         * @description 0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Totals by status/direction, billed seconds, conflicts and dead letters over the local entities; no numbers, no secrets. Same REST surface serves web and mobile clients.
+         */
+        get: operations["pbxReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync PBX extensions, recordings and CDR (native SIP refresh or provider pull, reason, audited)
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Refused while direction is outbound. Native SIP never falls back to the provider HTTP API: extensions, calls and CDR are maintained by REGISTER/INVITE/BYE themselves, so sync refreshes the SIP registration and the inbound listener and answers the SIP status with zero applied/duplicates/conflicts/skipped/pages and no provider pull. Api mode pulls paginated pinned-https GET pages (page/limit=100, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff honoring Retry-After; pagination has no page cap (provider has_more/next_page/total_pages metadata wins over row count, a repeated page dead-letters instead of looping or truncating); final failure is recorded dead-letter and answers ok false with the counts applied so far. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy; the same pass runs automatically on `sync_interval_minutes` (job_registry `pbx_sync`, signed job, one `job_runs` row per pass) while PBX is enabled. Originate, sync (manual and scheduled) and the webhook all refuse when the stored connection no longer matches the successfully tested fingerprint; a recording row with no call reference is skipped and counted, never given a phantom call. `reason` 3 to 1000 characters.
+         */
+        post: operations["pbxSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the PBX connection completely (reason, audited)
+         * @description 0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). Wipes config, sealed secret (api_token/webhook_secret/sip_password), activation proof, every local PBX row (recordings, CDR, calls, extensions) and its automation outbox events, and stops the native SIP listener/client and live dialogs with the save; nothing revives. Connection tests have no separate table: they live only in the immutable audit log, which keeps the deletion counts and those audit entries. `reason` 3 to 1000 characters.
+         */
+        post: operations["pbxDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/pbx/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed PBX inbound call-event webhook
+         * @description 0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, in native SIP mode (inbound calls arrive through the SIP listener instead), no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay of the exact dedup key answers duplicate true, a manual-policy difference answers conflict true and keeps the local call, recording, CDR and extension fields. Refused while direction is outbound. Every applied status enters the one automation outbox.
+         */
+        post: operations["pbxWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -95204,7 +95428,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -189617,6 +189841,369 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok true or false with the reason). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxListCalls: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The call log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxOriginateCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destination: string;
+                    from_extension?: string;
+                    dedup_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The call row (sent or failed, duplicate flag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxHangupCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The completed call with its duration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxListExtensions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The extensions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxExtensionLinkUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    user_id: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The extension. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pbxListRecordings: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recordings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxListCdr: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CDR rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied/duplicate/conflict counts, or ok false with the reason. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted with wiped counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-pbx-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded (duplicate flag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

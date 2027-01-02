@@ -76,6 +76,7 @@
     "ask_mobile_navigation": "Navigation entry",
     "ask_mobile_hidden": "Hidden on mobile",
     "ask_shortcut": "Ask keyboard shortcut",
-    "ask_excluded_surfaces": "Surfaces where Ask never appears (comma separated)"
+    "ask_excluded_surfaces": "Surfaces where Ask never appears (comma separated)",
+    "group_communications": "Communications"
   }
 }

@@ -4080,7 +4080,7 @@ paths:
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
-        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive, pbx]}}
       requestBody:
         required: true
         content:
@@ -11157,7 +11157,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -25620,7 +25619,6 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability:
     get:
       tags: [settings]
@@ -25632,7 +25630,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-reliability/settings:
     put:
       tags: [settings]
@@ -25650,7 +25647,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/event-guard/checks:
     post:
       tags: [settings]
@@ -25668,7 +25664,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies:
     post:
       tags: [settings]
@@ -25686,7 +25681,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-policies/{id}:
     put:
       tags: [settings]
@@ -25724,7 +25718,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflicts:
     post:
       tags: [settings]
@@ -25742,7 +25735,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/conflict-review/{id}/decisions:
     post:
       tags: [settings]
@@ -25762,7 +25754,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas:
     post:
       tags: [settings]
@@ -25780,7 +25771,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/step-results:
     post:
       tags: [settings]
@@ -25800,7 +25790,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/sagas/{id}/compensation-results:
     post:
       tags: [settings]
@@ -25820,7 +25809,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities:
     post:
       tags: [settings]
@@ -25838,7 +25826,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{id}:
     put:
       tags: [settings]
@@ -25858,7 +25845,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/service-identities/{code}/authorizations:
     post:
       tags: [settings]
@@ -25878,7 +25864,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/job-ownership:
     put:
       tags: [settings]
@@ -25896,7 +25881,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/ownership-transfers:
     post:
       tags: [settings]
@@ -25914,7 +25898,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/dry-runs:
     post:
       tags: [settings]
@@ -25932,7 +25915,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-reliability/rules/{id}/activation-check:
     get:
       tags: [settings]
@@ -25946,7 +25928,6 @@ paths:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -28976,7 +28957,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -45742,7 +45722,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -73649,7 +73628,6 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -76653,7 +76631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -76716,7 +76693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/system-health/ci-gates:
     get:
       tags: [settings]
@@ -76727,7 +76703,280 @@ paths:
         '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
+  /settings/integrations/external/pbx/test-connection:
+    post:
+      tags: [settings]
+      operationId: pbxTestConnection
+      summary: Test the PBX connection before activation (reason, audited)
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones. Native SIP (`sip_mode: native`) is proved by a real SIP REGISTER with digest auth plus an OPTIONS probe against the registrar with the sealed `sip_password`; only a 2xx REGISTER proves the credential, and missing provider, `sip_domain`, `sip_username`, extension or `sip_password` is 422. Api mode is proved by one pinned-https GET to base_url + test_path carrying the sealed api_token as Bearer; missing provider, base_url, extension or api_token is 422. The secret is never returned; a failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested mode, provider, SIP registrar/domain/transport/port/username/listener or base URL and paths, extension, caller, trunk, direction, conflict policy, switches and credentials for 10 minutes and answers activation_proof_expires_at; enabling PBX without such a fresh proof is refused. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, maxLength: 8000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/pbx/calls:
+    post:
+      tags: [settings]
+      operationId: pbxOriginateCall
+      summary: Originate a PBX click-to-call (reason, audited)
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX is off or direction is inbound). One deduped call row is written first; a duplicate dedup_key returns the existing call and never originates twice. Native SIP registers (REGISTER with digest auth) and originates a real SIP INVITE with SDP through the sealed `sip_password`, keeping the live dialog for the hangup path (CANCEL while ringing, BYE once answered); a non-2xx INVITE or transport failure is recorded dead_letter with its reason. Api mode sends one pinned-https POST to base_url + originate_path with the sealed api_token and the dedup_key as Idempotency-Key; provider failure is recorded dead_letter with its reason and attempt count and retries honor Retry-After. The secret is never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destination, dedup_key, reason]
+              properties:
+                destination: {type: string, pattern: '^\+?[0-9*#]{2,24}$'}
+                from_extension: {type: string, pattern: '^[0-9*#]{2,20}$'}
+                dedup_key: {type: string, minLength: 8, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The call row (sent or failed, duplicate flag).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pbxListCalls
+      summary: The PBX call log
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated originated, native SIP and webhook-recorded calls with total/next_offset; no secrets.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The call log.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/calls/{id}/hangup:
+    post:
+      tags: [settings]
+      operationId: pbxHangupCall
+      summary: Hang up a live native SIP call (BYE, reason, audited)
+      description: |
+        0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX or native SIP is off). Sends SIP BYE on the live dialog, records the completed call and CDR through the one apply door; an unknown or finished call answers 404. `reason` 3 to 1000 characters.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The completed call with its duration.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/pbx/extensions:
+    get:
+      tags: [settings]
+      operationId: pbxListExtensions
+      summary: Local PBX SIP extensions
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated local extension entities applied from native SIP registration/calls, webhook or sync; no secrets.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The extensions.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/extensions/{id}/link-user:
+    post:
+      tags: [settings]
+      operationId: pbxExtensionLinkUser
+      summary: Link a PBX extension to its system user (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). Fills or clears (`user_id: null`) the local extension's `user_id` foreign key; an unknown extension or user answers 404. `reason` 3 to 1000 characters; the audit log carries ids only.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, reason]
+              properties:
+                user_id: {type: [string, 'null'], format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The extension.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/pbx/recordings:
+    get:
+      tags: [settings]
+      operationId: pbxListRecordings
+      summary: Local PBX recording metadata
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated recording metadata by call FK; never a signed URL or secret.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The recordings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/cdr:
+    get:
+      tags: [settings]
+      operationId: pbxListCdr
+      summary: Local PBX CDR rows
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated call detail records by call/extension FK.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The CDR rows.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/report:
+    get:
+      tags: [settings]
+      operationId: pbxReport
+      summary: PBX CDR report
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Totals by status/direction, billed seconds, conflicts and dead letters over the local entities; no numbers, no secrets. Same REST surface serves web and mobile clients.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/sync:
+    post:
+      tags: [settings]
+      operationId: pbxSync
+      summary: Sync PBX extensions, recordings and CDR (native SIP refresh or provider pull, reason, audited)
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Refused while direction is outbound. Native SIP never falls back to the provider HTTP API: extensions, calls and CDR are maintained by REGISTER/INVITE/BYE themselves, so sync refreshes the SIP registration and the inbound listener and answers the SIP status with zero applied/duplicates/conflicts/skipped/pages and no provider pull. Api mode pulls paginated pinned-https GET pages (page/limit=100, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff honoring Retry-After; pagination has no page cap (provider has_more/next_page/total_pages metadata wins over row count, a repeated page dead-letters instead of looping or truncating); final failure is recorded dead-letter and answers ok false with the counts applied so far. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy; the same pass runs automatically on `sync_interval_minutes` (job_registry `pbx_sync`, signed job, one `job_runs` row per pass) while PBX is enabled. Originate, sync (manual and scheduled) and the webhook all refuse when the stored connection no longer matches the successfully tested fingerprint; a recording row with no call reference is skipped and counted, never given a phantom call. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Applied/duplicate/conflict counts, or ok false with the reason.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/pbx/delete:
+    post:
+      tags: [settings]
+      operationId: pbxDelete
+      summary: Delete the PBX connection completely (reason, audited)
+      description: |
+        0.15.999989, native SIP 0.15.999840. System Admin (403 `action_forbidden` otherwise). Wipes config, sealed secret (api_token/webhook_secret/sip_password), activation proof, every local PBX row (recordings, CDR, calls, extensions) and its automation outbox events, and stops the native SIP listener/client and live dialogs with the save; nothing revives. Connection tests have no separate table: they live only in the immutable audit log, which keeps the deletion counts and those audit entries. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted with wiped counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/pbx/webhook:
+    post:
+      tags: [integrations]
+      operationId: pbxWebhook
+      summary: Signed PBX inbound call-event webhook
+      description: |
+        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, in native SIP mode (inbound calls arrive through the SIP listener instead), no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay of the exact dedup key answers duplicate true, a manual-policy difference answers conflict true and keeps the local call, recording, CDR and extension fields. Refused while direction is outbound. Every applied status enters the one automation outbox.
+      parameters:
+      - {name: x-pbx-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Recorded (duplicate flag).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     cookieAuth:

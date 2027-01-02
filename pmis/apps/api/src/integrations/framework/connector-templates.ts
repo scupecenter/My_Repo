@@ -267,6 +267,17 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    key: 'pbx', provider: 'pbx-sip', display_name: 'PBX / SIP telephony', auth_type: 'api_key',
+    config_defaults: { pbx_provider: 'generic', sip_mode: 'native', test_path: '/health', originate_path: '/calls', extensions_path: '/extensions', recordings_path: '/recordings', cdr_path: '/cdr', sip_transport: 'udp', sip_port: 5060, sip_expires_seconds: 3600, sip_listen_enabled: false, sip_listen_port: 5060, direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, recording_enabled: false, webhook_enabled: false },
+    required_config: ['extension', 'sip_domain', 'sip_username'], secret_fields: ['api_token', 'webhook_secret', 'sip_password'],
+    scopes: [
+      { name: 'calls:originate', purpose: 'Originate click-to-call through native SIP INVITE or the provider API.' },
+      { name: 'sip:register', purpose: 'Register the native SIP extension with digest auth and receive inbound INVITEs.' },
+      { name: 'extensions:read', purpose: 'Read SIP extensions for the local extension registry.' },
+      { name: 'recordings:read', purpose: 'Read call recording metadata.' },
+      { name: 'cdr:read', purpose: 'Read call detail records for the local CDR and report.' },
+    ],
+    webhook_events: ['call_received', 'call_ringing', 'call_answered', 'call_completed', 'call_failed'],
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

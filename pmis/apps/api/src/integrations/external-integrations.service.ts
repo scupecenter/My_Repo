@@ -27,14 +27,16 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { SipClient, SipListener, type SipAccount, type SipDialog } from './sip-client'; // 999840
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'pbx'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
+  pbx: ['api_token', 'webhook_secret', 'sip_password'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations live in the one framework registry
@@ -214,6 +216,40 @@ const configSchema = z.object({
   webhook_notification_url: httpsUrl.optional(),
   sync_attendance: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
+  // PBX telephony (999989): provider identity and call routing are data; the
+  // api_token/webhook_secret live in the sealed envelope, never in config.
+  pbx_provider: z.enum(['generic', 'asterisk', 'freepbx', '3cx']).optional(),
+  originate_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  extensions_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  recordings_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  cdr_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  sip_domain: z.string().trim().regex(/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/).optional(),
+  sip_transport: z.enum(['udp', 'tcp', 'tls']).optional(),
+  sip_port: z.number().int().min(1).max(65535).optional(),
+  // Native SIP (999840): sip_mode 'native' speaks SIP itself (REGISTER/
+  // OPTIONS/INVITE/ACK/BYE/CANCEL + inbound listener); 'api' keeps the
+  // provider HTTP API. The SIP password is a sealed envelope part.
+  sip_mode: z.enum(['api', 'native']).optional(),
+  sip_registrar: z.string().trim().regex(/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/).optional(),
+  sip_username: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/).optional(),
+  sip_allow_private: z.boolean().optional(),
+  sip_expires_seconds: z.number().int().min(60).max(86400).optional(),
+  sip_listen_enabled: z.boolean().optional(),
+  sip_listen_port: z.number().int().min(1).max(65535).optional(),
+  extension: z.string().trim().regex(/^[0-9*#]{2,20}$/).optional(),
+  caller_id: z.string().trim().regex(/^\+?[0-9]{3,20}$/).optional(),
+  trunk: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/).optional(),
+  // Field Mapping (point 53): local field -> the provider's field name in
+  // webhook/sync payloads. Names only, never a prototype walk; unmapped
+  // fields use the built-in aliases. conflict_policy/direction come from
+  // adoptedConfigShape above.
+  pbx_field_map: z.partialRecord(z.enum(['event_id', 'provider_call_id', 'event_type', 'direction',
+    'from_number', 'to_number', 'extension', 'provider_extension_id', 'extension_name', 'sip_username', 'extension_status',
+    'status', 'duration_seconds', 'provider_recording_id', 'recording_format',
+    'recording_duration_seconds', 'disposition', 'bill_seconds', 'ring_seconds',
+    'started_at', 'answered_at', 'ended_at']),
+    z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z][A-Za-z0-9_-]{0,80}$/))
+    .refine((m) => Object.keys(m).length <= 22).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -280,6 +316,17 @@ const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({
 const jiraTestBody = z.object({
   config: configSchema.optional(),
   secret: z.string().min(16).max(2000).optional(),
+  reason,
+}).strict();
+const pbxTestBody = z.object({
+  config: configSchema.optional(),
+  secret: z.string().trim().min(1).max(8000).optional(),
+  reason,
+}).strict();
+const pbxCallBody = z.object({
+  destination: z.string().trim().regex(/^\+?[0-9*#]{2,24}$/),
+  from_extension: z.string().trim().regex(/^[0-9*#]{2,20}$/).optional(),
+  dedup_key: z.string().trim().min(8).max(200),
   reason,
 }).strict();
 const jiraImportRow = z.object(linkFields).strict();
@@ -431,6 +478,250 @@ function withoutJiraActivationProof(config: Json): Json {
   if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
   const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
   return rest;
+}
+
+/** Generic activation proof (PBX 999989; same pattern as Jira above): a
+ *  successful connection test leaves this server-only entry in the stored
+ *  config, an HMAC keyed with the secret-sealing key over the kind and the
+ *  exact connection fingerprint tested, with a short expiry. The client can
+ *  neither supply it (configSchema is strict) nor read it (settings responses
+ *  strip it); changing any tested value invalidates it. */
+export const EXT_ACTIVATION_PROOF_KEY = '_activation_proof';
+export const EXT_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+function extProofMac(key: Buffer, kind: string, fingerprint: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['ext-activation-proof-v1', kind, fingerprint, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function extActivationProof(key: Buffer, kind: string, fingerprint: string, exp: number): Json {
+  return { v: 1, exp, mac: extProofMac(key, kind, fingerprint, exp) };
+}
+
+export function extActivationProofValid(key: Buffer, proof: unknown, kind: string, fingerprint: string,
+  now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > EXT_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+/** Mac-only proof check: the stored proof was issued for exactly this
+ *  connection fingerprint. Freshness (10 minutes) gates activation and any
+ *  connection change; at use doors (originate/sync/webhook) the fingerprint
+ *  must still match the tested connection, so a config or credential changed
+ *  behind the save gate can never be used untested. */
+export function extActivationProofMatches(key: Buffer, proof: unknown, kind: string,
+  fingerprint: string): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export function withoutExtActivationProof(config: Json): Json {
+  if (!(EXT_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [EXT_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+const pbxBaseUrl = (v: unknown): string => {
+  if (typeof v !== 'string') return '';
+  let out = v.trim();
+  while (out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+};
+const pbxStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** The exact PBX connection a test proves: provider, API base and paths,
+ *  extension, caller id, trunk, direction, recording/webhook switches and
+ *  both sealed credentials. */
+export function pbxFingerprint(config: Json, apiToken: string, webhookSecret: string, sipPassword = ''): string {
+  // Native SIP is proved by SIP alone: the provider HTTP base, paths and
+  // api_token/webhook_secret never enter a native fingerprint, and SIP
+  // fields never enter an api fingerprint, so the unused transport can
+  // neither prove nor invalidate the used one.
+  const native = config.sip_mode === 'native';
+  return JSON.stringify([
+    pbxStr(config.pbx_provider),
+    native ? '' : pbxBaseUrl(config.base_url),
+    native ? '' : pbxStr(config.test_path) || '/',
+    native ? '' : pbxStr(config.originate_path) || '/calls',
+    native ? '' : pbxStr(config.extensions_path) || '/extensions',
+    native ? '' : pbxStr(config.recordings_path) || '/recordings',
+    native ? '' : pbxStr(config.cdr_path) || '/cdr',
+    native ? pbxStr(config.sip_domain) : '',
+    native ? pbxStr(config.sip_transport) || 'udp' : '',
+    native && typeof config.sip_port === 'number' ? config.sip_port : native ? 5060 : 0,
+    pbxStr(config.extension), pbxStr(config.caller_id), pbxStr(config.trunk),
+    pbxStr(config.direction) || 'two_way', pbxStr(config.conflict_policy) || 'manual',
+    !native && config.pbx_field_map && typeof config.pbx_field_map === 'object'
+      ? JSON.stringify(Object.entries(config.pbx_field_map as Json).sort()) : '',
+    config.recording_enabled === true, !native && config.webhook_enabled === true,
+    native ? 'native' : 'api',
+    native ? pbxStr(config.sip_registrar) : '',
+    native ? pbxStr(config.sip_username) : '',
+    native && config.sip_allow_private === true,
+    native && config.sip_listen_enabled === true,
+    native && typeof config.sip_listen_port === 'number' ? config.sip_listen_port : native ? 5060 : 0,
+    native ? '' : apiToken, native ? '' : webhookSecret, native ? sipPassword : '',
+  ]);
+}
+
+/** Built-in provider aliases per local field; the admin pbx_field_map name
+ *  wins over every alias. Values are read by name only (no path walk). */
+const PBX_FIELD_ALIASES: Record<string, string[]> = {
+  event_id: ['event_id', 'id'],
+  provider_call_id: ['provider_call_id', 'call_id', 'uniqueid', 'linkedid'],
+  event_type: ['event_type', 'type', 'event'],
+  direction: ['direction'],
+  from_number: ['from_number', 'from', 'src', 'caller', 'caller_id_number'],
+  to_number: ['to_number', 'to', 'dst', 'callee', 'destination'],
+  extension: ['extension', 'exten', 'extension_number'],
+  provider_extension_id: ['provider_extension_id', 'extension_id'],
+  extension_name: ['extension_name', 'display_name', 'name'],
+  sip_username: ['sip_username', 'sip_user', 'username'],
+  extension_status: ['extension_status', 'registration_status', 'presence'],
+  status: ['status', 'call_status', 'state'],
+  duration_seconds: ['duration_seconds', 'duration', 'billsec'],
+  provider_recording_id: ['provider_recording_id', 'recording_id'],
+  recording_format: ['recording_format', 'format'],
+  recording_duration_seconds: ['recording_duration_seconds'],
+  disposition: ['disposition'],
+  bill_seconds: ['bill_seconds', 'billsec'],
+  ring_seconds: ['ring_seconds', 'ringsec', 'ring_duration'],
+  started_at: ['started_at', 'start_time', 'calldate'],
+  answered_at: ['answered_at', 'answer_time'],
+  ended_at: ['ended_at', 'end_time', 'hangup_time'],
+};
+
+/** Map one provider payload (webhook or sync row) to the local PBX entities
+ *  through the admin field map: call + extension + recording + CDR. Pure and
+ *  secret-free; unknown provider fields are dropped, never stored raw. */
+export function pbxMapEvent(config: Json, body: Json): Json {
+  const map = (config.pbx_field_map && typeof config.pbx_field_map === 'object'
+    && !Array.isArray(config.pbx_field_map)) ? config.pbx_field_map as Json : {};
+  const raw = (field: string): unknown => {
+    const mapped = map[field];
+    if (typeof mapped === 'string' && mapped in body) return body[mapped];
+    for (const alias of PBX_FIELD_ALIASES[field] ?? [field]) {
+      if (alias in body) return body[alias];
+    }
+    return undefined;
+  };
+  const str = (field: string, max: number): string | null => {
+    const v = raw(field);
+    return (typeof v === 'string' && v.trim() ? v.trim().slice(0, max)
+      : typeof v === 'number' && Number.isFinite(v) ? String(v).slice(0, max) : null);
+  };
+  const num = (field: string): number | null => {
+    const v = raw(field);
+    const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+    return Number.isFinite(n) ? Math.max(0, Math.min(86400, Math.round(n))) : null;
+  };
+  const nested = (key: string): Json => (body[key] && typeof body[key] === 'object'
+    && !Array.isArray(body[key])) ? body[key] as Json : {};
+  const rec = nested('recording');
+  const cdr = nested('cdr');
+  const disposition = str('disposition', 60)
+    ?? (typeof cdr.disposition === 'string' ? cdr.disposition.slice(0, 60) : null);
+  const statusRaw = (str('status', 60) ?? '').toLowerCase().replace(/[\s-]+/g, '_');
+  const status = ['received', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'cancelled', 'sent'].includes(statusRaw)
+    ? statusRaw
+    : disposition?.toUpperCase() === 'ANSWERED' ? 'completed'
+    : disposition?.toUpperCase() === 'NO ANSWER' ? 'no_answer'
+    : disposition?.toUpperCase() === 'BUSY' ? 'busy'
+    : disposition ? 'failed' : 'received';
+  const recordingId = str('provider_recording_id', 200)
+    ?? (typeof rec.provider_recording_id === 'string' ? rec.provider_recording_id.slice(0, 200)
+      : typeof rec.id === 'string' ? rec.id.slice(0, 200) : null);
+  const ts = (field: string, from: Json): string | null => {
+    const v = str(field, 60) ?? (typeof from[field] === 'string' ? (from[field] as string).slice(0, 60) : null);
+    return v && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
+  };
+  return {
+    event_id: str('event_id', 200),
+    provider_call_id: str('provider_call_id', 200),
+    event_type: str('event_type', 120) ?? 'call_event',
+    direction: str('direction', 20) === 'outbound' ? 'outbound' : 'inbound',
+    from_number: str('from_number', 40),
+    to_number: str('to_number', 40),
+    extension: str('extension', 20),
+    provider_extension_id: str('provider_extension_id', 200),
+    extension_name: str('extension_name', 200),
+    sip_username: str('sip_username', 120),
+    extension_status: (str('extension_status', 40) ?? '').toLowerCase() || null,
+    status,
+    duration_seconds: num('duration_seconds'),
+    recording: recordingId ? {
+      provider_recording_id: recordingId,
+      format: str('recording_format', 20)
+        ?? (typeof rec.format === 'string' ? rec.format.slice(0, 20) : null),
+      duration_seconds: num('recording_duration_seconds')
+        ?? (typeof rec.duration_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(rec.duration_seconds))) : null),
+      size_bytes: typeof rec.size_bytes === 'number' && rec.size_bytes >= 0 ? Math.round(rec.size_bytes) : null,
+      status: typeof rec.status === 'string' ? rec.status.toLowerCase().slice(0, 20) : 'ready',
+    } : null,
+    cdr: (disposition || num('bill_seconds') !== null || ts('started_at', cdr)) ? {
+      disposition,
+      bill_seconds: num('bill_seconds')
+        ?? (typeof cdr.bill_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(cdr.bill_seconds))) : null),
+      ring_seconds: num('ring_seconds')
+        ?? (typeof cdr.ring_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(cdr.ring_seconds))) : null),
+      started_at: ts('started_at', cdr),
+      answered_at: ts('answered_at', cdr),
+      ended_at: ts('ended_at', cdr),
+    } : null,
+  };
+}
+
+/** One provider sync page decision (point 53): pagination has NO page cap.
+ *  A full page means there may be more; explicit provider metadata
+ *  (has_more / next_page / total_pages) wins over the row count, so a short
+ *  page with has_more still continues and a full last page still stops.
+ *  A repeated page (the provider ignoring ?page=) is refused by the caller
+ *  as a dead-letter instead of looping or silently truncating. */
+export function pbxSyncHasMore(rows: number, pageSize: number, page: number, meta: Json): boolean {
+  if (typeof meta.has_more === 'boolean') return meta.has_more;
+  if (typeof meta.next_page === 'number') return meta.next_page > page;
+  if (typeof meta.next === 'string' && meta.next) return true;
+  if (typeof meta.total_pages === 'number') return page < meta.total_pages;
+  if (typeof meta.total === 'number') return page * pageSize < meta.total;
+  return rows >= pageSize;
+}
+
+/** PBX credentials from the sealed envelope {api_token, webhook_secret}. */
+function pbxSecrets(raw: string | null): { apiToken: string; webhookSecret: string; sipPassword: string } {
+  if (!raw) return { apiToken: '', webhookSecret: '', sipPassword: '' };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const env = parsed as Json;
+      return {
+        apiToken: typeof env.api_token === 'string' ? env.api_token : '',
+        webhookSecret: typeof env.webhook_secret === 'string' ? env.webhook_secret : '',
+        sipPassword: typeof env.sip_password === 'string' ? env.sip_password : '',
+      };
+    }
+  } catch { /* not an envelope: no PBX credential */ }
+  return { apiToken: '', webhookSecret: '', sipPassword: '' };
+}
+
+/** Verifies a PBX webhook delivery: x-pbx-signature is sha256=<HMAC-SHA256
+ *  of the raw body with the sealed webhook secret>. */
+export function pbxWebhookSignatureValid(webhookSecret: string, rawBody: Buffer | undefined,
+  signature: string | undefined): boolean {
+  if (!webhookSecret) return false;
+  const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+  const expected = createHmac('sha256', webhookSecret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+  return /^[0-9a-f]{64}$/.test(given)
+    && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
 }
 
 /** Jira credentials from the sealed secret: the envelope {api_token, webhook_secret},
@@ -650,6 +941,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private syncBusy: Promise<{ systems: ExtSyncTickResult[] }> | null = null;
   private zoomBusy: Promise<unknown> | null = null;
 
+  private sipClient: SipClient | null = null;
+  private sipClientKey = '';
+  private sipListener: SipListener | null = null;
+  private sipListenerKey = '';
+  private readonly sipDialogs = new Map<string, { dialog: SipDialog; startedAt: number; destination: string; fromExtension: string; audioFrames?: number; dtmf?: string }>();
+  private pbxBusy: Promise<Json> | null = null;
   private slackDispatchInflight = false;
 
   private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
@@ -684,6 +981,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     unifiedScheduler.register('teams_dispatch', 60_000, () => gated(this.db, 'teams_dispatch', () => this.teamsDispatchSystem()));
     unifiedScheduler.register('slack_dispatch', 60_000, () => gated(this.db, 'slack_dispatch', () => this.slackDispatchSystem()));
     unifiedScheduler.register('ext_sync', SYNC_TICK_MS, () => gated(this.db, 'ext_sync', () => this.runSyncTickPass()));
+    // 999989 scheduler: the PBX pull runs on sync_interval_minutes once the
+    // admin has activated PBX (job_registry pbx_sync); off/no interval is a
+    // silent no-op, never an error loop.
+    unifiedScheduler.register('pbx_sync', 60_000, () => gated(this.db, 'pbx_sync', () => this.pbxSyncTick()));
     // 99979 connector maintenance (job_registry connector_maintenance, hourly):
     // webhook subscription renewal, credential expiry alerts, Connect retention.
     unifiedScheduler.register('connector_maintenance', 3_600_000, () =>
@@ -692,11 +993,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   async onModuleDestroy(): Promise<void> {
-    for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
+    for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance', 'pbx_sync']) {
       unifiedScheduler.unregister(code);
     }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+    if (this.pbxBusy) await this.pbxBusy.catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    this.sipClient?.close();
+    this.sipClient = null;
+    await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    this.sipListener = null;
   }
 
   private async zoomQueueTick(): Promise<void> {
@@ -907,7 +1213,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) }
+      : { ...i, config: withoutExtActivationProof((i.config as Json) ?? {}) })) : r.items;
     return { ...r, items };
   }
 
@@ -1160,6 +1467,58 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
+    if (kind === 'pbx') {
+      // Activation gate (fail closed, point 53): enabling PBX, or changing
+      // the tested connection while it is on, needs every required field, the
+      // sealed api_token (and webhook_secret when the webhook is on), and a
+      // fresh successful test of exactly those values. Saving other fields
+      // of an already-enabled, unchanged connection needs no retest. Delete
+      // (disabled, empty config, cleared secret) drops the proof with the
+      // config, so nothing revives.
+      const stored = await this.setting('pbx');
+      const sipPassword = typeof effectiveEnv.sip_password === 'string' ? effectiveEnv.sip_password : '';
+      const apiToken = typeof effectiveEnv.api_token === 'string' ? effectiveEnv.api_token : '';
+      const webhookSecret = typeof effectiveEnv.webhook_secret === 'string' ? effectiveEnv.webhook_secret : '';
+      if (b.enabled) {
+        const missing: { path: string; code: string; message: string }[] = [];
+        if (!b.config.pbx_provider) missing.push({ path: '/config/pbx_provider', code: 'invalid', message: 'A PBX provider is required to enable this integration.' });
+        const nativeSip = b.config.sip_mode === 'native';
+        const base: URL | null = (() => { try { return new URL(String(b.config.base_url ?? '')); } catch { return null; } })();
+        if (!nativeSip && (!base || base.protocol !== 'https:' || base.username || base.password)) {
+          missing.push({ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' });
+        }
+        if (nativeSip) {
+          if (!b.config.sip_domain) missing.push({ path: '/config/sip_domain', code: 'invalid', message: 'A SIP domain is required for native SIP.' });
+          if (!b.config.sip_username) missing.push({ path: '/config/sip_username', code: 'invalid', message: 'A SIP username is required for native SIP.' });
+          if (!sipPassword) missing.push({ path: '/secret/sip_password', code: 'invalid', message: 'A sealed SIP password is required for native SIP.' });
+        }
+        if (!b.config.extension) missing.push({ path: '/config/extension', code: 'invalid', message: 'A default extension is required to enable this integration.' });
+        if (!nativeSip && !apiToken) missing.push({ path: '/secret/api_token', code: 'invalid', message: 'A PBX API token is required to enable this integration.' });
+        if (b.config.sip_mode !== 'native' && (b.config.webhook_enabled === true || b.config.direction === 'inbound') && !webhookSecret) {
+          missing.push({ path: '/secret/webhook_secret', code: 'invalid', message: 'A webhook secret is required when the PBX webhook is on or direction is inbound.' });
+        }
+        if (b.config.sip_mode !== 'native' && b.config.direction === 'inbound' && b.config.webhook_enabled !== true) {
+          missing.push({ path: '/config/webhook_enabled', code: 'invalid', message: 'The webhook must be on for inbound PBX direction.' });
+        }
+        if (b.config.sip_mode === 'native' && b.config.direction === 'inbound' && b.config.sip_listen_enabled !== true) {
+          missing.push({ path: '/config/sip_listen_enabled', code: 'invalid', message: 'The SIP listener must be on for inbound native SIP direction.' });
+        }
+        if (missing.length) throw problems.validation(missing);
+      }
+      const fingerprint = pbxFingerprint(b.config as Json, apiToken, webhookSecret, sipPassword);
+      const storedSecrets = pbxSecrets(stored.secret);
+      const storedFingerprint = pbxFingerprint(stored.config, storedSecrets.apiToken, storedSecrets.webhookSecret, storedSecrets.sipPassword);
+      const proof = stored.config[EXT_ACTIVATION_PROOF_KEY];
+      const proofValid = extActivationProofValid(this.encKey(), proof, 'pbx', fingerprint);
+      if (b.enabled && !(stored.enabled && fingerprint === storedFingerprint) && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the PBX connection successfully before enabling it; the test must match the provider, base URL, extension and credentials being saved and be less than 10 minutes old.' }]);
+      }
+      if (proofValid || (stored.enabled && fingerprint === storedFingerprint
+        && extActivationProofMatches(this.encKey(), proof, 'pbx', fingerprint))) {
+        configToSave = { ...configToSave, [EXT_ACTIVATION_PROOF_KEY]: proof };
+      }
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
@@ -1172,7 +1531,35 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    if (kind === 'pbx' && (!b.enabled || b.config.sip_mode !== 'native' || b.config.sip_listen_enabled !== true)) {
+      // Any save that turns PBX/native SIP/the listener off stops the
+      // listener, the client and every live dialog immediately.
+      await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+      this.sipListener = null;
+      this.sipListenerKey = '';
+      if (!b.enabled || b.config.sip_mode !== 'native') {
+        this.sipClient?.close();
+        this.sipClient = null;
+        this.sipClientKey = '';
+        this.sipDialogs.clear();
+      }
+    }
+    if (kind === 'pbx' && b.enabled && b.config.sip_mode === 'native'
+      && b.config.sip_listen_enabled === true) {
+      // Activation completes on save: the inbound SIP listener starts now,
+      // not at the next scheduled tick.
+      await this.pbxSipListenerEnsure().catch((e: unknown) =>
+        this.log.warn(`sip listener start failed: ${e instanceof Error ? e.message : 'error'}`));
+    }
+    if (kind === 'pbx' && !b.enabled && b.clear_secret
+      && Object.keys(b.config).length === 0) {
+      // Full delete (point 53): config/secret/proof are already wiped by the
+      // save above; every local PBX row goes too, so nothing revives.
+      const wiped = await this.door(Prisma.sql`SELECT pbx_delete_all(${b.reason}::text) AS r`);
+      return { ...saved, config: {}, has_secret: false, deleted: true, wiped };
+    }
+    if (kind === 'jira') return { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) };
+    return { ...saved, config: withoutExtActivationProof((saved.config as Json) ?? {}) };
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -2460,6 +2847,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { s, webhookUrl, botToken };
   }
 
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    const resolved = await resolveWebhookUrl(webhookUrl);
+    if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+      });
+      return res.status >= 200 && res.status < 300 ? null : `provider answered ${res.status}`;
+    } catch {
+      return 'provider request failed';
+    }
+  }
+
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
     let s: { enabled: boolean; config: Json; secret: string | null };
     let webhookUrl: string;
@@ -3335,6 +3739,748 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  settings screen when given, else the stored ones, against the Jira project endpoint over
    *  the same pinned-https, public-address-checked path the sync uses. The secret is never
    *  returned; a provider failure answers ok:false with the reason, never a silent pass. */
+  // ---- PBX telephony (999989, point 53): activation only. The admin enters
+  // provider/base URL/paths/extension/caller/trunk/direction on screen and
+  // seals api_token/webhook_secret; a real pinned-https test must succeed
+  // before enabling; then click-to-call originates through the provider API
+  // and signed inbound webhooks land in the deduped call log. No further code
+  // is needed after activation, and nothing works while off. ----
+
+  // ---- Native SIP (999840, package 53) ----
+  // sip_mode 'native' speaks SIP itself through sip-client.ts: REGISTER
+  // with digest auth, OPTIONS probe, INVITE/ACK/BYE/CANCEL and an inbound
+  // listener. 'api' keeps the provider HTTP API below. Both share the one
+  // sealed envelope, fingerprint gate, call/CDR entities and outbox.
+
+  private pbxSipAccount(config: Json, sipPassword: string): SipAccount {
+    const domain = pbxStr(config.sip_domain);
+    return {
+      registrar: pbxStr(config.sip_registrar) || domain,
+      domain,
+      username: pbxStr(config.sip_username),
+      password: sipPassword,
+      extension: pbxStr(config.extension),
+      transport: (pbxStr(config.sip_transport) || 'udp') as SipAccount['transport'],
+      port: typeof config.sip_port === 'number' ? config.sip_port : 5060,
+      allowPrivate: config.sip_allow_private === true,
+      expiresSeconds: typeof config.sip_expires_seconds === 'number' ? config.sip_expires_seconds : 3600,
+    };
+  }
+
+  private pbxNativeSip(config: Json): boolean {
+    return config.sip_mode === 'native';
+  }
+
+  /** The live SIP client for the stored connection, rebuilt on any change. */
+  private async pbxSipClientFor(config: Json, sipPassword: string): Promise<SipClient> {
+    const account = this.pbxSipAccount(config, sipPassword);
+    const key = JSON.stringify([account.registrar, account.domain, account.username,
+      account.extension, account.transport, account.port, account.allowPrivate,
+      createHash('sha256').update(sipPassword).digest('hex')]);
+    if (this.sipClient && this.sipClientKey === key) return this.sipClient;
+    this.sipClient?.close();
+    this.sipClient = new SipClient(account);
+    this.sipClientKey = key;
+    await this.sipClient.connect();
+    return this.sipClient;
+  }
+
+  /** Inbound listener lifecycle, reconciled on the pbx_sync tick: runs
+   *  only while enabled + native + sip_listen_enabled, stops otherwise. */
+  async pbxSipListenerEnsure(): Promise<Json> {
+    let s: { enabled: boolean; config: Json; secret: string | null };
+    try { s = await this.setting('pbx', true); } catch { return { ok: false, error: 'pbx setting unreadable' }; }
+    const want = s.enabled && this.pbxNativeSip(s.config)
+      && s.config.sip_listen_enabled === true && s.config.direction !== 'outbound';
+    if (!want) {
+      if (this.sipListener) {
+        await this.sipListener.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+        this.sipListener = null;
+        this.sipListenerKey = '';
+      }
+      return { ok: true, listening: false };
+    }
+    const port = typeof s.config.sip_listen_port === 'number' ? s.config.sip_listen_port : 5060;
+    const key = JSON.stringify([port, pbxStr(s.config.sip_domain), pbxStr(s.config.extension)]);
+    if (this.sipListener && this.sipListenerKey === key) return { ok: true, listening: true, port: this.sipListener.port() };
+    await this.sipListener?.stop().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    const config = s.config;
+    this.sipListener = new SipListener(
+      { port, domain: pbxStr(config.sip_domain), extension: pbxStr(config.extension) },
+      {
+        onInvite: async (call) => {
+          await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
+            dedup_key: `sip-invite:${call.callId}`,
+            provider_call_id: call.callId,
+            event_type: 'call_received', direction: 'inbound', status: 'answered',
+            from_number: call.fromNumber, to_number: call.toNumber,
+            extension: pbxStr(config.extension) || call.toNumber,
+            sip_username: pbxStr(config.sip_username) || null,
+            extension_status: 'registered',
+            conflict_policy: pbxStr(config.conflict_policy) || 'manual',
+          })}::jsonb) AS r`, 'pbx_webhook').catch((e: unknown) =>
+            this.log.warn(`sip inbound record failed: ${e instanceof Error ? e.message : 'error'}`));
+        },
+        onBye: async (call) => {
+          await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
+            dedup_key: `sip-bye:${call.callId}`,
+            provider_call_id: call.callId,
+            event_type: 'call_completed', direction: 'inbound', status: 'completed',
+            from_number: call.fromNumber, to_number: call.toNumber,
+            extension: pbxStr(config.extension) || call.toNumber,
+            conflict_policy: 'external_wins',
+            cdr: { disposition: 'ANSWERED', ended_at: new Date().toISOString() },
+          })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+        },
+        onCancel: async (call) => {
+          await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
+            dedup_key: `sip-cancel:${call.callId}`,
+            provider_call_id: call.callId,
+            event_type: 'call_cancelled', direction: 'inbound', status: 'cancelled',
+            from_number: call.fromNumber, to_number: call.toNumber,
+            extension: pbxStr(config.extension) || call.toNumber,
+            conflict_policy: 'external_wins',
+          })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+        },
+      });
+    this.sipListenerKey = key;
+    await this.sipListener.start();
+    return { ok: true, listening: true, port: this.sipListener.port() };
+  }
+
+  /** Hang up a native SIP dialog by local call id: CANCEL while it is still
+   *  ringing, BYE once answered, recording CDR either way. */
+  async pbxHangup(id: string, raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({ reason }).strict(), raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const s = await this.setting('pbx');
+    if (!s.enabled || !this.pbxNativeSip(s.config)) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'Native SIP is off. A System Admin enables it in Settings first.' });
+    }
+    this.requirePbxTested(s);
+    const entry = this.sipDialogs.get(id);
+    if (!entry) throw problems.notFound('No live SIP dialog for this call.');
+    const { sipPassword } = pbxSecrets(s.secret);
+    const client = await this.pbxSipClientFor(s.config, sipPassword);
+    const ringing = entry.dialog.status < 200;
+    const result = ringing
+      ? await client.cancel(entry.dialog.callId, entry.destination,
+        entry.dialog.cseq, entry.dialog.localTag, entry.dialog.remoteTag)
+      : await client.bye(entry.dialog.callId);
+    this.sipDialogs.delete(id);
+    const duration = Math.max(0, Math.round((Date.now() - entry.startedAt) / 1000));
+    await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
+      dedup_key: ringing ? `sip-cancel:${entry.dialog.callId}` : `sip-bye:${entry.dialog.callId}`,
+      provider_call_id: entry.dialog.callId,
+      event_type: ringing ? 'call_cancelled' : 'call_completed', direction: 'outbound',
+      status: ringing ? 'cancelled' : 'completed',
+      from_number: entry.fromExtension, to_number: entry.destination,
+      extension: entry.fromExtension, duration_seconds: ringing ? 0 : duration,
+      conflict_policy: 'external_wins',
+      cdr: {
+        disposition: ringing ? 'CANCELLED' : 'ANSWERED',
+        bill_seconds: ringing ? 0 : duration,
+        started_at: new Date(entry.startedAt).toISOString(),
+        ended_at: new Date().toISOString(),
+      },
+    })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    void b;
+    return { id, status: ringing ? 'cancelled' : 'completed', sip_status: result.status,
+      duration_seconds: ringing ? 0 : duration };
+  }
+
+  /** Tests the PBX connection for real before activation: draft config/secret
+   *  from the screen when given, else stored. Native SIP is proved by a real
+   *  REGISTER (digest) plus OPTIONS; api mode by one pinned-https GET to
+   *  base_url + test_path with the sealed api_token as Bearer. Success stores
+   *  the activation proof and records the test in the one audit log; failure
+   *  revokes a matching earlier proof and answers ok:false. Secrets are
+   *  never returned. */
+  async pbxTestConnection(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(pbxTestBody, raw);
+    const s = await this.setting('pbx');
+    const config: Json = { ...withoutExtActivationProof(s.config), ...(b.config ?? {}) };
+    let env: Json = s.secret ? this.secretEnvelope(s.secret) : {};
+    if (b.secret) {
+      let draft: Json;
+      try { draft = this.secretEnvelope(b.secret); } catch {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Enter each pbx credential in its own field.' }]);
+      }
+      env = { ...env };
+      for (const k of ['api_token', 'webhook_secret', 'sip_password']) {
+        const v = draft[k];
+        if (typeof v === 'string' && v.trim()) env[k] = v.trim();
+        else if (typeof v === 'string') delete env[k];
+      }
+    }
+    const apiToken = typeof env.api_token === 'string' ? env.api_token : '';
+    const webhookSecret = typeof env.webhook_secret === 'string' ? env.webhook_secret : '';
+    const sipPassword = typeof env.sip_password === 'string' ? env.sip_password : '';
+    const missing: { path: string; code: string; message: string }[] = [];
+    if (!config.pbx_provider) missing.push({ path: '/config/pbx_provider', code: 'invalid', message: 'A PBX provider is required to test this integration.' });
+    const nativeSip = this.pbxNativeSip(config);
+    const base: URL | null = (() => { try { return new URL(pbxBaseUrl(config.base_url)); } catch { return null; } })();
+    if (!nativeSip && (!base || base.protocol !== 'https:' || base.username || base.password)) {
+      missing.push({ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to test this integration.' });
+    }
+    if (nativeSip) {
+      if (!config.sip_domain) missing.push({ path: '/config/sip_domain', code: 'invalid', message: 'A SIP domain is required to test native SIP.' });
+      if (!config.sip_username) missing.push({ path: '/config/sip_username', code: 'invalid', message: 'A SIP username is required to test native SIP.' });
+      if (!sipPassword) missing.push({ path: '/secret/sip_password', code: 'invalid', message: 'A sealed SIP password is required to test native SIP.' });
+    }
+    if (!config.extension) missing.push({ path: '/config/extension', code: 'invalid', message: 'A default extension is required to test this integration.' });
+    if (!nativeSip && !apiToken) missing.push({ path: '/secret/api_token', code: 'invalid', message: 'A PBX API token is required to test this integration.' });
+    if (missing.length) throw problems.validation(missing);
+    const testedAt = new Date().toISOString();
+    if (nativeSip) {
+      // Native proof: a real REGISTER (digest) plus an OPTIONS probe
+      // against the registrar; only a 2xx REGISTER proves the credential.
+      let sipStatus: number | null = null;
+      let sipError: string | null = null;
+      const probe = new SipClient(this.pbxSipAccount(config, sipPassword));
+      try {
+        const registered = await probe.register();
+        sipStatus = registered.status;
+        if (sipStatus < 200 || sipStatus >= 300) {
+          sipError = `SIP REGISTER answered ${sipStatus}`;
+        } else {
+          const options = await probe.options();
+          if (options.status < 200 || options.status >= 300) {
+            sipError = `SIP OPTIONS answered ${options.status}`;
+          }
+        }
+      } catch (e) {
+        sipError = e instanceof Error ? e.message : 'SIP registrar could not be reached';
+      } finally {
+        await probe.unregister().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+        probe.close();
+      }
+      const fingerprint = pbxFingerprint(config, apiToken, webhookSecret, sipPassword);
+      const exp = Date.now() + EXT_ACTIVATION_PROOF_TTL_MS;
+      try {
+        const fresh = await this.setting('pbx');
+        const freshConfig: Json = { ...withoutExtActivationProof(fresh.config) };
+        if (sipError === null) {
+          freshConfig[EXT_ACTIVATION_PROOF_KEY] = extActivationProof(this.encKey(), 'pbx', fingerprint, exp);
+        } else if (!extActivationProofValid(this.encKey(), fresh.config[EXT_ACTIVATION_PROOF_KEY], 'pbx', fingerprint)) {
+          if (fresh.config[EXT_ACTIVATION_PROOF_KEY]) freshConfig[EXT_ACTIVATION_PROOF_KEY] = fresh.config[EXT_ACTIVATION_PROOF_KEY];
+        }
+        await this.door(Prisma.sql`SELECT ext_setting_save('pbx'::text, ${fresh.enabled}::boolean,
+          ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+        await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+          ok: sipError === null, provider: config.pbx_provider, status: sipStatus, error: sipError,
+        })}::jsonb, ${b.reason}::text) AS r`);
+      } catch {
+        if (sipError === null) {
+          return { ok: false, provider: config.pbx_provider, status: sipStatus, tested_at: testedAt,
+            error: 'the SIP test succeeded but its activation proof could not be stored; test again' };
+        }
+      }
+      return {
+        ok: sipError === null, provider: config.pbx_provider, extension: config.extension,
+        sip_mode: 'native', status: sipStatus, error: sipError, tested_at: testedAt,
+        ...(sipError === null ? { activation_proof_expires_at: new Date(exp).toISOString() } : {}),
+      };
+    }
+    const testPath = pbxStr(config.test_path) || '/';
+    const url = `${pbxBaseUrl(config.base_url)}${testPath}`;
+    let status: number | null = null;
+    let error: string | null = null;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      error = `provider URL refused: ${resolved.error}`;
+    } else {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+        });
+        status = res.status;
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    const fingerprint = pbxFingerprint(config, apiToken, webhookSecret, sipPassword);
+    const exp = Date.now() + EXT_ACTIVATION_PROOF_TTL_MS;
+    try {
+      const fresh = await this.setting('pbx');
+      const freshConfig: Json = { ...withoutExtActivationProof(fresh.config) };
+      if (error === null) {
+        freshConfig[EXT_ACTIVATION_PROOF_KEY] = extActivationProof(this.encKey(), 'pbx', fingerprint, exp);
+      } else if (!extActivationProofValid(this.encKey(), fresh.config[EXT_ACTIVATION_PROOF_KEY], 'pbx', fingerprint)) {
+        // A failed draft that does not match the stored proof keeps it.
+        if (fresh.config[EXT_ACTIVATION_PROOF_KEY]) freshConfig[EXT_ACTIVATION_PROOF_KEY] = fresh.config[EXT_ACTIVATION_PROOF_KEY];
+      }
+      await this.door(Prisma.sql`SELECT ext_setting_save('pbx'::text, ${fresh.enabled}::boolean,
+        ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+      await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+        ok: error === null, provider: config.pbx_provider, status, error,
+      })}::jsonb, ${b.reason}::text) AS r`);
+    } catch {
+      if (error === null) {
+        return { ok: false, provider: config.pbx_provider, status, tested_at: testedAt,
+          error: 'the connection test succeeded but its activation proof could not be stored; test again' };
+      }
+    }
+    return {
+      ok: error === null, provider: config.pbx_provider, extension: config.extension,
+      status, error, tested_at: testedAt,
+      ...(error === null ? { activation_proof_expires_at: new Date(exp).toISOString() } : {}),
+    };
+  }
+
+  /** Use-door gate: the stored connection must still be the tested one. */
+  private requirePbxTested(s: { config: Json; secret: string | null }): void {
+    const { apiToken, webhookSecret, sipPassword } = pbxSecrets(s.secret);
+    const fingerprint = pbxFingerprint(s.config, apiToken, webhookSecret, sipPassword);
+    if (!extActivationProofMatches(this.encKey(), s.config[EXT_ACTIVATION_PROOF_KEY], 'pbx', fingerprint)) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'The PBX connection changed since its successful test. A System Admin tests it again in Settings first.' });
+    }
+  }
+
+  /** Admin door: fill (or clear) the system user who owns one extension. */
+  async pbxExtensionLinkUser(id: string, raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({ user_id: z.string().uuid().nullable(), reason }).strict(), raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT pbx_extension_link_user(${id}::uuid,
+      ${b.user_id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** Click-to-call: one deduped call row, then a native SIP INVITE in
+   *  native mode or one pinned-https POST to the provider originate path
+   *  with the sealed token in api mode. A duplicate dedup_key
+   *  returns the existing row and never originates twice. Provider failure
+   *  is recorded failed with its reason and attempt count, never hidden. */
+  async pbxOriginate(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(pbxCallBody, raw);
+    const s = await this.setting('pbx');
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is off. A System Admin enables it in Settings first.' });
+    }
+    if (s.config.direction === 'inbound') {
+      throw problems.validation([{ path: '/destination', code: 'invalid', message: 'PBX direction is inbound; outbound calls are off.' }]);
+    }
+    const { apiToken, sipPassword } = pbxSecrets(s.secret);
+    const nativeSip = this.pbxNativeSip(s.config);
+    const baseUrl = pbxBaseUrl(s.config.base_url);
+    if (nativeSip && !sipPassword) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'Native SIP is not configured. A System Admin enters the SIP username and sealed password in Settings first.' });
+    }
+    if (!nativeSip && (!baseUrl || !apiToken)) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
+    }
+    this.requirePbxTested(s);
+    const fromExtension = b.from_extension ?? pbxStr(s.config.extension);
+    const begun = await this.door(Prisma.sql`SELECT pbx_call_begin(${JSON.stringify({
+      dedup_key: b.dedup_key, direction: 'outbound', from_number: fromExtension,
+      to_number: b.destination, extension: fromExtension,
+      caller_id: pbxStr(s.config.caller_id) || null, trunk: pbxStr(s.config.trunk) || null,
+      recording_enabled: s.config.recording_enabled === true,
+    })}::jsonb, ${b.reason}::text) AS r`);
+    const call = (begun.call as Json) ?? {};
+    if (begun.duplicate === true) return { ...call, duplicate: true };
+    if (nativeSip) {
+      // Native originate: REGISTER (digest) then a real INVITE with SDP;
+      // the dialog stays in memory for the hangup door (BYE). A non-2xx
+      // final response or a transport failure dead-letters the call row.
+      let sipError: string | null = null;
+      let providerCallId: string | null = null;
+      let answered = false;
+      let invitedMedia: SipDialog['media'] | null = null;
+      try {
+        const client = await this.pbxSipClientFor(s.config, sipPassword);
+        const registered = await client.register();
+        if (registered.status < 200 || registered.status >= 300) {
+          sipError = `SIP REGISTER answered ${registered.status}`;
+        } else {
+          const invited = await client.invite(b.destination, {
+            callerId: pbxStr(s.config.caller_id) || fromExtension,
+            // Real RTP media: decoded PCM frames + DTMF land on the live
+            // dialog entry (stats surface in sip_media); audio out goes
+            // through SipClient.sendCallAudio for the same call id.
+            onAudio: () => {
+              const entry = typeof call.id === 'string' ? this.sipDialogs.get(call.id) : undefined;
+              if (entry) entry.audioFrames = (entry.audioFrames ?? 0) + 1;
+            },
+            onDtmf: (digit) => {
+              const entry = typeof call.id === 'string' ? this.sipDialogs.get(call.id) : undefined;
+              if (entry) entry.dtmf = `${entry.dtmf ?? ''}${digit}`;
+            },
+            onProvisional: (dialog) => {
+              if (typeof call.id === 'string') {
+                this.sipDialogs.set(call.id, {
+                  dialog, startedAt: Date.now(),
+                  destination: b.destination, fromExtension,
+                });
+              }
+            },
+          });
+          providerCallId = invited.callId;
+          if (invited.status >= 200 && invited.status < 300) {
+            answered = true;
+            invitedMedia = invited.media;
+            (invitedMedia as Record<string, unknown>).rtp = invited.rtp ?? null;
+            const dialog = client.dialog(invited.callId);
+            if (dialog && typeof call.id === 'string') {
+              this.sipDialogs.set(call.id, {
+                dialog, startedAt: Date.now(),
+                destination: b.destination, fromExtension,
+              });
+            }
+          } else {
+            if (typeof call.id === 'string') this.sipDialogs.delete(call.id);
+            sipError = `SIP INVITE answered ${invited.status}`;
+          }
+        }
+      } catch (e) {
+        sipError = e instanceof Error ? e.message : 'SIP request failed';
+      }
+      const marked = await this.door(Prisma.sql`SELECT pbx_call_mark(${String(call.id)}::uuid,
+        ${JSON.stringify({
+          status: sipError === null ? 'sent' : 'dead_letter',
+          provider_call_id: providerCallId, error: sipError, attempts: 1,
+        })}::jsonb, ${b.reason}::text) AS r`);
+      if (answered && providerCallId) {
+        await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
+          dedup_key: `sip-answer:${providerCallId}`,
+          provider_call_id: providerCallId,
+          event_type: 'call_answered', direction: 'outbound', status: 'answered',
+          from_number: fromExtension, to_number: b.destination,
+          extension: fromExtension, conflict_policy: 'external_wins',
+        })}::jsonb) AS r`, 'pbx_webhook').catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+      }
+      return { ...marked, duplicate: false, sip_mode: 'native', answered,
+        sip_media: answered ? invitedMedia : null };
+    }
+    const originatePath = pbxStr(s.config.originate_path) || '/calls';
+    let providerCallId: string | null = null;
+    let error: string | null = null;
+    let attempts = 0;
+    let retryAfterMs = 0;
+    for (attempts = 1; attempts <= 3; attempts++) {
+      error = null;
+      retryAfterMs = 0;
+      let transient = false;
+      const resolved = await resolveWebhookUrl(`${baseUrl}${originatePath}`);
+      if ('error' in resolved) {
+        error = `provider URL refused: ${resolved.error}`;
+        // A DNS failure is a transient provider outage (retry with
+        // backoff); a refused address (SSRF guard) never retries.
+        transient = resolved.error === 'host not found';
+      } else {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': b.dedup_key,
+            Authorization: `Bearer ${apiToken}`,
+          },
+          body: JSON.stringify({
+            from: fromExtension, to: b.destination,
+            caller_id: pbxStr(s.config.caller_id) || undefined,
+            trunk: pbxStr(s.config.trunk) || undefined,
+            sip_domain: pbxStr(s.config.sip_domain) || undefined,
+            sip_transport: pbxStr(s.config.sip_transport) || 'udp',
+            sip_port: typeof s.config.sip_port === 'number' ? s.config.sip_port : 5060,
+            recording_enabled: s.config.recording_enabled === true,
+            dedup_key: b.dedup_key,
+          }),
+          timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+        });
+        if (res.status < 200 || res.status >= 300) {
+          error = `provider answered ${res.status}`;
+          transient = res.status === 429 || res.status >= 500;
+          retryAfterMs = Math.min((retryAfterOf(res.headers) ?? 0) * 1000, 5000);
+        } else {
+          try {
+            const data = JSON.parse(res.body.toString('utf8')) as Json;
+            const id = data.provider_call_id ?? data.call_id ?? data.id;
+            if (typeof id === 'string' && id) providerCallId = id;
+            else if (typeof id === 'number') providerCallId = String(id);
+          } catch { /* a 2xx without JSON still proves the provider accepted */ }
+        }
+      } catch {
+        error = 'provider request failed';
+        transient = true;
+      }
+      }
+      if (!error || !transient || attempts === 3) break;
+      await new Promise((resolve) => setTimeout(resolve, Math.max(250 * 2 ** (attempts - 1), retryAfterMs)));
+    }
+    const marked = await this.door(Prisma.sql`SELECT pbx_call_mark(${String(call.id)}::uuid,
+      ${JSON.stringify({ status: error === null ? 'sent' : 'dead_letter', provider_call_id: providerCallId, error, attempts })}::jsonb,
+      ${b.reason}::text) AS r`);
+    return { ...marked, duplicate: false };
+  }
+
+  /** Admin call log: every originated and webhook-recorded call, no secrets. */
+  async pbxCalls(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const limit = Math.min(500, Math.max(1, Number(limitRaw ?? 100) || 100));
+    const offset = Math.max(0, Number(offsetRaw ?? 0) || 0);
+    return this.door(Prisma.sql`SELECT pbx_calls_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  private pbxPage(limitRaw?: string, offsetRaw?: string): { limit: number; offset: number } {
+    return {
+      limit: Math.min(500, Math.max(1, Number(limitRaw ?? 100) || 100)),
+      offset: Math.max(0, Number(offsetRaw ?? 0) || 0),
+    };
+  }
+
+  /** Local SIP extensions, paginated, no secrets. */
+  async pbxExtensions(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_extensions_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** Local recording metadata, paginated, never a signed URL. */
+  async pbxRecordings(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_recordings_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** Local CDR rows, paginated. */
+  async pbxCdr(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_cdr_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** CDR report over the local entities. */
+  async pbxReport(): Promise<Json> {
+    await this.listSettings();
+    return this.door(Prisma.sql`SELECT pbx_report() AS r`);
+  }
+
+  /** Full delete: config, sealed secret, proof and every local PBX row. */
+  async pbxDelete(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.saveSetting('pbx', { enabled: false, config: {}, clear_secret: true, reason: b.reason });
+  }
+
+  /** Paginated provider pull: extensions/recordings/CDR pages over pinned
+   *  https (SSRF-checked, retry with backoff, dead-letter recorded on final
+   *  failure), field-mapped and applied to the local entities page by page. */
+  async pbxSync(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.runPbxSync(b.reason, false);
+  }
+
+  /** The scheduled tick (job_registry pbx_sync, every minute): pulls only
+   *  when pbx_sync_tick_due() says the stored interval has elapsed; the pass
+   *  is one job_runs row, so the interval survives restarts. Never throws. */
+  async pbxSyncTick(): Promise<Json> {
+    await this.pbxSipListenerEnsure().catch((err) => { console.warn('external-integrations.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    if (this.pbxBusy) return { due: false, already_running: true };
+    // doorJob unwraps the door result; a boolean door answers as-is.
+    const due = await this.doorJob(Prisma.sql`SELECT pbx_sync_tick_due() AS r`, 'pbx_sync')
+      .catch(() => false as unknown);
+    if ((due as unknown) !== true) return { due: false };
+    const run = await this.runs.start('pbx_sync');
+    this.pbxBusy = this.runPbxSync('PBX sync tick.', true);
+    try {
+      const r = await this.pbxBusy;
+      await this.runs.finish(run, r.ok === true ? 'ok' : 'failed',
+        Number(r.applied ?? 0), r.ok === true ? null : String(r.error ?? 'sync failed'),
+        { applied: r.applied ?? 0, duplicates: r.duplicates ?? 0,
+          conflicts: r.conflicts ?? 0, skipped: r.skipped ?? 0, pages: r.pages ?? 0 });
+      return { due: true, ...r };
+    } catch (e) {
+      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'pbx sync tick failed' : 'pbx sync tick failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`pbx sync tick failed: ${message}`);
+      return { due: true, ok: false, error: message };
+    } finally {
+      this.pbxBusy = null;
+    }
+  }
+
+  private async runPbxSync(reasonText: string, tick: boolean): Promise<Json> {
+    const b = { reason: reasonText };
+    const s = tick ? await this.setting('pbx', true, 'pbx_sync') : await this.setting('pbx');
+    const door = (sql: Prisma.Sql): Promise<Json> => tick ? this.doorJob(sql, 'pbx_sync') : this.door(sql);
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is off. A System Admin enables it in Settings first.' });
+    }
+    if (s.config.direction === 'outbound') {
+      throw problems.validation([{ path: '/direction', code: 'invalid', message: 'PBX direction is outbound; pulling extensions, recordings and CDR is off.' }]);
+    }
+    const { apiToken, sipPassword } = pbxSecrets(s.secret);
+    const baseUrl = pbxBaseUrl(s.config.base_url);
+    this.requirePbxTested(s);
+    if (this.pbxNativeSip(s.config)) {
+      // Native SIP never falls back to the provider HTTP API, even when a
+      // base URL and token are also stored: there is no API pull in native
+      // mode. Extensions, calls
+      // and CDR are maintained by REGISTER/INVITE/BYE themselves; sync
+      // refreshes the registration and the inbound listener.
+      const client = await this.pbxSipClientFor(s.config, sipPassword);
+      const registered = await client.register();
+      const listener = await this.pbxSipListenerEnsure();
+      return {
+        ok: registered.status >= 200 && registered.status < 300,
+        sip_mode: 'native', sip_status: registered.status,
+        listening: listener.listening === true,
+        applied: 0, duplicates: 0, conflicts: 0, skipped: 0, pages: 0,
+        note: 'Native SIP maintains extensions, calls and CDR directly; no provider API pull.',
+      };
+    }
+    if (!baseUrl || !apiToken) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
+    }
+    const resources: { name: string; path: string }[] = [
+      { name: 'extensions', path: pbxStr(s.config.extensions_path) || '/extensions' },
+      { name: 'recordings', path: pbxStr(s.config.recordings_path) || '/recordings' },
+      { name: 'cdr', path: pbxStr(s.config.cdr_path) || '/cdr' },
+    ];
+    const totals: Json = { ok: true, applied: 0, duplicates: 0, conflicts: 0, skipped: 0, pages: 0 };
+    const pageSize = 100;
+    for (const resource of resources) {
+      // No page cap: pages are pulled until the provider says there is no
+      // more (metadata) or a short page ends the list. A provider that
+      // ignores ?page= and repeats a page is dead-lettered, never looped
+      // forever and never silently truncated at an arbitrary cap.
+      const seenPages = new Set<string>();
+      for (let page = 1; ; page++) {
+        const url = `${baseUrl}${resource.path}?page=${page}&limit=${pageSize}`;
+        let rows: Json[] | null = null;
+        let meta: Json = {};
+        let error: string | null = null;
+        let retryAfterMs = 0;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          error = null;
+          retryAfterMs = 0;
+          let transient = false;
+          const resolved = await resolveWebhookUrl(url);
+          if ('error' in resolved) {
+            error = `provider URL refused: ${resolved.error}`;
+            transient = resolved.error === 'host not found';
+          } else {
+            try {
+              const res = await requestPinnedHttpsBody(resolved.target, {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+                timeoutMs: 15_000, maxResponseBytes: 2_000_000,
+              });
+              if (res.status < 200 || res.status >= 300) {
+                error = `provider answered ${res.status}`;
+                transient = res.status === 429 || res.status >= 500;
+                retryAfterMs = Math.min((retryAfterOf(res.headers) ?? 0) * 1000, 5000);
+              } else {
+                const data: unknown = JSON.parse(res.body.toString('utf8'));
+                const list = Array.isArray(data) ? data
+                  : (data as Json)?.items ?? (data as Json)?.data ?? (data as Json)?.results;
+                rows = Array.isArray(list)
+                  ? list.filter((r): r is Json => !!r && typeof r === 'object' && !Array.isArray(r))
+                  : [];
+                meta = (data && typeof data === 'object' && !Array.isArray(data)) ? data as Json : {};
+              }
+            } catch {
+              error = 'provider request failed';
+              transient = true;
+            }
+          }
+          if (!error || !transient || attempt === 3) break;
+          await new Promise((resolve) => setTimeout(resolve,
+            Math.max(250 * 2 ** (attempt - 1), retryAfterMs)));
+        }
+        if (error === null && rows !== null && rows.length) {
+          const pageHash = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+          if (seenPages.has(pageHash)) {
+            error = `provider repeated page ${page} of ${resource.name}; pagination is not advancing`;
+            rows = null;
+          } else {
+            seenPages.add(pageHash);
+          }
+        }
+        if (error !== null || rows === null) {
+          await door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+            ok: false, provider: s.config.pbx_provider, status: null,
+            error: `sync ${resource.name} dead-letter: ${error ?? 'no rows'}`,
+          })}::jsonb, ${b.reason}::text) AS r`);
+          return { ...totals, ok: false, resource: resource.name, error };
+        }
+        totals.pages = Number(totals.pages) + 1;
+        if (rows.length) {
+          const items = rows.map((row) => {
+            const mapped = pbxMapEvent(s.config, row);
+            if (resource.name === 'extensions') {
+              const providerExtId = typeof mapped.provider_extension_id === 'string'
+                ? mapped.provider_extension_id
+                : typeof row.id === 'string' || typeof row.id === 'number' ? String(row.id) : null;
+              return { kind: 'extension', ...mapped, provider_extension_id: providerExtId };
+            }
+            const providerId = typeof mapped.provider_call_id === 'string' ? mapped.provider_call_id : null;
+            const recId = (mapped.recording as Json | null)?.provider_recording_id;
+            const dedupId = resource.name === 'recordings' && typeof recId === 'string'
+              ? recId : providerId;
+            return {
+              kind: resource.name === 'recordings' ? 'recording' : 'cdr',
+              ...mapped,
+              dedup_key: dedupId ? `pbx-sync:${resource.name}:${dedupId}`
+                : `pbx-sync:${resource.name}:${createHash('sha256').update(JSON.stringify(row)).digest('hex')}`,
+            };
+          });
+          const applied = await door(Prisma.sql`SELECT pbx_sync_apply(${JSON.stringify({
+            items, conflict_policy: pbxStr(s.config.conflict_policy) || 'manual',
+          })}::jsonb, ${b.reason}::text) AS r`);
+          totals.applied = Number(totals.applied) + Number(applied.applied ?? 0);
+          totals.duplicates = Number(totals.duplicates) + Number(applied.duplicates ?? 0);
+          totals.conflicts = Number(totals.conflicts) + Number(applied.conflicts ?? 0);
+          totals.skipped = Number(totals.skipped) + Number(applied.skipped ?? 0);
+        }
+        if (!pbxSyncHasMore(rows.length, pageSize, page, meta)) break;
+      }
+    }
+    return totals;
+  }
+
+  /** Inbound PBX webhook (public): x-pbx-signature HMAC over the raw body
+   *  with the sealed webhook secret. Fail closed when PBX or its webhook is
+   *  off, no secret is stored, or the signature does not match. Replay-safe:
+   *  the dedup key is the provider event id, else a hash of the signed bytes. */
+  async pbxWebhook(rawBody: Buffer | undefined, signature: string | undefined,
+    body: Json, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:pbx:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('pbx', true);
+    const { webhookSecret } = pbxSecrets(s.secret);
+    if (!s.enabled || this.pbxNativeSip(s.config) || s.config.webhook_enabled !== true
+      || !webhookSecret || s.config.direction === 'outbound') {
+      throw problems.unauthenticated('The PBX webhook is off.');
+    }
+    if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    this.requirePbxTested(s);
+    const mapped = pbxMapEvent(s.config, body);
+    const eventId = typeof mapped.event_id === 'string' ? mapped.event_id : null;
+    const payload = {
+      ...mapped,
+      dedup_key: eventId ? `pbx-event:${eventId}`
+        : `pbx-hash:${createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex')}`,
+      conflict_policy: pbxStr(s.config.conflict_policy) || 'manual',
+    };
+    return this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify(payload)}::jsonb) AS r`, 'pbx_webhook');
+  }
+
   async jiraTestConnection(raw: unknown): Promise<Json> {
     await this.listSettings();
     const b = parse(jiraTestBody, raw);

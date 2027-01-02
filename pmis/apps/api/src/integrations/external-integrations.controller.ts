@@ -315,6 +315,21 @@ export class GoogleMeetWebhookController {
   }
 }
 
+/** PBX inbound call events (999989): public, x-pbx-signature HMAC verified
+ *  against the sealed webhook secret; deduped into the call log. */
+@Controller('integrations/pbx')
+export class PbxWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Headers('x-pbx-signature') signature: string | undefined) {
+    return this.svc.pbxWebhook(req.rawBody, signature,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {

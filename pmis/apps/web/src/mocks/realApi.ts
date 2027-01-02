@@ -8,6 +8,7 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
   ['get', '/steering-committee'],
   ['get', '/steering-committee/unification'],
   ['put', '/steering-committee/unification/settings'],
@@ -37,6 +38,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/steering-committee/tick'],
   ['get', '/steering-committee/proposal-mirror'],
   ['post', '/steering-committee/proposal-mirror/backfill'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
   ['get', '/reports/committee-policy'],
   ['patch', '/reports/committee-policy/:key'],
   ['get', '/projects/:projectId/register-links'],
@@ -47,18 +49,20 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/committee-policy-links'],
   ['get', '/settings/project-register-links'],
   ['put', '/settings/project-register-links'],
-  ['get', '/settings/engines-hub/surface'],
-  ['get', '/settings/engines-hub/settings'],
-  ['put', '/settings/engines-hub/settings'],
-  ['post', '/settings/engines-hub/settings/rollback'],
-  ['get', '/settings/engines-hub/settings/export'],
-  ['get', '/settings/engines-hub/records'],
-  ['post', '/settings/engines-hub/records'],
-  ['post', '/settings/engines-hub/records/:id/transition'],
-  ['post', '/settings/engines-hub/tick'],
-  ['post', '/settings/engines-hub/run'],
+  ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/settings/rollback'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings/export'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records/:id/transition'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/tick'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/run'], // ENG-27 engines hub (12085)
+  // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
   ['get', '/engines/catalogue'],
   ['post', '/engines/graph/validate'],
+  // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],
   ['post', '/approval-quorum/policies'],
@@ -75,6 +79,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/incident-investigations/capa'],
   ['post', '/incident-investigations/close'],
   ['get', '/incident-investigations/indicators'],
+  // Engine F (migration 9920): approval engine state, decisions, inbox, escalation tick.
   ['get', '/approval-engine'],
   ['put', '/approval-engine'],
   ['get', '/approval-engine/decisions'],
@@ -85,8 +90,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/local/password-reset/request'],
   ['post', '/auth/local/password-reset/confirm'],
   ['post', '/auth/local/step-up'],
+  // Contract 0.5.0 and 0.6.0: two-factor (TOTP) for local accounts and its one-time enrolment code (apps/api: auth, users; migrations 0033, 0034).
   ['post', '/auth/local/2fa'],
   ['post', '/auth/local/2fa/device-code'],
+  // Contract 0.15.194 (migration 0294; apps/api: security, auth): passkeys as an alternative second step.
   ['post', '/auth/local/2fa/passkey/options'],
   ['post', '/auth/local/2fa/passkey'],
   ['post', '/auth/local/2fa/enrol/start'],
@@ -94,6 +101,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/local/2fa/recovery-codes'],
   ['get', '/auth/session'],
   ['post', '/auth/logout'],
+  // SSO (migration 9632; apps/api: sso): OIDC login start + callback (Entra ID), SAML metadata + ACS (boundary: ACS refuses).
   ['get', '/auth/sso/oidc/sign-in'],
   ['get', '/auth/sso/oidc/callback'],
   ['get', '/auth/sso/oidc/sign-out'],
@@ -123,6 +131,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/groups/:id/members'],
   ['delete', '/groups/:id/members/:userId'],
   ['patch', '/groups/:id/members/:userId'],
+  // Contract 0.4.0: departments, direct manager, messages, announcements (ADR 0013).
   ['get', '/departments'],
   ['post', '/departments'],
   ['patch', '/departments/:id'],
@@ -133,6 +142,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/messages/threads/:id'],
   ['post', '/messages/threads/:id/replies'],
   ['post', '/messages/threads/:id/read'],
+  // m1 open messaging, channels, meetings, presence: served by the real API (realApiCoverage.test.ts).
   ['delete', '/messages/:id'],
   ['delete', '/messages/threads/:id/members/:sub'],
   ['get', '/meetings'],
@@ -167,6 +177,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/me/presence'],
   ['put', '/meetings/:id/minutes'],
   ['put', '/messages/threads/:id/prefs'],
+  // MSG-1 GAP-3 (2895): propose a task from a message.
   ['post', '/messages/actions/:id/task-proposals'],
   ['get', '/messages/threads/:id/task-proposals'],
   ['post', '/messages/task-proposals/:id/withdraw'],
@@ -175,6 +186,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/channels-features'],
   ['put', '/settings/meetings-features'],
   ['put', '/settings/messaging-features'],
+  // Connect additions (8067-8083): reactions, search, pins, channel threads, presence, link previews, drafts, external channels, Ask and advanced.
   ['delete', '/connect/advanced/e2e/keys/:id'],
   ['delete', '/connect/ask/threads/:id'],
   ['delete', '/messages/actions/:id/reactions'],
@@ -273,6 +285,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/announcements/:id/responses/export'],
   ['post', '/announcements/:id/respond'],
   ['get', '/me/announcements/pending'],
+  // Contract 0.4.0: regions, roles, permission profiles, assignments, delegations (apps/api: regions, roles, permissions, assignments, delegations).
   ['get', '/regions'],
   ['get', '/roles'],
   ['post', '/roles'],
@@ -307,6 +320,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/delegations'],
   ['post', '/delegations'],
   ['post', '/delegations/:id/revoke'],
+  // Contract 0.4.1: Site Register with streams, tasks and approvals (apps/api: sites, workflow; migration 0015).
+  // Templates are not in the API yet and stay mocked.
   ['get', '/sites'],
   ['get', '/sites/:id'],
   ['get', '/sites/:id/tasks'],
@@ -325,11 +340,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/comments'],
   ['get', '/approvals'],
   ['post', '/approvals/bulk'],
+  // Contract 0.4.6: the Responsibility Matrix, stage rows and the register and Dismantle rows (apps/api: matrix; migration 0020).
   ['get', '/matrix'],
   ['patch', '/matrix'],
   ['get', '/matrix/coverage'],
   ['get', '/matrix/simulate'],
   ['get', '/matrix/levels'],
+  // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
   ['get', '/recycle-bin/documents'],
   ['get', '/recycle-bin/sites'],
@@ -337,10 +354,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
-  ['get', '/registers/perspectives'],
+  ['get', '/registers/perspectives'], // PMO register unification: one register, two perspectives (procurement/warehouse/contracts/companies/contractors/tenders/tools)
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
-  ['get', '/registers/:key/records/totals'],
+  ['get', '/registers/:key/records/totals'], // C3-4 register totals (apps/api: registers)
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
   ['patch', '/registers/:key/records/:id'],
@@ -355,8 +372,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/triage'],
-  ['get', '/registers/corrective_work_orders/summary'],
-  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'],
+  ['get', '/registers/corrective_work_orders/summary'], // 8102 field work orders summary
+  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'], // 8102 AI draft (off by default)
+  // Contract 0.7.0: approved-template entry for the registers (apps/api: templates; migration 0037). The Site Register stream templates and TPL-MASTER (migration 0051, contract 0.11.3) use the same paths: no endpoint was added.
   ['get', '/templates'],
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
@@ -365,10 +383,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   ['get', '/finance-hub/controls'],
-  ['get', '/finance-hub/outstanding'],
+  ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
+  // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
+  // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
   ['get', '/custom-registers/:key'],
@@ -380,7 +400,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/:id/error-report'],
   ['post', '/import-batches/:id/submit'],
   ['post', '/import-batches/:id/decisions'],
+  // FR-9 (migration 1098): undo an applied register batch (the declared door of the contract).
   ['post', '/import-batches/:id/undo'],
+  // Contract 0.12.8 (P3, migration 0060): the legacy Master import and its comparison report, the template mapping screen and the import aliases.
   ['get', '/master-import/runs'],
   ['post', '/master-import/runs'],
   ['get', '/master-import/runs/:id'],
@@ -393,11 +415,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-header-aliases'],
-  ['put', '/import-header-aliases'],
+  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
   ['get', '/import-intake'],
   ['post', '/import-intake/stage'],
   ['post', '/import-intake/decide'],
+  // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
   ['post', '/notifications/:id/read'],
@@ -410,10 +432,12 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/registers/:key/records/:id/follow'],
   ['get', '/registers/:key/records/:id/comments'],
   ['post', '/registers/:key/records/:id/comments'],
+  // Contract 0.15.247 (0346): a reaction and a resolved flag on any comment.
   ['put', '/comments/:id/reactions'],
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.480 (0621): frozen plans and the variance report.
   ['get', '/plan-freezes'],
   ['post', '/plan-freezes'],
   ['delete', '/plan-freezes/:id'],
@@ -427,6 +451,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
+  // Migration 10260 (C1-1): report library folders and tags (apps/api: reports/report-library.controller).
   ['get', '/reports/library'],
   ['get', '/reports/library/suggest'],
   ['post', '/reports/library/folders'],
@@ -436,6 +461,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/library/tags/:id/delete'],
   ['post', '/reports/library/assign-folder'],
   ['post', '/reports/library/assign-tags'],
+  // Migration 10261 (C1-2): report definition templates (apps/api: reports/report-templates.controller).
   ['get', '/reports/templates'],
   ['post', '/reports/templates'],
   ['get', '/reports/templates/default'],
@@ -447,10 +473,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/templates/:id/archive'],
   ['post', '/reports/templates/:id/instantiate'],
   ['post', '/reports/templates/:id/reapply'],
+  // Migration 11722: governance board pack and telecom compute (apps/api: board-pack controller).
   ['get', '/settings/board-pack'],
   ['put', '/settings/board-pack'],
   ['get', '/reports/board-packs'],
   ['post', '/reports/board-packs'],
+  // Migration 10300 (C1-9): PMO pack versions and archive (apps/api: reports/pmo-pack-versions.controller).
   ['get', '/reports/packs/versions'],
   ['post', '/reports/packs/versions'],
   ['get', '/reports/packs/compare'],
@@ -459,6 +487,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/packs/archive/:id/download'],
   ['post', '/reports/packs/archive/:id/resend'],
   ['post', '/pmo-reports/metrics/telecom/compute'],
+  // Migrations 10321/11711 (C1-14): report source-index governance (apps/api: reports/report-source-governance.controller).
   ['get', '/reports/source-index'],
   ['get', '/reports/source-index/settings'],
   ['put', '/reports/source-index/settings'],
@@ -482,13 +511,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/source-index/:sourceKey/refresh'],
   ['post', '/reports/source-index/:sourceKey/quality'],
   ['get', '/status-updates'],
-  ['get', '/status-updates/region-health'],
+  ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
+  // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
   ['get', '/dashboard/share-links'],
   ['post', '/dashboard/share-links'],
   ['post', '/dashboard/share-links/:id/revoke'],
   ['get', '/dashboard/shared/:token'],
+  // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
   ['get', '/dashboard/export'],
   ['get', '/project-status'],
@@ -499,11 +530,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weight-sets/:id'],
   ['post', '/settings/weight-sets/:id/preview'],
   ['post', '/settings/weight-sets/:id/publish'],
+  // Contract 0.11.0: dashboard follow-up of the owner answers (apps/api: dashboard; migration 0046). Manual Project Status values (Q118), delay periods (Q122).
   ['get', '/project-status/manual-items'],
   ['post', '/project-status/manual-items/:code/values'],
   ['get', '/tasks/:id/delay-periods'],
   ['post', '/tasks/:id/delay-periods'],
   ['post', '/tasks/:id/delay-periods/:periodId/void'],
+  // Contract 0.8.0: the document upload module (apps/api: documents; migration 0038). Slots, files, the Documents list, the bulk zip and the Document Library.
   ['get', '/tasks/:id/slots'],
   ['post', '/tasks/:id/slots'],
   ['post', '/tasks/:id/slots/suggest'],
@@ -522,18 +555,23 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/document-library/:id/versions'],
   ['get', '/document-library/:id/blank-form'],
   ['post', '/document-library/:id/blank-form'],
+  // Contract 0.9.1: the team / scope match of Procurement (apps/api: settings; migration 0043, Q97).
   ['get', '/settings/team-scope-match'],
   ['put', '/settings/team-scope-match'],
+  // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
   ['get', '/settings/resolved'],
+  // C2-9 settings sidebar state (apps/api: settings; users.ui_prefs, no migration)
   ['get', '/settings/ui-prefs'],
   ['put', '/settings/ui-prefs'],
+  // C2-7 live values, impact and where-used (apps/api: settings)
   ['get', '/settings/group-values'],
   ['get', '/settings/where-used/:key'],
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
+  // L4-4 state kinds and colours (migrations 99995-99996; apps/api: settings)
   ['get', '/settings/state-kind-colours'],
   ['put', '/settings/state-kind-colours'],
   ['get', '/settings/company-score'],
@@ -548,12 +586,16 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/:id/score/adjustment'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
+  // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
   ['get', '/reports/gecol-hlc-counts'],
+  // Contract 0.15.89: the contractor performance view and its thresholds (apps/api: contractors; migration 0180).
   ['get', '/reports/contractor-performance'],
   ['get', '/settings/contractor-performance'],
   ['put', '/settings/contractor-performance'],
+  // Contract 0.15.269: the manual partial-credit entries of the progress editor (apps/api: settings; migration 0543).
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
+  // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],
@@ -565,7 +607,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/alert-rules/:id/deviation-scope'],
   ['post', '/settings/alert-rules/:id/test-alert'],
   ['delete', '/settings/alert-rules/:id'],
+  // Contract 0.15.488 (0629): link triggers propose, never write.
   ['get', '/settings/link-triggers'],
+  // Contract 0.15.4297 (I-1 stage 1, migration 4297): automation rules — trigger + conditions + actions.
   ['get', '/settings/automation-tower'],
   ['put', '/settings/automation-tower/settings'],
   ['post', '/settings/automation-tower/jobs/toggle'],
@@ -616,6 +660,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/orchestration-settings'],
   ['get', '/settings/automation-flows/event-bus'],
   ['post', '/settings/automation-flows/event-bus/:id/replay'],
+  // OPS-01..OPS-05 (migration 99958): automation reliability.
   ['get', '/settings/automation-reliability'],
   ['put', '/settings/automation-reliability/settings'],
   ['post', '/settings/automation-reliability/event-guard/checks'],
@@ -641,6 +686,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/link-proposals'],
   ['post', '/link-proposals/:id/apply'],
   ['post', '/link-proposals/:id/dismiss'],
+  // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
   ['get', '/me/profile'],
   ['get', '/me/sessions'],
   ['post', '/me/sessions/revoke-others'],
@@ -658,6 +704,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/calendar-feed/:file'],
   ['post', '/me/push/subscribe'],
   ['post', '/me/push/unsubscribe'],
+  // Contract 0.15.531: personal notification settings (apps/api: notifications; migration 0583).
   ['get', '/me/notification-prefs'],
   ['put', '/me/notification-prefs'],
   ['post', '/me/notification-prefs/snooze'],
@@ -690,6 +737,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/email-change-requests'],
   ['post', '/email-change-requests/:id/decide'],
   ['put', '/users/:id/two-factor/enforced'],
+  // Contract 0.10.0: the logs core (apps/api: logs; migration 0045). Audit Log, field changes, integrity, exports, security log, System Log, sessions, job runs, deployments, alerts, retention, activity report.
   ['get', '/audit-log'],
   ['post', '/audit-log/exports'],
   ['get', '/audit-log/exports/:id/download'],
@@ -720,6 +768,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-alerts'],
   ['put', '/settings/security-alerts'],
   ['get', '/reports/activity'],
+  // Contract 0.12.3: logs, monitoring and the mail service (apps/api: logs, mail; migration 0055). Mail delivery, the integrity checks as jobs, the health check.
   ['get', '/admin/mail/status'],
   ['get', '/admin/mail/transport'],
   ['put', '/admin/mail/transport'],
@@ -730,7 +779,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/admin/log-integrity/runs'],
   ['get', '/admin/log-integrity/runs/:id'],
   ['get', '/health'],
+  // Contract 0.15.300 (no migration; apps/api: security): the browser's Content-Security-Policy violation report (SEC-3). The browser posts it, the screens never do.
   ['post', '/csp-report'],
+  // Contract 0.11.1: the documents follow-up of Q130 to Q132 (apps/api: sites, documents, qc; migration 0047). The site's custom fields (near_airport),
+  // document slots on register records, QC snags and the photos of their fix.
   ['patch', '/sites/:id'],
   ['get', '/registers/:key/records/:id/slots'],
   ['post', '/registers/:key/records/:id/slots'],
@@ -749,6 +801,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/snags/:id/review'],
   ['post', '/snags/:id/approve'],
   ['post', '/snags/:id/reject'],
+  // Contract 0.12.0 (P1): scenario applicability, scope exceptions, the gate history, the scenario rules and the SLA sheet columns (apps/api: scenario; migration 0052).
   ['get', '/sites/:id/applicability'],
   ['post', '/sites/:id/applicability/apply'],
   ['post', '/sites/:id/scope-exceptions'],
@@ -762,6 +815,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/sla-e2e-bounds'],
   ['put', '/settings/sla-e2e-bounds'],
   ['get', '/sites/:id/sla-e2e'],
+  // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
+  // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],
   ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
@@ -779,7 +834,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
+  // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
+  // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
   ['get', '/settings/durable-jobs'],
@@ -796,11 +853,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],
+  // Contract 0.12.4: work package P6 (apps/api: qc; migration 0056). Pending evidence of a snag photo (Q232), the severity catalogue (Q233),
+  // the documents and QC settings (Q229, Q232, Q195).
   ['post', '/snags/:id/photos/:photoId/evidence'],
   ['get', '/snag-severities'],
   ['put', '/snag-severities'],
   ['get', '/settings/documents-qc'],
   ['put', '/settings/documents-qc'],
+  // Contract 0.12.5 (P5, migration 0057): the list catalogue (Q104) and the conversion of the old text of a meeting (Q111)
   ['get', '/list-catalogues'],
   ['post', '/list-catalogues'],
   ['get', '/list-catalogues/:code'],
@@ -810,6 +870,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/list-catalogues/:code/values/:valueId'],
   ['get', '/registers/:key/records/:id/legacy-conversion'],
   ['post', '/registers/:key/records/:id/legacy-conversion'],
+  // Contract 0.12.6 (P8, migration 0058): the code mailed to a new email address, the phone change request and its decision (apps/api: me).
   ['post', '/me/email-change/verify'],
   ['post', '/me/email-change/resend'],
   ['post', '/me/phone-change'],
@@ -842,12 +903,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/admin/attendance/field-ask-draft'],
   ['get', '/phone-change-requests'],
   ['post', '/phone-change-requests/:id/decide'],
+  // Contract 0.12.10: P4a (apps/api: sites; migration 0062). Q225: a change to a site field that requires approval opens Change Control drafts.
   ['post', '/sites/:id/change-proposals'],
+  // Contract 0.12.12 (P10): saved views on the server and the caller's drafts (apps/api: views; migration 0065).
   ['get', '/saved-views'],
   ['post', '/saved-views'],
   ['post', '/saved-views/import'],
-  ['get', '/saved-views/filter-fields'],
-  ['get', '/saved-views/filter-fields/:field/values'],
+  ['get', '/saved-views/filter-fields'], // 0.15.31 (F3)
+  ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
   ['get', '/projects'],
   ['put', '/projects/default'],
   ['get', '/settings/multi-project'],
@@ -861,9 +924,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/saved-views/:id/restore'],
   ['post', '/saved-views/:id/transfer'],
   ['get', '/saved-views/:id/versions'],
+  // Contract 0.15.246 (item 17, migration 0345): the soft "… is editing this record" notice.
   ['post', '/presence/editing'],
   ['post', '/presence/editing/stop'],
   ['get', '/presence/editing'],
+  // Contract 0.15.585 (0717): per-user dashboard widgets (own card order, hidden cards, layout templates).
   ['get', '/me/dashboard-layout'],
   ['put', '/me/dashboard-layout/:tab'],
   ['delete', '/me/dashboard-layout/:tab'],
@@ -871,12 +936,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/dashboard-templates'],
   ['post', '/me/dashboard-templates/:id/apply'],
   ['delete', '/me/dashboard-templates/:id'],
+  // Contract 0.15.245 (0344): pin a saved view as a personal card on the home dashboard.
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
   ['post', '/saved-views/:id/unpin'],
+  // Contract 0.15.582 (0655): the default saved view per screen.
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],
   ['post', '/saved-views/:id/clear-default'],
+  // Contract 0.15.620 (0740): personal coloured labels on records.
   ['get', '/labels'],
   ['post', '/labels'],
   ['get', '/labels/links'],
@@ -884,6 +952,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/labels/:id/archive'],
   ['post', '/labels/:id/assign'],
   ['post', '/labels/:id/unassign'],
+  // Contract 0.15.621 (0741): personal record templates.
   ['get', '/record-templates'],
   ['post', '/record-templates'],
   ['post', '/record-templates/:id/archive'],
@@ -891,8 +960,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/drafts/:key'],
   ['put', '/me/drafts/:key'],
   ['delete', '/me/drafts/:key'],
+  // Contract 0.13.2 (follow-up group C, migration 0068): a System Admin cancels an approved Quality snag record entered by mistake (Q267).
   ['post', '/registers/quality/records/:id/cancel-snag'],
   ['post', '/registers/quality/records/:id/reinspect'],
+  // Quality initiation/NCR/CAPA doors (3719): persisted initiation AI drafts, assessment, NCR report and roles.
   ['get', '/registers/quality/initiation-ai-drafts'],
   ['get', '/registers/quality/initiation-ai-drafts/:id'],
   ['post', '/registers/quality/initiation-ai-drafts'],
@@ -905,6 +976,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/quality/roles'],
   ['get', '/registers/meetings/records/:id/carry-state'],
   ['post', '/registers/meetings/records/:id/carry-actions'],
+  // Contract 0.14.0 (site creation, migration 0070, Q460; apps/api: sites): POST /sites creates a site draft, /site-drafts/* is its life. The template download, the
+  // upload and the batch review use the paths of 0.7.0 above (no endpoint was added for them).
   ['post', '/sites'],
   ['get', '/site-drafts'],
   ['get', '/site-drafts/:id'],
@@ -912,6 +985,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/site-drafts/:id'],
   ['post', '/site-drafts/:id/submit'],
   ['post', '/site-drafts/:id/decide'],
+  // Contract 0.14.2 (settings screens, migration 0072; apps/api: calendar, settings): the official calendar confirmation (Q440) and the mail notification kinds (Q441).
   ['get', '/settings/calendar-confirmation'],
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/calendar/reminder-days'],
@@ -920,6 +994,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Security completion (99985): secret registry, mail bounce, build guard, signed bounce webhook.
   ['get', '/settings/secrets'],
   ['post', '/settings/secrets/:key/rotation'],
   ['get', '/settings/mail-bounce'],
@@ -931,31 +1006,45 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/build-guard/verify-token'],
   ['get', '/settings/approvals/limits'],
   ['put', '/settings/approvals/limits'],
+  // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
+  // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
+  // paths of 0.7.0 and 0.12.8 above (no endpoint was added for it); the badge reads the task fields.
   ['get', '/settings/historical-waiver'],
   ['put', '/settings/historical-waiver'],
+  // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
+  // the paths above.
   ['get', '/dashboard/site-map'],
+  // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
   ['get', '/dashboard/activity-calendar'],
+  // Contract 0.15.804: the sparklines of the dashboard (item 10).
   ['get', '/dashboard/sparklines'],
+  // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
   ['get', '/dashboard/alerts-strip'],
+  // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
   ['get', '/settings/duplicate-rows'],
   ['put', '/settings/duplicate-rows'],
+  // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],
+  // Contract 0.15.931 (migration 0931; apps/api: settings): the match engine thresholds of the data intake and a test of written names.
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.935 (migration 0935): who may merge duplicate sites, and the merge log.
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
+  // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
+  // Contract 0.15.5073 (migrations 9401 and 9402; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
   ['get', '/settings/marketplace/approvals'],
   ['put', '/settings/marketplace/approvals'],
   ['get', '/settings/marketplace/requests'],
@@ -990,32 +1079,39 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/marketplace/remote/test'],
   ['post', '/settings/marketplace/remote/browse'],
   ['post', '/settings/marketplace/remote/install'],
+  // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/client-setup'],
   ['put', '/settings/client-setup/branding'],
   ['put', '/settings/client-setup/trial'],
   ['get', '/settings/client-setup/trial/status'],
   ['get', '/ui/public/client-branding'],
+  // Contract 0.15.12230 (migration 12230; apps/api: settings): the standard system footer.
   ['get', '/settings/client-setup/footer'],
   ['put', '/settings/client-setup/footer'],
   ['get', '/ui/public/system-footer'],
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
+  // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).
   ['get', '/settings/field-forms'],
   ['put', '/settings/field-forms'],
   ['post', '/sites/:id/field-forms'],
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
   ['get', '/field-forms/:id/photos/:key'],
+  // ISDP-05: KCP / Smart QC points (migration 1510).
   ['get', '/field-forms/:id/qc'],
   ['post', '/field-forms/:id/qc-decision'],
   ['get', '/sites/:id/field-forms/qc-report'],
   ['post', '/field-forms/:id/qc-ai-draft'],
+  // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
+  // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Connect Mobile (migration 9732; apps/api: connect-mobile): the full settings contract, the sealed push provider keys, the device registry, the app releases and the offline sync ledger.
   ['get', '/settings/connect-mobile-features'],
   ['put', '/settings/connect-mobile-features'],
   ['get', '/settings/connect-mobile-push-keys'],
@@ -1031,6 +1127,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/connect-mobile/push/register'],
   ['post', '/connect-mobile/push/unregister'],
   ['post', '/connect-mobile/sync/actions'],
+  // Mobile activation completion (migration 9985): build dispatch, sealed inventory, iOS signing, google-services.
   ['get', '/connect-mobile/app-releases/:platform/download'],
   ['get', '/settings/connect-mobile-build'],
   ['put', '/settings/connect-mobile-build'],
@@ -1041,8 +1138,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/connect-mobile-test'],
   ['put', '/settings/connect-mobile-google-services'],
   ['put', '/settings/connect-mobile-ios-signing'],
+  // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
   ['get', '/settings/meeting-carry-over'],
   ['put', '/settings/meeting-carry-over'],
+  // Engine unification G (migration 10900): the export door and the import/template registries.
   ['post', '/exports'],
   ['get', '/exports'],
   ['get', '/exports/kinds'],
@@ -1104,6 +1203,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/assess'],
+  // Contract 0.15.12113: PMI uncertainty simulation, dry (off by default).
   ['get', '/pmo-baseline/pmi-uncertainty/settings'],
   ['post', '/pmo-baseline/pmi-uncertainty/settings'],
   ['post', '/pmo-baseline/pmi-uncertainty/simulate'],
@@ -1335,12 +1435,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/schedules/run-now'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
+  // Contract 0.15.5069 (migration 1843; apps/api: common/masked-fields): the masking list the AI context and the BI feed share.
   ['get', '/settings/masked-fields'],
   ['put', '/settings/masked-fields'],
+  // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
   ['get', '/settings/bi-odata'],
   ['put', '/settings/bi-odata'],
+  // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
   ['get', '/pmo-integration/connectors'],
   ['patch', '/pmo-integration/connectors/:key'],
   ['get', '/pmo-integration/wiring'],
@@ -1348,6 +1451,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-integration/wiring/checks'],
   ['get', '/pmo-integration/error-states'],
   ['get', '/bi/dictionary'],
+  // ERP item mirror (apps/api: erp-sync): status, items, connection test and the manual run.
   ['get', '/integrations/erp/status'],
   ['get', '/integrations/erp/items'],
   ['post', '/integrations/erp/test'],
@@ -1358,18 +1462,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata'],
   ['get', '/bi/odata/:set'],
   ['get', '/bi/odata/:set/$count'],
+  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
   ['get', '/settings/ai'],
   ['put', '/settings/ai'],
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
-  ['put', '/settings/ai/semantic'],
-  ['put', '/settings/ai/visual'],
-  ['post', '/ai/visual-inspection'],
-  ['get', '/ai/visual-inspection'],
-  ['get', '/ai/visual-inspection/stats'],
-  ['post', '/ai/visual-inspection/:id/decision'],
-  ['post', '/ai/visual-inspection/:id/run'],
-  ['get', '/ai/visual-inspection/:id'],
+  ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
+  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['post', '/ai/visual-inspection/:id/decision'], ['post', '/ai/visual-inspection/:id/run'], ['get', '/ai/visual-inspection/:id'],
   ['get', '/ai/write'],
   ['put', '/settings/ai/write'],
   ['put', '/settings/ai/write/key'],
@@ -1393,21 +1492,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
   ['post', '/ai/ask'],
+  // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
   ['post', '/ai/ask/convert'],
   ['post', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions/:session_id'],
-  ['patch', '/ai/ask/sessions/:session_id'],
-  ['delete', '/ai/ask/sessions/:session_id'],
-  ['get', '/ai/records/:kind/:id'],
-  ['post', '/ai/records/list'],
-  ['post', '/ai/records/open'],
-  ['post', '/ai/records/aggregate'],
-  ['get', '/settings/ai/platform'],
-  ['put', '/settings/ai/platform'],
-  ['post', '/settings/ai/platform/simulate'],
-  ['get', '/ai/design48/report22/records'],
+  ['patch', '/ai/ask/sessions/:session_id'], ['delete', '/ai/ask/sessions/:session_id'],
+  ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
+  ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
+  ['get', '/settings/ai/platform'], ['put', '/settings/ai/platform'], ['post', '/settings/ai/platform/simulate'], // 0.15.9587: AI platform settings (ai.reader.platform, admin door)
+  ['get', '/ai/design48/report22/records'], // 12048: Report Center AI persisted surface (AI-03/PLATREV report22)
   ['get', '/ai/design48/report22/settings'],
   ['get', '/ai/design48/report22/settings/export'],
   ['get', '/ai/design48/report22/surface'],
@@ -1417,10 +1513,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/design48/report22/settings/rollback'],
   ['post', '/ai/design48/report22/tick'],
   ['put', '/ai/design48/report22/settings'],
-  ['get', '/ai/ask/availability'],
+  ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask/connect-thread'],
-  ['get', '/ai/training/modules'],
-  ['post', '/ai/training/grade'],
+  ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
   ['get', '/settings/ai/analytics'],
@@ -1430,7 +1525,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai/knowledge'],
   ['get', '/settings/ai/feedback/candidates'],
   ['post', '/settings/ai/routing/simulate'],
-  ['post', '/settings/ai/prompt-diff'],
+  ['post', '/settings/ai/prompt-diff'], // 0.15.9588/0.15.9937: free-form ask, feedback and AI governance settings routes
   ['post', '/settings/ai/automation/simulate'],
   ['get', '/ai/design48/foundation/records'],
   ['get', '/ai/design48/foundation/settings'],
@@ -1452,6 +1547,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/design48/ask29/settings/rollback'],
   ['post', '/ai/design48/ask29/tick'],
   ['put', '/ai/design48/ask29/settings'],
+  // ai-design48 connect persisted core (12045): same hybrid pass-through as foundation.
   ['get', '/ai/design48/connect/records'],
   ['get', '/ai/design48/connect/settings'],
   ['get', '/ai/design48/connect/settings/export'],
@@ -1492,6 +1588,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/design48/plc-external9/settings/rollback'],
   ['post', '/ai/design48/plc-external9/tick'],
   ['put', '/ai/design48/plc-external9/settings'],
+  // AI design48 automation (12042): records, settings, surface, run, tick.
   ['get', '/ai/design48/automation/records'],
   ['get', '/ai/design48/automation/settings'],
   ['get', '/ai/design48/automation/settings/export'],
@@ -1509,6 +1606,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/signin-block'],
   ['put', '/settings/signin-block'],
   ['get', '/settings/signin-block/public'],
+  // SSO settings (migration 9632; apps/api: sso): Settings > Security > SSO, off by default; secrets write-only.
   ['get', '/settings/sso'],
   ['put', '/settings/sso'],
   ['delete', '/settings/sso'],
@@ -1525,9 +1623,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/auth/saml/providers'],
   ['put', '/settings/sso/users/:user_id/link'],
   ['get', '/settings/sso/users/:user_id/link'],
+  // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
   ['get', '/capacity/plan'],
+  // Contract 0.15.9669 (migration 9669; apps/api: pmo-allocation): dated resource allocation, request-and-commit, conflicts and simulation.
   ['get', '/settings/pmo-workforce'],
   ['put', '/settings/pmo-workforce'],
   ['get', '/pmo/workforce'],
@@ -1571,15 +1671,19 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo/allocation-simulations/:id'],
   ['put', '/pmo/allocation-simulations/:id'],
   ['delete', '/pmo/allocation-simulations/:id'],
+  // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
+  // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],
   ['post', '/photo-slots/daily-plan/files'],
   ['delete', '/photo-slots/daily-plan/:id/files/:fid'],
   ['get', '/photo-slots/status-update'],
   ['post', '/photo-slots/status-update/files'],
   ['delete', '/photo-slots/status-update/:id/files/:fid'],
+  // Contract 0.15.538 (migration 0476): the Data quality report and its settings.
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  // Contract 0.15.2520: voice notes (apps/api: voice; migration 2520).
   ['get', '/voice-notes/config'],
   ['put', '/voice-notes/config'],
   ['get', '/voice-notes'],
@@ -1588,6 +1692,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/voice-notes/:id/transcript'],
   ['post', '/voice-notes/:id/withdraw'],
   ['post', '/admin/voice-notes/purge'],
+  // Migrations 10521/10522 (C5-8/C5-9): data quality trends, alerts, snapshots and anomalies (apps/api: data-quality/data-quality.controller).
   ['get', '/settings/data-quality/trends'],
   ['put', '/settings/data-quality/trends'],
   ['get', '/settings/data-quality/anomaly'],
@@ -1607,17 +1712,21 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/media/geo/settings'],
   ['get', '/media/geo/status'],
   ['post', '/media/geo/scan'],
+  // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
+  // Contract 0.15.4266: image/PDF proofing pins (FT-13; apps/api: media; migration 4266).
   ['get', '/media/annotations'],
   ['get', '/media/annotations/:id'],
   ['post', '/media/annotations'],
   ['post', '/media/annotations/:id/decide'],
   ['post', '/media/annotations/:id/resolve'],
   ['post', '/media/annotations/:id/link-task'],
+  // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
+  // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
   ['get', '/settings/warehouse-lots'],
   ['put', '/settings/warehouse-lots'],
   ['get', '/warehouse/stock/lots'],
@@ -1632,24 +1741,29 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.901 (migration 0901; apps/api: security): inbound mail staged as review drafts (Settings, Security, Email-in).
   ['post', '/email-in'],
   ['get', '/settings/email-in-settings'],
   ['put', '/settings/email-in-settings'],
   ['get', '/settings/email-in-drafts'],
   ['post', '/settings/email-in-drafts/:id/review'],
+  // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
+  // Contract 0.15.731 (migration 0890; apps/api: security): personal API tokens (Settings, Security, API tokens).
   ['get', '/settings/api-tokens'],
   ['put', '/settings/api-tokens'],
   ['get', '/me/api-tokens'],
   ['post', '/me/api-tokens'],
   ['post', '/me/api-tokens/:id/revoke'],
+  // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],
   ['get', '/support-access'],
   ['post', '/support-access'],
   ['post', '/support-access/revoke-all'],
   ['post', '/support-access/:id/revoke'],
+  // On-prem pull updater (items 118-123, migration 97031) and support centre, tickets and break-glass (items 124-129, migrations 9704+999683): the single survivor carrier #4417.
   ['get', '/settings/updater'],
   ['put', '/settings/updater'],
   ['post', '/settings/updater/approve'],
@@ -1669,15 +1783,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/support-centre/tickets/:id/transition'],
   ['get', '/support-centre/tickets/:id/file'],
   ['post', '/support-access/break-glass'],
+  // Contract 0.15.730 (migration 0872; apps/api: security): guest access (Settings, Security, Guest access).
   ['get', '/settings/guest-access'],
   ['put', '/settings/guest-access'],
   ['get', '/guests'],
   ['post', '/guests'],
   ['post', '/guests/:user_id/expiry'],
   ['post', '/guests/:user_id/end'],
+  // Contract 0.15.192 (migration 0292; apps/api: security): the new-device email code (Settings, Security, New-device code).
   ['get', '/settings/new-device-code'],
   ['put', '/settings/new-device-code'],
   ['post', '/settings/new-device-code/bypass'],
+  // Contract 0.15.194 (migration 0294): the passkey setting, the own passkeys and the admin recovery.
   ['get', '/settings/passkeys'],
   ['put', '/settings/passkeys'],
   ['get', '/me/passkeys'],
@@ -1696,10 +1813,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/ui/assets/:key'],
   ['get', '/settings/dashboard-finance-readers'],
   ['put', '/settings/dashboard-finance-readers'],
+  // Contract 0.15.4 (migration 0085; apps/api: sites, master-import, templates): the per-site workflow locks (one site, many sites) and the status of the sites of
+  // an import (missing data per site). The new site fields ride on the paths above.
   ['post', '/sites/workflow-locks'],
   ['put', '/sites/:id/workflow-locks'],
   ['get', '/master-import/runs/:id/sites'],
   ['get', '/import-batches/:id/sites'],
+  // Owner report 2026-11-16: these routes are served by the API (workflow editor, register columns and fields, calendar and holidays, SLA rule sets,
+  // settings, Site Master, global search, admin edits, user purge) but were missing here, so the hybrid build still answered them with sample data.
   ['get', '/settings/calendars'],
   ['get', '/settings/holidays'],
   ['post', '/settings/holidays'],
@@ -1709,13 +1830,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
-  ['get', '/time/week'],
-  ['put', '/time/entries'],
-  ['post', '/time/week/submit'],
-  ['post', '/time/week/decide'],
-  ['get', '/time/team'],
-  ['post', '/time/timer/start'],
-  ['post', '/time/timer/stop'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
@@ -1743,6 +1859,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
   ['put', '/settings/register-rules/:key'],
+  // Contract 0.15.646 (migration 0770, automation item 4): the task source rules of the registers.
   ['get', '/settings/task-source-rules'],
   ['put', '/settings/task-source-rules'],
   ['get', '/settings/register-links'],
@@ -1780,8 +1897,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/fields/:code/impact'],
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
-  ['put', '/registers/:key/fields/:code/prefill-from-last'],
-  ['put', '/registers/:key/fields/:code/warn-duplicates'],
+  ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
+  ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -1796,6 +1913,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3151 (migration 8460): the merge of a duplicate contractor.
   ['get', '/settings/contractor-merge/preview'],
   ['post', '/settings/contractor-merge'],
   ['get', '/settings/contractor-merge/log'],
@@ -1811,6 +1929,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/site-master/sections'],
   ['get', '/site-master/:menu/rows'],
   ['patch', '/site-master/columns/:ord/sections'],
+  // Workflow Studio S2 (contract 0.15.43): the Site Master column admin
   ['get', '/site-master/columns'],
   ['post', '/site-master/columns'],
   ['get', '/site-master/columns/:ord'],
@@ -1827,11 +1946,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/admin-edits'],
   ['get', '/sites/:id/admin-edits'],
   ['get', '/settings/sla-rules'],
+  // Contract 0.15.85: the SLA status of every task and the explicit "no SLA" choice.
+  // N-140: the Ask page (apps/api: ask)
   ['put', '/settings/ask-features'],
   ['get', '/settings/ask-features'],
   ['get', '/ask/shared/:token'],
   ['post', '/ask/extensions'],
   ['post', '/ask/pmi-report-context'],
+  // AI governance + design48 groups and the initiation/supporting Ask drafts (INIT-07): served by apps/api controllers.
   ['get', '/ai/design48/plcask11/records'],
   ['get', '/ai/design48/plcask11/settings'],
   ['get', '/ai/design48/plcask11/settings/export'],
@@ -1864,6 +1986,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/ai/design48/plcask11/settings'],
   ['put', '/ai/design48/search14/settings'],
   ['put', '/ai/governance/settings'],
+  // AI saved answers (9589), report-qal (12044) and qal22 (12071): served by apps/api controllers.
   ['get', '/ai/design48/report-qal/records'],
   ['get', '/ai/design48/report-qal/settings'],
   ['get', '/ai/design48/report-qal/settings/export'],
@@ -1927,6 +2050,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/workflow/versions/:version/milestone-weights'],
   ['put', '/workflow/versions/:version/tasks/:task/sla-rule'],
   ['post', '/workflow/versions/:version/tasks/:task/sla-rules/:rule/remove'],
+  // Contract 0.15.269: estimated man-days and planned duration of a task in a draft (migration 0542).
   ['put', '/workflow/versions/:version/tasks/:task/estimate'],
   ['put', '/workflow/versions/:version/tasks/:task/weight'],
   ['put', '/workflow/versions/:version/milestones/:milestone/weight'],
@@ -1940,10 +2064,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/migration-preview'],
   ['get', '/workflow/site-migrations'],
   ['get', '/settings/task-definitions'],
+  // Contract 0.15.32 (F5, migration 0118; apps/api: kanban): the sites board, the tasks board (read only) and the WIP limits of the sites board.
   ['get', '/boards/sites'],
   ['get', '/boards/tasks'],
   ['get', '/settings/kanban-wip'],
   ['put', '/settings/kanban-wip'],
+  // P0 of the 2026-11-17 audit: routes of controllers declared with double quotes or an empty @Controller(), which the first coverage test missed
+  // (warehouse, as-built items, My Work, dashboard extras and settings, documents grid, fleet actions, invitations, admin overrides).
   ['get', '/settings/dashboard'],
   ['put', '/settings/dashboard'],
   ['get', '/settings/dashboard/snapshot-schedule'],
@@ -1952,8 +2079,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  // PMO-01: the portfolio dashboard reads the rollup layer of #1938/#1945/#2488/#3488/#3096 and the PMO type of PMO-13 #3865.
   ['get', '/settings/dashboard/portfolio-exceptions'],
   ['put', '/settings/dashboard/portfolio-exceptions'],
+  // Portfolio insight pack (10947): settings switch plus the six reads and the one save door; off by default.
   ['get', '/settings/dashboard/portfolio-insight'],
   ['put', '/settings/dashboard/portfolio-insight'],
   ['get', '/portfolio/insight'],
@@ -1991,6 +2120,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
   ['get', '/integration/circuits'],
   ['post', '/integration/circuits/:key/reset'],
+  // Contract 0.15.4268 (migration 4268; apps/api: integrations): the native Slack app admin doors (the public events/interactions door is listed with 0.15.99959 above).
   ['get', '/settings/integrations/slack'],
   ['post', '/settings/integrations/slack'],
   ['put', '/settings/integrations/slack/:id'],
@@ -2021,6 +2151,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/inbound/sources/:id/files'],
   ['post', '/settings/integrations/inbound/files/:id/attach'],
   ['post', '/settings/integrations/inbound/files/:id/discard'],
+  // Unified suppression / connector self-healing (migration 12702).
   ['get', '/settings/integrations/self-healing'],
   ['put', '/settings/integrations/self-healing/settings'],
   ['post', '/settings/integrations/self-healing/suppressions'],
@@ -2031,14 +2162,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/integrations/feedback/:channel'],
   ['post', '/inbound/:code/files'],
   ['post', '/inbound/:code'],
+  // FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296; apps/api: integrations): external integration settings, SCIM provisioning, e-signature, sync webhooks and releases.
   ['get', '/settings/integrations/external'],
   ['put', '/settings/integrations/external/:kind'],
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
   ['post', '/settings/integrations/external/:kind/sync-runs'],
+  // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  // SharePoint / OneDrive files (migration 99966).
   ['post', '/settings/integrations/external/:kind/files/test'],
   ['get', '/settings/integrations/external/:kind/files/status'],
   ['get', '/settings/integrations/external/:kind/files/items'],
@@ -2072,6 +2206,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/teams/meetings/:id/update'],
   ['post', '/settings/integrations/external/teams/meetings/:id/cancel'],
   ['post', '/settings/integrations/external/teams/meetings/:id/sync'],
+  // Zoom connector (migration 9987).
   ['post', '/settings/integrations/external/zoom/test'],
   ['post', '/settings/integrations/external/zoom/oauth/start'],
   ['get', '/settings/integrations/external/zoom/meetings'],
@@ -2088,6 +2223,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/cancel'],
   ['get', '/settings/integrations/external/google-meet/meetings/:id'],
+  // Generic Connect framework (migration 9991).
   ['get', '/settings/integrations/connections'],
   ['put', '/settings/integrations/connections'],
   ['get', '/settings/integrations/connections/:key/events'],
@@ -2117,6 +2253,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integrations/google-meet/oauth/callback'],
   ['post', '/integrations/oauth/callback'],
   ['get', '/integrations/oauth/callback'],
+  // Channel chat (migration 99959).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-message'],
   ['post', '/settings/integrations/external/slack/test-connection'],
@@ -2129,6 +2266,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/integrations/slack/commands'],
   ['get', '/integrations/slack/oauth/callback'],
   ['post', '/integrations/teams/webhook'],
+  // Jira tracker sync (migration 9625): manual run-now and the run history.
   ['post', '/settings/integrations/external/jira/sync-runs'],
   ['get', '/settings/integrations/external/jira/sync-runs'],
   ['post', '/settings/integrations/external/jira/test-connection'],
@@ -2139,6 +2277,20 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/jira/webhook-registrations'],
   ['delete', '/settings/integrations/external/jira/webhook-registrations/:id'],
   ['post', '/integrations/jira/webhook'],
+  // PBX telephony (migration 999989).
+  ['post', '/settings/integrations/external/pbx/test-connection'],
+  ['post', '/settings/integrations/external/pbx/calls'],
+  ['post', '/settings/integrations/external/pbx/calls/:id/hangup'],
+  ['get', '/settings/integrations/external/pbx/calls'],
+  ['get', '/settings/integrations/external/pbx/extensions'],
+  ['get', '/settings/integrations/external/pbx/recordings'],
+  ['get', '/settings/integrations/external/pbx/cdr'],
+  ['get', '/settings/integrations/external/pbx/report'],
+  ['post', '/settings/integrations/external/pbx/extensions/:id/link-user'],
+  ['post', '/settings/integrations/external/pbx/sync'],
+  ['post', '/settings/integrations/external/pbx/delete'],
+  ['post', '/integrations/pbx/webhook'],
+  // Team chat (migration 9619).
   ['get', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
@@ -2172,11 +2324,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/weather'],
   ['put', '/settings/weather'],
   ['get', '/weather/forecast'],
+  // Contract 0.15.9635 (migration 9635): Google Maps as a settings option (tiles and geocoding through the server, the write-only API key).
   ['get', '/maps/google/status'],
   ['get', '/maps/google/geocode'],
   ['get', '/maps/google/tiles/:layer/:z/:x/:y'],
   ['get', '/settings/map-google-key'],
   ['put', '/settings/map-google-key'],
+  // Contract 0.15.12308 (migration 12308, ISDP-08): the GIS network layer.
   ['get', '/gis/overview'],
   ['post', '/gis/networks'],
   ['put', '/gis/networks/:id'],
@@ -2211,6 +2365,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
+  // PMO foundation (contract 0.15.9643)
   ['get', '/pmo/portfolios'],
   ['post', '/pmo/portfolios'],
   ['get', '/pmo/portfolios/:id'],
@@ -2259,9 +2414,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/pm-schedules'],
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],
+  // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
   ['get', '/dashboard/on-air-board'],
   ['get', '/dashboard/ops'],
+  // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
   ['get', '/settings/dashboard/custom-widgets'],
   ['put', '/settings/dashboard/custom-widgets'],
   ['get', '/dashboard/custom-widgets/:code'],
@@ -2295,6 +2452,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/intake-forms/:id'],
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
+  // QR labels (migration 999685, item 178): setting, ensure/print/resolve/rotate/revoke/scans pass through.
   ['get', '/qr-labels'],
   ['get', '/settings/qr-labels'],
   ['put', '/settings/qr-labels'],
@@ -2305,12 +2463,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/qr-labels/:id/revoke'],
   ['get', '/qr-labels/:id/scans'],
   ['get', '/fleet/availability'],
+  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
   ['post', '/field-trips'],
   ['get', '/field-trips/open'],
   ['get', '/field-trips/status'],
   ['post', '/field-trips/escalate'],
   ['get', '/registers/procurement/records/:id/readiness'],
-  ['get', '/registers/field_assignments/records/:id/readiness'],
+  ['get', '/registers/field_assignments/records/:id/readiness'], // 999641 field assignments register
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
   ['post', '/entity-locks/columns/:x/:x'],
@@ -2346,12 +2505,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks.ics'],
   ['get', '/settings/comment-threads'],
   ['put', '/settings/comment-threads'],
+  // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],
   ['get', '/exports/master'],
   ['get', '/exports/master/:id/download'],
+  // Contract 0.15.10810: Report Center ready reports, run and saved designs.
   ['get', '/reports/ready'],
   ['post', '/reports/ready/:key/run'],
+  // Contract 0.15.11710: advanced settings, comparison, custom packs, performance.
   ['get', '/reports/advanced/settings'],
   ['get', '/reports/quality'],
   ['post', '/reports/cache/invalidate'],
@@ -2375,14 +2537,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/reports/where-used'],
   ['post', '/settings/reports/impact-preview'],
   ['post', '/settings/reports/header-preview'],
+  // Contract 0.15.11010: admin report catalogue (off by default).
   ['get', '/reports/catalogue'],
   ['put', '/reports/catalogue'],
   ['delete', '/reports/catalogue/:key'],
+  // Contract 0.15.11619: board pack settings (assembled pack, off by default).
   ['get', '/reports/board-pack/settings'],
   ['put', '/reports/board-pack/settings'],
+  // Contract 0.15.12111: PMI/PRINCE2 reporting (off by default).
   ['get', '/reports/pmi/settings'],
   ['put', '/reports/pmi/settings'],
   ['post', '/reports/pmi/assemble'],
+  // Contract 0.15.11720: customized reports, Ask presence, data-change proposals.
   ['get', '/reports/ask-presence'],
   ['post', '/reports/custom/preview'],
   ['post', '/reports/custom/ask-draft'],
@@ -2416,6 +2582,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/exports/subscriptions/:id'],
   ['get', '/exports/unattended'],
   ['put', '/exports/unattended'],
+  // PMO-10 (migration 9630; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
   ['get', '/settings/pmo-exports'],
   ['put', '/settings/pmo-exports'],
   ['post', '/settings/pmo-exports/pdf-test'],
@@ -2424,12 +2591,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/exports/bulk'],
   ['get', '/pmo/exports'],
   ['get', '/pmo/exports/:id/download'],
+  // Contract 0.15.61 (migration 0145; apps/api: settings, calendar): DLP versions, the idle-task alert, the notification policy and its catalogue, and the
+  // holidays import (TPL-HOLIDAYS). They answered 501 not_available until the API served them.
   ['get', '/settings/dlp'],
   ['post', '/settings/dlp/versions'],
+  // Contract 0.15.64 (migration 0148, W8): the defaults of the Display menu of the site-data tables
   ['get', '/settings/table-display'],
   ['put', '/settings/table-display'],
+  // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  // Contract 0.15.9640 (migration 9640): the shipped defaults of the settings, generated from the registry (Changed dots)
   ['get', '/settings/engine/constants'],
   ['get', '/settings/engine/defaults'],
   ['get', '/settings/engine/where-used'],
@@ -2440,9 +2612,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/engine/rollback'],
   ['put', '/settings/engine/value'],
   ['delete', '/settings/engine/value'],
+  // Contract 0.15.10181 (migration 10181): the shipped defaults of the settings (Changed dots)
   ['get', '/settings/defaults'],
   ['get', '/settings/system'],
   ['put', '/settings/system'],
+  // C2-6 change digests (apps/api: settings; migration 10361)
   ['get', '/settings/changes'],
   ['get', '/pmo/settings-digest'],
   ['post', '/pmo/settings-digest/deliveries'],
@@ -2475,10 +2649,12 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/notification-policy'],
   ['get', '/settings/notification-intelligence'],
   ['put', '/settings/notification-intelligence'],
+  // Contract 0.15.12112: PMI/PRINCE2 communications (off by default).
   ['get', '/settings/pmi-communications'],
   ['put', '/settings/pmi-communications'],
   ['post', '/notifications/pmi-communications/plan'],
   ['post', '/notifications/pmi-communications/dispatch'],
+  // Initiation communications AI drafts (12224) and notification conflict resolution (12086).
   ['get', '/notifications/initiation-communications/ai-drafts'],
   ['get', '/notifications/initiation-communications/ai-drafts/:id'],
   ['post', '/notifications/initiation-communications/ai-drafts'],
@@ -2488,10 +2664,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notifications-module'],
   ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
+  // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
+  // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
   ['get', '/daily-plans'],
+  // Contract 0.15.805 (migration 0826; apps/api: daily-plan.controller): the Create-plan source list of the sites that need action.
   ['get', '/daily-plans/needs-action'],
   ['get', '/daily-plans/export'],
   ['post', '/daily-plans/import'],
+  // Contract 0.15.410 (migration 0567): history, claim and triage of a plan day; history of a warehouse item.
   ['get', '/daily-plans/:date/regions/:regionId/history'],
   ['get', '/daily-plans/:date/regions/:regionId/triage'],
   ['post', '/daily-plans/:date/regions/:regionId/claim'],
@@ -2503,7 +2683,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/daily-plans/:date/regions/:regionId/sites/:siteId'],
   ['post', '/daily-plans/:date/regions/:regionId/lock'],
   ['post', '/daily-plans/:date/regions/:regionId/unlock'],
-  ['get', '/knowledge-base/articles'],
+  ['get', '/knowledge-base/articles'], // 2730 (N-135)
   ['post', '/knowledge-base/articles'],
   ['get', '/knowledge-base/articles/:id'],
   ['put', '/knowledge-base/articles/:id'],
@@ -2531,6 +2711,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reassignments/eligible-users'],
   ['post', '/tasks/reassign'],
   ['post', '/tasks/:id/act-on-behalf'],
+  // Contract 0.15.56 (migration 0142; apps/api: staff-registry): the hover card (visibility applied by the database), the email and phone visibility settings,
+  // and the edit of a registry row (also hiding a field for one employee). Moved from NOT_AVAILABLE.
   ['get', '/staff-registry'],
   ['post', '/staff-registry'],
   ['get', '/staff-registry/visibility'],
@@ -2542,6 +2724,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/staff-registry/:employeeId'],
   ['post', '/staff-registry/:employeeId/deactivate'],
   ['post', '/staff-registry/:employeeId/reactivate'],
+  // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
   ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
   ['put', '/users/:id/mfa-exemption'],
@@ -2549,6 +2732,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/groups'],
   ['post', '/me/notify-admins'],
   ['post', '/auth/employee-id'],
+  // Contract 0.15.62 (migration 0146; apps/api: settings): the project data reset in Settings, with two System Admins.
   ['get', '/settings/data-reset'],
   ['put', '/settings/data-reset/settings'],
   ['post', '/settings/data-reset/requests'],
@@ -2561,6 +2745,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/data-reset/requests/:id/retry-files'],
   ['post', '/settings/data-reset/requests/:id/archive'],
   ['get', '/settings/data-reset/requests/:id/archive/download'],
+  // Contract 0.15.70 (migration 0151; apps/api: library): Library > Forms and Archive, Settings > Documents > Form templates and Archive (W5).
   ['get', '/library/forms'],
   ['post', '/library/forms/:id/preview'],
   ['post', '/library/forms/:id/generate'],
@@ -2590,6 +2775,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/legal-holds'],
   ['post', '/legal-holds'],
   ['post', '/legal-holds/:id/release'],
+  // Contract 0.15.401 (migration 0560): structure proposals, the change of a register's columns made from a modified template.
   ['get', '/settings/structure-policy'],
   ['put', '/settings/structure-policy'],
   ['get', '/structure-proposals'],
@@ -2599,6 +2785,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/structure-proposals/:id/differences'],
   ['post', '/structure-proposals/:id/decision'],
   ['post', '/structure-proposals/:id/revert'],
+  // Contract 0.15.625 (migration 0745, Companies K3): contacts, documents with expiry, compliance and the document types.
   ['get', '/settings/party-type-map'],
   ['put', '/settings/party-type-map'],
   ['get', '/settings/company-document-types'],
@@ -2612,6 +2799,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/:id/documents'],
   ['patch', '/companies/:id/documents/:doc_id'],
   ['get', '/companies/:id/documents/:doc_id/file'],
+  // Contract 0.15.626 (migration 0746, Companies K4): the onboarding checklist, the bulk change and the import of the company templates.
   ['get', '/settings/company-onboarding-items'],
   ['put', '/settings/company-onboarding-items'],
   ['get', '/companies/onboarding'],
@@ -2619,6 +2807,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
   ['post', '/client-errors'],
   ['get', '/settings/coverage'],
   ['get', '/settings/client-errors'],
@@ -2641,6 +2830,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/settings/perf57/settings/rollback'],
   ['post', '/pmo/settings/perf57/tick'],
   ['put', '/pmo/settings/perf57/settings'],
+  // ERP linkage (migrations 9569-9579, docs/spec/erp-linkage.md; apps/api: integrations): the integration settings and ops doors.
   ['get', '/settings/integration/global'],
   ['put', '/settings/integration/global'],
   ['get', '/settings/integration/connectors'],
@@ -2693,6 +2883,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integration/feeds/tombstones'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
+  // PMO-12 (migration 9636): the contract lifecycle, its amendments, renewal and expiry.
   ['get', '/contract-lifecycle/summary'],
   ['get', '/contract-lifecycle/expiry'],
   ['get', '/contract-lifecycle'],
@@ -2707,6 +2898,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/contract-lifecycle/:id/amendments/:amendmentId/apply'],
   ['post', '/contract-lifecycle/:id/renewal/start'],
   ['post', '/contract-lifecycle/:id/renewal/complete'],
+  // Construction pack (migration 9927): settings, records, deadlines and the save door.
   ['get', '/construction/settings'],
   ['put', '/construction/settings'],
   ['get', '/construction'],
@@ -2720,6 +2912,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/site-esg-asset/assets'],
   ['post', '/site-esg-asset/assess'],
   ['post', '/site-esg-asset/:kind'],
+  // PMO-05 (migration 9794; apps/api: pmo-risk): cross-project risk routes.
   ['get', '/pmo/risks/aggregation'],
   ['get', '/pmo/risks/exposure-trend'],
   ['get', '/pmo/risks/appetite/settings'],
@@ -2733,6 +2926,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/risks/:riskId/responses'],
   ['patch', '/pmo/risk-responses/:responseId'],
   ['post', '/pmo/risks/exposure-snapshots'],
+  // PLC risk doors + predictive control tower (apps/api: pmo-risk, pmo-predictive).
   ['post', '/pmo/risks/plc/gate-assessment'],
   ['post', '/pmo/risks/plc/realise-preview'],
   ['post', '/pmo/risks/plc/close-preview'],
@@ -2758,6 +2952,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo/control-tower'],
   ['post', '/pmo/control-tower'],
   ['post', '/pmo/control-tower/:id/:action'],
+  // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
   ['get', '/settings/pmo-finance'],
   ['put', '/settings/pmo-finance'],
   ['get', '/pmo-finance/funding'],
@@ -2773,6 +2968,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-finance/ledger/entries/:entryId/matches'],
   ['post', '/pmo-finance/ledger/matches/:matchId/unmatch'],
   ['get', '/pmo-finance/ledger/reconciliation'],
+  // PMO-02 (migration 9612): demand intake and scoring, funding scenarios.
   ['get', '/pmo-demands'],
   ['get', '/pmo-demands/:x'],
   ['get', '/pmo-funding-scenarios'],
@@ -2784,6 +2980,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-demands/:x/withdraw'],
   ['post', '/pmo-funding-scenarios'],
   ['put', '/settings/pmo-demand'],
+  // Business case/economics/leakage/PIR (migration 11624).
   ['get', '/settings/pmo-business-case'],
   ['put', '/settings/pmo-business-case'],
   ['get', '/pmo-business-cases'],
@@ -2806,6 +3003,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/pmo14/records/:x/transition'],
   ['post', '/pmo/pmo14/tick'],
   ['post', '/pmo/pmo14/run'],
+  // PMO-03 (migration 9795): stage gates, decision rights and maturity.
   ['get', '/pmo/stage-gates/decision-rights'],
   ['get', '/pmo/stage-gates/decisions'],
   ['get', '/pmo/stage-gates/maturity'],
@@ -2815,6 +3013,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/stage-gates/definitions'],
   ['post', '/pmo/stage-gates/maturity/assessments'],
   ['put', '/pmo/stage-gates/settings/maturity'],
+  // PMO-06 (migration 9648): the WBS tree, dependencies, critical path, simulation and level preview.
   ['get', '/pmo-wbs/:site/wbs'],
   ['post', '/pmo-wbs/:site/wbs/nodes'],
   ['put', '/pmo-wbs/:site/wbs/nodes/:id'],
@@ -2836,6 +3035,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/wbs21/settings/rollback'],
   ['post', '/pmo/wbs21/tick'],
   ['put', '/pmo/wbs21/settings'],
+  // WBS structures (migration 9921): dictionary, coding, OBS/CBS/RBS/WPS, control accounts, RACI, one workflow definition.
   ['get', '/pmo-wbs/:site/structures/settings'],
   ['put', '/pmo-wbs/:site/structures/settings'],
   ['get', '/pmo-wbs/:site/structures'],
@@ -2844,6 +3044,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/pmo-wbs/:site/wbs/nodes/:id/structure'],
   ['post', '/pmo-wbs/:site/control-accounts'],
   ['get', '/pmo-wbs/:site/coding/next'],
+  // Contract 0.15.9649 (migration 9649; apps/api: pmo-reports): the metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports.
   ['get', '/pmo-reports/metrics'],
   ['get', '/pmo-reports/metrics/:x'],
   ['put', '/pmo-reports/metrics/:x'],
@@ -2859,6 +3060,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-reports/schedules/:x/run'],
   ['get', '/pmo-reports/runs'],
   ['get', '/pmo-reports/runs/:x'],
+  // Contract 0.15.10140 (migration 10140; apps/api: reports): role visibility + PMO-type depth + reconciliation.
   ['get', '/reports/visibility'],
   ['get', '/reports/visibility/depth'],
   ['get', '/reports/visibility/reconciliation'],
@@ -2868,24 +3070,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/visibility/members'],
   ['get', '/reports/visibility/metrics/:x/value'],
   ['get', '/bi/odata/$metadata'],
+  // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],
-  ['get', '/ai/design48/mobile/records'],
-  ['get', '/ai/design48/mobile/settings'],
-  ['get', '/ai/design48/mobile/settings/export'],
-  ['get', '/ai/design48/mobile/surface'],
-  ['post', '/ai/design48/mobile/records'],
-  ['post', '/ai/design48/mobile/records/:id/transition'],
-  ['post', '/ai/design48/mobile/run'],
-  ['post', '/ai/design48/mobile/settings/rollback'],
-  ['post', '/ai/design48/mobile/tick'],
-  ['put', '/ai/design48/mobile/settings'],
-  ['get', '/perf/settings'],
-  ['get', '/perf/settings/export'],
-  ['put', '/perf/settings'],
-  ['post', '/perf/settings/rollback'],
-  ['post', '/perf/plan'],
+  ['get', '/ai/design48/mobile/records'], ['get', '/ai/design48/mobile/settings'], ['get', '/ai/design48/mobile/settings/export'], ['get', '/ai/design48/mobile/surface'],
+  ['post', '/ai/design48/mobile/records'], ['post', '/ai/design48/mobile/records/:id/transition'], ['post', '/ai/design48/mobile/run'], ['post', '/ai/design48/mobile/settings/rollback'],
+  ['post', '/ai/design48/mobile/tick'], ['put', '/ai/design48/mobile/settings'],
+  ['get', '/perf/settings'], ['get', '/perf/settings/export'], ['put', '/perf/settings'], ['post', '/perf/settings/rollback'], ['post', '/perf/plan'],
   ['post', '/pmo-wbs/:site/plc/launch-scenario-preview'],
+  // PMO governance + PLC creation/foundation/surfaces/plc32 doors (carrier #3916): every controller route passes to the real server.
   ['get', '/pmo/governance/business-cases'],
   ['get', '/pmo/governance/decisions'],
   ['get', '/pmo/governance/gate-assurance'],
@@ -2976,6 +3169,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/pmo/plc-surfaces/settings'],
   ['put', '/pmo/plc32/settings'],
   ['put', '/settings/pmo-governance'],
+  // FT-02 (migration 4253; apps/api: portfolios): the portfolio roll-up grid and its status updates.
   ['get', '/portfolios'],
   ['post', '/portfolios'],
   ['get', '/portfolios/:id'],
@@ -2985,6 +3179,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/portfolios/:id/sites/:siteId'],
   ['delete', '/portfolios/:id/sites/:siteId'],
   ['post', '/portfolios/:id/status-updates'],
+  // PMO path assess doors and ISDP-01 rollout plan (9799) (#3916).
   ['post', '/pmo/metrics/telecom/assess'],
   ['post', '/pmo/stage-gates/assurance/assess'],
   ['get', '/settings/rollout-plan'],
@@ -2998,6 +3193,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/rollout-plans/:id/preview'],
   ['post', '/pmo/rollout-plans/:id/decide'],
   ['post', '/pmo/rollout-plans/:id/apply'],
+  // Contract 0.15.10870 (migration 10870): Client Setup, migration / import and the commercial checklist; 0.15.10910 Excel security settings.
   ['get', '/settings/client-setup/migration-import'],
   ['put', '/settings/client-setup/migration-import'],
   ['get', '/settings/client-setup/migration-import/entities'],
@@ -3013,6 +3209,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/items'],
   ['patch', '/settings/client-setup/commercial-checklist/items/:id'],
   ['post', '/settings/client-setup/commercial-checklist/reset'],
+  // Contract 0.15.99958 (migration 99958): Day-0 onboarding wizard and sector automation blueprints.
   ['get', '/settings/client-setup/day0/settings'],
   ['put', '/settings/client-setup/day0/settings'],
   ['get', '/settings/client-setup/day0'],
@@ -3043,7 +3240,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
   ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
   ['post', '/pmo-requests/:id/transition'],
-  ['put', '/settings/pmo-cycle'],
+  ['put', '/settings/pmo-cycle'],  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
   ['get', '/pmo/dashboards/hubs'],
   ['get', '/pmo/dashboards/hubs/settings'],
   ['put', '/pmo/dashboards/hubs/settings'],
@@ -3060,6 +3257,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo/dashboards/prefs'],
   ['put', '/pmo/dashboards/prefs'],
   ['get', '/pmo/dashboards/:key'],
+  // Jira sync (apps/api: jira-sync): status, issues and the manual run.
   ['get', '/integrations/jira/status'],
   ['get', '/integrations/jira/issues'],
   ['post', '/integrations/jira/run'],
@@ -3103,4 +3301,5 @@ export function notAvailableHandlers(on = HYBRID, routes: typeof NOT_AVAILABLE =
     ),
   );
 }
+
 

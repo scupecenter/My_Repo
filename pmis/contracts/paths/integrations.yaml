@@ -647,3 +647,25 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2691
+  /integrations/pbx/webhook:
+    post:
+      tags: [integrations]
+      operationId: pbxWebhook
+      summary: Signed PBX inbound call-event webhook
+      description: |
+        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, in native SIP mode (inbound calls arrive through the SIP listener instead), no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay of the exact dedup key answers duplicate true, a manual-policy difference answers conflict true and keeps the local call, recording, CDR and extension fields. Refused while direction is outbound. Every applied status enters the one automation outbox.
+      parameters:
+      - {name: x-pbx-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Recorded (duplicate flag).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}

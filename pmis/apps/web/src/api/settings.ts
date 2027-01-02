@@ -1186,6 +1186,49 @@ export const useDeleteJiraWebhookRegistration = () => {
     onSettled: () => refresh(qc, 'jira-webhook-registrations'),
   });
 };
+/** PBX telephony (999989): connection test with activation proof, click-to-call, call log. */
+type PbxTestResult = { ok: boolean; provider?: string; extension?: string; status?: number | null; error?: string | null; tested_at: string; activation_proof_expires_at?: string };
+export const usePbxTestConnection = () => useMutation<PbxTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/pbx/test-connection', { body }),
+});
+export type PbxCall = { id: string; dedup_key: string; provider_call_id: string | null; direction: string; status: string; event_type: string | null; from_number: string | null; to_number: string | null; extension: string | null; caller_id: string | null; trunk: string | null; recording_enabled: boolean; duration_seconds: number | null; attempts: number; error: string | null; created_at: string; updated_at: string; duplicate?: boolean };
+export const usePbxCalls = () => useQuery({ queryKey: ['pbx-calls'], retry: false, queryFn: () => api.get<{ items: PbxCall[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/calls') });
+export const usePbxOriginate = () => {
+  const qc = useQueryClient();
+  return useMutation<PbxCall, ApiError, { destination: string; from_extension?: string; dedup_key: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/pbx/calls', { body }),
+    onSettled: () => refresh(qc, 'pbx-calls'),
+  });
+};
+export type PbxExtension = { id: string; extension: string; display_name: string | null; sip_username: string | null; status: string; user_id: string | null };
+export type PbxRecording = { id: string; call_id: string; provider_recording_id: string; format: string | null; duration_seconds: number | null; status: string };
+export type PbxCdr = { id: string; call_id: string; disposition: string | null; bill_seconds: number | null; ring_seconds: number | null };
+export type PbxReport = { calls_total: number; extensions_total: number; recordings_total: number; cdr_total: number; conflicts: number; dead_letter: number; bill_seconds_total: number };
+export const usePbxExtensions = () => useQuery({ queryKey: ['pbx-extensions'], retry: false, queryFn: () => api.get<{ items: PbxExtension[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/extensions') });
+export const usePbxRecordings = () => useQuery({ queryKey: ['pbx-recordings'], retry: false, queryFn: () => api.get<{ items: PbxRecording[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/recordings') });
+export const usePbxCdr = () => useQuery({ queryKey: ['pbx-cdr'], retry: false, queryFn: () => api.get<{ items: PbxCdr[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/cdr') });
+export const usePbxReport = () => useQuery({ queryKey: ['pbx-report'], retry: false, queryFn: () => api.get<PbxReport>('/settings/integrations/external/pbx/report') });
+export const usePbxExtensionLinkUser = () => {
+  const qc = useQueryClient();
+  return useMutation<PbxExtension, ApiError, { id: string; user_id: string | null; reason: string }>({
+    mutationFn: ({ id, user_id, reason }) => api.post(`/settings/integrations/external/pbx/extensions/${id}/link-user`, { body: { user_id, reason } }),
+    onSettled: () => refresh(qc, 'pbx-extensions'),
+  });
+};
+export const usePbxHangup = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string; sip_status: number; duration_seconds: number }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/pbx/calls/${id}/hangup`, { body: { reason } }),
+    onSettled: () => { refresh(qc, 'pbx-calls'); refresh(qc, 'pbx-cdr'); refresh(qc, 'pbx-report'); },
+  });
+};
+export const usePbxSync = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; skipped: number; pages: number; error?: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/pbx/sync', { body }),
+    onSettled: () => { refresh(qc, 'pbx-calls'); refresh(qc, 'pbx-extensions'); refresh(qc, 'pbx-recordings'); refresh(qc, 'pbx-cdr'); refresh(qc, 'pbx-report'); },
+  });
+};
 export const useJiraSyncNow = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({

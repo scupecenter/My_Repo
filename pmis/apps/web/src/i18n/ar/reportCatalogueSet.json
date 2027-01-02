@@ -76,6 +76,7 @@
     "ask_mobile_navigation": "مدخل في التنقل",
     "ask_mobile_hidden": "مخفي على الجوال",
     "ask_shortcut": "اختصار لوحة مفاتيح Ask",
-    "ask_excluded_surfaces": "الأسطح التي لا يظهر فيها Ask أبداً (مفصولة بفواصل)"
+    "ask_excluded_surfaces": "الأسطح التي لا يظهر فيها Ask أبداً (مفصولة بفواصل)",
+    "group_communications": "الاتصالات"
   }
 }
