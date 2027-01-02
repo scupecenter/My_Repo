@@ -947,8 +947,6 @@
   },
   "errors": {
     "cancelled": "Not saved.",
-    "valuation_off": "The warehouse valuation is off. A System Admin turns it on in Warehouse > Stock.",
-    "not_a_receipt": "Only a receipt line takes a unit cost.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
     "system_field": "This column is protected: only its name, section, order and visibility can change.",
@@ -1012,7 +1010,9 @@
     "unknown_register": "Not a register.",
     "unknown_site": "Not a site.",
     "unknown_metric": "Not a milestone task.",
-    "unknown_region": "Not a region."
+    "unknown_region": "Not a region.",
+    "valuation_off": "The warehouse valuation is off. A System Admin turns it on in Warehouse > Stock.",
+    "not_a_receipt": "Only a receipt line takes a unit cost."
   },
   "week": {
     "title": "Weekly cycle plan",
@@ -2080,7 +2080,9 @@
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
-    "section_registers_meeting-carry": "Carry open actions"
+    "section_registers_meeting-carry": "Carry open actions",
+    "section_registers_warehouse-bins": "Warehouse bins",
+    "section_documents_locks": "Locks"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -3587,7 +3589,34 @@
     "column_select": "Choose a column to lock",
     "lock_column": "Lock column",
     "unlock_column": "Unlock column",
-    "none": "No column is locked."
+    "none": "No column is locked.",
+    "setting_site_label": "Lock sites",
+    "setting_site_hint": "Lets a site be locked read-only with a reason. Off by default.",
+    "setting_document_label": "Lock documents",
+    "setting_document_hint": "Lets a document be locked read-only with a reason. Off by default.",
+    "kind_site": "site",
+    "kind_document": "document",
+    "setting_note": "Locks of sites and documents are off by default. While a kind is off, nothing is enforced and nobody can take a new lock; locks already taken apply again when it is switched on.",
+    "setting_on": "Locks are ON.",
+    "setting_off": "Locks are OFF.",
+    "setting_turn_on": "Turn on",
+    "setting_turn_off": "Turn off",
+    "overview_title": "All open locks",
+    "overview_note": "Register locks, locks of the Warehouse, Daily Plan, sites and documents, and the sites whose workflow locks are switched off, in one list. Each lock is changed where it was set.",
+    "overview_source": "System",
+    "overview_all": "All systems",
+    "overview_register": "Register",
+    "overview_entity": "Record lock",
+    "overview_workflow": "Site workflow",
+    "overview_scope_record": "record",
+    "overview_scope_column": "column",
+    "overview_scope_site_open": "locks off",
+    "overview_what": "What",
+    "overview_reason": "Reason",
+    "overview_by": "By",
+    "overview_at": "When",
+    "overview_none": "No open locks.",
+    "locked_doc": "Locked"
   },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
@@ -3900,7 +3929,36 @@
     "st_off_hint": "Switch the store off. It stays in the history and can be switched on again.",
     "st_off_reason": "Store switched off",
     "st_on_reason": "Store switched on",
-    "st_reactivate": "Switch on"
+    "st_reactivate": "Switch on",
+    "rl_max": "Top level",
+    "rl_suggest": "Suggested order",
+    "rl_max_hint": "Optional. The suggested order quantity is the top level minus the available stock. A suggestion only.",
+    "mv_pick": "Pick list",
+    "pk_title": "Pick list {{doc}}",
+    "pk_store": "Store",
+    "pk_site": "For site",
+    "pk_walk": "Lines are in walking order by bin. Items without a bin come last.",
+    "pk_item": "Item",
+    "pk_qty": "Qty",
+    "pk_bin": "Bin",
+    "pk_none": "This document takes nothing out, so there is nothing to pick.",
+    "pk_close": "Close",
+    "pk_print": "Print",
+    "pk_hint": "Read-only list of what to take out for this document",
+    "bins_title": "Bin or shelf per store",
+    "bins_note": "When on, each item can have a bin or shelf text in every store, shown in the item table and on the QR label. Off by default.",
+    "bins_on": "Bins are ON.",
+    "bins_off": "Bins are OFF.",
+    "bins_turn_on": "Turn on",
+    "bins_turn_off": "Turn off",
+    "bins_button": "Bins",
+    "bins_for": "Bins of {{code}}",
+    "bins_none": "No bin set yet.",
+    "bins_find_site": "Find a store (site code or name)",
+    "bins_store": "Store",
+    "bins_bin": "Bin or shelf (up to 60 characters)",
+    "bins_clear_hint": "Leave the bin empty and save to clear it.",
+    "bins_column": "Bin"
   },
   "asb": {
     "title": "As-Built items",
@@ -4862,8 +4920,6 @@
       "draft_note": "A factor marked draft is not yet approved by the owner."
     },
     "stock": {
-      "col_stock_value": "Stock value",
-      "hint_stock_value": "Average unit cost times quantity on hand, items with a costed receipt only. Shown only when the warehouse valuation is on.",
       "title": "Warehouse stock",
       "hint": "What was received, issued to sites and returned in the period, and what is on hand and available today, per item group. Posted movements only. Click a group for the split by region.",
       "period": "Period",
@@ -4887,7 +4943,9 @@
       "mixed": "mixed units",
       "mixed_hint": "This group holds items with different units, so its quantities add numbers in different units.",
       "no_regions": "No site issues or returns in this period.",
-      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
+      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today.",
+      "col_stock_value": "Stock value",
+      "hint_stock_value": "Average unit cost times quantity on hand, items with a costed receipt only. Shown only when the warehouse valuation is on."
     },
     "pst": {
       "title": "Project Status detail",
@@ -8067,16 +8125,6 @@
     "receipts_title": "Warehouse receipts against this order",
     "receipts_none": "No receipt names this order yet.",
     "receipts_qty": "{{lines}} line(s), quantity {{qty}}",
-    "ol_title": "Order lines",
-    "ol_none": "No lines are stored on this order yet.",
-    "ol_edit": "Edit lines",
-    "ol_save": "Save lines",
-    "ol_saved": "Order lines saved.",
-    "ol_hint": "One line per item: the quantity and the price of one unit. The Receive dialog starts a receipt line with this unit cost (editable).",
-    "ol_qty": "quantity {{qty}}",
-    "ol_cost": "unit cost {{cost}}",
-    "ol_add": "Add a line",
-    "ol_del": "Remove the line",
     "prs_title": "HLC purchase requests of this work (C3)",
     "prs_complete": "All approved by HLC · {{date}}",
     "prs_incomplete": "{{n}} of {{total}} approved by HLC",
@@ -8110,7 +8158,17 @@
     "outcome_create": "a draft will be created",
     "outcome_duplicate": "already entered in Procurement (linked)",
     "outcome_already_migrated": "moved before",
-    "date_dropped": "date not copied"
+    "date_dropped": "date not copied",
+    "ol_title": "Order lines",
+    "ol_none": "No lines are stored on this order yet.",
+    "ol_edit": "Edit lines",
+    "ol_save": "Save lines",
+    "ol_saved": "Order lines saved.",
+    "ol_hint": "One line per item: the quantity and the price of one unit. The Receive dialog starts a receipt line with this unit cost (editable).",
+    "ol_qty": "quantity {{qty}}",
+    "ol_cost": "unit cost {{cost}}",
+    "ol_add": "Add a line",
+    "ol_del": "Remove the line"
   },
   "filters": {
     "title": "Add a filter",
@@ -10654,7 +10712,9 @@
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
     "tab_media": "Media",
-    "tab_knowledge": "Knowledge"
+    "tab_knowledge": "Knowledge",
+    "only_site": "Only site {{site}}",
+    "only_site_clear": "Show all sites"
   },
   "ft": {
     "pac_source": "CW PAC quantities",
@@ -10752,7 +10812,13 @@
     "ocr_turn_on": "Turn OCR on",
     "ocr_turn_off": "Turn OCR off",
     "ocr_done": "Read with OCR",
-    "ocr_pending": "Waiting for OCR"
+    "ocr_pending": "Waiting for OCR",
+    "ocr_limits": "Languages {{langs}}, up to {{pages}} pages, files up to {{mb}} MB, {{batch}} files per run.",
+    "ocr_edit": "Edit limits",
+    "ocr_langs": "Languages (for example ara+eng)",
+    "ocr_pages": "Pages read per file",
+    "ocr_mb": "Largest file (MB)",
+    "ocr_batch": "Files per run"
   },
   "npp": {
     "title": "My notifications",
@@ -13383,5 +13449,20 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "entity_qr": {
+    "due": "Due: {{date}}",
+    "title": "Label {{code}}",
+    "title_many": "{{count}} labels",
+    "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
+    "qr_label": "QR code that opens {{code}}",
+    "scan": "Scan to open",
+    "button_hint": "QR label (print or copy the link)",
+    "copy_hint": "Copy the address",
+    "bulk": "QR labels",
+    "column": "QR",
+    "serial_labels": "Serial labels",
+    "no_serials": "This item has no serial numbers yet.",
+    "serials_truncated": "Only the first 2000 serials are shown."
   }
 }

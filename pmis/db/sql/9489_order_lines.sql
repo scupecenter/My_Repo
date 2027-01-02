@@ -25,6 +25,7 @@ CREATE TABLE public.order_lines (
 CREATE INDEX order_lines_item_idx ON public.order_lines (item_id);
 
 ALTER TABLE public.order_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_lines FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_definer ON public.order_lines FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_lines TO pmis_definer;
 

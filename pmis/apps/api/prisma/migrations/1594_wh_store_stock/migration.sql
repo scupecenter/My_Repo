@@ -47,7 +47,7 @@ BEGIN
   END IF;
 END $m$;
 
-CREATE OR REPLACE FUNCTION wh_store_stock_levels(p_item uuid DEFAULT NULL, p_store uuid DEFAULT NULL)
+CREATE OR REPLACE FUNCTION wh_store_stock_levels_worker(p_item uuid DEFAULT NULL, p_store uuid DEFAULT NULL)
 RETURNS TABLE (item_id uuid, store_id uuid, on_hand numeric, reserved numeric, available numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   WITH l AS (
@@ -68,6 +68,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       - coalesce(sum(CASE WHEN l.status = 'pending' AND (l.kind = 'issue' OR (l.kind = 'adjustment' AND l.qty < 0)) THEN abs(l.qty) ELSE 0 END), 0)
   FROM l GROUP BY l.iid, l.sid
 $$;
+-- The app-facing door: a signed-in person or a signed job. Internal callers use the worker above (not granted to app roles).
+CREATE OR REPLACE FUNCTION wh_store_stock_levels(p_item uuid DEFAULT NULL, p_store uuid DEFAULT NULL) RETURNS TABLE (item_id uuid, store_id uuid, on_hand numeric, reserved numeric, available numeric)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN QUERY SELECT * FROM public.wh_store_stock_levels_worker(p_item, p_store);
+END $$;
+
 
 CREATE OR REPLACE FUNCTION wh_line_store_check() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -75,7 +83,7 @@ DECLARE m record; av numeric;
 BEGIN
   SELECT x.kind, x.store_id INTO m FROM public.wh_movements x WHERE x.id = NEW.movement_id;
   IF m.store_id IS NOT NULL AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND NEW.qty < 0)) THEN
-    SELECT coalesce(sum(s.available), 0) INTO av FROM public.wh_store_stock_levels(NEW.item_id, m.store_id) s;
+    SELECT coalesce(sum(s.available), 0) INTO av FROM public.wh_store_stock_levels_worker(NEW.item_id, m.store_id) s;
     IF av < abs(NEW.qty) THEN
       PERFORM public.wf_err('insufficient_stock', jsonb_build_object('detail', 'Not enough stock in this store: ' || av || ' available.',
         'errors', public.reg_err_item('/store_id', 'insufficient_store_stock', 'Available in the store: ' || av)));
@@ -89,7 +97,7 @@ CREATE TRIGGER wh_line_store_check BEFORE INSERT ON wh_movement_lines FOR EACH R
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['wh_movement_store()', 'wh_store_stock_levels(uuid,uuid)', 'wh_line_store_check()'] LOOP
+  FOREACH f IN ARRAY ARRAY['wh_movement_store()', 'wh_store_stock_levels(uuid,uuid)', 'wh_store_stock_levels_worker(uuid,uuid)', 'wh_line_store_check()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

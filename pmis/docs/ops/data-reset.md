@@ -464,6 +464,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| warehouse_item_bins | KEEP | Where an item sits in one store, a bin or shelf text per item per site (migration 1491): reference data of the warehouse, written only by the warehouse_item_bin_save definer function (every change has an audit entry). A reset leaves it as it is, like the item list it belongs to. |
 | order_lines | KEEP | The lines of a Procurement order (migration 9489): kept with the orders. |
 
 ### Master data of companies, between users, preferences (KEEP)
