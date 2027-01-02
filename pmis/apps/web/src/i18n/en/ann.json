@@ -1,0 +1,30 @@
+{
+  "ann": {
+    "subtitle": "Announcements you sent. Everyone addressed must answer in a pop-up.",
+    "new": "New announcement",
+    "empty": "No announcements sent yet.",
+    "col_title": "Title",
+    "col_sender": "Sent by",
+    "col_sent": "Sent",
+    "recipients": "Recipients",
+    "agree": "Agree",
+    "disagree": "Disagree",
+    "pending": "Pending",
+    "back": "Back to announcements",
+    "missing": "This announcement was not found.",
+    "audience": "Audience",
+    "decision": "Decision",
+    "all": "All",
+    "dec_agree": "Agree",
+    "dec_disagree": "Disagree",
+    "dec_pending": "Pending",
+    "export": "Export to spreadsheet",
+    "exported": "Exported {{name}}",
+    "col_person": "Person",
+    "col_department": "Department",
+    "note": "Note",
+    "answered_at": "Answered",
+    "no_rows": "No one matches this filter.",
+    "more": "Load more"
+  }
+}

@@ -5,14 +5,53 @@
 -- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
 -- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
 -- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
-DO $$ BEGIN
-  IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+DO $$ DECLARE attempt int; BEGIN
+  -- Concurrent deployment/test DDL can deadlock with the sweep's ALTER POLICY
+  -- lock ordering (fresh-database CI job 162673055020). The exception block
+  -- rolls back only this sweep attempt, releasing its locks so the other
+  -- transaction can finish; retrying the idempotent sweep then converges.
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
 END $$;
 -- 9997: no RLS policy applies to PUBLIC. A later carrier that still writes CREATE POLICY
 -- without TO is re-pointed at the named application/migrator/reset/door-owner roles here,
 -- before the blanket grants, on every deployment. Idempotent.
-DO $$ BEGIN
-  IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
+DO $$ DECLARE attempt int; BEGIN
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
+END $$;
+-- 12734: queue convergence. Lexicographic migration order runs 12734
+-- before 4297/4298 and the ai48/plc/perf outbox tables, so the sweep
+-- re-asserts the one-queue state here, after all migrations and before
+-- the blanket grants (the legacy-outbox view revokes below then apply).
+-- Idempotent; a no-op before 12734.
+DO $$ DECLARE attempt int; BEGIN
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      -- ARC-09: DDL first, as the migration user running this script; the
+      -- sweep then applies only DML/grants.
+      IF to_regprocedure('public.queue_engine_ddl()') IS NOT NULL THEN PERFORM public.queue_engine_ddl(); END IF;
+      IF to_regprocedure('public.queue_engine_sweep()') IS NOT NULL THEN PERFORM public.queue_engine_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
@@ -87,10 +126,27 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scenario_task_rules, scenario_rule_st
 REVOKE ALL ON SEQUENCE site_gate_events_id_seq FROM sham_app, pmis_app;  -- 0052 (P1): the gate history is written only by calc_gate_watch
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON doc_sequences, doc_sequence_counters, doc_number_issues, warehouse_region_vendors FROM sham_app, pmis_app;  -- 0053 (P7): numbering sequences, their counters, issued numbers and the region WL vendor only through admin_save_doc_sequence, doc_next_number (via wh_create_movement) and admin_save_region_vendor (audited, with a reason)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmis_app;  -- 0054: the conversion record of the two-level change (Q215-Q217) is written only by levels_convert_two, levels_conversion_notify and levels_hold_guard; the API reads it for the "previous path" label
-REVOKE ALL ON mail_outbox, log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the mail queue only through mail_send_to_user, mail_send_to_address, mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue, mail_retry and mail_purge; the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
+REVOKE ALL ON log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
+-- 12734: the 7 parallel outbox tables are views over automation_event_outbox
+-- now; the blanket grant above covers views too, and 6 of them carry an
+-- INSTEAD OF trigger into the one outbox, so revoke all 7 (guarded: before
+-- 12734 they are tables and mail_outbox was already revoked by 0055). The
+-- mail queue stays only through mail_send_to_user, mail_send_to_address,
+-- mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue,
+-- mail_retry and mail_purge; the notice views only through their definer
+-- functions. automation_event_outbox itself is revoked at 4297 below.
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['mail_outbox','ai48_outbox','plc15_outbox',
+                           'plc22_outbox','plc28_outbox','perf57_outbox',
+                           'plc_governance_outbox'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner sham_definer)
 -- P5 (migration 0057, Q104): the list catalogue is written only through admin_save_list_catalogue and admin_save_list_value (fields.edit for all regions, a reason, If-Match, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON list_catalogues, list_values FROM sham_app, pmis_app;
 -- P8 (0058): identity and profile
@@ -195,6 +251,8 @@ REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM sham_app, pmis_app;  -- 
 REVOKE SELECT ON outbound_channels FROM sham_app, pmis_app;
 GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by, to_recipient) ON outbound_channels TO sham_app;  -- 4038 (N-063): every column but secret_enc; the encrypted key is read only by outbound_claim_channels (owner sham_definer)
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items, jira_sync_runs FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
+REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors
+REVOKE ALL ON ext_integration_kinds FROM sham_app, pmis_app;  -- 99999980: kinds table only through definer doors
 REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors; the decision queue lives in automation_event_outbox since 9999981
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
@@ -202,6 +260,17 @@ REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_oau
 -- below is SECURITY DEFINER (checked in its migration), so a REVOKE from sham_app removes no used path (0 direct writes in apps/api/src).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auth_passkey, auth_passkey_challenge FROM sham_app, pmis_app;  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guest_accounts FROM sham_app, pmis_app;  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner sham_definer)
+-- 612 / 5066 / 860: outbound targets and deliveries only through their definer doors.
+-- ARC-08/#4505: outbound_deliveries may be dropped by a later carrier; skip absent
+-- tables with to_regclass so app_grants never stops mid-file on a dropped table.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations, outbound_deliveries FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets and deliveries only through their definer doors
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['outbound_destinations', 'outbound_deliveries'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets only through admin_save_outbound_destination and admin_archive_outbound_destination; deliveries live in automation_event_outbox since 9999981, only through outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON automation_flows, automation_flow_fires, automation_event_outbox FROM sham_app, pmis_app;  -- 4297: only through the automation rule doors (security definer)
@@ -292,7 +361,8 @@ REVOKE ALL ON pmo_contracts, pmo_contract_amendments, pmo_contract_events FROM s
 GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments TO sham_app;  -- 9636: contract service direct access (RLS policies pmo_contracts_app / pmo_contract_amendments_app)
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
-REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;
+REVOKE ALL ON asset_events, om_pm_plans, asset_meter_readings, asset_disposal_requests FROM sham_app, pmis_app;  -- 999611: asset register history, PM plans, meter readings and disposal only through the assets definer doors (owner sham_definer)  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
 
 DO $$
 DECLARE t text;
@@ -481,6 +551,16 @@ BEGIN
           -- the first BEGIN of the body (after AS $function$): exact, indented and same-line shapes all occur
           pos := position('AS $function$' IN newdef);
           IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
+REVOKE ALL ON trust_keys, oauth_service_clients, mobile_device_revocations, trust_activation_secrets FROM sham_app, pmis_app;  -- 12524: conditional trust slices only through the trust service door; the column grants below are the whole app surface
+GRANT SELECT (purpose, kid, key_version, status, provider, created_at, expires_at, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: registry status list and register/revoke returning; revoke_reason and id stay unread
+GRANT INSERT (purpose, kid, key_version, provider, expires_at) ON trust_keys TO sham_app, pmis_app;  -- 12524: register a key by purpose
+GRANT UPDATE (provider, key_version, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: refresh on re-register and revoke; never delete
+GRANT SELECT (id) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create returning only; secret_hash is write-only and read only by trust_oauth_client_verify (owner pmis_definer)
+GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create a service client; no app delete
+GRANT UPDATE (revoked_at) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: revoke a service client (its delete door); no other column is writable
+GRANT SELECT (device_id) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: wipe-report returning only; reason and user stay unread
+GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: revoke a device
+GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: refresh a revocation and record the wipe report
           pos := pos + position('BEGIN' IN substr(newdef, pos)) - 1;
           IF pos < position('AS $function$' IN newdef) THEN RAISE EXCEPTION '%: the BEGIN anchor was not found', f.proname; END IF;
           newdef := left(newdef, pos + 4) || door || substr(newdef, pos + 5);
@@ -518,4 +598,118 @@ DO $$ DECLARE t text; BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
   END LOOP;
+END $$;
+
+-- ARC-03/08/19 (99999991-99999993): catalogue rows are migration-written only, the 13
+-- directly-writable ARC-08 tables write through their definer doors, and the RLS /
+-- definer-owner sweeps re-run on every deployment so a later carrier cannot reopen
+-- either hole (guarded: absent before those migrations).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['cat_ui_feature','cat_ops_limit','cat_enum_item',
+                           'cat_reset_table','cat_setting_key','engine_step',
+                           'my_day_prefs','my_day_push_prefs','report_alert_conditions',
+                           'lock_auto_rules','lock_settings','lock_schedules','view_locks',
+                           'structural_lock_settings','entity_lock_kind_registers',
+                           'record_suggestions','record_presence_settings',
+                           'workflow_register_steps','wf_register_step_links'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
+DO $$ BEGIN
+  IF to_regprocedure('public.rls_closure_sweep()') IS NOT NULL THEN PERFORM public.rls_closure_sweep(); END IF;
+  IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN PERFORM public.definer_owner_sweep(); END IF;
+  IF to_regprocedure('public.rls_classification_sweep()') IS NOT NULL THEN PERFORM public.rls_classification_sweep(); END IF;
+END $$;
+
+-- ARC-20: apply cat_table_grant rows (guarded: absent before 99999991).
+-- to_regclass skips a row whose table a later carrier dropped (ARC-08/#4505
+-- class), so a stale catalogue row can never stop app_grants mid-file.
+DO $$ DECLARE r record; BEGIN
+  IF to_regclass('public.cat_table_grant') IS NOT NULL THEN
+    FOR r IN SELECT tbl FROM public.cat_table_grant WHERE revoke_writes ORDER BY tbl LOOP
+      IF to_regclass('public.' || r.tbl) IS NOT NULL THEN
+        EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', r.tbl);
+      END IF;
+    END LOOP;
+  END IF;
+END $$;
+
+-- 99999987: settings_changed single owner, scoped layer. Fresh-install order
+-- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
+-- is re-asserted here on every deployment once both the table and the
+-- trigger function exist. Idempotent; a no-op before 99999987/9152.
+DO $$ BEGIN
+  -- 99999987: re-assert the emit door stays closed to PUBLIC on databases that
+  -- applied the migration before the REVOKE landed in it (trigger-internal).
+  IF to_regprocedure('public.automation_settings_changed_emit(text,jsonb,jsonb,text,text,text,text)') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC';
+  END IF;
+  IF to_regclass('public.settings_scoped') IS NOT NULL
+     AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
+    EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
+  END IF;
+END $$;
+
+-- Wave 0 0B (202612311242, Gemini ruling): the blanket grant above must not
+-- reopen the closed tables or the unchecked originals. Definer doors with
+-- internal checks are the only path; exact-signature EXECUTE grants are
+-- re-asserted here after every sweep. Guarded: no-op before 202612311242.
+DO $$ DECLARE t text; f text; BEGIN
+  IF to_regprocedure('public.pmo_payment_milestones_json()') IS NOT NULL THEN
+    FOREACH t IN ARRAY ARRAY[
+      'pmo_wbs_nodes','vendor_sla_rules','vendor_scorecards','pmo_risk_responses',
+      'pmo_demands','pmo_stage_gate_decisions','pmo_allocations','pmo_budget_cost_class',
+      'pmo_funding_sources','pmo_risk_exposure_snapshots','settings_scoped','support_cases',
+      'slack_workspaces','activation_packs','activation_pack_runs','automation_flows',
+      'wbs_template_nodes','pmo_gate_presets','automation_flow_skips','link_triggers',
+      'intake_staged','pmo_demand_project_queue','pmo_milestone_ledger_links',
+      'automation_event_outbox','pmo_content_library','intfw_connections'] LOOP
+      IF to_regclass('public.' || t) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+      END IF;
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY[
+      'public.notif_escalation_tick(timestamptz)',
+      'public.automation_flow_conditions_match(uuid,uuid)',
+      'public.link_column_gaps()','public.check_constraint_gaps()',
+      'public.delete_retention_matrix()','public.attachment_owner_report()',
+      'public.record_lineage(text,text)','public.delete_impact_dry_run(text)',
+      'public.payment_milestone_validate(uuid)','public.pmo_benefit_reviews_due(date)',
+      'public.pmo_in_scope_site(uuid,integer)','public.fin_balance(uuid)',
+      'public.wbs_templates_json()','public.pmo_content_library_json(text)'] LOOP
+      IF to_regprocedure(f) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, sham_app, pmis_app', f);
+      END IF;
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY[
+      'public.log_audit_write_job(text,text,text,jsonb,jsonb,text)',
+      'public.dashboard_target_policy_state()','public.pmo_plc_governance_settings_state()',
+      'public.notifications_retention_tick()','public.activation_setting_json(text)',
+      'public.notif_escalation_tick_checked()',
+      'public.automation_flow_conditions_match_checked(uuid,uuid)',
+      'public.engines_entity_reports_json()','public.record_lineage_checked(text,text)',
+      'public.delete_impact_dry_run_checked(text)','public.fin_balance_checked(uuid)',
+      'public.pmo_demand_project_queue_json()','public.pmo_payment_milestones_json()',
+      'public.activation_packs_json()','public.wbs_templates_checked_json()',
+      'public.wbs_template_apply_json(uuid,text,text)',
+      'public.pmo_content_library_checked_json(text)','public.pmo_content_library_save_json(jsonb)',
+      'public.vendor_sla_json()','public.pmo_gate_presets_json()','public.pmo_my_day_json()',
+      'public.pmo_integration_flow_counts_json()','public.settings_scoped_summary_json(text,int,int)',
+      'public.support_cases_report_json()','public.slack_workspace_team_json(uuid)',
+      'public.automation_outbox_queue_json()','public.automation_flow_skips_json(uuid)',
+      'public.automation_flow_exists_json(text)','public.automation_impact_json(text[],text[])',
+      'public.intake_staged_report_json(int)','public.trust_outbox_emit_json(text,jsonb,text)',
+      'public.gateway_outbox_summary_json()','public.intfw_connections_job_json(boolean,int)',
+      'public.report_subscription_count_json(uuid[])',
+      'public.mail_send_guard(text)','public.meeting_carry_actions(uuid)',
+      'public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)'] LOOP
+      IF to_regprocedure(f) IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+      END IF;
+    END LOOP;
+  END IF;
 END $$;

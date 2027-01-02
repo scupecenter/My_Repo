@@ -13,10 +13,10 @@ describe('outbox delivery unification (9999981)', () => {
   it('mirror is byte-identical and the migration drops both legacy tables', () => {
     const root = join(__dirname, '..', '..', '..');
     const migration = readFileSync(
-      join(root, 'apps/api/prisma/migrations/9999981_outbox_delivery_unification/migration.sql'),
+      join(root, 'apps/api/prisma/migrations/202701021421_outbox_delivery_unification/migration.sql'),
       'utf8',
     );
-    expect(readFileSync(join(root, 'db/sql/9999981_outbox_delivery_unification.sql'), 'utf8'))
+    expect(readFileSync(join(root, 'db/sql/202701021421_outbox_delivery_unification.sql'), 'utf8'))
       .toBe(migration);
     expect(migration).toContain('DROP TABLE public.outbound_deliveries;');
     expect(migration).toContain('DROP TABLE public.m365_decision_queue;');

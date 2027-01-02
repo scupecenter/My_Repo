@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../../jobs/unified-scheduler';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../../access/access.service';
@@ -59,7 +60,6 @@ const TICK_MS = 60_000;
 @Injectable()
 export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('SelfHealing');
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   private lastTickAt = 0;
   private feedbackWindow: number[] = [];
@@ -75,16 +75,13 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => {
-      void gated(this.db, 'connector_self_healing', () => this.tick())
-        .catch((e: unknown) => this.log.warn(`self-healing tick failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`));
-    }, TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('connector_self_healing', TICK_MS, () =>
+      gated(this.db, 'connector_self_healing', () => this.tick())
+        .catch((e: unknown) => this.log.warn(`self-healing tick failed: ${e instanceof Error ? e.message.split('\n')[0] : 'error'}`)));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('connector_self_healing');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -370,9 +367,9 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   /** Per-connector health snapshot from live state (circuit + test + DLQ). */
   private async snapshotHealth(threshold: number): Promise<void> {
-    const rows = await this.doorSvc.clientRows<{
-      key: string; enabled: boolean; last_test_status: string | null;
-    }>(Prisma.sql`SELECT key, enabled, last_test_status FROM intfw_connections`).catch(() => []);
+    const rows = await this.jobDoor<{ items: { key: string; enabled: boolean; last_test_status: string | null }[] }>(
+      'connector_self_healing',
+      Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
       Prisma.sql`SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND status = 'dead'`)
       .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);

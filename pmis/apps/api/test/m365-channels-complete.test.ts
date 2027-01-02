@@ -94,8 +94,8 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
   it('full M365 delete door and screen test-while-off / SMS provider wiring', () => {
     const root = join(__dirname, '..', '..', '..');
     const read = (f: string) => readFileSync(join(root, f), 'utf8');
-    const migration = read('apps/api/prisma/migrations/12744_m365_connection_delete/migration.sql');
-    expect(read('db/sql/12744_m365_connection_delete.sql')).toBe(migration);
+    const migration = read('apps/api/prisma/migrations/202701021418_m365_connection_delete/migration.sql');
+    expect(read('db/sql/202701021418_m365_connection_delete.sql')).toBe(migration);
     for (const table of ['m365_file_links', 'm365_sync_state', 'm365_oauth_states', 'm365_connection_tests', 'm365_decision_queue']) {
       expect(migration).toContain(`DELETE FROM public.${table}`);
     }
@@ -107,8 +107,8 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
     expect(card).toContain('outbound-sms-provider');
     expect(card).toContain('ch.channel === "sms" ? provider');
     // 12742 mirror + reservation, delete/SMS-provider i18n in both locales.
-    const del = read('apps/api/prisma/migrations/12742_channel_delete/migration.sql');
-    expect(read('db/sql/12742_channel_delete.sql')).toBe(del);
+    const del = read('apps/api/prisma/migrations/202701021417_channel_delete/migration.sql');
+    expect(read('db/sql/202701021417_channel_delete.sql')).toBe(del);
     expect(read('docs/reference/migration-reservations.md')).toContain('| 12742 | channel_delete |');
     for (const loc of ['ar', 'en']) {
       const json = read(`apps/web/src/i18n/${loc}.json`);
@@ -120,8 +120,8 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
   it('database test gate for SharePoint/OneDrive + uncapped link/sync doors (999990)', () => {
     const root = join(__dirname, '..', '..', '..');
     const read = (f: string) => readFileSync(join(root, f), 'utf8');
-    const gate = read('apps/api/prisma/migrations/999990_channel_test_connection_gate/migration.sql');
-    expect(read('db/sql/999990_channel_test_connection_gate.sql')).toBe(gate);
+    const gate = read('apps/api/prisma/migrations/202701021420_channel_test_connection_gate/migration.sql');
+    expect(read('db/sql/202701021420_channel_test_connection_gate.sql')).toBe(gate);
     expect(gate).toContain('m365_settings_fingerprint');
     expect(gate).toContain('db_fingerprint');
     expect(gate).toContain('CREATE TRIGGER m365_settings_test_gate');

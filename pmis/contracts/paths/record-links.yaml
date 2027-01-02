@@ -1,0 +1,83 @@
+# arc20-order: 84
+  /record-links:
+    get:
+      tags: [registers]
+      operationId: listRecordLinks
+      summary: Both directions of the links of one record (0.15.922)
+      description: |
+        0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLinkList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 85
+  /record-links/coverage:
+    get:
+      tags: [registers]
+      operationId: getRecordLinkCoverage
+      summary: Register coverage of the link store (9919)
+      description: |
+        9919. Every active register definition with its declared register_links counts (out and in) and whether it is covered: by a declared link field, by the manual link type (any register record links to any other by hand), or both. `uncovered` names the registers covered by neither, so coverage of all registers is proved, never assumed. Anyone signed in reads it; it holds no records.
+      responses:
+        '200': {description: The coverage., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 86
+  /record-links/manual:
+    post:
+      tags: [registers]
+      operationId: createManualRecordLink
+      summary: Link two records by hand (9919)
+      description: |
+        9919. Creates a manual link (link type `manual`, source `manual`) between any two records of the entity catalogue. The caller must hold the edit right of both ends' modules for both ends' regions (a register record's module is its register's); a missing or uneditable end answers 404. A reason is required while the relations.manual_links setting says so, the per-record cap applies, a record never links to itself, and the create is audited. Repeating the same link returns the existing row with `already_existed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_kind, from_id, to_kind, to_id]
+              properties:
+                from_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                from_id: {type: string, format: uuid}
+                to_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                to_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '201': {description: The manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 87
+  /record-links/manual/{link_id}:
+    delete:
+      tags: [registers]
+      operationId: deleteManualRecordLink
+      summary: Delete a hand-made link (9919)
+      description: |
+        9919. Deletes one manual link by its row id. Derived register-field links are never deleted here (404). The caller must hold the edit right of both ends' modules for both regions, deletion must be allowed by the relations.manual_links setting, and the delete is audited with the row it removed.
+      parameters:
+      - {name: link_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The deleted manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

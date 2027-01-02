@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
@@ -42,7 +43,6 @@ interface OverviewJson {
 @Injectable()
 export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("outbound");
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   /** the provider adapters by channel (N-063); a test replaces them with `useAdapters` */
   private adapters: AdapterRegistry = createAdapters();
@@ -59,13 +59,11 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, "outbound_send", () => this.processQueue()), EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('outbound_send', EVERY_MS, () => gated(this.db, "outbound_send", () => this.processQueue()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('outbound_send');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -538,6 +536,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
+        headers: { "content-type": "application/json", "x-workspace-timestamp": ts, "x-workspace-signature": signature },
         headers: { "content-type": "application/json", "x-webhook-timestamp": ts, "x-webhook-signature": signature },
         body,
       });

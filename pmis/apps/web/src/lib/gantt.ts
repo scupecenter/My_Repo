@@ -3,7 +3,7 @@ import { computeCpm, type CpmTask } from './cpm';
 
 type Node = components['schemas']['PipelineNode'];
 
-export interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null }
+interface GanttRow { code: string; node: Node; baseline: number | null; planned: number | null; actual: number | null }
 interface GanttDep { from: string; to: string; fromDay: number; toDay: number; conflict: boolean }
 interface GanttCritical {
   /** Codes of the stages that can still move the finish date: every dated stage without an actual date, from the first one to the last. */
@@ -84,7 +84,7 @@ export function pos(model: GanttModel, d: number): number {
 /** GAP2-03: the settings of the critical path method (ui.features, section cpm). */
 export interface CpmSettings { enabled: boolean; show_float: boolean; near_days: number; deadline: 'baseline' | 'none'; deadline_offset_days: number; min_duration_days: number }
 export const CPM_DEFAULTS: CpmSettings = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
-export interface StageFloat { code: string; es: number; ef: number; totalFloat: number; state: 'critical' | 'near' | 'ok' }
+interface StageFloat { code: string; es: number; ef: number; totalFloat: number; state: 'critical' | 'near' | 'ok' }
 
 /**
  * The float of every open dated stage, by the critical path method. The stages are the chain the site already has (each waits for the one before it).

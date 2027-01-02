@@ -7,6 +7,8 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
 import { Select } from '@/components/ui/Select';
+import { AuthorityMatrixEditor, type AuthorityMatrix } from '@/components/AuthorityMatrixEditor';
+import { useEngineSetting, useSaveEngineSetting } from '@/api/pmoCore';
 
 const EMPTY: ApprovalLimitRow = { register_key: '', role: '', level: 1, max_amount: 0, amount_field: '' };
 
@@ -54,6 +56,7 @@ export function ApprovalLimits() {
           <button className="btn btn-accent" data-testid="approval-limits-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         </div>
       )}
+      <AuthorityMatrixSection />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="approval-limits-dialog" title={t('approvalLimits.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, reason, rows }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -64,3 +67,28 @@ export function ApprovalLimits() {
   );
 }
 
+
+/** PMO-13: authority matrix in Settings > Workflow > Approval limits. */
+function AuthorityMatrixSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useEngineSetting('governance.authority_matrix');
+  const save = useSaveEngineSetting();
+  const [matrix, setMatrix] = useState<AuthorityMatrix | null>(null);
+  const [reason, setReason] = useState('');
+  const value = matrix ?? (q.data?.value as unknown as AuthorityMatrix | undefined)
+    ?? { enabled: false, rows: [] };
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="approval-limits-authority">
+      <h3 className="font-semibold">{t('pmoCore.authority_matrix')}</h3>
+      <AuthorityMatrixEditor value={value} onChange={setMatrix} />
+      <label className="block text-sm">{t('pmoCore.reason')}
+        <input className="input mt-1 block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <button type="button" className="btn btn-accent" disabled={!matrix || reason.trim().length < 3 || save.isPending}
+        onClick={() => save.mutate({ key: 'governance.authority_matrix', value: matrix,
+          reason: reason.trim(), version: q.data?.version },
+          { onSuccess: () => toast(t('pmoCore.saved')) })}>{t('pmoCore.save')}</button>
+      {save.isError && <p role="alert" className="text-sm text-lateInk">{errText(save.error, t)}</p>}
+    </div>
+  );
+}

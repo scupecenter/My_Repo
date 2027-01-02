@@ -1,0 +1,9 @@
+{
+  "regState": {
+    "entry": "إدخال",
+    "in_review": "قيد المراجعة",
+    "in_approval": "قيد الاعتماد",
+    "approved": "معتمد",
+    "voided": "ملغى"
+  }
+}

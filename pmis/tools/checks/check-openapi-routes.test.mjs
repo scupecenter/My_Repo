@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'check-openapi-routes.mjs');
 
-function run({ controllers = {}, contract = '', baseline = '' }) {
+function run({ controllers = {}, contract = '', baseline = '', dupBaseline = '' }) {
   const root = mkdtempSync(join(tmpdir(), 'oaroutes-'));
   for (const [name, text] of Object.entries(controllers)) {
     const file = join(root, 'apps/api/src', name);
@@ -21,6 +21,7 @@ function run({ controllers = {}, contract = '', baseline = '' }) {
   writeFileSync(join(root, 'contracts/openapi.yaml'), contract);
   mkdirSync(join(root, 'tools/checks'), { recursive: true });
   writeFileSync(join(root, 'tools/checks/openapi-routes-baseline.txt'), baseline);
+  writeFileSync(join(root, 'tools/checks/duplicate-routes-baseline.txt'), dupBaseline);
   const r = spawnSync(process.execPath, [script], { env: { ...process.env, OPENAPI_ROUTES_ROOT: root }, encoding: 'utf8' });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -89,4 +90,48 @@ test('an unparseable route decorator fails loudly instead of being skipped', () 
   });
   assert.notEqual(r.code, 0);
   assert.match(r.out, /unparseable route decorator/);
+});
+
+test('a duplicate method+path in two controllers fails (MRG-04)', () => {
+  const r = run({
+    controllers: {
+      'a.controller.ts': `@Controller()\nexport class A {\n  @Get('settings/ai') async a() {}\n}\n`,
+      'b.controller.ts': `@Controller('settings')\nexport class B {\n  @Get('ai') async b() {}\n}\n`,
+    },
+    contract: contract(op('/settings/ai', 'get')),
+  });
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /duplicate route GET \/settings\/ai declared 2 times/);
+});
+
+test('a duplicate at the baseline count passes, above it and stale lines fail', () => {
+  const controllers = {
+    'a.controller.ts': `@Controller()\nexport class A {\n  @Put('settings/ai/key') async a() {}\n}\n`,
+    'b.controller.ts': `@Controller()\nexport class B {\n  @Put('settings/ai/key') async b() {}\n}\n`,
+  };
+  const atBaseline = run({
+    controllers,
+    contract: contract(op('/settings/ai/key', 'put')),
+    dupBaseline: '2 PUT /settings/ai/key\n',
+  });
+  assert.equal(atBaseline.code, 0, atBaseline.out);
+
+  const above = run({
+    controllers: {
+      ...controllers,
+      'c.controller.ts': `@Controller()\nexport class C {\n  @Put('settings/ai/key') async c() {}\n}\n`,
+    },
+    contract: contract(op('/settings/ai/key', 'put')),
+    dupBaseline: '2 PUT /settings/ai/key\n',
+  });
+  assert.notEqual(above.code, 0);
+  assert.match(above.out, /above the baseline count 2/);
+
+  const stale = run({
+    controllers: { 'a.controller.ts': controllers['a.controller.ts'] },
+    contract: contract(op('/settings/ai/key', 'put')),
+    dupBaseline: '2 PUT /settings/ai/key\n',
+  });
+  assert.notEqual(stale.code, 0);
+  assert.match(stale.out, /stale duplicate-routes-baseline\.txt line/);
 });

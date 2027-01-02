@@ -1,4 +1,5 @@
 import { CardRowControls } from "../dashboardCardRowControls";
+import { EvmPanel, RegisterFoldPanel, SpecialistSurfacesPanel } from "@/pages/PmoTailPages";
 import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
@@ -429,6 +430,7 @@ function PartialCreditCard() {
           }
         />
       )}
-    </section>
+    <EvmPanel /><RegisterFoldPanel /><SpecialistSurfacesPanel />
+</section>
   );
 }

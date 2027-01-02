@@ -6,6 +6,9 @@
 set -euo pipefail
 PORT=${1:?usage: health-gate.sh <api-port> [seconds]}
 WAIT=${2:-90}
+if [[ -n ${WORKER_UNIT:-} ]]; then
+  systemctl is-active -q "$WORKER_UNIT" || { echo "Health: worker unit $WORKER_UNIT is not active" >&2; exit 1; }
+fi
 body=''
 for _ in $(seq 1 "$WAIT"); do
   body=$(curl -s --max-time 5 "http://127.0.0.1:$PORT/api/v1/health" || true)
