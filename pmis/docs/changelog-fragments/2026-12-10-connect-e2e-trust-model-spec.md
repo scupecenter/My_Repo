@@ -1,0 +1,3 @@
+## 2026-12-10: Designing the trust model for end-to-end encryption in Connect (spec only)
+
+**Added:** `docs/spec/connect-e2e-trust-model.md` — the end-to-end trust model for Connect messages (channels, private and groups, text, voice and attachments): the server is a relay and key directory, not a reader; identity, device and channel keys with versions; device approval and revocation; verification and key-change warning; recovery and device loss; the explicit degradation list for content-reading features; and staging behind a door off by default with one-way conversation upgrade. Integrations (mail and meetings) and calls stay server-trusted with recorded frankness. No building or activation before the owner's answers.

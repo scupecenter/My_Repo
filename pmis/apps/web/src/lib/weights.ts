@@ -1,6 +1,6 @@
 import type { WeightSet } from '@/api/types';
 
-export type WeightIssue = { level: 'activities' | 'items'; activity?: string; sum: number };
+type WeightIssue = { level: 'activities' | 'items'; activity?: string; sum: number };
 const r = (n: number) => Math.round(n * 1000) / 1000;
 /** Sum of weights, rounded to the 3 decimals the contract allows. */
 export const sumOf = (ws: number[]) => r(ws.reduce((a, x) => a + x, 0));

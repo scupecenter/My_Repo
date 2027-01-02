@@ -46,7 +46,13 @@ export async function addAssignment(
   for (const [m, a] of o.grants ?? DEFAULT_GRANTS) {
     await db.query('INSERT INTO permission_grants (profile_id, module_key, action) VALUES ($1, $2, $3::"PermissionAction")', [profile.rows[0].id, m, a]);
   }
-  await db.query('BEGIN');
+  // A caller may already hold a transaction (the alert-rule suite wraps its
+  // fixtures in BEGIN/ROLLBACK for isolation): a nested BEGIN/COMMIT pair
+  // would silently commit the caller's transaction and drop its signed
+  // context, so join it with a savepoint instead. An assigned xid is the
+  // proof a caller transaction with writes/context is open.
+  const nested = (await db.query('SELECT pg_current_xact_id_if_assigned() IS NOT NULL AS nested')).rows[0].nested === true;
+  await db.query(nested ? 'SAVEPOINT add_assignment' : 'BEGIN');
   try {
     const a = await db.query(
       `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules) VALUES ($1, $2, $3::"PermissionLevel", $4, $5) RETURNING id`,
@@ -56,10 +62,11 @@ export async function addAssignment(
     for (const r of o.regions ?? []) await db.query('INSERT INTO user_role_assignment_regions (assignment_id, region_id) VALUES ($1, $2)', [id, r]);
     for (const m of o.modules ?? []) await db.query('INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, $2)', [id, m]);
     await db.query('INSERT INTO user_role_assignment_profiles (assignment_id, profile_id) VALUES ($1, $2)', [id, profile.rows[0].id]);
-    await db.query('COMMIT');
+    await db.query(nested ? 'RELEASE SAVEPOINT add_assignment' : 'COMMIT');
     return id;
   } catch (e) {
-    await db.query('ROLLBACK');
+    await db.query(nested ? 'ROLLBACK TO SAVEPOINT add_assignment' : 'ROLLBACK');
+    if (nested) await db.query('RELEASE SAVEPOINT add_assignment');
     throw e;
   }
 }

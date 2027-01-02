@@ -9,7 +9,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. The migration 1839_report_deliveries.sql, 1847_report_schedules.sql, 1848_report_settings.sql, 1849_report_alerts.sql, 1870_report_designs.sql, 1871_report_company_contacts.sql, 1872_report_public_share.sql, 1873_report_tables_least_privilege.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 202701021553_report_deliveries.sql, 202701021554_report_schedules.sql, 202701021555_report_settings.sql, 202701021556_report_alerts.sql, 202701021557_report_designs.sql, 202701021558_report_company_contacts.sql, 202701021559_report_public_share.sql, 202701021600_report_tables_least_privilege.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

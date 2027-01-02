@@ -1,3 +1,5 @@
+import { makeSetParams } from "@/lib/searchParams";
+import { Download, FilePlus2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useDownloadGate } from '@/lib/downloadGate';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -5,6 +7,8 @@ import { Download, Eye, FilePlus2, FileText, Printer, Upload, X } from 'lucide-r
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
+import { downloadFile, type ApiError } from '@/api/client';
+import { useLibraryForms } from '@/api/library';
 import { api, downloadFile, type ApiError } from '@/api/client';
 import { downloadGenerated, downloadGeneratedPdf, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
 import { useTaskSlots } from '@/api/documents';
@@ -14,7 +18,9 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
+import { GenerateDialog, errText } from '@/components/GenerateDialog';
 
+export { SitePicker } from '@/components/GenerateDialog';
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
 
@@ -76,7 +82,6 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
       void rows.refetch();
     } catch (e) { toast(errText(e as ApiError) || t('lib.upload_no_slot'), 'err'); } finally { setUploading(false); }
   };
-  return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
@@ -92,7 +97,6 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             <label className="block text-sm font-semibold">{t('lib.remarks')}
               <input className="input mt-1 w-full" data-testid="lib-remarks" maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!!done} />
             </label>
-          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn" data-testid="lib-preview" disabled={!ready || preview.isPending} onClick={() => runPreview(site)}><Eye size={14} />{t('lib.preview')}</button>
             {!done && <button type="button" className="btn btn-primary" data-testid="lib-generate" disabled={!ready || gen.isPending}
@@ -109,7 +113,6 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>
               {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
             </>)}
-          </div>
           {done && <p className="text-xs text-mute" data-testid="lib-upload-hint">{t('lib.upload_hint', { types: signedTypes, mb: slot?.max_size_mb ?? 20 })}{row?.needs_signature ? ` ${t('lib.signed_needed')}` : ''}</p>}
           {preview.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-preview-error">{errText(preview.error)}</p>}
           {gen.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-generate-error">{errText(gen.error)}</p>}
@@ -122,8 +125,6 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
 
 /** Library > Forms (W5): every approved form, with the document type it produces, its triggering task, numbering and version. */
 export function LibraryForms() {
@@ -140,7 +141,7 @@ export function LibraryForms() {
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
-  const setParam = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParam = makeSetParams(setSp);
   return (
     <div data-testid="page-library-forms">
       <PageHeader title={t('lib.forms_title')} subtitle={t('lib.forms_sub')} settings="library_forms" context={forms.data?.can_configure ? (
@@ -157,6 +158,7 @@ export function LibraryForms() {
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm" data-testid="lib-forms-table">
+            <caption className="sr-only">{t('lib.forms_title')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['#', 'name', 'code', 'version', 'doc', 'trigger', 'numbering', 'updated', ''].map((c) => <th key={c} className="p-2 text-start">{c === '#' ? '#' : c ? t(`lib.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {items.map((f, i) => (

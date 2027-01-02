@@ -1,0 +1,22 @@
+# arc20-order: 1432
+  /warranty-dlp/default-months:
+    get:
+      tags: [registers]
+      operationId: lookupWarrantyDefaultMonths
+      summary: The default months for a site and contractor (0.15.1366)
+      description: |
+        0.15.1366 (GR-4). The months the table gives a new Warranty / DLP record for this site (its scope flags) and contractor. Order: contractor and scope, scope only, contractor only, then `months: null`. With several matching scope rows the flag first in the
+        Scope flags order wins. Reads need `warranty_dlp` view and the site in the caller's regions.
+      x-db-path: warranty_default_months_for
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: contractor, in: query, required: false, schema: {type: string, format: uuid}, description: 'The Contractors register record (entity id).'}
+      responses:
+        '200':
+          description: The months, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyDefaultMonthsLookup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

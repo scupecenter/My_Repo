@@ -1,0 +1,15 @@
+{
+  "taskState": {
+    "locked": "مقفلة",
+    "open": "مفتوحة",
+    "entry": "إدخال",
+    "in_review": "قيد المراجعة",
+    "in_approval": "بانتظار الاعتماد",
+    "approved": "معتمدة",
+    "awaiting_confirmation": "بانتظار التأكيد",
+    "na": "لا ينطبق",
+    "skipped": "متجاوزة",
+    "suspended": "موقوفة",
+    "retired": "متقاعدة"
+  }
+}

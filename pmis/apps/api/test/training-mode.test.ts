@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Training mode banner (migration 0829, N-095, a reading to confirm with Ahmed): GET / PUT /settings/training-mode. Off by default. Only a System Admin changes it, with a reason,
+ * Training mode banner (migration 0829, N-095, a reading to confirm with the owner): GET / PUT /settings/training-mode. Off by default. Only a System Admin changes it, with a reason,
  * a step-up and If-Match; every change is audited. It shows a banner only. The suite puts the setting back to off.
  */
 let app: NestExpressApplication;

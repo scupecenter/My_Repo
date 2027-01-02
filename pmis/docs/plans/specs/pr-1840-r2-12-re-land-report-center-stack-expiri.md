@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 112 files changed, 9195 insertions(+), 58 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1839_report_deliveries.sql, 1847_report_schedules.sql, 1848_report_settings.sql, 1849_report_alerts.sql, 1870_report_designs.sql, 1871_report_company_contacts.sql, 1872_report_public_share.sql, 1873_report_tables_least_privilege.sql, app_grants.sql
+- Migration: 202701021553_report_deliveries.sql, 202701021554_report_schedules.sql, 202701021555_report_settings.sql, 202701021556_report_alerts.sql, 202701021557_report_designs.sql, 202701021558_report_company_contacts.sql, 202701021559_report_public_share.sql, 202701021600_report_tables_least_privilege.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -125,14 +125,14 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `CHANGELOG.md`
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1839_report_deliveries/migration.sql`
-- `apps/api/prisma/migrations/1847_report_schedules/migration.sql`
-- `apps/api/prisma/migrations/1848_report_settings/migration.sql`
-- `apps/api/prisma/migrations/1849_report_alerts/migration.sql`
-- `apps/api/prisma/migrations/1870_report_designs/migration.sql`
-- `apps/api/prisma/migrations/1871_report_company_contacts/migration.sql`
-- `apps/api/prisma/migrations/1872_report_public_share/migration.sql`
-- `apps/api/prisma/migrations/1873_report_tables_least_privilege/migration.sql`
+- `apps/api/prisma/migrations/202701021553_report_deliveries/migration.sql`
+- `apps/api/prisma/migrations/202701021554_report_schedules/migration.sql`
+- `apps/api/prisma/migrations/202701021555_report_settings/migration.sql`
+- `apps/api/prisma/migrations/202701021556_report_alerts/migration.sql`
+- `apps/api/prisma/migrations/202701021557_report_designs/migration.sql`
+- `apps/api/prisma/migrations/202701021558_report_company_contacts/migration.sql`
+- `apps/api/prisma/migrations/202701021559_report_public_share/migration.sql`
+- `apps/api/prisma/migrations/202701021600_report_tables_least_privilege/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/pdf/pdf.module.ts`
 - `apps/api/src/pdf/pdf.service.ts`
@@ -173,14 +173,14 @@ Code:
 - `apps/web/src/pages/settings/ReportsSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1839_report_deliveries.sql`
-- `db/sql/1847_report_schedules.sql`
-- `db/sql/1848_report_settings.sql`
-- `db/sql/1849_report_alerts.sql`
-- `db/sql/1870_report_designs.sql`
-- `db/sql/1871_report_company_contacts.sql`
-- `db/sql/1872_report_public_share.sql`
-- `db/sql/1873_report_tables_least_privilege.sql`
+- `db/sql/202701021553_report_deliveries.sql`
+- `db/sql/202701021554_report_schedules.sql`
+- `db/sql/202701021555_report_settings.sql`
+- `db/sql/202701021556_report_alerts.sql`
+- `db/sql/202701021557_report_designs.sql`
+- `db/sql/202701021558_report_company_contacts.sql`
+- `db/sql/202701021559_report_public_share.sql`
+- `db/sql/202701021600_report_tables_least_privilege.sql`
 - `db/sql/app_grants.sql`
 - `tools/install/README.md`
 - and 1 more

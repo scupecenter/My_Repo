@@ -1,119 +1,78 @@
-import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ReportRunInput } from '@/api/reports';
-import { Tip } from './Tip';
 
-export type Calc = NonNullable<ReportRunInput['calc']>[number];
-export type Rule = NonNullable<ReportRunInput['colours']>[number];
-export type Join = NonNullable<ReportRunInput['join']>;
-export type Canvas = NonNullable<ReportRunInput['canvas']>;
-export interface Layout { calc: Calc[]; colours: Rule[]; join?: Join; canvas?: Canvas }
-export const EMPTY_LAYOUT: Layout = { calc: [], colours: [] };
-export const CELL_BG: Record<Rule['colour'], string> = { red: '#fde2e2', amber: '#fff1cc', green: '#dff5e1' };
+interface PanelColumn { code: string; label: string }
 
-/** Personal layout of a report, kept on this browser per report (see the spec, Calculated columns and colours). It is sent with every run, file, send and schedule as `calc` and `colours`. */
-export function loadLayout(key: string): Layout {
-  try {
-    const v = JSON.parse(localStorage.getItem(`rc-layout-${key}`) ?? 'null') as Layout | null;
-    return v && Array.isArray(v.calc) && Array.isArray(v.colours) ? { calc: v.calc.slice(0, 5), colours: v.colours.slice(0, 10), ...(v.join && typeof v.join.source === 'string' ? { join: v.join } : {}), ...(Array.isArray(v.canvas) && v.canvas.length ? { canvas: v.canvas.slice(0, 40) } : {}) } : EMPTY_LAYOUT;
-  } catch { return EMPTY_LAYOUT; }
+interface Props {
+  columns: PanelColumn[];
+  order: string[];
+  widths: Record<string, number>;
+  printSeparate: boolean;
+  printOrder: string[];
+  printWidths: Record<string, number>;
+  onMove: (i: number, d: -1 | 1) => void;
+  onWidth: (code: string, width: number) => void;
+  onPrintSeparate: (v: boolean) => void;
+  onPrintMove: (i: number, d: -1 | 1) => void;
+  onPrintWidth: (code: string, width: number) => void;
+  onSave: () => void;
+  onReset: () => void;
+  saving: boolean;
+  error?: string | null;
 }
-export const layoutParams = (l: Layout): Pick<ReportRunInput, 'calc' | 'colours' | 'join' | 'canvas'> => ({ ...(l.canvas?.length ? { canvas: l.canvas } : {}), ...(l.join ? { join: l.join } : {}), ...(l.calc.length ? { calc: l.calc } : {}), ...(l.colours.length ? { colours: l.colours } : {}) });
 
-export function ReportLayoutPanel({ layout, onChange, numbers, columns, sources = [] }: { layout: Layout; onChange: (l: Layout) => void; numbers: { code: string; label: string }[]; columns: { code: string; label: string }[]; sources?: { key: string; label: string }[] }) {
+/** One ordered column list with up/down buttons and a width per column. No drag-and-drop: every order change has a keyboard alternative (m-33, m-36). */
+function OrderList({ testid, order, widths, labels, onMove, onWidth }: {
+  testid: string; order: string[]; widths: Record<string, number>; labels: Map<string, string>;
+  onMove: (i: number, d: -1 | 1) => void; onWidth: (code: string, width: number) => void;
+}) {
   const { t } = useTranslation();
-  const [label, setLabel] = useState('');
-  const [op, setOp] = useState<Calc['op']>('pct');
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
-  const [col, setCol] = useState('');
-  const [cmp, setCmp] = useState<Rule['op']>('gt');
-  const [limit, setLimit] = useState('0');
-  const [jsrc, setJsrc] = useState('');
-  const [jleft, setJleft] = useState('');
-  const [jright, setJright] = useState('site_code');
-  const [jtype, setJtype] = useState<Join['type']>('left');
-  const [colour, setColour] = useState<Rule['colour']>('red');
-  const base = numbers.filter((n) => !n.code.startsWith('calc_'));
-  const aa = a || base[0]?.code || '';
-  const bb = b || base[1]?.code || base[0]?.code || '';
-  const cc = col || columns[0]?.code || '';
-  const canCalc = label.trim().length > 0 && !!aa && !!bb && layout.calc.length < 5;
-  const canRule = !!cc && limit.trim() !== '' && Number.isFinite(Number(limit)) && layout.colours.length < 10;
-  const js = jsrc || sources[0]?.key || '';
-  const jl = jleft || (columns.some((c) => c.code === 'site_code') ? 'site_code' : columns[0]?.code) || '';
-  const canJoin = !!js && !!jl && /^[a-z][a-z0-9_]{0,39}$/.test(jright);
-  const name = (code: string) => base.find((n) => n.code === code)?.label ?? code;
   return (
-    <details className="card p-3 print:hidden" data-testid="rc-layout">
-      <summary className="cursor-pointer font-semibold"><Tip text={t('reportCenter.lay_hint')}><span>{t('reportCenter.lay_title')}</span></Tip></summary>
-      <div className="mt-2 grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2">
-          <h3 className="text-sm font-bold">{t('reportCenter.lay_calc')}</h3>
-          <ul className="space-y-1 text-sm" data-testid="rc-calc-list">
-            {layout.calc.map((c, i) => (
-              <li key={i} className="flex items-center gap-2"><span className="font-semibold">{c.label_en}</span><span className="text-mute">{t(`reportCenter.op_${c.op}`)}: {name(c.a)}, {name(c.b)}</span>
-                <button type="button" className="btn ms-auto px-1" aria-label={t('reportCenter.lay_remove')} data-testid={`rc-calc-remove-${i}`} onClick={() => onChange({ ...layout, calc: layout.calc.filter((_, j) => j !== i) })}><Trash2 size={12} /></button></li>
-            ))}
-          </ul>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-sm">{t('reportCenter.lay_label')}<input className="input block w-full" maxLength={60} data-testid="rc-calc-label" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-            <label className="text-sm">{t('reportCenter.lay_op')}
-              <select className="input block w-full" data-testid="rc-calc-op" value={op} onChange={(e) => setOp(e.target.value as Calc['op'])}>
-                {(['add', 'sub', 'mul', 'div', 'pct'] as const).map((o) => <option key={o} value={o}>{t(`reportCenter.op_${o}`)}</option>)}
-              </select></label>
-            <label className="text-sm">{t('reportCenter.lay_a')}
-              <select className="input block w-full" data-testid="rc-calc-a" value={aa} onChange={(e) => setA(e.target.value)}>{base.map((n) => <option key={n.code} value={n.code}>{n.label}</option>)}</select></label>
-            <label className="text-sm">{t('reportCenter.lay_b')}
-              <select className="input block w-full" data-testid="rc-calc-b" value={bb} onChange={(e) => setB(e.target.value)}>{base.map((n) => <option key={n.code} value={n.code}>{n.label}</option>)}</select></label>
-          </div>
-          <button type="button" className="btn" disabled={!canCalc} data-testid="rc-calc-add" onClick={() => { onChange({ ...layout, calc: [...layout.calc, { label_en: label.trim(), op, a: aa, b: bb }] }); setLabel(''); }}>{t('reportCenter.lay_add')}</button>
-        </div>
-        <div className="space-y-2">
-          <h3 className="text-sm font-bold">{t('reportCenter.lay_colour_title')}</h3>
-          <ul className="space-y-1 text-sm" data-testid="rc-rule-list">
-            {layout.colours.map((r, i) => (
-              <li key={i} className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded border border-line" style={{ background: CELL_BG[r.colour] }} aria-hidden /><span>{columns.find((c) => c.code === r.column)?.label ?? r.column} {t(r.op === 'eq' ? 'reportCenter.cmp_eq' : `reportCenter.alert_${r.op}`)} {r.value}: {t(`reportCenter.col_${r.colour}`)}</span>
-                <button type="button" className="btn ms-auto px-1" aria-label={t('reportCenter.lay_remove')} data-testid={`rc-rule-remove-${i}`} onClick={() => onChange({ ...layout, colours: layout.colours.filter((_, j) => j !== i) })}><Trash2 size={12} /></button></li>
-            ))}
-          </ul>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-sm">{t('reportCenter.lay_column')}
-              <select className="input block w-full" data-testid="rc-rule-col" value={cc} onChange={(e) => setCol(e.target.value)}>{columns.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-            <label className="text-sm">{t('reportCenter.lay_when')}
-              <select className="input block w-full" data-testid="rc-rule-op" value={cmp} onChange={(e) => setCmp(e.target.value as Rule['op'])}>
-                {(['gt', 'gte', 'lt', 'lte', 'eq'] as const).map((o) => <option key={o} value={o}>{t(o === 'eq' ? 'reportCenter.cmp_eq' : `reportCenter.alert_${o}`)}</option>)}
-              </select></label>
-            <label className="text-sm">{t('reportCenter.lay_limit')}<input className="input block w-full" inputMode="decimal" data-testid="rc-rule-value" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
-            <label className="text-sm">{t('reportCenter.lay_colour')}
-              <select className="input block w-full" data-testid="rc-rule-colour" value={colour} onChange={(e) => setColour(e.target.value as Rule['colour'])}>
-                {(['red', 'amber', 'green'] as const).map((o) => <option key={o} value={o}>{t(`reportCenter.col_${o}`)}</option>)}
-              </select></label>
-          </div>
-          <button type="button" className="btn" disabled={!canRule} data-testid="rc-rule-add" onClick={() => onChange({ ...layout, colours: [...layout.colours, { column: cc, op: cmp, value: Number(limit), colour }] })}>{t('reportCenter.lay_add_rule')}</button>
-        </div>
+    <ol className="max-h-64 space-y-0.5 overflow-auto rounded border border-line p-2 text-sm" data-testid={testid}>
+      {order.map((code, i) => (
+        <li key={code} className="flex items-center gap-1">
+          <span className="min-w-0 flex-1 truncate">{labels.get(code) ?? code}</span>
+          <input className="input w-20" type="number" min={40} max={600} value={widths[code] ?? 120} aria-label={t('reports.layout_width', { column: labels.get(code) ?? code })}
+            onChange={(e) => onWidth(code, Number(e.target.value))} data-testid={`${testid}-width-${code}`} />
+          <button type="button" className="btn px-1" aria-label={t('reports.up')} disabled={i === 0} onClick={() => onMove(i, -1)} data-testid={`${testid}-up-${code}`}><ArrowUp size={12} aria-hidden /></button>
+          <button type="button" className="btn px-1" aria-label={t('reports.down')} disabled={i === order.length - 1} onClick={() => onMove(i, 1)} data-testid={`${testid}-down-${code}`}><ArrowDown size={12} aria-hidden /></button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * The report layout panel (R1-4, m-33..m-36): column order and width per column, with a separate print/A4 layout,
+ * saved per user. Order changes are up/down buttons (the same pattern the builder already uses), so every ordering
+ * has a keyboard alternative and there is no drag-and-drop.
+ */
+export function ReportLayoutPanel(p: Props) {
+  const { t } = useTranslation();
+  const labels = new Map(p.columns.map((c) => [c.code, c.label]));
+  return (
+    <div className="space-y-3 rounded border border-line p-3 text-sm" data-testid="reports-layout">
+      <h2 className="text-sm font-bold">{t('reports.layout_title')}</h2>
+      <p className="text-mute">{t('reports.layout_note')}</p>
+      <div>
+        <h3 className="mb-1 font-semibold">{t('reports.layout_screen')}</h3>
+        <OrderList testid="reports-layout-screen" order={p.order} widths={p.widths} labels={labels} onMove={p.onMove} onWidth={p.onWidth} />
       </div>
-      <div className="mt-3 space-y-2 border-t border-line pt-2" data-testid="rc-join">
-        <h3 className="text-sm font-bold"><Tip text={t('reportCenter.join_hint')}><span>{t('reportCenter.join_title')}</span></Tip></h3>
-        {layout.join ? (
-          <p className="flex items-center gap-2 text-sm" data-testid="rc-join-active"><span>{t('reportCenter.join_active', { source: sources.find((x) => x.key === layout.join!.source)?.label ?? layout.join.source, left: layout.join.left, right: layout.join.right, type: t(`reportCenter.join_${layout.join.type ?? 'left'}`) })}</span>
-            <button type="button" className="btn ms-auto px-1" aria-label={t('reportCenter.lay_remove')} data-testid="rc-join-remove" onClick={() => onChange({ ...layout, join: undefined })}><Trash2 size={12} /></button></p>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-4">
-            <label className="text-sm">{t('reportCenter.join_source')}
-              <select className="input block w-full" data-testid="rc-join-source" value={js} onChange={(e) => setJsrc(e.target.value)}>{sources.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></label>
-            <label className="text-sm">{t('reportCenter.join_left_col')}
-              <select className="input block w-full" data-testid="rc-join-left" value={jl} onChange={(e) => setJleft(e.target.value)}>{columns.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-            <label className="text-sm">{t('reportCenter.join_right')}<input className="input block w-full" list="rc-join-right-codes" maxLength={40} data-testid="rc-join-right" value={jright} onChange={(e) => setJright(e.target.value.trim())} />
-              <datalist id="rc-join-right-codes">{['site_code', 'region', 'state', 'created_at'].map((c) => <option key={c} value={c} />)}</datalist></label>
-            <label className="text-sm">{t('reportCenter.join_type')}
-              <select className="input block w-full" data-testid="rc-join-type" value={jtype ?? 'left'} onChange={(e) => setJtype(e.target.value as Join['type'])}>{(['left', 'inner'] as const).map((o) => <option key={o} value={o}>{t(`reportCenter.join_${o}`)}</option>)}</select></label>
-            <button type="button" className="btn sm:col-span-4" disabled={!canJoin} data-testid="rc-join-add" onClick={() => onChange({ ...layout, join: { source: js, left: jl, right: jright, type: jtype } })}>{t('reportCenter.join_add')}</button>
-          </div>
-        )}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={p.printSeparate} onChange={(e) => p.onPrintSeparate(e.target.checked)} data-testid="reports-layout-print-separate" />
+        {t('reports.layout_print_separate')}
+      </label>
+      {p.printSeparate && (
+        <div>
+          <h3 className="mb-1 font-semibold">{t('reports.layout_print')}</h3>
+          <OrderList testid="reports-layout-print" order={p.printOrder} widths={p.printWidths} labels={labels} onMove={p.onPrintMove} onWidth={p.onPrintWidth} />
+        </div>
+      )}
+      {p.error && <p className="text-bad" role="alert" data-testid="reports-layout-error">{p.error}</p>}
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-primary" disabled={p.saving} onClick={p.onSave} data-testid="reports-layout-save">{t('reports.layout_save')}</button>
+        <button type="button" className="btn" disabled={p.saving} onClick={p.onReset} data-testid="reports-layout-reset">{t('reports.layout_reset')}</button>
       </div>
-      <p className="mt-2 text-xs text-mute">{t('reportCenter.lay_apply')}</p>
-    </details>
+    </div>
   );
 }
