@@ -128438,7 +128438,10 @@ export interface operations {
     };
     getAiSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Provider surface instead of the AI state. */
+                view?: "providers" | "providers-report" | "providers-mobile";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -128502,8 +128505,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
+                    action?: "clear" | "delete_provider";
+                    /** @enum {string} */
                     provider: "local" | "external";
-                    key: string;
+                    key?: string;
                     reason: string;
                 };
             };
@@ -128520,6 +128525,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

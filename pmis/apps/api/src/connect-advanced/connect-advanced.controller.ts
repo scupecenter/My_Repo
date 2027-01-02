@@ -14,7 +14,7 @@ export class ConnectAdvancedController {
   @Post('ediscovery/export') @HttpCode(200) ediscovery(@Body() body: unknown) { return this.svc.ediscoveryExport(body); }
   @Post('messages/:id/dlp-scan') @HttpCode(200) dlpScan(@Param('id') id: string) { return this.svc.dlpScan(id); }
   @Post('meetings/:id/artifacts') @HttpCode(201) artifactAdd(@Param('id') id: string, @Body() body: unknown) { return this.svc.artifactAdd(id, body); }
-  @Get('meetings/:id/artifacts') artifacts(@Param('id') id: string) { return this.svc.artifacts(id); }
+  @Get('meetings/:id/artifacts') artifacts(@Param('id') id: string, @Query('limit') limit?: string, @Query('offset') offset?: string) { return this.svc.artifacts(id, limit, offset); }
   @Post('meetings/:id/actions') @HttpCode(201) actionAdd(@Param('id') id: string, @Body() body: unknown) { return this.svc.actionAdd(id, body); }
   @Get('meetings/:id/actions') actions(@Param('id') id: string) { return this.svc.actions(id); }
   @Patch('actions/:id') actionUpdate(@Param('id') id: string, @Body() body: unknown) { return this.svc.actionUpdate(id, body); }

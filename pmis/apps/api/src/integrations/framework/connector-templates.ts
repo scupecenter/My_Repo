@@ -40,6 +40,7 @@ export interface ConnectorTemplate {
   smoke_checks: string[];
   /** INT-05: a tile is visible/available only when this runtime resolves. */
   runtime?: { settings_route: string; test_route: string; job_code: string | null };
+  tab?: string;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -294,6 +295,21 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
   }),
 
+  T({
+    key: 'bedrock', provider: 'amazon-bedrock', display_name: 'Amazon Bedrock', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'ai', label_en: 'Amazon Bedrock', label_ar: 'أمازون بيدروك', default_enabled: false,
+    config_defaults: { endpoint_url: 'https://bedrock-runtime.us-east-1.amazonaws.com' }, required_config: ['endpoint_url'],
+    secret_fields: ['api_key'], scopes: [{ name: 'bedrock:InvokeModel', purpose: 'Chat and embeddings through Converse/InvokeModel.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'vertex', provider: 'google-vertex-ai', display_name: 'Google Vertex AI', auth_type: 'oauth2',
+    deployment_modes: ['cloud'], tab: 'ai', label_en: 'Google Vertex AI', label_ar: 'جوجل فيرتكس', default_enabled: false,
+    config_defaults: { endpoint_url: 'https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL' },
+    required_config: ['endpoint_url'], secret_fields: ['service_account_json'],
+    scopes: [{ name: 'https://www.googleapis.com/auth/cloud-platform', purpose: 'OAuth2 access token for chat and embeddings through generateContent/predict.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'oauth_token', 'connection'],
+  }),
 ];
 
 for (const t of CONNECTOR_TEMPLATES) {

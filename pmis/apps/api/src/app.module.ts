@@ -394,6 +394,7 @@ import { ProjectLinksController } from './projects/project-links.controller';
 import { ProjectLinksService } from './projects/project-links.service';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AiWriteController } from './ai/ai-write.controller';
+import { AiProvidersExtService } from './ai/ai-providers-ext.service';
 import { Design48PlcExternal9Controller } from './ai-design48/plc-external9.controller';
 import { Design48PlcExternal9Service } from './ai-design48/plc-external9.service';
 import { AiWriteService } from './ai/ai-write.service';
@@ -734,7 +735,7 @@ GuestAccessController,
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
-      ...AI_PROVIDERS, ...DESIGN48_SURFACE_PROVIDERS, ...AI_QAL22_PROVIDERS, ...AI_GOVERNANCE52_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
+      ...AI_PROVIDERS, AiProvidersExtService, ...DESIGN48_SURFACE_PROVIDERS, ...AI_QAL22_PROVIDERS, ...AI_GOVERNANCE52_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)

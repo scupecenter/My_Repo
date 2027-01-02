@@ -3,6 +3,24 @@ import { api, type ApiError } from './client';
 import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
+/** The one AI provider preset catalog (package 25): Settings, mocks and any
+ * other surface read these endpoints from here, never a second copy. Picking a
+ * preset fills the endpoint only; a custom endpoint is typed in the field. */
+export const AI_PROVIDER_PRESETS: Record<'local' | 'external', { key: string; endpoint: string }[]> = {
+  local: [
+    { key: 'ollama', endpoint: 'http://localhost:11434/v1' },
+    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1' },
+    { key: 'vllm', endpoint: 'http://localhost:8000/v1' },
+  ],
+  external: [
+    { key: 'openai', endpoint: 'https://api.openai.com/v1' },
+    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
+    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
+    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { key: 'bedrock', endpoint: 'https://bedrock-runtime.us-east-1.amazonaws.com' },
+    { key: 'vertex', endpoint: 'https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL' },
+  ],
+};
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
 export const useSetAiConfig = () => {
   const qc = useQueryClient();
@@ -16,12 +34,24 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+export const useClearAiKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.put('/settings/ai/key', { body: { action: 'clear', ...body } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export const useDeleteAiProvider = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.put('/settings/ai/key', { body: { action: 'delete_provider', ...body } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number; fingerprint: string; embeddings_tested: boolean }
 export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });
 export const useAiCalls = (enabled: boolean) => useQuery({
-  queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
+  queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[]; limit: number; offset: number; next_offset: number | null }>('/settings/ai/calls'),
 });
 
 /** The citations spec: one record an answer used. */

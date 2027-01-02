@@ -137,7 +137,7 @@ export const aiHandlers = [
     const denied = guard();
     if (denied) return denied;
     const b = (await request.json()) as { provider: string };
-    return HttpResponse.json({ ok: true, provider: b.provider, style: 'openai_compatible', model: 'mock', ms: 1 });
+    return HttpResponse.json({ ok: true, provider: b.provider, style: 'openai_compatible', model: 'mock', ms: 1, fingerprint: '0'.repeat(64), embeddings_tested: false });
   }),
   http.get(`${B}/settings/ai/platform`, () => {
     const denied = guard();

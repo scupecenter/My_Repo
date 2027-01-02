@@ -7,6 +7,8 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { AiService } from '../ai/ai.service';
+import { meetingSummaryPrompt, parseMeetingSummary } from './meeting-summary';
 
 /** 8082: the genuinely-new Connect points (moderation, eDiscovery consuming legal hold, DLP, meeting
  * artifacts/action items, project channels, context, analytics, edit history, E2E boundary) behind the
@@ -52,7 +54,7 @@ const transcriptBody = z.object({
   }).strict()).min(1).max(2000),
 }).strict();
 const redactBody = z.object({ terms: z.array(z.string().trim().min(1).max(200)).min(1).max(100) }).strict();
-const summaryBody = z.object({ artifact_id: uuidSchema }).strict();
+const summaryBody = z.object({ artifact_id: uuidSchema, force: z.boolean().optional() }).strict();
 const extractBody = z.object({ artifact_id: uuidSchema }).strict();
 const confirmBody = z.object({
   title: z.string().trim().min(1).max(500).optional(), owner_id: uuidSchema.nullish(),
@@ -75,7 +77,7 @@ const encryptionBody = z.object({ mode: z.enum(['standard', 'e2e']) }).strict();
 
 @Injectable()
 export class ConnectAdvancedService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly ai: AiService) {}
 
   private async door(sql: Prisma.Sql): Promise<Record<string, unknown>> {
     try {
@@ -157,9 +159,29 @@ export class ConnectAdvancedService {
       ${b.body ?? ''}::text, ${b.storage_key ?? null}::text, ${b.language ?? ''}::text,
       ${JSON.stringify(b.consent ?? {})}::jsonb) AS r`);
   }
-  artifacts(meetingId: string): Promise<Record<string, unknown>> {
-    return this.door(Prisma.sql`SELECT meeting_artifacts_list(${this.id(meetingId)}::uuid) AS r`)
-      .then((r) => ({ items: r as unknown as unknown[] }));
+  artifacts(meetingId: string, limitRaw?: string, offsetRaw?: string): Promise<Record<string, unknown>> {
+    const page = parse(z.object({
+      limit: z.coerce.number().int().min(1).max(1000).default(200),
+      offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+    }).strict(), { limit: limitRaw, offset: offsetRaw });
+    // One extra row proves a next page; next_offset walks every artifact with
+    // no hard cap (the summary dedupe below pages through all of them).
+    return this.door(Prisma.sql`SELECT meeting_artifacts_list(${this.id(meetingId)}::uuid, ${page.limit + 1}::int, ${page.offset}::int) AS r`)
+      .then((r) => {
+        const rows = r as unknown as unknown[];
+        return { items: rows.slice(0, page.limit), limit: page.limit, offset: page.offset,
+          next_offset: rows.length > page.limit ? page.offset + page.limit : null };
+      });
+  }
+  private async allArtifacts(meetingId: string): Promise<Record<string, unknown>> {
+    const items: unknown[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await this.artifacts(meetingId, '1000', String(offset));
+      items.push(...(page.items as unknown[]));
+      offset = page.next_offset as number | null;
+    }
+    return { items };
   }
   actionAdd(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(actionBody, raw);
@@ -256,24 +278,67 @@ export class ConnectAdvancedService {
   artifactSweep(): Promise<Record<string, unknown>> {
     return this.door(Prisma.sql`SELECT meeting_artifacts_retention_sweep() AS r`);
   }
-  /** Summary/decisions from a transcript or notes artifact. The AI engine and its one AiInterface
-   * live in their own carriers and are not on this branch, so — like the Ask bridge — the surface
-   * stores a labelled extractive summary now and reports ai_written:false until that carrier merges;
-   * the artifact shape and settings gate are the final ones. */
+  /** Summary/decisions from a transcript or notes artifact (package 25): the real AI
+   * engine writes it through AiService.runFeature('summarize') - every AI gate applies
+   * (feature switch OFF by default, ai.view, provider lock, caps, audit in ai_calls).
+   * When AI is off or refuses, a labelled extractive summary is stored instead and the
+   * truthful reason is returned; ai_written is never claimed for extractive text. */
   async meetingSummary(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(summaryBody, raw);
-    const list = await this.artifacts(meetingId);
-    const items = list.items as { id: string; kind: string; body: string }[];
+    const list = await this.allArtifacts(meetingId);
+    const items = list.items as { id: string; kind: string; body: string; consent?: Record<string, unknown> }[];
     const src = items.find((x) => x.id === b.artifact_id);
     if (!src) return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
       'summary'::text, ''::text, NULL::text, ''::text, '{}'::jsonb) AS r`)
       .then(() => ({ written: false, reason: 'unknown_artifact' }));
+    // Only a transcript or notes artifact is summarized: summarizing a summary, a
+    // decisions artifact or a recording row would fabricate a second-generation record.
+    if (src.kind !== 'transcript' && src.kind !== 'notes')
+      return { written: false, reason: 'unsupported_artifact_kind', ai_written: false };
+    if (!src.body?.trim()) return { written: false, reason: 'empty_artifact', ai_written: false };
+    // Dedupe: one stored summary per source artifact. A repeat call returns the existing
+    // row instead of paying for another model call and stacking duplicate artifacts;
+    // force:true is the explicit human regeneration door.
+    if (!b.force) {
+      const existing = items.find((x) => x.kind === 'summary' && x.consent?.artifact_id === b.artifact_id);
+      if (existing) return { id: existing.id, meeting_id: meetingId, kind: 'summary', written: false,
+        deduped: true, ai_written: existing.consent?.ai_written === true,
+        ai_call_id: typeof existing.consent?.ai_call_id === 'string' ? existing.consent.ai_call_id : null };
+    }
+    let aiSummary: ReturnType<typeof parseMeetingSummary> = null;
+    let aiCallId: string | null = null;
+    let aiReason = 'ai_unavailable';
+    try {
+      const r = await this.ai.runFeature('summarize', meetingSummaryPrompt(src.body), [], ['meeting'], { sensitivity: 'sensitive' });
+      aiSummary = parseMeetingSummary(r.text);
+      aiCallId = r.id;
+      if (!aiSummary) aiReason = 'ai_empty_answer';
+    } catch (e) {
+      aiReason = e instanceof Error && /switched off|No right|forbidden/i.test(e.message)
+        ? 'ai_off_or_no_right' : 'ai_refused';
+    }
+    if (aiSummary) {
+      const meta = JSON.stringify({ source: 'ai', ai_written: true, artifact_id: b.artifact_id, ai_call_id: aiCallId });
+      const body = [aiSummary.summary,
+        ...(aiSummary.actions.length ? ['', 'Actions:', ...aiSummary.actions.map((a) => `- ${a}`)] : [])]
+        .join('\n').slice(0, 20000);
+      const stored = await this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
+        'summary'::text, ${body}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
+      let decisionsId: unknown = null;
+      if (aiSummary.decisions.length > 0) {
+        const d = await this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
+          'decisions'::text, ${aiSummary.decisions.join('\n').slice(0, 20000)}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
+        decisionsId = d.id;
+      }
+      return { ...stored, decisions_id: decisionsId, ai_written: true, ai_call_id: aiCallId,
+        decisions: aiSummary.decisions, actions: aiSummary.actions };
+    }
     const lines = src.body.split('\n').map((l) => l.trim()).filter(Boolean);
     const decisions = lines.filter((l) => /(decision|decided|agreed|قرار|تقرر|اتفقنا)/i.test(l));
     const actions = lines.filter((l) => /(action|todo|task|follow[- ]?up|إجراء|مهمة)/i.test(l));
     const summary = [...lines.slice(0, 3), ...decisions, ...actions]
       .filter((l, i, arr) => arr.indexOf(l) === i).join('\n').slice(0, 20000) || src.body.slice(0, 20000);
-    const meta = JSON.stringify({ source: 'extractive', ai_written: false, artifact_id: b.artifact_id });
+    const meta = JSON.stringify({ source: 'extractive', ai_written: false, artifact_id: b.artifact_id, reason: aiReason });
     const stored = await this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
       'summary'::text, ${summary}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
     let decisionsId: unknown = null;
@@ -282,7 +347,7 @@ export class ConnectAdvancedService {
         'decisions'::text, ${decisions.join('\n').slice(0, 20000)}::text, NULL::text, ''::text, ${meta}::jsonb) AS r`);
       decisionsId = d.id;
     }
-    return { ...stored, decisions_id: decisionsId, ai_written: false, reason: 'ai_engine_not_merged' };
+    return { ...stored, decisions_id: decisionsId, ai_written: false, reason: aiReason };
   }
   actionsExtract(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(extractBody, raw);

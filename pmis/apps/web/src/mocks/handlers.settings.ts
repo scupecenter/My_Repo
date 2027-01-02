@@ -1897,8 +1897,27 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/ai/key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ provider?: string; key?: string; reason?: string }>(request);
+    const b = await body<{ action?: string; provider?: string; key?: string; reason?: string }>(request);
     if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if (b.action === 'clear' || b.action === 'delete_provider') {
+      if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+      if (!stepUpValid()) return stepUp();
+      const cur = aiConfig();
+      const kind = String(b.provider) as 'local' | 'external';
+      if (b.action === 'clear' && !cur.has_key[kind]) return problem(409, 'invalid_transition', 'This provider has no key to clear.');
+      Object.assign(cur, b.action === 'clear'
+        ? { has_key: { ...cur.has_key, [kind]: false }, updated_at: new Date().toISOString() }
+        : {
+          providers: { ...cur.providers, [kind]: { endpoint_url: '', models: [], default_model: '', embeddings_model: '', timeout_ms: 30000 } },
+          has_key: { ...cur.has_key, [kind]: false }, fallback: false,
+          ...(kind === 'external' ? { external_allowed: false } : {}),
+          ...(cur.provider === kind ? { access: 'off' } : {}),
+          updated_at: new Date().toISOString(),
+        });
+      save();
+      const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+      return HttpResponse.json(j, tag(j.version));
+    }
     if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!stepUpValid()) return stepUp();
@@ -1908,9 +1927,17 @@ export const settingsHandlers = [
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
-  http.get(`${B}/settings/ai/calls`, () => {
+  http.get(`${B}/settings/ai/calls`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
+    const u = new URL(request.url);
+    const limitRaw = u.searchParams.get('limit'); const offsetRaw = u.searchParams.get('offset');
+    const limit = limitRaw === null ? 200 : Number(limitRaw);
+    const offset = offsetRaw === null ? 0 : Number(offsetRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return fields({ path: '/limit', code: 'invalid' });
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) return fields({ path: '/offset', code: 'invalid' });
+    const all = [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    return HttpResponse.json({ items: all.slice(offset, offset + limit), limit, offset,
+      next_offset: offset + limit < all.length ? offset + limit : null });
   }),
 
   // ------------------------------------------------------------------ 0.15.2020: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).

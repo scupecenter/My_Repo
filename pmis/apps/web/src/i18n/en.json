@@ -768,7 +768,14 @@
     "platform_max_latency": "Max latency ms (0 = none)",
     "platform_max_tokens_request": "Max tokens per request (0 = none)",
     "platform_max_cost_request": "Max cost per request (0 = none)",
-    "platform_max_agent_steps": "Max agent steps"
+    "platform_max_agent_steps": "Max agent steps",
+    "key_vertex_note": "For Google Vertex AI paste the service-account JSON (or authorized-user JSON) as the sealed secret; the system exchanges it for an OAuth2 access token and refreshes it. A plain API key works only on the express endpoint.",
+    "key_clear": "Clear the provider key",
+    "key_clear_title": "Clear the provider key",
+    "key_clear_note": "The saved key is deleted. Calls to this provider go without a key until a new one is set.",
+    "provider_delete": "Delete the provider configuration",
+    "provider_delete_title": "Delete the provider configuration",
+    "provider_delete_note": "The endpoint, models, embeddings model and saved key of this provider are deleted. Deleting the active provider switches AI off."
   },
   "aiwrite": {
     "set_qc": "Unified QC for AI proposals (off by default; blockers quarantine, never auto-approved)",

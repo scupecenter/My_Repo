@@ -729,19 +729,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.encKeys()[0]!;
   }
 
-  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
-  private decryptStored(kind: ExtKind, enc: string): string {
-    let lastError: unknown = null;
-    for (const key of this.encKeys()) {
-      try {
-        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
-  }
-
   private door(sql: Prisma.Sql): Promise<Json> {
     // Public endpoints run without a request transaction, so the door
     // runs in its own transaction there (see platform/db-door).
@@ -1358,6 +1345,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.requireScim(auth, ip);
     return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
+
 
   // ---- E-signature (FT-39) ----
   async createEnvelope(raw: unknown): Promise<Json> {

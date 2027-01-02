@@ -10444,15 +10444,20 @@
     get:
       operationId: getAiSettings
       summary: The AI configuration (0.15.9892)
-      description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+      description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read. Provider surfaces (25) ride this door: `?view=providers` the catalogue including Bedrock and Vertex, `?view=providers-report` the Report Center rows (admin), `?view=providers-mobile` the Connect Mobile summary; no secret in any view.
       tags: [Settings]
+      parameters:
+        - name: view
+          in: query
+          schema: { type: string, enum: [providers, providers-report, providers-mobile] }
+          description: Provider surface instead of the AI state.
       responses:
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       operationId: putAiSettings
       summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.9892)
-      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off. `{action: provider_link, provider, external_id, site_id, record, field_mapping, conflict_policy}` links an inbound AI provider record to a site through custom mapping and conflict policy (25).
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
       responses:
@@ -10467,14 +10472,15 @@
   /settings/ai/key:
     put:
       operationId: putAiProviderKey
-      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
-      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      summary: Set, replace, clear one provider key, or delete one provider (write-only, encrypted at rest) (0.15.9892)
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value. `{action: clear, provider, reason}` clears the sealed key row (0.15.999712; has_key reads false, the next call fails closed); `{action: delete_provider, provider, reason}` deletes the provider endpoint, models and sealed key in one door (deleting the active provider switches AI off).
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { action: { type: string, enum: [clear, delete_provider] }, provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 # arc20-order: 1030
   /settings/ai/calls:

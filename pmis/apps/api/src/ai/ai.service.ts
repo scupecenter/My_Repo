@@ -10,11 +10,13 @@ import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
+import { applyContext } from "../common/context";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { aiDedupeKey } from "./ai-provider-catalog";
+import { aiConnectionFingerprint, aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -68,6 +70,17 @@ const providerBody = z.object({
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
 }).strict();
+/** TEST2-20261218-02 (B02): every model call runs inside the 30s request transaction, so the provider
+ * attempts of one call share a single 20s budget (leaving the transaction room to record the result).
+ * A configured timeout_ms up to 120s and a fallback attempt can no longer outlive the transaction and
+ * roll back a call that succeeded outside it. Returns null when the budget is spent. */
+const AI_CALL_BUDGET_MS = 20_000;
+function boundedProvider<T extends { timeout_ms: number }>(p: T, deadline: number): T | null {
+  const remaining = deadline - Date.now();
+  if (remaining < 1000) return null;
+  return { ...p, timeout_ms: Math.min(p.timeout_ms, remaining) };
+}
+
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
   provider: z.enum(["local", "external"]),
@@ -216,7 +229,26 @@ const semanticBody = z.object({
   emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
-const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(8192), reason: z.string().trim().min(3).max(1000) }).strict();
+const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
+
+/** 999712: the audit row of a connection test carries a short code only — never the provider text,
+ * the endpoint address or the key — so an unknown error message is never stored as-is. */
+function testAuditCode(e: unknown): string {
+  if (e instanceof ProblemException) {
+    const path = e.opts.errors?.[0]?.path ?? "";
+    if (path === "/external_allowed") return "external_locked";
+    if (path.startsWith("/providers/")) return "not_configured";
+    if (/model registry/.test(e.opts.detail ?? "")) return "model_registry_refused";
+    return e.code;
+  }
+  const msg = e instanceof Error ? e.message : "";
+  if (/^http \d{3}$/.test(msg)) return msg;
+  if (["timeout", "timeout budget spent", "bad stream", "empty reply", "address not allowed"].includes(msg)) return msg;
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{2,30}$/.test(code)) return code;
+  return "failed";
+}
 
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
@@ -285,6 +317,19 @@ export class AiService extends TickingJobService {
     return rows[0]!.r;
   }
 
+
+  /** Package 25 emit: every provider outcome (delivered/dlq) is logged and
+   * emitted on the one automation_event_outbox via ai_delivery_log_add,
+   * dedupe-keyed per call. Never breaks the call itself. */
+  private async emitDelivery(provider: string, operation: string, status: "delivered" | "dlq",
+    attempts: number, subject: string): Promise<void> {
+    try {
+      await this.one(Prisma.sql`SELECT ai_delivery_log_add(${provider}::text, ${operation}::text,
+        ${status}::text, ${attempts}::int, ${null}::int,
+        ${aiDedupeKey(provider, operation, subject)}::text) AS r`);
+    } catch { /* delivery log/emit never breaks the provider call */ }
+  }
+
   /** The AI Ask settings in force, read on every call so a change takes effect without a deploy. */
   async askSettings(): Promise<AiAskSettings> {
     const cfg = await this.one<{ ask?: Partial<AiAskSettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
@@ -294,6 +339,32 @@ export class AiService extends TickingJobService {
 
   state(): Promise<AiState> {
     return this.one(Prisma.sql`SELECT ai_state() AS r`);
+  }
+
+  /** PLAN14-10: the providers a call may reach under one config + governance — the configured
+   * provider, the fallback other provider, and any provider routing may order or fall back to
+   * (the external provider only while unlocked). One definition for the activation gate in
+   * set() and the key door in setKey(), so the two can never disagree about "live". */
+  private liveProviderKinds(
+    cfgLike: { access: string; provider: AiProviderKind; fallback: boolean; external_allowed: boolean },
+    gov: AiGovernance,
+  ): AiProviderKind[] {
+    if (cfgLike.access === "off") return [];
+    const kinds = new Set<AiProviderKind>([cfgLike.provider]);
+    if (cfgLike.fallback) kinds.add(cfgLike.provider === "local" ? "external" : "local");
+    if (gov.routing.enabled) {
+      if (gov.routing.strategy === "external_first") kinds.add("external");
+      if (gov.routing.strategy === "local_first") kinds.add("local");
+      for (const k of gov.routing.fallback_chain) kinds.add(k);
+      for (const rule of gov.routing.rules) {
+        if (rule.prefer !== "configured") kinds.add(rule.prefer);
+        for (const k of rule.fallback_chain) kinds.add(k);
+        // A budget demotion flips the first provider to the other one.
+        if (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0) { kinds.add("local"); kinds.add("external"); }
+      }
+    }
+    if (!cfgLike.external_allowed) kinds.delete("external");
+    return [...kinds];
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
@@ -339,6 +410,34 @@ export class AiService extends TickingJobService {
         normalizeGovernance(cur.governance).capabilities.custom_registers;
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
+    // PLAN14-10 activation gate (999712): a provider is live when a call may reach it — the
+    // configured provider, the fallback other provider, and any provider governance routing
+    // may order or fall back to (the external provider only while unlocked). Becoming live
+    // (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
+    // external provider into a live slot) never rides a failed connection test; the external
+    // provider (Claude, ChatGPT or any custom external model) becomes live only on a current
+    // successful test of the saved endpoint, model and sealed key, and its endpoint, model or
+    // embeddings model cannot change while it is live — that change was never tested, so the
+    // key and workspace data would travel to an untested endpoint. Save while it is not live,
+    // test, then activate.
+    const wasLive = this.liveProviderKinds(cur, normalizeGovernance(cur.governance));
+    for (const kind of this.liveProviderKinds(body, governance)) {
+      const curP = cur.providers?.[kind];
+      const candP = body.providers[kind];
+      // The test state judges the saved config: an endpoint/model change riding in this same
+      // save was never tested, so it cannot ride a successful test of the old one.
+      const candidateChanged = !curP || candP.endpoint_url !== curP.endpoint_url
+        || providerModel(candP) !== providerModel(curP)
+        || (candP.embeddings_model ?? curP.embeddings_model ?? "") !== (curP.embeddings_model ?? "");
+      const becomingLive = !wasLive.includes(kind);
+      if (!becomingLive && !(kind === "external" && candidateChanged)) continue;
+      const fingerprint = aiConnectionFingerprint(kind, { ...candP, embeddings_model: candP.embeddings_model ?? curP?.embeddings_model ?? "" });
+      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${kind}::text, ${fingerprint}::text) AS r`);
+      if (state === "failed")
+        throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${kind} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
+      if (kind === "external" && (state !== "ok" || candidateChanged))
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection). Save the change while the external provider is not live, test it, then activate." });
+    }
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
     // provider, a default model or the prompt/agent version needs a passing recorded evaluation
     // run for exactly that candidate fingerprint; otherwise activation is blocked (422).
@@ -401,33 +500,139 @@ export class AiService extends TickingJobService {
     const b = parse(keyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    // PLAN14-10: replacing the external key while the external provider is live would put an
+    // untested sealed key into service with no connection test — the activation gate in set()
+    // never sees a key-only change. Rotate while it is not live, test, then activate.
+    // Clearing stays immediate even while live: revoking a compromised key must never wait.
+    if (b.provider === "external") {
+      const cur = await this.one<AiConfig & { governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
+      if (this.liveProviderKinds(cur, normalizeGovernance(cur.governance)).includes("external"))
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider is live; its key cannot be replaced untested. Take it out of service (switch AI off, or remove it from the provider/fallback/routing slots), set the new key, test the connection, then activate. Clearing the key stays available immediately." });
+    }
     const key = this.encKey();
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 999712: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
+   * deleted, so has_key reads false and the next call goes without a key and fails closed at the provider. */
+  async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
+  /** 999712 full delete: the provider configuration itself goes (endpoint, models,
+   * embeddings model and the sealed key), not only the key. Deleting the active
+   * provider switches AI off and drops fallback/external unlock in the same door,
+   * so nothing deleted can be resurrected by a later save of a stale draft. */
+  async deleteProvider(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_delete_ai_provider(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
+  /** 999712: the audit row of a refused/failed connection test must survive the request transaction
+   * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
+   * the same verified request context; the success row rides the request transaction as before. */
+  private async auditTestFailure(provider: AiProviderKind, code: string, ms: number, fingerprint: string): Promise<void> {
+    const ctx = this.db.requestContext;
+    if (!ctx) {
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
+      return;
+    }
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      await tx.$queryRaw(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
+    });
+  }
+
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
-   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
-  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
+   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
+   * 999712: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
+   * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
+   * closed rather than reporting an unaudited success. */
+  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number; fingerprint: string; embeddings_tested: boolean }> {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
-    const p = cfg.providers[b.provider];
-    const model = providerModel(p);
-    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
-    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
-    // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
-    // bypassed by testing, and an external ping with a cap but no price is refused like any call.
-    await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
-    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
+    let fingerprint = "";
+    try {
+      const { cfg, keys } = await this.connection();
+      const p = cfg.providers[b.provider];
+      const model = providerModel(p);
+      if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
+      if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      // The fingerprint is taken before every gate, so even a refused test audit row is
+      // bound to the exact endpoint/chat-model/embeddings-model it refused.
+      fingerprint = aiConnectionFingerprint(b.provider, p);
+      const embeddingsModel = (p.embeddings_model ?? "").trim();
+      // A registry-blocked/deprecated/unapproved model is refused at the test door exactly
+      // as at the call door: a successful ping must never activate a model calls refuse.
+      const gov = await this.governanceSettings();
+      for (const m of embeddingsModel ? [model, embeddingsModel] : [model]) {
+        const refused = registryRefusal(gov, m, b.provider);
+        if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });
+      }
+      // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
+      // bypassed by testing, and an external ping with a cap but no price is refused like any
+      // call. The embeddings ping is priced and gated too, before any call leaves. The refusal
+      // is audited like every other outcome, so the gate sits inside the try.
+      const platform = await this.platformSettings();
+      await this.hardCostGateAll(platform, gov,
+        (embeddingsModel ? [model, embeddingsModel] : [model]).map((m) => ({ kind: b.provider, model: m })), 64, 64);
+      // Chat and embeddings share ONE deadline inside the request transaction: two fresh
+      // budgets could outlive it and roll back a test that succeeded outside it.
+      const deadline = Date.now() + AI_CALL_BUDGET_MS;
+      const bounded = boundedProvider(p, deadline);
+      if (!bounded) throw new Error("timeout budget spent");
+      await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
+      // Package 25: a configured embeddings model is tested too, through the same pinned
+      // endpoint and sealed key; chat-only success never activates an untested embeddings model.
+      if (embeddingsModel) {
+        const boundedEmb = boundedProvider(p, deadline);
+        if (!boundedEmb) throw new Error("timeout budget spent");
+        await callEmbeddings(b.provider, boundedEmb, embeddingsModel, keys[b.provider], "OK");
+      }
+      const ms = Date.now() - started;
+      await this.emitDelivery(b.provider, "test", "delivered", 1, fingerprint);
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
+      return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms, fingerprint, embeddings_tested: !!embeddingsModel };
+    } catch (e) {
+      const ms = Date.now() - started;
+      const code = testAuditCode(e);
+      await this.emitDelivery(b.provider, "test", "dlq", 1, fingerprint || b.provider);
+      await this.auditTestFailure(b.provider, code, ms, fingerprint);
+      throw e;
+    }
   }
 
-  async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
+  async callsOfDay(day: string | undefined, limitRaw?: string, offsetRaw?: string): Promise<{ items: unknown[]; limit: number; offset: number; next_offset: number | null }> {
     await this.access.requireAdmin("ai", "edit");
     if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw problems.validation([{ path: "/day", code: "invalid", message: "A date." }]);
-    return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
+    const limit = limitRaw === undefined ? 200 : Number(limitRaw);
+    const offset = offsetRaw === undefined ? 0 : Number(offsetRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw problems.validation([{ path: "/limit", code: "invalid", message: "An integer 1..1000." }]);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) throw problems.validation([{ path: "/offset", code: "invalid", message: "An integer 0..2147483647." }]);
+    // One extra row proves a next page exists; next_offset walks the whole day
+    // with no hard cap on how far a reader can page.
+    const rows = await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date, ${limit + 1}::int, ${offset}::int) AS r`);
+    const items = rows.slice(0, limit);
+    return { items, limit, offset, next_offset: rows.length > limit ? offset + limit : null };
+  }
+
+  /** Every call of the day, page by page (analytics never silently caps at one page). */
+  private async allCallsOfDay(day: string | undefined): Promise<unknown[]> {
+    const out: unknown[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await this.callsOfDay(day, "1000", String(offset));
+      out.push(...page.items);
+      offset = page.next_offset;
+    }
+    return out;
   }
 
   /** The AI platform settings in force (ai.reader.platform, 9587); off by default, safe-degraded if absent. */
@@ -447,18 +652,6 @@ export class AiService extends TickingJobService {
     const entry = gov.registry.entries.find((e) => e.provider === kind && e.model.toLowerCase() === model.toLowerCase());
     return entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
       ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
-  }
-
-  /**
-   * The hard daily cost cap (99987), checked before a model call starts against the durable
-   * ai_calls cost ledger (never an in-process counter): spend + this call's estimate (request
-   * bytes + the response allowance) may not pass limits.max_cost_per_day. An external call with
-   * a cap set but no price configured is refused, because the cap could not be enforced.
-   * Returns the estimate, or 0 while no cap is configured.
-   */
-  private async hardCostGate(platform: AiPlatformSettings, gov: AiGovernance, kind: AiProviderKind, model: string,
-    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
-    return this.hardCostGateAll(platform, gov, [{ kind, model }], requestBytes, responseAllowanceBytes);
   }
 
   /**
@@ -532,7 +725,7 @@ export class AiService extends TickingJobService {
   async analytics(day: string | undefined) {
     const gov = await this.governanceSettings();
     if (!gov.analytics.enabled) throw new ProblemException(403, "action_forbidden", { detail: "AI usage analytics is off (Settings > AI > governance)." });
-    const { items } = await this.callsOfDay(day);
+    const items = await this.allCallsOfDay(day);
     return usageAnalytics(gov, items as Parameters<typeof usageAnalytics>[1]);
   }
 
@@ -742,6 +935,7 @@ export class AiService extends TickingJobService {
         .map((kind) => ({ kind, model: providerModel(cfg.providers[kind]) })),
       Buffer.byteLength(clean), 32000);
     let lastCode = "error";
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = providerModel(p);
@@ -754,12 +948,16 @@ export class AiService extends TickingJobService {
       const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
       try {
-        const reply = await callModel(kind, p, model, token, clean, {});
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, token, clean, {});
+        await this.emitDelivery(kind, "write", "delivered", reply.attempts, `${scope}:${model}`);
         return { text: reply.text, provider: kind, model };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.emitDelivery(order[0] ?? cfg.provider, "write", "dlq", 1, `${scope}:${lastCode}`);
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 
@@ -780,15 +978,27 @@ export class AiService extends TickingJobService {
   }
 
   async runEmbeddings(text: string, opts: { portfolio_id?: string | null } = {}): Promise<number[]> {
-    await this.assertInternalCaller();
+    const caller = await this.assertInternalCaller();
+    // Package 25: embeddings ride the same doors as chat — capability registry, AI access,
+    // the semantic_index switch (OFF by default) and ai.view — before any key is read.
+    const embRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (embRefusal) throw new ProblemException(403, "action_forbidden", { detail: embRefusal });
+    await this.assertFeatureOn("semantic_index");
     const { cfg, keys } = await this.connection();
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    // The capability switch binds embeddings exactly as chat (can_execute stays false, HITL).
+    const capRefused = capabilityRefusal(gov, "semantic_index");
+    if (capRefused) throw new ProblemException(403, "action_forbidden", { detail: capRefused });
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
-    const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
     const platform = await this.platformSettings();
-    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    // Platform local_only removes the external provider from the embeddings order too,
+    // fallback included, before any key is used.
+    const baseOrder: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const order: AiProviderKind[] = baseOrder.filter((kind) => kind !== "external" || platform.privacy_mode !== "local_only");
     await this.hardCostGateAll(platform, gov,
       order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
+        && !registryRefusal(gov, cfg.providers[kind].embeddings_model ?? "", kind)
         && (kind !== "external" || cfg.external_allowed))
         .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
       Buffer.byteLength(clean), 0);
@@ -797,6 +1007,8 @@ export class AiService extends TickingJobService {
     // unscoped) and the hard can_execute=false.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
+    let lastAttempts = 0;
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
@@ -804,21 +1016,33 @@ export class AiService extends TickingJobService {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      const refused = registryRefusal(gov, model, kind);
+      if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
       lastModel = model;
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callEmbeddings(kind, bounded, model, keys[kind], clean);
+        lastAttempts = reply.attempts;
+        // Bounded-retry attempts ride the durable ai_calls trace, success and failure,
+        // exactly as chat; the synchronous call keeps no prompt outbox/DLQ (keep_text=false).
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: reply.attempts })}::jsonb)`);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
+        await this.emitDelivery(kind, "embeddings", "delivered", reply.attempts, callId);
         return reply.vector;
       } catch (e) {
+        lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.emitDelivery(lastKind, "embeddings", "dlq", lastAttempts, callId);
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
@@ -940,6 +1164,11 @@ export class AiService extends TickingJobService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    // Item 21: bounded-retry attempts of the last provider tried, stamped into the durable
+    // ai_calls trace on success and on the exhausted failure (the audit row is the record;
+    // no prompt outbox is kept while keep_text=false).
+    let lastAttempts = 0;
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
@@ -958,10 +1187,12 @@ export class AiService extends TickingJobService {
       lastModel = model;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
-        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         this.breaker.set(kind, { failures: 0, opened_at: null });
-        if (attempted > 1)
-          await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
+        lastAttempts = reply.attempts;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: reply.attempts, ...(attempted > 1 ? { routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` } : {}) })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
         // Every number cited (AI-02.02): while citation enforcement is on, a narrative number with
         // no cited value behind it blocks the answer instead of reaching the user.
@@ -976,6 +1207,7 @@ export class AiService extends TickingJobService {
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
+        await this.emitDelivery(kind, feature, "delivered", reply.attempts, callId);
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
@@ -987,11 +1219,14 @@ export class AiService extends TickingJobService {
         const prev = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
         const failures = prev.failures + 1;
         this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
+        lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.emitDelivery(lastKind, feature, "dlq", lastAttempts, callId);
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

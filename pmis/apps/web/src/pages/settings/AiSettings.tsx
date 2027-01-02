@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useClearAiKey, useDeleteAiProvider, AI_PROVIDER_PRESETS, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -10,23 +10,12 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 import { AiActionsGovernanceSettings } from '../ai/AiActionsGovernanceSettings';
 import { Select } from '@/components/ui/Select';
+import { AiProvidersMobilePanel } from '@/components/mobile/AiProvidersMobilePanel';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
-const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
-  local: [
-    { key: 'ollama', endpoint: 'http://localhost:11434/v1' },
-    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1' },
-    { key: 'vllm', endpoint: 'http://localhost:8000/v1' },
-  ],
-  external: [
-    { key: 'openai', endpoint: 'https://api.openai.com/v1' },
-    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
-    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
-    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  ],
-};
+const PRESETS = AI_PROVIDER_PRESETS;
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
   providers: {
@@ -228,7 +217,7 @@ const platAt = (o: PlatObj, path: string[]): unknown => path.reduce<unknown>((ac
 export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
+  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), clearKey = useClearAiKey(), deleteProvider = useDeleteAiProvider(), testConn = useTestAiConnection();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
   const [platformDraft, setPlatformDraft] = useState<PlatObj | null>(null);
@@ -239,6 +228,8 @@ export function AiSettings() {
   const [open, setOpen] = useState(false);
   const [killOpen, setKillOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="aiset-loading" />;
   const cur = q.data;
   if (!cur.can_edit) return <p className="card p-4 text-mute" data-testid="aiset-blocked">{t('aiset.blocked')}</p>;
@@ -288,6 +279,8 @@ export function AiSettings() {
   const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const doClearKey = (reason: string) => clearKey.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearOpen(false); } });
+  const doDeleteProvider = (reason: string) => deleteProvider.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setDeleteOpen(false); setDraft(null); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
@@ -321,6 +314,8 @@ export function AiSettings() {
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
+          {cur.has_key?.[kind] && <button type="button" className="btn btn-danger" data-testid={`aiset-key-clear-${kind}`} onClick={() => { setKeyProvider(kind); setClearOpen(true); }}>{t('aiset.key_clear')}</button>}
+          <button type="button" className="btn btn-danger" data-testid={`aiset-provider-delete-${kind}`} onClick={() => { setKeyProvider(kind); setDeleteOpen(true); }}>{t('aiset.provider_delete')}</button>
           <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
         </div>
       </fieldset>
@@ -602,11 +597,21 @@ export function AiSettings() {
         busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
+      <FormDialog open={clearOpen} onClose={() => setClearOpen(false)} title={t('aiset.key_clear_title')} testid="aiset-key-clear-dialog" onSubmit={doClearKey} busy={clearKey.isPending} error={clearKey.isError ? errText(clearKey.error, t) : null} submitLabel={t('aiset.key_clear')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
+        <p className="text-sm text-mute">{t('aiset.key_clear_note')}</p>
+      </FormDialog>
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('aiset.provider_delete_title')} testid="aiset-provider-delete-dialog" onSubmit={doDeleteProvider} busy={deleteProvider.isPending} error={deleteProvider.isError ? errText(deleteProvider.error, t) : null} submitLabel={t('aiset.provider_delete')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
+        <p className="text-sm text-mute">{t('aiset.provider_delete_note')}</p>
+      </FormDialog>
       <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
-        <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
+        <textarea className="input mono min-h-24 w-full" dir="ltr" autoComplete="off" maxLength={8192} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
+        <p className="text-xs text-mute">{t('aiset.key_vertex_note')}</p>
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
+      <AiProvidersMobilePanel />
       <AiWriteSettings />
       <AiActionsGovernanceSettings />
       {calls.data && (

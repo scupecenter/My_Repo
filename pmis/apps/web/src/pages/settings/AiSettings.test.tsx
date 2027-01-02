@@ -47,6 +47,22 @@ describe('Settings > AI', () => {
     await waitFor(() => expect(aiConfig().has_key.local).toBe(true));
     expect(await screen.findByTestId('aiset-key-state-local')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('sk-live-123456789')).not.toBeInTheDocument();
+    // clearing the key needs a reason and turns has_key off (9981)
+    await u.click(screen.getByTestId('aiset-key-clear-local'));
+    const cd = await screen.findByTestId('aiset-key-clear-dialog');
+    await u.type(within(cd).getByTestId('aiset-key-clear-dialog-reason'), 'Key revoked');
+    await u.click(within(cd).getByRole('button', { name: /clear/i }));
+    await waitFor(() => expect(aiConfig().has_key.local).toBe(false));
+    await waitFor(() => expect(screen.queryByTestId('aiset-key-state-local')).not.toBeInTheDocument());
+    // full provider delete: endpoint/models/key go together, AI switches off
+    await u.click(screen.getByTestId('aiset-provider-delete-local'));
+    const dd = await screen.findByTestId('aiset-provider-delete-dialog');
+    await u.type(within(dd).getByTestId('aiset-provider-delete-dialog-reason'), 'Provider retired');
+    await u.click(within(dd).getByRole('button', { name: /delete/i }));
+    await waitFor(() => expect(aiConfig().providers.local.endpoint_url).toBe(''));
+    expect(aiConfig().providers.local.models).toEqual([]);
+    expect(aiConfig().has_key.local).toBe(false);
+    expect(aiConfig().access).toBe('off');
     expect(screen.getByTestId('aiset-usage')).toBeInTheDocument();
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
   });

@@ -6,21 +6,36 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { AiService, type AiState } from "../ai/ai.service";
 import { AiRegistry81Service } from "../ai/ai-registry81.service";
+import { AiProvidersExtService } from "../ai/ai-providers-ext.service";
+import { ProblemException } from "../common/problem";
 
 /** Contract 0.15.1661 (migration 1661): GET and PUT /settings/ai (the AI connection, access off by default: no read, no write), PUT /settings/ai/key (one provider key per provider, write-only), GET /settings/ai/calls (the per-use audit). Contract 0.15.9735 (migration 9735): PUT /settings/ai/semantic (the semantic index's per-source doors and chunking knobs). */
 @Controller()
 export class AiSettingsController {
-  constructor(private readonly svc: AiService, private readonly registry81: AiRegistry81Service) {}
+  constructor(private readonly svc: AiService, private readonly registry81: AiRegistry81Service, private readonly providersExt: AiProvidersExtService) {}
 
+  /** AI provider surfaces (25) ride this door (routes net-zero at 3260):
+   * ?view=providers (catalogue incl. Bedrock/Vertex), providers-report
+   * (Report Center rows, admin-checked in the service), providers-mobile
+   * (Connect Mobile summary). No view = the AI state as before. */
   @Get("settings/ai")
-  async get(@Res({ passthrough: true }) res: Response): Promise<AiState> {
+  async get(@Auth() auth: AuthContext, @Query("view") view: string | undefined, @Res({ passthrough: true }) res: Response): Promise<unknown> {
+    if (view === "providers") return this.providersExt.catalogue();
+    if (view === "providers-report") { res.setHeader("Cache-Control", "no-store"); return this.providersExt.report(auth); }
+    if (view === "providers-mobile") return this.providersExt.mobileSummary();
+    if (view !== undefined) throw new ProblemException(422, "validation_failed", { detail: "view must be providers, providers-report or providers-mobile" });
     const r = await this.svc.state();
     if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
 
   @Put("settings/ai")
-  async set(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<AiState> {
+  async set(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<unknown> {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.action === "provider_link") {
+      const { action: _action, ...rest } = b;
+      return this.providersExt.link(auth, rest);
+    }
     const r = await this.svc.set(auth, ifMatch, body);
     if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
     return r;
@@ -40,13 +55,22 @@ export class AiSettingsController {
     return r;
   }
 
+  /** One key door (routes net-zero at 3260): PUT {provider,key,reason} sets or
+   * replaces; {action:"clear",provider,reason} clears one provider key
+   * (contract 0.15.999712: reason and step-up, audited; the sealed row is
+   * deleted); {action:"delete_provider",provider,reason} deletes the whole
+   * provider configuration. */
   @Put("settings/ai/key")
   async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.action === "clear") return this.svc.clearKey(auth, { provider: b.provider, reason: b.reason });
+    if (b.action === "delete_provider") return this.svc.deleteProvider(auth, { provider: b.provider, reason: b.reason });
     return this.svc.setKey(auth, body);
   }
 
   @ExternalCall()
   @Post("settings/ai/test")
+  @HttpCode(200)
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
   }
@@ -103,8 +127,8 @@ export class AiSettingsController {
   }
 
   @Get("settings/ai/calls")
-  async calls(@Query("day") day: string | undefined): Promise<{ items: unknown[] }> {
-    return this.svc.callsOfDay(day);
+  async calls(@Query("day") day: string | undefined, @Query("limit") limit: string | undefined, @Query("offset") offset: string | undefined) {
+    return this.svc.callsOfDay(day, limit, offset);
   }
 
   /** Item 81 (decision 551): posture + citation/eval enforcement settings (flag OFF by default, can_execute=false is not a setting). */
