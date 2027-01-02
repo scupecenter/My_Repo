@@ -212,7 +212,7 @@ export type SystemLogEntry = components['schemas']['SystemLogEntry'];
 type SysLevel = SystemLogEntry['level'];
 export const SYS_LEVELS: SysLevel[] = ['error', 'warn', 'info'];
 /** Sources the server writes today (the filter also takes any other text). */
-export const SYS_SOURCES = ['api', 'template-check', 'master-import', 'mail', 'storage', 'integrity', 'contractors', 'assignments', 'job'];
+export const SYS_SOURCES = ['api', 'template-check', 'mail', 'storage', 'integrity', 'contractors', 'assignments', 'job'];
 export type SysFilter = { level: string; source: string; from: string; to: string; q: string };
 export const EMPTY_SYS_FILTER: SysFilter = { level: '', source: '', from: '', to: '', q: '' };
 

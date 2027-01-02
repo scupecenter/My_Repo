@@ -15,7 +15,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   new_badge: { enabled: true, days: 14 },
   data_hub: {
     widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true,
-    default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45,
+    default_view: { templates: 'cards', uploads: 'table', exports: 'table' }, change_days: 45,
   },
   finance_hub: { widgets: { advances: true, invoices: true, controls: true, quick_links: true, templates: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], match_tolerance_pct: 5, block_payment: false },
   inbox: { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] },

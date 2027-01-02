@@ -1,10 +1,8 @@
 import { streamExcelWorkbookWriter, type ExcelCellValue, type ExcelWorksheet, type ExcelWorkbookWriter } from '../excel/excel-gateway';
-import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
  * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file").
- * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (the register maps of the Master import,
- * read in reverse) and the streaming workbook writer. No database access here.
+ * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (system template columns) and the streaming workbook writer. No database access here.
  */
 
 export const PART_KEYS = [
@@ -31,7 +29,7 @@ export const PART_LABELS: Partial<Record<PartKey, [string, string]>> = {
   project_status: ['Project Status', 'حالة المشروع'],
 };
 
-/** Sheet of a register part that has no register map (the maps name the sheet of the others). Every name is a valid Excel sheet name: at most 31 characters and none of []:*?/\\ — the internal engine refuses anything else, so a display name longer than that is shortened here, never truncated silently at write time. */
+/** Sheet of a register part. Every name is a valid Excel sheet name: at most 31 characters and none of []:*?/\\ — the internal engine refuses anything else, so a display name longer than that is shortened here, never truncated silently at write time. */
 const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
@@ -39,10 +37,10 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance & Commissioning', warranty_dlp: 'Warranty & DLP Tracker', hse_indicators: 'HSE Indicators', tenders: 'Bids & Tenders',
 };
 
-export function partSheet(key: PartKey, map: RegisterMap | undefined): string {
+export function partSheet(key: PartKey): string {
   if (key === 'sites' || key === 'milestones' || key === 'tasks') return MASTER_SHEET;
   if (key === 'project_status') return 'Project Status';
-  return map?.master_sheet ?? DEFAULT_SHEETS[key] ?? key;
+  return DEFAULT_SHEETS[key] ?? key;
 }
 
 export interface MasterColumn { ord: number; letter: string; group_top: string | null; group_mid: string | null; name: string | null; header: string; owner: string }
@@ -104,33 +102,14 @@ const sourceOf = (c: TplCol): RegisterSheetColumn['source'] =>
 
 const PERSONAL = /landlord|contact|phone|e-?mail/i;
 
-/**
- * The register sheet in its Master layout. With a register map (the Master import's `register-maps`, read in reverse): the mapped columns in the map's
- * order under their Master header (the first alias), then the template columns the map does not name; header and data rows as the map says, so the
- * sheet can be pasted back into the Master and read again by the import. Without a map: the template columns in order, header in row 1.
- * Personal columns (landlord, contact person, phone, e-mail; decision Q469) keep their header and stay empty.
- */
-export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | undefined, siteScoped: boolean): RegisterSheetLayout {
+/** The register sheet from the system template columns, header in row 1. Personal columns keep their header and stay empty. */
+export function registerLayout(key: PartKey, tpl: TplCol[], siteScoped: boolean): RegisterSheetLayout {
   const columns: RegisterSheetColumn[] = [];
   if (siteScoped) columns.push({ header: '#', source: 'row_no', code: null, personal: false });
-  const used = new Set<string>();
-  if (map) {
-    const byHeader = new Map(tpl.map((c) => [normHeader(c.header), c]));
-    for (const m of map.columns) {
-      const col = byHeader.get(normHeader(m.template_header));
-      const header = (m.master_header.split('|')[0] ?? '').trim() || m.template_header;
-      if (!col) continue;
-      used.add(col.code);
-      columns.push({ header, source: sourceOf(col), code: col.code, personal: isPersonal(m), type: col.type });
-    }
-  }
   for (const c of tpl) {
-    if (used.has(c.code)) continue;
     columns.push({ header: c.header, source: sourceOf(c), code: c.code, personal: PERSONAL.test(c.header), type: c.type });
   }
-  const header_row = map ? map.header_row : 1;
-  const first_data_row = map ? Math.max(map.first_data_row, map.header_row + 1) : 2;
-  return { sheet: partSheet(key, map), header_row, first_data_row, columns };
+  return { sheet: partSheet(key), header_row: 1, first_data_row: 2, columns };
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;

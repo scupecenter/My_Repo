@@ -30,6 +30,9 @@ const migrationPutSchema = z.object({
   allow_undo: z.boolean(),
   default_region_code: z.string().trim().min(1).max(60).nullable(),
   notify_on_complete: z.boolean(),
+  // Owner decision 2027-01-02: free-header migration import is initial-setup only;
+  // signed system templates (TPL-*) are the only recurring import path.
+  initial_setup_complete: z.boolean().optional(),
 }).strict();
 
 const checklistPutSchema = z.object({
@@ -52,6 +55,16 @@ const runCreateSchema = z.object({
   mapping: z.record(z.string().min(1).max(60), z.string().trim().min(1).max(200)),
   reason: z.string().trim().max(1000).optional(),
 }).strict();
+
+/** Initial-setup gate: once initial setup is marked complete, free-header migration import is closed. */
+export function assertInitialSetupOpen(cfg: Record<string, unknown>): void {
+  if (cfg['initial_setup_complete'] === true) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: 'Client-setup migration import is for initial setup only and initial setup is complete. Use a signed system template (TPL-*) for recurring import.',
+      commit: true,
+    });
+  }
+}
 
 const reasonSchema = z.object({ reason: z.string().trim().max(1000).optional() }).strict();
 
@@ -159,7 +172,9 @@ export class ClientSetupOnboardingService {
   async putMigration(ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
-    const { reason: why, ...value } = parse(migrationPutSchema, raw);
+    const { reason: why, ...parsed } = parse(migrationPutSchema, raw);
+    const current = await this.settings('client.migration_import');
+    const value = { ...parsed, initial_setup_complete: parsed.initial_setup_complete ?? current['initial_setup_complete'] === true };
     const j = await this.door.doorJ<SettingsJson>(Prisma.sql`
       SELECT admin_set_client_setup_migration(${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
     return this.settingsDto(j);
@@ -183,6 +198,11 @@ export class ClientSetupOnboardingService {
       });
     }
     const cfg = await this.settings('client.migration_import');
+    try { assertInitialSetupOpen(cfg); } catch (e) {
+      await this.syslog.write('warn', 'client setup migration import rejected: initial setup complete',
+        { entity: b.entity, file_name: b.file_name.slice(0, 200) }, userId, undefined, 'client-setup-import');
+      throw e;
+    }
     const maxBytes = Number(cfg['max_file_mb'] ?? 10) * 1024 * 1024;
     let buf: Buffer;
     if (b.content_base64 !== undefined) {
@@ -277,6 +297,7 @@ export class ClientSetupOnboardingService {
     const runId = parse(uuidSchema, id);
     const version = parseIfMatch(ifMatch);
     const b = parse(reasonSchema, raw ?? {});
+    assertInitialSetupOpen(await this.settings('client.migration_import'));
     const run: ClientSetupRunJson = { id: runId, version: version ?? 0 };
     const profile = clientSetupImportProfile(this.door,
       { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: b.reason ?? null, max_rows: 0 },

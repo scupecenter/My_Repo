@@ -20,8 +20,6 @@
     "assignments_max_rows_hint": "عدد المستخدمين مضروباً في الأدوار في طلب تكليف جماعي واحد. الطلب الأكبر يُرفض مع رسالة.",
     "import_max_rows": "الصفوف في ملف الاستيراد",
     "import_max_rows_hint": "عدد صفوف البيانات المقبولة في ملف قالب أو قائمة أو عطلات واحد.",
-    "master_import_max_rows": "الصفوف في ملف Master",
-    "master_import_max_rows_hint": "عدد الصفوف التي تُقرأ من ورقة Master في ملف استيراد قديم واحد.",
     "register_import_max_rows": "الصفوف في ورقة السجل",
     "register_import_max_rows_hint": "عدد الصفوف التي تُقرأ من كل ورقة سجل في ملف استيراد Master واحد.",
     "prefill_max_rows": "الصفوف في القالب المعبّأ مسبقاً",

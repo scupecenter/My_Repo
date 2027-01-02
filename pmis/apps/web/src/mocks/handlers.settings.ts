@@ -4354,7 +4354,7 @@ export const settingsHandlers = [
         const v = o.default_view as Record<string, unknown> | undefined;
         if (!v || typeof v !== 'object') errs.push({ path: `${path}/default_view`, code: 'invalid' });
         else for (const k of Object.keys(v)) {
-          if (!['templates', 'uploads', 'exports', 'master_import'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
+          if (!['templates', 'uploads', 'exports'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
       } else if (name === 'dash_number_format') {

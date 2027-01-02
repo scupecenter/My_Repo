@@ -4,9 +4,9 @@ import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 
 /**
- * The tabs of the one Data hub page (decision 4, 2026-11-29): Overview, Templates, Master import and comparison, Column mapping. Each tab is a page of its own
+ * The tabs of the one Data hub page (decision 4, 2026-11-29): Overview, Templates, Column mapping. Each tab is a page of its own
  * under /data-hub (the old routes redirect). Who sees a tab is who saw the menu entry before: Overview, Templates and Column mapping with the Templates module,
- * Master import for a System Admin. Display only: every page still asks the server for its own rights.
+ * Display only: every page still asks the server for its own rights.
  */
 export function DataHubTabs() {
   const { t } = useTranslation();
@@ -16,7 +16,6 @@ export function DataHubTabs() {
   const tabs = [
     { to: '/data-hub', key: 'overview', label: t('dhub.tab_overview'), show: withTemplates, end: true },
     { to: '/data-hub/templates', key: 'templates', label: t('nav.templates'), show: withTemplates, end: false },
-    { to: '/data-hub/master-import', key: 'master_import', label: t('nav.master_import'), show: isAdmin(me.data), end: false },
     { to: '/data-hub/mapping', key: 'mapping', label: t('nav.column_mapping'), show: withTemplates, end: false },
   ].filter((x) => x.show);
   return (

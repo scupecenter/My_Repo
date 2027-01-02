@@ -20,8 +20,6 @@ apps/api/src/logs/logs.service.ts
 apps/api/src/mail/mail.controller.ts
 apps/api/src/mail/mail.service.ts
 apps/api/src/main.ts
-apps/api/src/master-import/master-import.service.ts
-apps/api/src/master-import/register-sheets.ts
 apps/api/src/me/profile.service.ts
 apps/api/src/registers/structure-proposals.service.ts
 apps/api/src/security/new-device.service.ts

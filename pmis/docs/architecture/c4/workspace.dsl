@@ -26,10 +26,10 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "393 controllers, 380 services, 145 module folders, 1 app.module.ts (515 imports)" "NestJS, TypeScript" {
+            api = container "API" "392 controllers, 379 services, 144 module folders, 1 app.module.ts (515 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals, trust (auth 26, security 17, sso 5 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-tail, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack" "NestJS"
-                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (29), assets, contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (29), assets, contractors, warehouse, gis, maps, qc, sla, schedules, templates" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (3) + excel (4: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine (2) + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (248 files); settings controllers confined inside settings/ (0 outside)" "NestJS"
                 notifications = component "Central Notifications" "notifications (16): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"

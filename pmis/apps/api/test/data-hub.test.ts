@@ -25,14 +25,14 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
 }, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
-  await putUiFeatures(admin, { sections: { data_hub: { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 } }, reason: 'Back to the default' });
+  await putUiFeatures(admin, { sections: { data_hub: { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table' }, change_days: 45 } }, reason: 'Back to the default' });
   await db.end();
   await app.close();
   await releaseUiFeaturesLock(uiLock);
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
-const HUB = { widgets: { quick_bar: true, batches: true, template_changes: false, recent: true, health: true, admin: true }, badge: false, default_view: { templates: 'rows', uploads: 'table', exports: 'compact', master_import: 'table' } };
+const HUB = { widgets: { quick_bar: true, batches: true, template_changes: false, recent: true, health: true, admin: true }, badge: false, default_view: { templates: 'rows', uploads: 'table', exports: 'compact' } };
 
 describe('Data hub', () => {
   it('validates the data_hub section: closed, complete, known views only', async () => {

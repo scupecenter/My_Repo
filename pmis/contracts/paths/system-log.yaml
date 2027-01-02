@@ -14,7 +14,7 @@
       - name: source
         in: query
         schema: {type: string}
-        description: Exact source, for example `template-check`, `master-import`, `mail` or `api`.
+        description: Exact source, for example `template-check`, `mail` or `api`.
       - name: request_id
         in: query
         schema: {type: string}

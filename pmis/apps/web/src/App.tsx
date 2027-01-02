@@ -146,7 +146,6 @@ const ArchiveList = lazy(() => import('@/pages/library/Archive').then((m) => ({ 
 const LibraryArchive = lazy(() => import('@/pages/library/Archive').then((m) => ({ default: m.LibraryArchive })));
 const LibraryMedia = lazy(() => import('@/pages/library/Media').then((m) => ({ default: m.LibraryMedia })));
 const LibraryKnowledge = lazy(() => import('@/pages/library/Knowledge').then((m) => ({ default: m.LibraryKnowledge })));
-const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) => ({ default: m.ReconciliationPage })));
 const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
@@ -451,7 +450,6 @@ function staffRoutes(me: Me) {
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
         <Route path="data-hub/document-engine" element={<DocumentEnginePage />} />
-        <Route path="data-hub/master-import" element={<ReconciliationPage />} />
         <Route path="data-hub/mapping" element={<DataHubMapping />} />
         {/* decision 4: the old routes of the three screens now live under the Data hub */}
         <Route path="templates" element={<Navigate to="/data-hub/templates" replace />} />
@@ -464,7 +462,6 @@ function staffRoutes(me: Me) {
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
-        <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />

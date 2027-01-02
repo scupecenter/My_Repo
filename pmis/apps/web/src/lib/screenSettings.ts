@@ -20,7 +20,6 @@ export const SCREEN_SETTINGS = {
   contractor_reports: { tab: 'registers', section: 'contractors' },
   templates: { tab: 'data', section: 'imports' },
   template_mapping: { tab: 'data', section: 'mapping' },
-  master_import: { tab: 'data', section: 'imports' },
   batch: { tab: 'data', section: 'imports' },
   library_forms: { tab: 'documents', section: 'forms' },
   library_archive: { tab: 'documents', section: 'archive' },

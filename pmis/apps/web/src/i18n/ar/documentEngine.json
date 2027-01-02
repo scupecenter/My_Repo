@@ -53,8 +53,6 @@
     "set_template_generation_hint": "ينطبق على باب المحرك الموحد؛ والأبواب القائمة تحتفظ بقواعدها.",
     "set_import_enabled": "الاستيراد",
     "set_import_enabled_hint": "ينطبق على باب المحرك الموحد؛ والأبواب القائمة تحتفظ بقواعدها.",
-    "set_master_import_enabled": "استيراد الماستر",
-    "set_master_import_enabled_hint": "ينطبق على باب المحرك الموحد؛ والأبواب القائمة تحتفظ بقواعدها.",
     "set_export_enabled": "التصدير",
     "set_export_enabled_hint": "ينطبق على باب المحرك الموحد؛ والأبواب القائمة تحتفظ بقواعدها.",
     "set_scheduled_exports_enabled": "التصدير المجدول",

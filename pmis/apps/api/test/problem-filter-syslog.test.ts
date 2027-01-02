@@ -6,7 +6,7 @@ function run(e: unknown): Record<string, unknown> {
   const rows: Record<string, unknown>[] = [];
   const syslog = { write: async (_l: string, _m: string, ctx: Record<string, unknown>) => { rows.push(ctx); } };
   const res: any = { getHeader: () => 'req-1', status() { return this; }, setHeader() { return this; }, type() { return this; }, json() { return this; }, send() { return this; }, end() { return this; } };
-  const req: any = { method: 'POST', originalUrl: '/api/v1/master-import/runs', route: { path: '/api/v1/master-import/runs' }, id: 'req-1', headers: {} };
+  const req: any = { method: 'POST', originalUrl: '/api/v1/import-batches', route: { path: '/api/v1/import-batches' }, id: 'req-1', headers: {} };
   const host: any = { switchToHttp: () => ({ getResponse: () => res, getRequest: () => req }) };
   new ProblemFilter(syslog as never).catch(e, host);
   return rows[0]!;
@@ -15,10 +15,10 @@ function run(e: unknown): Record<string, unknown> {
 describe('ProblemFilter: the System Log row of an unexpected error', () => {
   it('keeps the code, the call and the path of an operating-system error', () => {
     const e = Object.assign(new Error("EACCES: permission denied, mkdir '/var/lib/sham/files/imports/2026/11'"), { code: 'EACCES', syscall: 'mkdir', path: '/var/lib/sham/files/imports/2026/11' });
-    expect(run(e)).toMatchObject({ name: 'Error', code: 'EACCES', syscall: 'mkdir', path: '/var/lib/sham/files/imports/2026/11', route: 'POST /api/v1/master-import/runs' });
+    expect(run(e)).toMatchObject({ name: 'Error', code: 'EACCES', syscall: 'mkdir', path: '/var/lib/sham/files/imports/2026/11', route: 'POST /api/v1/import-batches' });
   });
   it('stores no free text for another error', () => {
     const row = run(new Error('value 0910000001 is wrong'));
-    expect(row).toEqual({ name: 'Error', route: 'POST /api/v1/master-import/runs' });
+    expect(row).toEqual({ name: 'Error', route: 'POST /api/v1/import-batches' });
   });
 });

@@ -24,7 +24,7 @@ export type JobStage =
   | 'generated' | 'uploaded' | 'security_checked' | 'preview' | 'awaiting_approval'
   | 'applying' | 'applied' | 'exported' | 'rolled_back' | 'rejected' | 'failed';
 
-export type JobKind = 'template' | 'import' | 'master_import' | 'export' | 'scheduled_export';
+export type JobKind = 'template' | 'import' | 'export' | 'scheduled_export';
 
 /** Allowed forward moves. A stage not listed for a kind is simply never entered. */
 const TRANSITIONS: Record<JobStage, readonly JobStage[]> = {
@@ -58,7 +58,6 @@ export const DOCUMENT_ENGINE_DEFAULTS: DocumentEngineSettings = {
   enabled: true,
   template_generation: true,
   import_enabled: true,
-  master_import_enabled: true,
   export_enabled: true,
   scheduled_exports_enabled: true,
   unattended_schedules: true,
@@ -91,7 +90,6 @@ export const DOCUMENT_ENGINE_BOUNDS: Record<string, [number, number]> = {
 };
 
 const BOOL_KEYS = [
-  'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
   'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
   'allow_rollback', 'mapping_wizard_enabled', 'cleanup_whitespace', 'cleanup_dates', 'cleanup_lists',
   'notify_on_done', 'notify_on_failure',
@@ -523,7 +521,6 @@ export function summarizeDiff(rows: readonly Record<string, unknown>[]): DiffSum
 export const LEGACY_DOORS = [
   { key: 'templates', route: '/templates', role: 'register template catalogue and system-generated download' },
   { key: 'import_batches', route: '/import-batches', role: 'staged upload, preview diff, submit, decisions, undo' },
-  { key: 'master_import', route: '/master-import', role: 'legacy Master comparison runs, diffs and apply' },
   { key: 'template_mapping', route: '/template-mapping', role: 'template mapping, import aliases and intake queue' },
   { key: 'engines', route: '/engines', role: 'import profiles, paste preview, column mapping, template kinds and render' },
   { key: 'exports', route: '/exports', role: 'the one export door: kinds, start, jobs, download' },

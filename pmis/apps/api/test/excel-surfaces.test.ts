@@ -224,12 +224,10 @@ describe('excel gateway relations (item 9)', () => {
       join('logs', 'logs.service.ts'),
       join('registers', 'structure-proposals.service.ts'),
     ].sort());
-    // storage: the uploaded Master original and the finished Master/weekly-pack file
-    expect(callers('storeExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
+    // storage: the finished Master/weekly-pack file
+    expect(callers('storeExcelSurfaceWorkbook')).toEqual([]);
     expect(callers('storeExcelSurfaceWorkbookStream')).toEqual([join('exports', 'master-export.service.ts')]);
-    expect(callers('readStoredExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
-    // the legacy Master gate is templates administer (mi_can_use), never the import grant
-    expect(excelSurface('master-import').permission).toEqual({ module: 'templates', action: 'administer' });
+    expect(callers('readStoredExcelSurfaceWorkbook')).toEqual([]);
     expect(excelSurface('ooxml-reader').permission).toEqual({ module: 'templates', action: 'administer' });
   });
 });

@@ -10,7 +10,6 @@ export interface DocumentEngineSettings {
   enabled: boolean;
   template_generation: boolean;
   import_enabled: boolean;
-  master_import_enabled: boolean;
   export_enabled: boolean;
   scheduled_exports_enabled: boolean;
   unattended_schedules: boolean;

@@ -76,15 +76,9 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
     storage: { prefix: null, retention: 'none' }, audit: { action: 'audit.activity_export', viaGateway: true },
   },
   {
-    id: 'master-import', file: 'src/master-import/master-import.service.ts', kind: 'import', direction: 'read-write', via: 'gateway',
-    // the database door mi_can_use: a System Admin or a delegate of templates administer (never the import grant)
-    permission: { module: 'templates', action: 'administer' }, settings: S(['master_import.max_rows', 'rate.import_per_minute']),
-    storage: { prefix: 'imports', retention: 'excel_security' }, audit: { action: 'master_import', viaGateway: false },
-  },
-  {
-    id: 'ooxml-reader', file: 'src/master-import/ooxml-reader.ts', kind: 'import', direction: 'read', via: 'engine',
-    permission: { module: 'templates', action: 'administer' }, settings: S(['master_import.max_rows']),
-    storage: { prefix: null, retention: 'none' }, audit: { action: 'master_import', viaGateway: false },
+    id: 'ooxml-reader', file: 'src/excel/ooxml-reader.ts', kind: 'import', direction: 'read', via: 'engine',
+    permission: { module: 'templates', action: 'administer' }, settings: S(),
+    storage: { prefix: null, retention: 'none' }, audit: { action: 'excel_read', viaGateway: false },
   },
   {
     id: 'pmo-export-package', file: 'src/pmo-exports/pmo-export-package.ts', kind: 'export', direction: 'write', via: 'engine',

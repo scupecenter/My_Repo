@@ -155,7 +155,7 @@ export function NotifyAdminsCooldownCard() {
 
 interface MasterOrderStatus { open: string; completed: string; completion_field: string | null }
 
-/** imports.master_order_status_derived: the Order Status a Master import derives for a PR-PO row with none. */
+/** imports.master_order_status_derived: the Order Status an import derives for a PR-PO row with none. */
 export function MasterOrderStatusCard() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -230,7 +230,7 @@ function boolIntControls(args: {
 }
 
 const DE_BOOLS = [
-  'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
+  'enabled', 'template_generation', 'import_enabled', 'export_enabled',
   'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
   'allow_rollback', 'mapping_wizard_enabled', 'cleanup_whitespace', 'cleanup_dates', 'cleanup_lists',
   'notify_on_done', 'notify_on_failure',

@@ -9,8 +9,8 @@ export type SiteFilters = { q: string; region_id: string; scenario: string; over
   /** 0.15.33 (audit E section 2): the sites a dashboard card counts: its derived status or the milestone reached, as of ref_date */
   dashboard_status?: string; milestone_reached?: string; ref_date?: string; cluster_code?: string };
 
-/** 0.15.4 (migration 0085): switch the workflow locks of one site, of a selection, or of every site of a Master import run or a batch (reason, step-up). */
-export type LocksTarget = { site_id: string } | { site_ids: string[] } | { master_run_id: string } | { import_batch_id: string };
+/** 0.15.4 (migration 0085): switch the workflow locks of one site, of a selection, or of every site of a batch (reason, step-up). */
+export type LocksTarget = { site_id: string } | { site_ids: string[] } | { import_batch_id: string };
 export function useSetWorkflowLocks() {
   const qc = useQueryClient();
   return useMutation<SiteWorkflowLocksResult, ApiError, { target: LocksTarget; locked: boolean; reason: string }>({
@@ -21,10 +21,10 @@ export function useSetWorkflowLocks() {
   });
 }
 
-/** 0.15.4: the status of every site of a Master import run or of an import batch, with its warnings and data gaps. */
-export const useImportSites = (source: 'run' | 'batch', id: string, gapsOnly: boolean, enabled = true) =>
+/** 0.15.4: the status of every site of an import batch, with its warnings and data gaps. */
+export const useImportSites = (source: 'batch', id: string, gapsOnly: boolean, enabled = true) =>
   useQuery({ queryKey: ['import-sites', source, id, gapsOnly], enabled: enabled && !!id,
-    queryFn: () => api.get<Page<SiteImportStatus>>(source === 'run' ? `/master-import/runs/${id}/sites` : `/import-batches/${id}/sites`, { query: { limit: 200, ...(gapsOnly ? { gaps: 'only' } : {}) } }) });
+    queryFn: () => api.get<Page<SiteImportStatus>>(`/import-batches/${id}/sites`, { query: { limit: 200, ...(gapsOnly ? { gaps: 'only' } : {}) } }) });
 
 /** N-044: a region choice of a scope picker, with the number of sites it holds (the sites the viewer can see). */
 export const regionChoice = (r: Region, ar: boolean, t: TFunction): [number, string] => [r.id, `${(ar && r.name_ar) || r.name_en} (${t('regions.sites_count', { count: r.site_count ?? 0 })})`];

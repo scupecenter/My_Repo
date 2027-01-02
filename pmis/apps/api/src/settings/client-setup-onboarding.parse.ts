@@ -1,6 +1,6 @@
 import { ProblemException } from '../common/problem';
 import type { ExcelReadWorkbook } from '../excel/excel-engine';
-import { colLetter, OoxmlWorkbook } from '../master-import/ooxml-reader';
+import { colLetter, OoxmlWorkbook } from '../excel/ooxml-reader';
 
 /**
  * Client Setup migration/import file parsing (contract 0.15.10870): CSV, TSV, JSON and XLSX become the same shape,

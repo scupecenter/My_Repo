@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client';
 import {
   useImportAliases, useSaveAlias, useSaveMapping, useTemplateMapping,
   type ImportAlias, type TemplateMappingChange, type TemplateMappingResult, type TemplateTaskField,
-} from '@/api/masterImport';
+} from '@/api/templateMapping';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { DraftRegion } from '@/components/DraftRegion';
 import { useToast } from '@/components/Toast';

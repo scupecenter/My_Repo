@@ -15,7 +15,6 @@ import { ExportSchedulesService } from '../exports/export-schedules.service';
 import { ImportProfileRegistry, openWorkbook } from '../imports/import-runner';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
 import { JobRunsService } from '../jobs/job-runs.service';
-import { MasterImportService } from '../master-import/master-import.service';
 import { TEMPLATE_KINDS } from '../template-engine/template-engine';
 import { ImportService } from '../templates/import.service';
 import { TemplatesService, type TemplateRow, type TplColumn } from '../templates/templates.service';
@@ -32,7 +31,7 @@ const numIn = (key: string) => z.number().int().min(DOCUMENT_ENGINE_BOUNDS[key]!
 const settingsSchema = z.object({
   reason,
   enabled: z.boolean(), template_generation: z.boolean(), import_enabled: z.boolean(),
-  master_import_enabled: z.boolean(), export_enabled: z.boolean(), scheduled_exports_enabled: z.boolean(),
+  export_enabled: z.boolean(), scheduled_exports_enabled: z.boolean(),
   unattended_schedules: z.boolean(), require_preview_before_apply: z.boolean(), require_approval: z.boolean(),
   allow_rollback: z.boolean(), rollback_window_hours: numIn('rollback_window_hours'),
   mapping_wizard_enabled: z.boolean(), mapping_min_score_percent: numIn('mapping_min_score_percent'),
@@ -112,13 +111,12 @@ const TICK_MS = 5 * 60 * 1000;
 
 /**
  * Unified Document & Template Engine (item 05, migration 12703): the one
- * lifecycle in front of every register template, import, master import and
+ * lifecycle in front of every register template, import and
  * export. It owns no workbook, guard or register write of its own: template
  * generation is TemplatesService.download (system-generated, signed identity
  * and structure, values-only return), upload/preview/approve/apply/rollback
  * are ImportService (the guarded pipeline: security check, staged preview
  * diff, submit/decisions inside the request transaction, undo), the Master
- * comparison is MasterImportService, and every export — immediate or
  * scheduled — starts through ExportDoorService so each kind keeps its own
  * permission, owner, audit and expiry rules. This service adds the unified
  * job record and audit trail (document_engine_jobs/audit), the complete
@@ -136,7 +134,6 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     private readonly access: AccessService,
     private readonly templates: TemplatesService,
     private readonly imports: ImportService,
-    private readonly masterImport: MasterImportService,
     private readonly exportDoor: ExportDoorService,
     private readonly exportSchedules: ExportSchedulesService,
     private readonly importProfiles: ImportProfileRegistry,
@@ -276,45 +273,6 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     }
     const dto = await this.imports.revert(auth, id, ifMatch, body);
     await this.stageForRef(auth, 'import_batch', id, 'rolled_back', { status: dto.status ?? null, rollback_window_hours: s.rollback_window_hours });
-    return dto;
-  }
-
-  // -------------------------------------------------------------- master import
-  async uploadMaster(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
-    await this.requireSwitch('master_import_enabled', 'Master import');
-    const dto = await this.masterImport.upload(auth, file, requestId);
-    const job = await this.record(auth, 'master_import', 'preview', 'master_import_run', String(dto.id ?? ''), null,
-      file?.originalname ?? 'master import', { status: dto.status ?? null, security_checked: true });
-    return { ...dto, document_engine_job: job };
-  }
-
-  async masterRun(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    await this.requireSwitch('master_import_enabled', 'Master import');
-    const run = await this.masterImport.getRun(auth, id);
-    await this.markPreview(auth, 'master_import_run', id);
-    return run;
-  }
-
-  async masterDiffs(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
-    await this.requireSwitch('master_import_enabled', 'Master import');
-    const page = await this.masterImport.listDiffs(auth, id, q);
-    await this.markPreview(auth, 'master_import_run', id);
-    return { ...page, diff: summarizeDiff(page.items as Record<string, unknown>[]) };
-  }
-
-  async applyMaster(auth: AuthContext, id: string, ifMatch: string | undefined, body: unknown): Promise<Record<string, unknown>> {
-    const s = await this.requireSwitch('master_import_enabled', 'Master import');
-    const run = await this.masterImport.getRun(auth, id);
-    const preview = previewGate(s, await this.previewSeen(auth, 'master_import_run', id), String(run.status ?? ''));
-    if (!preview.ok) throw new ProblemException(409, 'invalid_transition', { detail: preview.detail });
-    const direct = body && typeof body === 'object'
-      && (body as { historical_load?: { approve_directly?: unknown } }).historical_load?.approve_directly === true;
-    if (direct) {
-      const approval = approvalGate(s, 'approve_directly', String(run.status ?? ''));
-      if (!approval.ok) throw new ProblemException(403, 'action_forbidden', { detail: approval.detail });
-    }
-    const dto = await this.masterImport.apply(auth, id, ifMatch, body);
-    await this.stageForRef(auth, 'master_import_run', id, 'applied', { status: dto.status ?? null, applied_at: new Date().toISOString() });
     return dto;
   }
 
@@ -738,7 +696,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     const detail = { preview_seen_at: new Date().toISOString(), preview_seen_by: auth.user.id };
     const job = await this.jobForRef(auth, refKind, refId);
     if (!job) {
-      await this.record(auth, refKind === 'master_import_run' ? 'master_import' : 'import', 'preview', refKind, refId, null, refKind, detail);
+      await this.record(auth, 'import', 'preview', refKind, refId, null, refKind, detail);
       return;
     }
     if (typeof job.detail?.preview_seen_at === 'string') return;
@@ -746,7 +704,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
       await this.call(Prisma.sql`
         SELECT document_engine_job_stage(${job.id}::uuid, ${job.stage}::text, ${JSON.stringify(detail)}::jsonb, NULL)`);
     } catch {
-      await this.record(auth, refKind === 'master_import_run' ? 'master_import' : 'import', 'preview', refKind, refId, null, refKind, detail);
+      await this.record(auth, 'import', 'preview', refKind, refId, null, refKind, detail);
     }
   }
 
@@ -755,7 +713,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     const jobs = (await this.listJobs(auth, { limit: 200 })) as { items: { id: string; ref_kind: string; ref_id: string; stage: JobStage; kind: JobKind }[] };
     const job = jobs.items.find((j) => j.ref_kind === refKind && j.ref_id === refId);
     if (!job) {
-      await this.record(auth, refKind === 'master_import_run' ? 'master_import' : 'import', stage, refKind, refId, null, refKind, detail);
+      await this.record(auth, 'import', stage, refKind, refId, null, refKind, detail);
       return;
     }
     if (!canTransition(job.stage, stage)) return;
