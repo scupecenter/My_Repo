@@ -2738,3 +2738,30 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /registers/{key}/pick-fill/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterPickFill
+      summary: The values a picked link fills (8013)
+      description: |
+        Migration 8013 (C3-03). The configured source-field values of the record `entity_id` picked in the link field, for the form to fill its empty fields. Needs the view of the register and of the target; returns only the configured fields, only of a record the caller may read. `{values: {}}` when Fill on pick has no row for the link. Audited (`pick_fill_read`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values by own field code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values, preview]
+                properties:
+                  values: { type: object, additionalProperties: true }
+                  preview: { type: object, additionalProperties: true, description: 'F11. The derived values (by rule output name) the picked link will show after save, same rules as derive_values; read-only.' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

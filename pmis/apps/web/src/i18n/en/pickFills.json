@@ -1,0 +1,15 @@
+{
+  "pickFills": {
+    "title": "Fill on pick",
+    "note": "When a person picks a linked record in a register form, the empty fields listed here are filled from the chosen field of that record. Only empty fields are filled, the values stay editable and nothing is saved until the form is saved. Only the configured fields of the linked record are read, and only if the person may read it. Each fill is audited. Off by default: with no rows nothing is filled.",
+    "off": "Off. No field is filled when a link is picked.",
+    "enabled": "On",
+    "register": "In register",
+    "link": "When this link is picked",
+    "source_field": "Take this field of the linked record",
+    "field": "Fill this empty field",
+    "add": "Add a row",
+    "remove": "Remove",
+    "duplicate": "One row per link and field."
+  }
+}
