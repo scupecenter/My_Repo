@@ -110,6 +110,22 @@ export function isBlockedAddress(addr: string): boolean {
   return false;
 }
 
+/** Item 253: exact hosts a System Admin allowlisted in Settings for a legitimate private/on-prem target. */
+export function normalizeHostAllowlist(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out = value
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim().toLowerCase().replace(/\.$/, ''))
+    .filter((v) => v !== '' && !/[\s/:@#?[\]]/.test(v));
+  return [...new Set(out)].slice(0, 50);
+}
+
+/** Exact-host match against a Settings allowlist (never a suffix, never the environment). */
+export function hostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
+  const h = host.trim().toLowerCase().replace(/\.$/, '');
+  return normalizeHostAllowlist([...allowlist]).includes(h);
+}
+
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;

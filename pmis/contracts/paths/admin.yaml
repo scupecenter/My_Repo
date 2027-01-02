@@ -832,7 +832,7 @@
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. Packages 17/49 — the sealed Settings transport row is the only source (no environment fallback); the secret is never shown.
       responses:
         '200':
           description: Status.
@@ -846,8 +846,8 @@
     get:
       tags: [notifications]
       operationId: getMailTransportSetting
-      summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored mail channel settings (SMTP/Outlook/Gmail/API, sealed store)
+      description: Packages 17/49 (migration 999688). OFF by default; the secret is write-only (has_secret only). Save as a draft, run POST /admin/mail/transport/test, then enable; any later edit voids the test.
       responses:
         '200':
           description: The stored row.
@@ -859,8 +859,8 @@
     put:
       tags: [notifications]
       operationId: saveMailTransportSetting
-      summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      summary: Save the stored mail channel settings (admin.settings, reason, audited)
+      description: Packages 17/49. The secret is sealed write-only; clear_secret removes it. Enabling requires a fresh server-stamped Test Connection for the exact stored config and secret; a client-supplied test stamp is stripped and never honoured.
       requestBody:
         required: true
         content:
@@ -1173,6 +1173,23 @@
                 to: { type: string, format: date }
       responses:
         '200': { description: The draft., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /admin/mail/transport/test:
+    post:
+      tags: [notifications]
+      operationId: testMailTransportSetting
+      summary: Test Connection on the stored mail channel draft (System Admin)
+      description: |
+        Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider (SMTP: a real test mail to the admin; Outlook/Gmail/API: their native profile/key door), then server-stamps the configuration fingerprint. Enabling afterwards is refused unless that stamp is fresh and still matches config and secret.
+      responses:
+        '200':
+          description: Test outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTransportTestResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}

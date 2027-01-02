@@ -572,6 +572,8 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
+import { MailProviderExtController } from './mailbox/mail-provider-ext.controller';
+import { MailProviderExtService } from './mailbox/mail-provider-ext.service';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 import { SiteHealthController } from './dashboard/site-health.controller';
@@ -591,7 +593,7 @@ export function appModuleFor(config: AppConfig) {
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
-      MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
+      MailboxController, MailProviderExtController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
       PublicIntakeController,
@@ -739,7 +741,7 @@ GuestAccessController,
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
-      MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
+      MailboxService, MailProviderExtService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
       CustomRegistersService,

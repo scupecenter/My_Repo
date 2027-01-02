@@ -66,7 +66,7 @@
       operationId: connectMailAccount
       summary: Connect or replace the caller's mailbox
       description: |
-        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+        Packages 17/49 (migration 999688). Runs a real Test Connection with the candidate settings first — nothing is saved when it fails — then saves the account as a draft, seals the secret, records the test against the configuration fingerprint and activates only on that fresh test. `secret` is the refresh token (graph/gmail), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password; `client_secret` is the Gmail OAuth client secret, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`/`cloud`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`, gmail `client_id`/`label_id`/`pubsub_topic` (projects/<project>/topics/<topic>, empty = polling only); plus `field_mapping` (custom: targets allowed), `conflict_policy` and `sync_window_days` (1-365). Secret-shaped config keys are refused.
       x-db-path: mail_account_save
       requestBody:
         required: true
@@ -88,7 +88,7 @@
       operationId: disconnectMailAccount
       summary: Disconnect the caller's mailbox
       description: |
-        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+        Complete delete: the account row is deleted and the sealed secret, stored messages, attachments, sync log and delivery log cascade with it. Nothing is kept.
       x-db-path: mail_account_off
       responses:
         '204':
@@ -374,3 +374,83 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /mailbox/account/test:
+    post:
+      tags: [mailbox]
+      operationId: testMailAccount
+      summary: Re-run Test Connection on the saved mailbox settings
+      description: |
+        Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider, records the result against the configuration fingerprint and re-activates only on a fresh pass. Sync and send refuse to run without a recent fingerprint-matched test.
+      x-db-path: mail_connector_test_record
+      responses:
+        '200':
+          description: The mailbox after the test.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /mailbox/delivery-log:
+    get:
+      tags: [mailbox]
+      operationId: getMailDeliveryLog
+      summary: The caller's mailbox delivery log (idempotency, retry, dead-letter)
+      description: |
+        Packages 17/49 (migration 999688). One row per outbound mailbox send claim: status queued/sent/failed/dead, attempts and a secret-scrubbed detail. Owner-only under FORCE RLS.
+      x-db-path: mail_delivery_log_json
+      responses:
+        '200':
+          description: Delivery rows, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailDeliveryRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+# arc20-order: 2684
+  /mailbox/messages/{id}/attachments:
+    get:
+      operationId: mailboxAttachments
+      summary: Downloaded attachment metadata for one message (owner only)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Attachments } }
+# arc20-order: 2685
+  /mailbox/attachments/{id}/download:
+    get:
+      operationId: mailboxAttachmentDownload
+      summary: One attachment's bytes as base64 (owner only)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Attachment bytes } }
+# arc20-order: 2686
+  /mailbox/pubsub:
+    get:
+      operationId: getMailPubsubSettings
+      summary: Gmail Pub/Sub receiver settings (System Admin; empty = receiver off)
+      responses: { '200': { description: Audience and service account } }
+    put:
+      operationId: saveMailPubsubSettings
+      summary: Save the Gmail Pub/Sub receiver audience and service account (System Admin, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audience, service_account, reason]
+              properties:
+                audience: { type: string }
+                service_account: { type: string }
+                reason: { type: string }
+      responses: { '200': { description: Saved settings } }
+# arc20-order: 2687
+  /mailbox/gmail/push:
+    post:
+      operationId: mailboxGmailPush
+      summary: Gmail Pub/Sub push receiver (public; Google OIDC token verified, then the real Gmail history sync runs)
+      responses: { '200': { description: Recorded and synced } }

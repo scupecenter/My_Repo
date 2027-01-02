@@ -1,3 +1,4 @@
+Re-measured 2026-12-27 on carrier #3023 (packages 17/49): the grown segment (`test`, 8 -> 10) keeps the classification of its existing row below — the same Test Connection job/operation actions on the mail transport and mailbox resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 # API verb segments — inventory and classification
 
 Re-measured 2026-12-31 on carrier #4542 unioned with main c309e88e: the grown segments (`accept` 3 -> 4, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `preview` 12 -> 13, `promote` new at 1 on `POST /launch-scenarios/:code/promote`, `run` 27 -> 28, `undo` 2 -> 3) keep the classification of their existing rows below — the same workflow-transition, job and file-transfer actions on the carrier resources, no CRUD resource to rename them to.
@@ -55,6 +56,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
 | `test` | 10 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` (FT-32 package-file and remote-catalogue verification, #3345) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
+| `test` | 10 | `POST /admin/mail/test`, `POST /admin/mail/transport/test` and `POST /mailbox/account/test` (packages 17/49 Test Connection, #3023), `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
+| `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |

@@ -31,3 +31,12 @@ export function useSaveTransportSetting(channel: 'smtp' | 'vapid') {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['transportSetting', channel] }),
   });
 }
+
+/** Test Connection on the stored draft; stamps the fingerprint gate (packages 17/49). */
+export function useTestTransportSetting() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; detail: string; fingerprint: string }, ApiError, void>({
+    mutationFn: () => api.post('/admin/mail/transport/test'),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['transportSetting', 'smtp'] }),
+  });
+}

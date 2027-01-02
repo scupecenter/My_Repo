@@ -15978,7 +15978,7 @@ export interface paths {
         };
         /**
          * Mail delivery status (0.12.3, Q167)
-         * @description System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+         * @description System Admin or `view` on `admin.system_log`. Packages 17/49 — the sealed Settings transport row is the only source (no environment fallback); the secret is never shown.
          */
         get: operations["getMailStatus"];
         put?: never;
@@ -15997,13 +15997,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * the stored SMTP settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * the stored mail channel settings (SMTP/Outlook/Gmail/API, sealed store)
+         * @description Packages 17/49 (migration 999688). OFF by default; the secret is write-only (has_secret only). Save as a draft, run POST /admin/mail/transport/test, then enable; any later edit voids the test.
          */
         get: operations["getMailTransportSetting"];
         /**
-         * Save the stored SMTP settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * Save the stored mail channel settings (admin.settings, reason, audited)
+         * @description Packages 17/49. The secret is sealed write-only; clear_secret removes it. Enabling requires a fresh server-stamped Test Connection for the exact stored config and secret; a client-supplied test stamp is stripped and never honoured.
          */
         put: operations["saveMailTransportSetting"];
         post?: never;
@@ -42025,13 +42025,13 @@ export interface paths {
         get: operations["getMailAccount"];
         /**
          * Connect or replace the caller's mailbox
-         * @description 0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+         * @description Packages 17/49 (migration 999688). Runs a real Test Connection with the candidate settings first — nothing is saved when it fails — then saves the account as a draft, seals the secret, records the test against the configuration fingerprint and activates only on that fresh test. `secret` is the refresh token (graph/gmail), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password; `client_secret` is the Gmail OAuth client secret, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`/`cloud`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`, gmail `client_id`/`label_id`/`pubsub_topic` (projects/<project>/topics/<topic>, empty = polling only); plus `field_mapping` (custom: targets allowed), `conflict_policy` and `sync_window_days` (1-365). Secret-shaped config keys are refused.
          */
         put: operations["connectMailAccount"];
         post?: never;
         /**
          * Disconnect the caller's mailbox
-         * @description 0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+         * @description Complete delete: the account row is deleted and the sealed secret, stored messages, attachments, sync log and delivery log cascade with it. Nothing is kept.
          */
         delete: operations["disconnectMailAccount"];
         options?: never;
@@ -58056,6 +58056,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/mail/transport/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Connection on the stored mail channel draft (System Admin)
+         * @description Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider (SMTP: a real test mail to the admin; Outlook/Gmail/API: their native profile/key door), then server-stamps the configuration fingerprint. Enabling afterwards is refused unless that stamp is fresh and still matches config and secret.
+         */
+        post: operations["testMailTransportSetting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/account/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-run Test Connection on the saved mailbox settings
+         * @description Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider, records the result against the configuration fingerprint and re-activates only on a fresh pass. Sync and send refuse to run without a recent fingerprint-matched test.
+         */
+        post: operations["testMailAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/delivery-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's mailbox delivery log (idempotency, retry, dead-letter)
+         * @description Packages 17/49 (migration 999688). One row per outbound mailbox send claim: status queued/sent/failed/dead, attempts and a secret-scrubbed detail. Owner-only under FORCE RLS.
+         */
+        get: operations["getMailDeliveryLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/messages/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloaded attachment metadata for one message (owner only) */
+        get: operations["mailboxAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/attachments/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One attachment's bytes as base64 (owner only) */
+        get: operations["mailboxAttachmentDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/pubsub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gmail Pub/Sub receiver settings (System Admin; empty = receiver off) */
+        get: operations["getMailPubsubSettings"];
+        /** Save the Gmail Pub/Sub receiver audience and service account (System Admin, reason, audited) */
+        put: operations["saveMailPubsubSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/gmail/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gmail Pub/Sub push receiver (public; Google OIDC token verified, then the real Gmail history sync runs) */
+        post: operations["mailboxGmailPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/providers/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report Center rows for mail providers */
+        get: operations["mailProvidersReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/providers/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Connect Mobile mail provider summary */
+        get: operations["mailProvidersMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -60484,7 +60647,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            provider: "graph" | "ews" | "imap";
+            provider: "graph" | "ews" | "imap" | "gmail";
             /** Format: email */
             email_address: string;
             display_name: string;
@@ -60498,10 +60661,17 @@ export interface components {
             last_sync_at: string | null;
             /** Format: date-time */
             created_at: string;
+            sync_cursor?: string | null;
+            config_fingerprint?: string | null;
+            /** @enum {string|null} */
+            last_test_status?: "ok" | "error" | null;
+            /** Format: date-time */
+            last_test_at?: string | null;
+            last_test_fingerprint?: string | null;
         };
         MailConnectInput: {
             /** @enum {string} */
-            provider: "graph" | "ews" | "imap";
+            provider: "graph" | "ews" | "imap" | "gmail";
             /** Format: email */
             email_address: string;
             display_name: string;
@@ -60513,6 +60683,8 @@ export interface components {
             secret: string;
             /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
             smtp_secret?: string;
+            /** @description Gmail OAuth client secret, sealed with the refresh token and never returned. */
+            client_secret?: string;
         };
         MailMessageRow: {
             /** Format: uuid */
@@ -60546,6 +60718,8 @@ export interface components {
             to: string;
             subject: string;
             body_text: string;
+            /** @description Optional client idempotency key; a repeat answers the recorded outcome and sends nothing twice. */
+            idempotency_key?: string;
         };
         MailSyncResult: {
             stored: number;
@@ -82026,8 +82200,13 @@ export interface components {
             version?: number;
         };
         MailStatus: {
-            /** @description SMTP_HOST is set. */
+            /** @description A mail channel is configured in the sealed Settings store (no environment fallback). */
             enabled: boolean;
+            /**
+             * @description The channel in force; outlook is Microsoft 365 Graph sendMail and gmail is the Gmail API, both from the sealed Settings store (ids entered on screen, secrets sealed write-only).
+             * @enum {string|null}
+             */
+            provider?: "smtp" | "resend" | "sendgrid" | "mailgun" | "outlook" | "gmail" | null;
             /**
              * @description `verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.
              * @enum {string}
@@ -90017,6 +90196,26 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        MailTransportTestResult: {
+            ok: boolean;
+            detail: string;
+            /** @description Configuration fingerprint the server test stamp is bound to (config + secret hash; no secret material). */
+            fingerprint: string;
+        };
+        MailDeliveryRow: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "send";
+            /** @enum {string} */
+            status: "queued" | "sent" | "failed" | "dead";
+            attempts: number;
+            detail: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at?: string;
         };
     };
     responses: {
@@ -189616,6 +189815,224 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testMailTransportSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Test outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTransportTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox after the test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailDeliveryLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery rows, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDeliveryRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    mailboxAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mailboxAttachmentDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachment bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMailPubsubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audience and service account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveMailPubsubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    audience: string;
+                    service_account: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mailboxGmailPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded and synced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mailProvidersReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    mailProvidersMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
             403: components["responses"]["Forbidden"];
         };
     };

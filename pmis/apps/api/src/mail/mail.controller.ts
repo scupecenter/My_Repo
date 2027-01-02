@@ -27,6 +27,12 @@ export class MailController {
     return this.mail.saveTransport(body);
   }
 
+  @Post('transport/test')
+  @HttpCode(200)
+  testTransport(@Auth() auth: AuthContext) {
+    return this.mail.testTransport(auth);
+  }
+
   @Post('test')
   @HttpCode(200)
   test(@Auth() auth: AuthContext) {
@@ -48,6 +54,7 @@ export class MailController {
 /**
  * The external monitoring path (owner answer Q167): `GET /health`, no session, words only (no counts, no names, no addresses), so a monitor outside the
  * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Workspace or its mail is down. 200 when the database answers, 503 otherwise.
+ * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when the system or its mail is down. 200 when the database answers, 503 otherwise.
  */
 @Controller('health')
 export class HealthController {

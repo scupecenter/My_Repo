@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
+import { mobileMailRows, type MobileMailProvider, type MobileMailRow } from '../../../connectmobile/src/mail';
 
 /** M5 (migration 2200): the Mail section. Types come from contracts/openapi.yaml (npm run gen:api). */
 export type MailModuleState = components['schemas']['MailModule'];
@@ -20,11 +21,19 @@ export const useSetMailModule = () => {
   });
 };
 
+export const useMailProviderRows = (locale: string) =>
+  useQuery<MobileMailRow[]>({
+    queryKey: ['mailbox', 'provider-rows', locale],
+    queryFn: async () => mobileMailRows(
+      await api.get<{ providers?: MobileMailProvider[] }>('/mail/providers/mobile-summary'), locale),
+    retry: false,
+  });
+
 export const useMailAccount = () =>
   useQuery({ queryKey: ['mailbox', 'account'], queryFn: () => api.get<MailAccount | null>('/mailbox/account'), retry: false });
 export const useConnectMail = () => {
   const qc = useQueryClient();
-  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string; smtp_secret?: string }>({
+  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string; smtp_secret?: string; client_secret?: string }>({
     mutationFn: (b) => api.put('/mailbox/account', { body: b }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
@@ -57,6 +66,26 @@ export const useMailMarkRead = () => {
 };
 export const useMailSend = () =>
   useMutation<{ sent: boolean }, ApiError, { to: string; subject: string; body_text: string }>({ mutationFn: (b) => api.post('/mailbox/send', { body: b }) });
+export interface MailPubsubSettings { audience: string; service_account: string }
+export const useMailPubsub = () =>
+  useQuery({ queryKey: ['mailbox', 'pubsub'], queryFn: () => api.get<MailPubsubSettings>('/mailbox/pubsub'), retry: false });
+export const useSaveMailPubsub = () => {
+  const qc = useQueryClient();
+  return useMutation<MailPubsubSettings, ApiError, { audience: string; service_account: string; reason: string }>({
+    mutationFn: (b) => api.put('/mailbox/pubsub', { body: b }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox', 'pubsub'] }),
+  });
+};
+export const useMailTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<MailAccount, ApiError, void>({
+    mutationFn: () => api.post('/mailbox/account/test'),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
+  });
+};
+export interface MailDeliveryRow { id: string; kind: string; status: string; attempts: number; detail: string; created_at: string }
+export const useMailDeliveryLog = () =>
+  useQuery({ queryKey: ['mailbox', 'delivery-log'], queryFn: () => api.get<MailDeliveryRow[]>('/mailbox/delivery-log'), retry: false });
 export const useMailSyncLog = () =>
   useQuery({ queryKey: ['mailbox', 'sync-log'], queryFn: () => api.get<MailSyncLogRow[]>('/mailbox/sync-log'), retry: false });
 

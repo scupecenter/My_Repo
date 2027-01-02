@@ -16,7 +16,8 @@ import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
-import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
+import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, smtpFromTransport, transportFingerprint } from '../db/transport-settings';
+import { mailApiTest } from './mail-api';
 import { MailApiError, mailApiSend, type MailApiConfig } from './mail-api';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { redactString } from '../common/redact';
@@ -52,7 +53,10 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * Both write into the caller's request transaction, so a change that rolls back sends nothing. Mails leave the server from the worker (every minute
  * when JOBS_ENABLED is on, `processQueue()` in tests), with retry and back-off (setting `mail.retry_minutes`), then `dead` and an in-app notice to the
  * System Admins. Security alerts are queued by the database itself (sec_alert_raise) to every active System Admin.
- * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
+ * Packages 17/49: the sealed Settings transport row is the ONLY source (no
+ * environment fallback). With the channel off or incomplete the worker marks
+ * each mail `logged`: the System Log records the kind, the masked address and
+ * the subject (never the body).
  */
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
@@ -63,32 +67,50 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
     this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'workspace.localdomain' };
   }
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {}
 
+  /** The environment config is never a mail source (packages 17/49). */
   get enabled(): boolean {
-    return this.cfg.enabled;
+    return false;
   }
 
+  private static readonly OFF: MailConfig = {
+    enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
+    rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'mail.localdomain',
+  };
+
   /**
-   * TEST2-20261218-28 (P01): the config a send actually uses — the enabled
-   * stored SMTP settings when complete, else the server environment. Read at
-   * send/status/test time, so activating in Settings needs no restart.
+   * The config a send actually uses: the enabled stored Settings row only.
+   * No environment fallback (packages 17/49); read at send/status/test time,
+   * so activating in Settings needs no restart.
    */
   async effectiveCfg(): Promise<MailConfig> {
-    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg;
+    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? MailService.OFF;
   }
 
   /** The mail channel in force: a stored API provider (Resend/SendGrid/
-   * Mailgun) wins over SMTP; else stored SMTP; else the environment. */
+   * Mailgun/Outlook/Gmail) wins over stored SMTP; off means logged. */
   async effectiveMail(): Promise<{ smtp: MailConfig; api: MailApiConfig | null }> {
     const rt = await runtimeTransport(this.db, this.config, 'smtp');
     const api = mailApiFromTransport(rt);
-    return { smtp: smtpFromTransport(rt) ?? this.cfg, api };
+    return { smtp: smtpFromTransport(rt) ?? MailService.OFF, api };
   }
 
   /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */
-  fingerprint(cfg: MailConfig = this.cfg): string {
+  fingerprint(cfg: MailConfig = MailService.OFF): string {
     if (!cfg.enabled) return 'disabled';
     return createHash('sha256').update([cfg.host, cfg.port, cfg.tls, cfg.fromAddress, cfg.user ?? '', cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
+  }
+
+  /** The fingerprint of the channel actually in force: an API/Outlook provider
+   *  is identified by provider, sender and its non-secret connection ids, so a
+   *  test mail only verifies the exact settings it was sent with. */
+  private channelFingerprint(cfg: MailConfig, api: MailApiConfig | null): string {
+    if (!api) return this.fingerprint(cfg);
+    return createHash('sha256').update([
+      api.provider, api.fromAddress, api.domain, api.apiBase,
+      api.tenantId ?? '', api.clientId ?? '', api.cloud ?? '',
+    ].join('|')).digest('hex').slice(0, 32);
   }
 
   onApplicationBootstrap(): void {
@@ -184,7 +206,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg, api: MailApiConfig | null = null): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
+  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = MailService.OFF, api: MailApiConfig | null = null): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
     // 03: claim-time unified suppression (enqueue trigger is the first line).
     if (this.selfHealing && !m.kind.startsWith('security_alert')
         && await this.selfHealing.isSuppressed('mail_send', 'email', m.to_address)) {
@@ -218,6 +240,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
       const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'workspace'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'mail.localdomain'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
@@ -227,16 +250,16 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       // (the #4375 mail-bounce webhook remains the provider-feedback door).
       if (smtpPermanent && this.selfHealing) {
         await this.selfHealing.recordSendFailure('mail_send', 'email', m.to_address,
-          'hard_bounce', 'smtp', this.scrub(msg, cfg), m.id);
+          'hard_bounce', 'smtp', this.scrub(msg, cfg, api), m.id);
       }
-      return { outcome: permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg), messageId: null };
+      return { outcome: permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg, api), messageId: null };
     }
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
-  private scrub(s: string, cfg: MailConfig = this.cfg): string {
+  private scrub(s: string, cfg: MailConfig = MailService.OFF, api: MailApiConfig | null = null): string {
     let out = redactString(s).slice(0, 300);
-    for (const secret of [cfg.pass, cfg.user, this.cfg.pass, this.cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
+    for (const secret of [cfg.pass, cfg.user, api?.apiKey, api?.gmailRefreshToken, api?.gmailClientSecret]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;
   }
 
@@ -249,7 +272,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   async status() {
     await this.requireOps();
     const { smtp: cfg, api } = await this.effectiveMail();
-    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint(cfg)}::text) AS j`))[0]!.j;
+    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.channelFingerprint(cfg, api)}::text) AS j`))[0]!.j;
     const n = (k: string): number => Number(s[k] ?? 0);
     const verifiedAt = (s.verified_at as string | null) ?? null;
     return {
@@ -258,7 +281,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
       state: !cfg.enabled && !api ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
       settings: api
-        ? { host: api.apiBase || api.provider, port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
+        ? { host: api.apiBase || (api.provider === 'gmail' ? 'gmail.googleapis.com'
+            : api.provider === 'outlook'
+              ? (api.cloud === 'us_gov' ? 'graph.microsoft.us' : api.cloud === 'china' ? 'microsoftgraph.chinacloudapi.cn' : 'graph.microsoft.com')
+              : api.provider), port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
         : cfg.enabled
           ? { host: cfg.host, port: cfg.port, tls: cfg.tls, from: cfg.fromHeader, auth: !!cfg.user, verify_certificate: cfg.rejectUnauthorized }
           : null,
@@ -274,14 +300,59 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   transport() { return getTransport(this.db, 'smtp'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 
+  /**
+   * Test Connection for the stored draft (packages 17/49): proves the exact
+   * saved config + sealed secret against the provider (SMTP: a real test mail
+   * to the admin; API providers: their native key/profile door), then stamps
+   * config._test with the configuration fingerprint. Enabling afterwards is
+   * refused by saveTransport unless this stamp is fresh and still matches.
+   */
+  async testTransport(auth: AuthContext) {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can test the mail channel.' });
+    const rt = await runtimeTransport(this.db, this.config, 'smtp', { includeDisabled: true });
+    if (!rt) throw new ProblemException(422, 'mail_not_configured', { detail: 'Save the mail channel settings as a draft in Settings first, then run Test Connection.' });
+    const api = mailApiFromTransport({ ...rt, enabled: true });
+    const smtp = smtpFromTransport({ ...rt, enabled: true });
+    let ok = false;
+    let detail: string;
+    if (api) {
+      const r = await mailApiTest(api);
+      ok = r.ok; detail = r.detail;
+    } else if (smtp) {
+      try {
+        await smtpSend(smtp, {
+          to: auth.user.email, subject: '[Workspace] Mail channel test / اختبار قناة البريد',
+          text: 'Test Connection for the stored mail channel settings.\nاختبار اتصال لإعدادات قناة البريد المحفوظة.',
+          kind: 'mail.test',
+        });
+        ok = true; detail = 'SMTP test mail sent to the admin address.';
+      } catch (e) {
+        detail = this.scrub(e instanceof Error ? e.message : 'SMTP test failed', smtp, null);
+      }
+    } else {
+      throw new ProblemException(422, 'mail_not_configured', { detail: 'The saved mail channel settings are incomplete; complete them in Settings, then run Test Connection.' });
+    }
+    const fingerprint = transportFingerprint(rt.config, rt.secret);
+    const stored = await getTransport(this.db, 'smtp');
+    await saveTransport(this.db, this.config, 'smtp', {
+      enabled: rt.enabled && ok,
+      config: { ...rt.config, _test: { fingerprint, status: ok ? 'ok' : 'error', at: new Date().toISOString() } },
+      reason: 'mail channel test connection',
+      version: typeof stored.version === 'number' ? stored.version : undefined,
+    }, { testStamp: true });
+    return { ok, detail: this.scrub(detail, smtp ?? MailService.OFF, api), fingerprint };
+  }
+
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     const { smtp: cfg, api } = await this.effectiveMail();
-    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or mail API provider settings in Settings and switch the channel on, or set SMTP_HOST and SMTP_FROM in the server environment.' });
+    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: save the complete SMTP or mail API provider settings in Settings as a draft, run Test Connection, then switch the channel on.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
     const text = `This is a test mail of Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Workspace.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
+    const text = `This is a test mail from the workspace system, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام مساحة العمل.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
+    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.channelFingerprint(cfg, api)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
     const m = claimed[0];
@@ -336,8 +407,9 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** For the health check: words only. */
   async healthWord(): Promise<'ok' | 'disabled' | 'unverified' | 'failing'> {
-    if (!this.cfg.enabled) return 'disabled';
-    const s = (await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint()}::text) AS j`))[0]!.j;
+    const { smtp: cfg, api } = await this.effectiveMail();
+    if (!cfg.enabled && !api) return 'disabled';
+    const s = (await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.channelFingerprint(cfg, api)}::text) AS j`))[0]!.j;
     if (Number(s.dead_24h ?? 0) > 0) return 'failing';
     return s.verified_at || s.last_sent_at ? 'ok' : 'unverified';
   }

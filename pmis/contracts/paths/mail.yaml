@@ -1,4 +1,4 @@
-# arc20-order: 2477 blank-after: 1
+# arc20-order: 2477
   /mail/bounce-webhook:
     post:
       tags: [settings]
@@ -26,3 +26,21 @@
               schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 2688
+  /mail/providers/report:
+    get:
+      tags: [mail]
+      operationId: mailProvidersReport
+      summary: Report Center rows for mail providers
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2689
+  /mail/providers/mobile-summary:
+    get:
+      tags: [mail]
+      operationId: mailProvidersMobileSummary
+      summary: Connect Mobile mail provider summary
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }

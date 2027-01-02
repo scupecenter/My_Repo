@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ExternalCall } from '../common/decorators';
+import { Public } from '../auth/decorators';
 import { MailboxService } from './mailbox.service';
 
 /**
@@ -30,6 +31,18 @@ export class MailboxController {
     return this.svc.connect(body);
   }
 
+  @ExternalCall()
+  @Post('account/test')
+  @HttpCode(200)
+  testConnection() {
+    return this.svc.testConnection();
+  }
+
+  @Get('delivery-log')
+  deliveryLog(@Query() q: Record<string, unknown>) {
+    return this.svc.deliveryLog(q);
+  }
+
   @Delete('account')
   @HttpCode(204)
   disconnect() {
@@ -51,6 +64,36 @@ export class MailboxController {
   @Get('messages/:id')
   message(@Param('id') id: string) {
     return this.svc.message(id);
+  }
+
+  @Get('messages/:id/attachments')
+  attachments(@Param('id') id: string) {
+    return this.svc.attachments(id);
+  }
+
+  @Get('attachments/:id/download')
+  attachmentDownload(@Param('id') id: string) {
+    return this.svc.attachmentDownload(id);
+  }
+
+  @Get('pubsub')
+  pubsubSettings() {
+    return this.svc.pubsubSettings();
+  }
+
+  @Put('pubsub')
+  setPubsubSettings(@Body() body: unknown) {
+    return this.svc.setPubsubSettings(body);
+  }
+
+  /** Gmail Pub/Sub push (public; Google OIDC token is the gate). ExternalCall:
+   * the verified push runs the real Gmail history sync, never a record-only no-op. */
+  @Public()
+  @ExternalCall()
+  @Post('gmail/push')
+  @HttpCode(200)
+  gmailPush(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    return this.svc.gmailPush(body, authorization);
   }
 
   @Post('messages/:id/read')
