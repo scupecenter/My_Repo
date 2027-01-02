@@ -19,6 +19,9 @@ export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => v
   const [busy, setBusy] = useState(false);
   const list = api.dirtyList('settings');
   if (list.length === 0) return null;
+  // Must-have 6: a dirty page with no onSave cannot be saved from this bar (it saves through its own
+  // dialog or button). Say so, naming the page, instead of skipping it silently.
+  const unsavable = list.filter((s) => !s.onSave);
   // a page that supplies its own list wins; else what was changed in the page's controls (old and new value); else the page by name (rows added, removed or moved)
   const recorded = getRecorded?.() ?? [];
   const own = list.flatMap((s) => s.changes ?? []);
@@ -40,6 +43,11 @@ export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => v
   };
   return (
     <>
+      {unsavable.length > 0 && (
+        <InfoBanner tone="notice" testid="settings-unsavable-banner">
+          {t('settings.unsavable', { pages: unsavable.map((s) => s.label ?? t('settings.this_page')).join(', ') })}
+        </InfoBanner>
+      )}
       <SaveBar changes={changes} needsReason={needsReason} busy={busy} onSave={(r) => void save(r)} onDiscard={onDiscard} testid="settings-save-bar" />
     </>
   );

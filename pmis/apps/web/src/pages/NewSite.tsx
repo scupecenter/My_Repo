@@ -1,5 +1,5 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -12,6 +12,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { Select } from '@/components/ui/Select';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -52,12 +53,11 @@ export function NewSite() {
   // D49: the live workflow version's lock mode preselects the Workflow Locks column of a NEW site (Strict stays the default; the person can change it on the form).
   const versions = useWorkflowVersions();
   const modeDefault = ((versions.data?.items ?? []).find((v) => v.is_current) as { lock_mode?: string } | undefined)?.lock_mode === 'open' ? 'Open' : '';
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (seeded.current || !versions.data) return;
-    seeded.current = true;
-    if (modeDefault) setF((p) => (p.workflow_locks === '' && !p.site_code ? { ...p, workflow_locks: modeDefault } : p));
-  }, [versions.data, modeDefault]);
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && versions.data) {
+    setSeeded(true);
+    if (modeDefault && f.workflow_locks === '' && !f.site_code) setF((p) => ({ ...p, workflow_locks: modeDefault }));
+  }
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -94,18 +94,18 @@ export function NewSite() {
       <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
       {o.type === 'date'
         ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-required={o.required || undefined} />}
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
+        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined} aria-required={o.required || undefined} />}
+      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
   const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
     <div>
       <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
-      <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
+      <Select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `ns-error-${k}` : undefined}>
         {o.blank !== undefined && <option value="">{o.blank}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
+      </Select>
+      {errors[k] && <p role="alert" id={`ns-error-${k}`} className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
   const warnList = (ws: NonNullable<SiteDraft['warnings']>, tid: string) => (
@@ -165,6 +165,7 @@ export function NewSite() {
         <h2 id="ns-drafts-title" className="mb-2 text-lg font-bold">{t('newSite.drafts')}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm" data-testid="ns-drafts">
+            <caption className="sr-only">{t('newSite.drafts')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['code', 'name', 'region', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`newSite.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {items.map((d) => {

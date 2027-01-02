@@ -43,4 +43,16 @@ describe('data quality settings (0476)', () => {
     await expect(set({ ...body(), extra: 1 }, 'unknown key', saved.version)).rejects.toThrow();
     await db.query('ROLLBACK');
   });
+
+  it('DI-8 (10210): accepts the three new checks and leaves them off by default', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const st = (await db.query('SELECT data_quality_state() AS j')).rows[0].j;
+    expect(st.checks).not.toContain('register_required_empty');
+    expect(st.checks).not.toContain('intake_waiting');
+    expect(st.checks).not.toContain('pmo_data_freshness');
+    const saved = (await set(body({ checks: ['site_required_empty', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] }), 'switch the DI-8 checks on', st.version)).rows[0].j;
+    expect(saved.checks).toEqual(['site_required_empty', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness']);
+    await db.query('ROLLBACK');
+  });
 });

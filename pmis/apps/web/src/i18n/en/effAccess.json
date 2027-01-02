@@ -1,0 +1,11 @@
+{
+  "effAccess": {
+    "title": "What this person can open",
+    "hint": "The final result of their roles, profiles, regions, modules and delegations today. Read only.",
+    "none": "Nothing yet: no active assignment or delegation.",
+    "module": "Module",
+    "rights": "Rights",
+    "regions": "Regions",
+    "everything": "Everything (System Admin)"
+  }
+}

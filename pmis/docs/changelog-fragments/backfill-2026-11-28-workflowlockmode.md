@@ -1,0 +1,2 @@
+## 2026-11-28 (WorkflowLockMode): Workflow-version lock mode: Strict or Open (contract 0.15.321, migration 0491)
+**Added.** Decision D49 part 1: `workflow_definitions.lock_mode` (`strict` by default for every existing version, so no behaviour changes, or `open`); and the door `admin_wf_lock_mode(version, etag, mode, reason)` and the route `PUT /workflow/versions/{version}/lock-mode` (`workflow_versions.administer` right, step-up verification, If-Match, draft only, audited). No site changes; and the site key remains the override.
