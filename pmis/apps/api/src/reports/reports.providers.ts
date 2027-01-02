@@ -37,3 +37,5 @@ export const REPORTS_PROVIDERS = [
     inject: [ReportsService, ReportAdvancedService],
   },
 ];
+
+export { OM_CONTROLLERS, OM_PROVIDERS } from '../om/om.providers';

@@ -230,7 +230,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, OmFacSettingsCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -676,6 +676,7 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
+          <Route path="om-fac" element={<OmFacSettingsCard />} />
           <Route path="pmo-integration" element={<PmoIntegrationSettings />} />
           <Route path="wbs" element={<PmoWbsSettings />} />
           <Route path="contract-lifecycle" element={<ContractLifecycleSettings />} />

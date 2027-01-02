@@ -1,0 +1,173 @@
+# arc20-order: 2688
+  /om/fac:
+    post:
+      tags: [om-fac]
+      operationId: createOmFac
+      summary: Create a draft Final Acceptance certificate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacInput'}
+      responses:
+        '200':
+          description: The draft FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2689
+  /om/fac/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: issueOmFac
+      summary: Issue FAC; ends contract custody and unlocks retention release
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacIssueInput'}
+      responses:
+        '200':
+          description: The issued FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2690
+  /om/retention-releases:
+    post:
+      tags: [om-fac]
+      operationId: requestOmRetentionRelease
+      summary: Request a retention release against an issued FAC (PO/IPC references)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionInput'}
+      responses:
+        '200':
+          description: The requested release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2691
+  /om/retention-releases/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: decideOmRetentionRelease
+      summary: Approve, release or reject a retention release (requester never approves)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionDecisionInput'}
+      responses:
+        '200':
+          description: The release after the decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2692
+  /om/faults/{id}/routing:
+    post:
+      tags: [om-fac]
+      operationId: routeOmFaultWarranty
+      summary: Route a fault to warranty contractor or O&M operations
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The routing decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWarrantyRouting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2693
+  /om/cost-lines:
+    post:
+      tags: [om-fac]
+      operationId: createOmCostLine
+      summary: Create a CAPEX or OPEX cost line with material quantities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineInput'}
+      responses:
+        '200':
+          description: The cost line with generated variance.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2694
+  /om/cost-lines/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: closeOmCostLine
+      summary: Close a cost line; material variance needs reason and second-person approval
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineCloseInput'}
+      responses:
+        '200':
+          description: The closed cost line.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2695
+  /om/cost-summary:
+    get:
+      tags: [om-fac]
+      operationId: getOmCostSummary
+      summary: CAPEX/OPEX totals, open material variance value and released retention
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The cost summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

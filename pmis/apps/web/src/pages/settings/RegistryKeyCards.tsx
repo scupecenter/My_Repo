@@ -3,11 +3,13 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQrLabelsSettings, useSaveQrLabelsSettings, type QrEntityType, type QrLabelSize, type QrLabelsView } from '@/api/qrLabels';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
+import { useOmFacSettings, useSaveOmFacSettings, type OmFacSettings } from '@/api/omFac';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { OmFacPanel } from '@/components/OmFacPanel';
 
 /**
  * The three keys that were declared 'no screen' in the registry (9639) get their proper admin cards here
@@ -471,6 +473,89 @@ export function QrLabelsSettingsCard() {
             onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
           })}>
           <p className="text-sm text-mute" data-testid="qr-confirm">{t('qr.confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/** om.fac (999737): the FAC/retention/costs switch and its rules. Off by default;
+ * reads/writes the dedicated door (GET/PUT /settings/om-fac, System Admin,
+ * step-up + reason, audited); AI can_execute stays hard false. */
+export function OmFacSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useOmFacSettings();
+  const save = useSaveOmFacSettings();
+  const [draft, setDraft] = useState<Omit<OmFacSettings, 'updated_at' | 'updated_by'> | null>(null);
+  const [open, setOpen] = useState(false);
+  if (q.isError && (q.error as { status?: number }).status === 403)
+    return <section className="card p-4" data-testid="om-fac-settings-readonly"><p className="text-sm text-mute">{t('registryCards.readonly')}</p></section>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="om-fac-settings-loading" />;
+  const cur = q.data;
+  const v = draft ?? {
+    version: cur.version, enabled: cur.enabled, retention_release_pct: cur.retention_release_pct,
+    require_dlp_end: cur.require_dlp_end, require_zero_critical_snags: cur.require_zero_critical_snags,
+    auto_route_dlp_fault_to_contractor: cur.auto_route_dlp_fault_to_contractor,
+    default_retention_pct: cur.default_retention_pct, cost_class_rules: cur.cost_class_rules,
+    material_variance_tolerance_qty: cur.material_variance_tolerance_qty, ai: { can_execute: false as const },
+  };
+  const bad = !(v.retention_release_pct >= 0 && v.retention_release_pct <= 100)
+    || !(v.default_retention_pct >= 0 && v.default_retention_pct <= 100)
+    || !(v.material_variance_tolerance_qty >= 0);
+  const set = (patch: Partial<typeof v>) => setDraft({ ...v, ...patch, ai: { can_execute: false } });
+  const boolField = (key: 'enabled' | 'require_dlp_end' | 'require_zero_critical_snags' | 'auto_route_dlp_fault_to_contractor') => (
+    <label key={key} className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={`om-fac-set-${key}`} checked={v[key]}
+        onChange={(e) => set({ [key]: e.target.checked } as Partial<typeof v>)} />
+      {t(`registryCards.omfac_${key}`)}
+    </label>
+  );
+  const numField = (key: 'retention_release_pct' | 'default_retention_pct' | 'material_variance_tolerance_qty') => (
+    <label key={key} className="block text-sm">
+      <span className="font-semibold">{t(`registryCards.omfac_${key}`)}</span>
+      <input type="number" dir="ltr" className="input mt-1 block w-32" min={0} step="any"
+        data-testid={`om-fac-set-${key}`} value={Number.isFinite(v[key]) ? v[key] : ''}
+        onChange={(e) => set({ [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) } as Partial<typeof v>)} />
+    </label>
+  );
+  const classField = (key: keyof OmFacSettings['cost_class_rules']) => (
+    <label key={key} className="block text-sm">
+      <span className="font-semibold">{t(`registryCards.omfac_cost_${key}`)}</span>
+      <select className="input mt-1 block w-32" data-testid={`om-fac-set-cost-${key}`} value={v.cost_class_rules[key]}
+        onChange={(e) => set({ cost_class_rules: { ...v.cost_class_rules, [key]: e.target.value as 'CAPEX' | 'OPEX' } })}>
+        <option value="CAPEX">CAPEX</option><option value="OPEX">OPEX</option>
+      </select>
+    </label>
+  );
+  return (
+    <section className="card space-y-4 p-4" data-testid="om-fac-settings">
+      <div>
+        <h2 className="font-bold">{t('registryCards.omfac_title')}</h2>
+        <p className="text-sm text-mute">{t('registryCards.omfac_note')}</p>
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {boolField('enabled')}{boolField('require_dlp_end')}
+        {boolField('require_zero_critical_snags')}{boolField('auto_route_dlp_fault_to_contractor')}
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {numField('retention_release_pct')}{numField('default_retention_pct')}{numField('material_variance_tolerance_qty')}
+        {classField('warranty')}{classField('post_warranty')}{classField('capital_replacement')}
+      </div>
+      <label className="flex items-center gap-2 text-sm text-mute">
+        <input type="checkbox" data-testid="om-fac-set-ai-can-execute" checked={false} disabled readOnly />
+        {t('registryCards.omfac_ai_can_execute')}
+      </label>
+      {bad && <p role="alert" className="text-xs text-lateInk" data-testid="om-fac-settings-invalid">{t('registryCards.omfac_invalid')}</p>}
+      <button type="button" className="btn btn-accent" data-testid="om-fac-settings-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {cur.enabled && <OmFacPanel />}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="om-fac-dialog" title={t('registryCards.omfac_title')}
+          busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ ...v, reason }, {
+            onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
+          })}>
+          <p className="text-sm text-mute" data-testid="om-fac-confirm">{t('registryCards.omfac_confirm')}</p>
         </FormDialog>
       )}
     </section>

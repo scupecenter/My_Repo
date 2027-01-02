@@ -72,3 +72,131 @@
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2681
+  /finance-hub/om-fac-retention:
+    get:
+      tags: [finance]
+      operationId: getFinanceOmFacRetention
+      summary: O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999737)
+      description: Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (om.fac enabled, default off). Every summary part is read inside the caller scope (invoices/warranty_dlp register regions, contract_lifecycle regions over the contract site, warehouse regions).
+      responses:
+        '200':
+          description: The O&M FAC retention summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceOmFacRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2682
+  /finance-hub/fac-retention/{contractId}:
+    get:
+      tags: [finance]
+      operationId: getFacRetentionStatus
+      summary: FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
+      description: O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac off by default.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The FAC retention status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /finance-hub/fac-retention/{contractId}/recommend:
+    post:
+      tags: [finance]
+      operationId: recommendFacRetention
+      summary: O&M recommends FAC for a contract (0.15.999737)
+      description: O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac is off, without a reason, or when already recommended.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionRecommendInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the recommendation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /finance-hub/fac-retention/{contractId}/approve:
+    post:
+      tags: [finance]
+      operationId: approveFacRetention
+      summary: Delivery financially approves FAC; retention becomes eligible (0.15.999737)
+      description: O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionActionInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the approval.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /finance-hub/fac-retention/{contractId}/release:
+    post:
+      tags: [finance]
+      operationId: releaseFacRetention
+      summary: Release the retention of an eligible contract (0.15.999737)
+      description: O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionActionInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /finance-hub/warranty-fault-route:
+    post:
+      tags: [finance]
+      operationId: routeWarrantyFault
+      summary: Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
+      description: O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarrantyFaultRouteInput'}
+      responses:
+        '201':
+          description: The routing decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyFaultRoute'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

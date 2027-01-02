@@ -965,6 +965,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | meeting_actions | Meeting actions. |
 | warehouse_serials | Serial stock (the item master stays). |
 | warehouse_site_qty | Stock per site. |
+| custody_transfers | Append-only dual-custody transfers (999737); project data. |
+| om_fac_certificates | FAC certificates (999737); project data. |
+| om_retention_releases | Retention releases against issued FAC (999737); project data. |
+| om_cost_lines | CAPEX/OPEX cost lines and material variance (999737); project data. |
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |

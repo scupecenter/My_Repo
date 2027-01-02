@@ -80,6 +80,8 @@ export interface DailyJobResult {
   engineSuppressed?: string[];
   /** AUTO-14 (12844): procurement drafts opened by the daily material_replenishment step */
   materialDrafts?: number;
+  /** AUTO-16 (12846): escalations + cost lines from the daily om_escalation_cost step */
+  omEscalationCost?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -284,6 +286,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
         const material = await this.materialReplenishment();
         if (material > 0) result.materialDrafts = material;
+        const omEsc = await this.omEscalationCost();
+        if (omEsc > 0) result.omEscalationCost = omEsc;
         const retention = await this.notificationsRetention();
         if (retention.archived > 0) result.notificationsArchived = retention.archived;
         if (retention.purged > 0) result.notificationsPurged = retention.purged;
@@ -366,6 +370,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     });
     if (n === null) {
       this.log.warn('material replenishment failed');
+      return 0;
+    }
+    return n;
+  }
+
+  /** AUTO-16 (12846): escalation ladder + closed-ticket cost capture. */
+  private async omEscalationCost(): Promise<number> {
+    if (!(await this.jobEnabled('om_escalation_cost'))) return 0;
+    const n = await this.runs.run('om_escalation_cost', async (tx) => {
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_escalation_cost_tick() AS j`;
+      const esc = (r[0]?.j?.escalation ?? {}) as Record<string, unknown>;
+      return Number(esc.escalated ?? 0) + Number(r[0]?.j?.cost_lines ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('om escalation cost tick failed');
       return 0;
     }
     return n;
@@ -801,6 +820,29 @@ Open the app or reply to this email to answer.
       await this.runs.finish(run, 'failed', null, message);
       this.log.warn(`contractor alerts failed: ${message}`);
       await this.syslog.write('error', 'contractor alerts failed', { error: message });
+      return 0;
+    }
+  }
+
+  /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
+  private async slaEscalations(): Promise<number> {
+    if (!(await this.jobEnabled('sla_escalation'))) return 0;
+    const run = await this.runs.start('sla_escalation');
+    try {
+      const n = await this.db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.sla_escalation')) AS ok`;
+        if (!lock[0]?.ok) return null;
+        await this.runs.context(tx, 'sla_escalation');
+        const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
+        return Number(r[0]?.n ?? 0);
+      }, { maxWait: 10_000, timeout: 60_000 });
+      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
+      return n ?? 0;
+    } catch (e) {
+      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`sla escalation failed: ${message}`);
+      await this.syslog.write('error', 'sla escalation failed', { error: message });
       return 0;
     }
   }

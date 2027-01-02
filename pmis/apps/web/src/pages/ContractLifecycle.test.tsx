@@ -21,6 +21,9 @@ const list = {
     contract_value: 1250, currency: 'LYD', advance_amount: 100, start_date: '2026-01-01', end_date: '2026-12-31',
     state: 'active', version: 3, current_amendment_no: 1, renewal_due_date: '2026-12-31', auto_renewal: false,
     days_to_expiry: 10, days_to_renewal: 10, created_at: '2026-01-01', updated_at: '2026-02-01',
+    contract_role: 'delivery', cost_class: 'capex', retention_pct: 10, fac_ref: null, fac_date: null,
+    bond_kind: 'performance', bond_amount: 125, bond_expiry_date: null, bond_released_date: null,
+    final_account_amount: null, final_account_date: null, om_contract_id: null,
   }],
   total: 1,
 };

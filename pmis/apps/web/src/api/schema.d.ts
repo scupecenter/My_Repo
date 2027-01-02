@@ -58056,6 +58056,280 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/om-fac-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999737)
+         * @description Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (om.fac enabled, default off). Every summary part is read inside the caller scope (invoices/warranty_dlp register regions, contract_lifecycle regions over the contract site, warehouse regions).
+         */
+        get: operations["getFinanceOmFacRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
+         * @description O&M pack 7/8 (999737), folded from
+         */
+        get: operations["getFacRetentionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * O&M recommends FAC for a contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac is off, without a reason, or when already recommended.
+         */
+        post: operations["recommendFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delivery financially approves FAC; retention becomes eligible (0.15.999737)
+         * @description O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+         */
+        post: operations["approveFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release the retention of an eligible contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+         */
+        post: operations["releaseFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/warranty-fault-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
+         * @description O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+         */
+        post: operations["routeWarrantyFault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/om-fac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O&M FAC and costs settings (signed-in user) */
+        get: operations["getOmFacSettings"];
+        /** Save O&M FAC settings (System Admin, reason, step-up, If-Match, audited) */
+        put: operations["putOmFacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/fac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a draft Final Acceptance certificate */
+        post: operations["createOmFac"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/fac/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Issue FAC; ends contract custody and unlocks retention release */
+        patch: operations["issueOmFac"];
+        trace?: never;
+    };
+    "/om/retention-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a retention release against an issued FAC (PO/IPC references) */
+        post: operations["requestOmRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/retention-releases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve, release or reject a retention release (requester never approves) */
+        patch: operations["decideOmRetentionRelease"];
+        trace?: never;
+    };
+    "/om/faults/{id}/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Route a fault to warranty contractor or O&M operations */
+        post: operations["routeOmFaultWarranty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/cost-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a CAPEX or OPEX cost line with material quantities */
+        post: operations["createOmCostLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/cost-lines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Close a cost line; material variance needs reason and second-person approval */
+        patch: operations["closeOmCostLine"];
+        trace?: never;
+    };
+    "/om/cost-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CAPEX/OPEX totals, open material variance value and released retention */
+        get: operations["getOmCostSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -59323,6 +59597,29 @@ export interface components {
             auto_renewal?: boolean;
             renewal_notice_days?: number;
             renewal_terms?: string;
+            /**
+             * @description 0.15.999737 (O&M 7/8), default delivery.
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string} */
+            cost_class?: "capex" | "opex";
+            retention_pct?: number;
+            fac_ref?: string;
+            /** Format: date */
+            fac_date?: string;
+            /** @enum {string} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other";
+            bond_amount?: number;
+            /** Format: date */
+            bond_expiry_date?: string;
+            /** Format: date */
+            bond_released_date?: string;
+            final_account_amount?: number;
+            /** Format: date */
+            final_account_date?: string;
+            /** Format: uuid */
+            om_contract_id?: string;
         };
         /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
         ContractDetail: {
@@ -59380,6 +59677,29 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+            /**
+             * @description 0.15.999737 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ContractExpiryAlerts: {
             items: {
@@ -59455,6 +59775,29 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+            /**
+             * @description 0.15.999737 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ContractReasonInput: {
             reason?: string;
@@ -59490,6 +59833,29 @@ export interface components {
             auto_renewal?: boolean;
             renewal_notice_days?: number | null;
             renewal_terms?: string | null;
+            /**
+             * @description 0.15.999737 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ReadyReportLibrary: {
             groups: {
@@ -90017,6 +90383,541 @@ export interface components {
             /** Format: date */
             pat_expires_at: string | null;
             recipe: string[];
+        };
+        /** @description 0.15.999737. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register. */
+        FinanceOmFacRetention: {
+            /** @description om.fac enabled (default false, fields inert). */
+            enabled: boolean;
+            currency: string;
+            summary: null | {
+                contracts: number;
+                delivery_contracts: number;
+                om_contracts: number;
+                capex_value: number;
+                opex_value: number;
+                retention_held: number;
+                retention_released: number;
+                retention_remaining: number;
+                bonds_held: number;
+                bonds_released: number;
+                final_accounts: number;
+                final_account_value: number;
+                capitalized_assets: number;
+                capitalized_value: number;
+                dlp_open_faults: number;
+                dlp_routed_to_executing: number;
+            };
+        };
+        /** @description 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
+        FacRetentionStatus: {
+            /** Format: uuid */
+            contract_id: string;
+            contract_role: string;
+            /** Format: uuid */
+            site_id: string | null;
+            state: string;
+            currency: string;
+            contract_value: number;
+            retention_pct: number | null;
+            retention_amount: number | null;
+            /** @enum {string} */
+            retention_state: "locked" | "eligible" | "released";
+            /** Format: uuid */
+            fac_recommended_by: string | null;
+            /** Format: date-time */
+            fac_recommended_at: string | null;
+            /** Format: uuid */
+            fac_approved_by: string | null;
+            /** Format: date-time */
+            fac_approved_at: string | null;
+            fac_exception_ref: string | null;
+            /** Format: uuid */
+            retention_released_by: string | null;
+            /** Format: date-time */
+            retention_released_at: string | null;
+            critical_snags_open: number;
+            open_warranty_claims: number;
+            missing: ("disabled" | "om_recommendation" | "delivery_approval" | "independent_approval" | "zero_critical_snags")[];
+            /** @description om.fac setting (default false). */
+            enabled: boolean;
+            /** @enum {boolean} */
+            can_execute: false;
+        };
+        FacRetentionRecommendInput: {
+            reason: string;
+            exception_ref?: string | null;
+        };
+        FacRetentionActionInput: {
+            reason: string;
+        };
+        WarrantyFaultRouteInput: {
+            /** Format: uuid */
+            warranty_entity_id: string;
+            /**
+             * Format: date
+             * @description Defaults to today.
+             */
+            fault_date?: string;
+        };
+        /** @description 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
+        WarrantyFaultRoute: {
+            /** Format: uuid */
+            warranty_entity_id: string;
+            /** Format: uuid */
+            site_id: string | null;
+            contract_id: string | null;
+            contractor_record_id: string | null;
+            discipline: string | null;
+            /** Format: date */
+            fault_date: string;
+            /** Format: date */
+            dlp_start_date: string | null;
+            /** Format: date */
+            dlp_end_date: string | null;
+            inside_dlp: boolean;
+            /** @enum {string} */
+            route_to: "EXECUTING_CONTRACTOR" | "OM";
+            /** @enum {string} */
+            owning_unit: "DELIVERY" | "OM";
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            /** @enum {boolean} */
+            can_execute: false;
+        };
+        OmSlaHours: {
+            response: number;
+            restore: number;
+        };
+        OmOperationsSettings: {
+            version: number;
+            enabled: boolean;
+            sla_hours: {
+                PM: components["schemas"]["OmSlaHours"];
+                CM: components["schemas"]["OmSlaHours"];
+                EM: components["schemas"]["OmSlaHours"];
+            };
+            dispatch: {
+                auto_assign: boolean;
+                require_custody_scope: boolean;
+            };
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            platform_scope: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmOperationsSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            sla_hours: {
+                PM: components["schemas"]["OmSlaHours"];
+                CM: components["schemas"]["OmSlaHours"];
+                EM: components["schemas"]["OmSlaHours"];
+            };
+            dispatch: {
+                auto_assign: boolean;
+                require_custody_scope: boolean;
+            };
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmFault: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            kind: "PM" | "CM" | "EM";
+            /** @enum {string} */
+            domain: "site_hub" | "grid_power" | "optical_fiber" | "other";
+            /** @enum {string} */
+            severity: "critical" | "major" | "minor";
+            /** @enum {string} */
+            status: "reported" | "assigned" | "dispatched" | "in_progress" | "restored" | "closed" | "cancelled";
+            title: string;
+            description?: string | null;
+            asset_ref?: string | null;
+            /** Format: date-time */
+            reported_at: string;
+            /** Format: uuid */
+            assigned_to?: string | null;
+            /** Format: date-time */
+            assigned_at?: string | null;
+            /** Format: date-time */
+            dispatched_at?: string | null;
+            /** Format: date-time */
+            restored_at?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: date-time */
+            sla_response_due: string;
+            /** Format: date-time */
+            sla_restore_due: string;
+            sla_response_breached: boolean;
+            sla_restore_breached: boolean;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmFaultList: {
+            items: components["schemas"]["OmFault"][];
+        };
+        OmFaultInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            kind: "PM" | "CM" | "EM";
+            /** @enum {string} */
+            domain: "site_hub" | "grid_power" | "optical_fiber" | "other";
+            /** @enum {string} */
+            severity?: "critical" | "major" | "minor";
+            title: string;
+            description?: string | null;
+            asset_ref?: string | null;
+        };
+        OmFaultTransitionInput: {
+            /** @enum {string} */
+            action: "assign" | "dispatch" | "start" | "restore" | "close" | "cancel";
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** Format: uuid */
+            assigned_to?: string | null;
+            note?: string | null;
+        };
+        OmFaultEventList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                event: string;
+                /** Format: uuid */
+                actor_id?: string | null;
+                payload?: Record<string, never>;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        OmMetricsSettings: {
+            version: number;
+            enabled: boolean;
+            uptime_target_pct: number;
+            dlp_aging_days: number[];
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmMetricsSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            uptime_target_pct: number;
+            dlp_aging_days: number[];
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmMetricsPeriodInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: date-time */
+            period_from: string;
+            /** Format: date-time */
+            period_to: string;
+        };
+        OmMetricsReport: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: date-time */
+            period_from: string;
+            /** Format: date-time */
+            period_to: string;
+            formula_version: number;
+            period_hours: number;
+            downtime_hours: number;
+            uptime_pct?: number | null;
+            uptime_target_pct?: number;
+            failures: number;
+            mttr_hours?: number | null;
+            mtbf_hours?: number | null;
+            restored_total: number;
+            restored_on_time: number;
+            sla_compliance_pct?: number | null;
+            dlp_aging: {
+                bucket_0_30: number;
+                bucket_31_60: number;
+                bucket_61_90: number;
+                bucket_91_plus: number;
+                open_total: number;
+            };
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            /** Format: uuid */
+            snapshot_id?: string;
+            /** Format: date-time */
+            computed_at?: string;
+        };
+        OmMetricsSnapshotList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                period_from: string;
+                /** Format: date-time */
+                period_to: string;
+                metrics: components["schemas"]["OmMetricsReport"];
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        OmFacSettings: {
+            version: number;
+            enabled: boolean;
+            retention_release_pct: number;
+            require_dlp_end: boolean;
+            require_zero_critical_snags?: boolean;
+            auto_route_dlp_fault_to_contractor?: boolean;
+            default_retention_pct?: number;
+            cost_class_rules?: {
+                /** @enum {string} */
+                warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                post_warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                capital_replacement: "CAPEX" | "OPEX";
+            };
+            material_variance_tolerance_qty: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmFacSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            retention_release_pct: number;
+            require_dlp_end: boolean;
+            require_zero_critical_snags?: boolean;
+            auto_route_dlp_fault_to_contractor?: boolean;
+            default_retention_pct?: number;
+            cost_class_rules?: {
+                /** @enum {string} */
+                warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                post_warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                capital_replacement: "CAPEX" | "OPEX";
+            };
+            material_variance_tolerance_qty: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmFacInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** Format: date */
+            dlp_end?: string | null;
+            retention_total?: number;
+            currency?: string;
+        };
+        OmFacIssueInput: {
+            waiver_reason?: string | null;
+        };
+        OmFac: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            status: "draft" | "issued" | "rejected";
+            /** Format: date */
+            dlp_end?: string | null;
+            waiver_reason?: string | null;
+            retention_total: number;
+            currency: string;
+            /** Format: uuid */
+            issued_by?: string | null;
+            /** Format: date-time */
+            issued_at?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmRetentionInput: {
+            /** Format: uuid */
+            fac_id: string;
+            amount: number;
+            po_ref?: string | null;
+            ipc_no?: string | null;
+        };
+        OmRetentionDecisionInput: {
+            /** @enum {string} */
+            action: "approve" | "release" | "reject";
+        };
+        OmRetentionRelease: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fac_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            amount: number;
+            currency: string;
+            po_ref?: string | null;
+            ipc_no?: string | null;
+            /** @enum {string} */
+            status: "requested" | "approved" | "released" | "rejected";
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: date-time */
+            released_at?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmWarrantyRouting: {
+            /** @enum {string} */
+            route: "warranty_contractor" | "om_operations";
+            /** Format: uuid */
+            fault_id: string;
+            /** Format: uuid */
+            corrective_work_order_id?: string;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmCostLineInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            fault_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            description: string;
+            amount?: number;
+            currency?: string;
+            material_ref?: string | null;
+            qty_issued?: number;
+            qty_returned?: number;
+            qty_consumed?: number;
+            unit_cost?: number;
+        };
+        OmCostLineCloseInput: {
+            variance_reason?: string | null;
+        };
+        OmCostLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            fault_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            description: string;
+            amount: number;
+            currency: string;
+            material_ref?: string | null;
+            qty_issued: number;
+            qty_returned: number;
+            qty_consumed: number;
+            unit_cost: number;
+            variance_qty: number;
+            variance_value: number;
+            /** @enum {string} */
+            status: "open" | "reconciled" | "closed";
+            variance_reason?: string | null;
+            /** Format: uuid */
+            variance_approved_by?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmCostSummary: {
+            /** Format: uuid */
+            project_id: string;
+            capex_total: number;
+            opex_total: number;
+            open_variance_value: number;
+            retention_released: number;
+            /** @enum {boolean} */
+            ai_can_execute: false;
         };
     };
     responses: {
@@ -189613,6 +190514,454 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinanceOmFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The O&M FAC retention summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceOmFacRetention"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFacRetentionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The FAC retention status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recommendFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionRecommendInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the recommendation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionActionInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releaseFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionActionInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the release. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    routeWarrantyFault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarrantyFaultRouteInput"];
+            };
+        };
+        responses: {
+            /** @description The routing decision. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyFaultRoute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmFacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFacSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putOmFacSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmFacSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFacSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmFac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmFacInput"];
+            };
+        };
+        responses: {
+            /** @description The draft FAC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFac"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueOmFac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OmFacIssueInput"];
+            };
+        };
+        responses: {
+            /** @description The issued FAC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFac"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestOmRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description The requested release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmRetentionRelease"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideOmRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmRetentionDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The release after the decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmRetentionRelease"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    routeOmFaultWarranty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The routing decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWarrantyRouting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmCostLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmCostLineInput"];
+            };
+        };
+        responses: {
+            /** @description The cost line with generated variance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostLine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeOmCostLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OmCostLineCloseInput"];
+            };
+        };
+        responses: {
+            /** @description The closed cost line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostLine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmCostSummary: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cost summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostSummary"];
                 };
             };
             401: components["responses"]["Unauthorized"];

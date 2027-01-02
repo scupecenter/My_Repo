@@ -441,7 +441,19 @@ let mpReadOnly = false;
 export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 let mpExternalSuspended = { suspended: false, version: 0 };
 let updFeedSecretConfigured = false;
+let omFacCfg = { version: 0, enabled: false, retention_release_pct: 100, require_dlp_end: true, require_zero_critical_snags: true, auto_route_dlp_fault_to_contractor: true, default_retention_pct: 0, cost_class_rules: { warranty: 'OPEX', post_warranty: 'OPEX', capital_replacement: 'CAPEX' }, material_variance_tolerance_qty: 0, ai: { can_execute: false }, updated_at: null as string | null, updated_by: null as string | null };
 export const settingsHandlers = [
+  http.get(`${B}/settings/om-fac`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(omFacCfg, tag(omFacCfg.version)); }),
+  http.put(`${B}/settings/om-fac`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, omFacCfg.version); if (p) return p;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const { reason: _reason, ...cfg } = b; void _reason;
+    omFacCfg = { ...omFacCfg, ...cfg, version: omFacCfg.version + 1, ai: { can_execute: false } } as typeof omFacCfg;
+    return HttpResponse.json(omFacCfg, tag(omFacCfg.version));
+  }),
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
   http.get(`${B}/engines/search/corpora`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),

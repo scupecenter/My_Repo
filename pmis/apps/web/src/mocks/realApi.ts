@@ -2298,6 +2298,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/qr-labels'],
   ['get', '/settings/qr-labels'],
   ['put', '/settings/qr-labels'],
+  // O&M FAC/costs (999737): the om.fac settings screen door.
+  ['get', '/settings/om-fac'],
+  ['put', '/settings/om-fac'],
   ['post', '/qr-labels/ensure'],
   ['post', '/qr-labels/print-batch'],
   ['post', '/qr-labels/resolve'],
