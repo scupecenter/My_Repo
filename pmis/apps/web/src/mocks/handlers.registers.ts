@@ -644,7 +644,7 @@ export const registerHandlers = [
       if (!f || typeof f === 'string' || f.size === 0) return problem(422, 'validation_failed', 'The file is empty', { errors: [{ path: '/file', code: 'required' }] });
       if (f.name !== 'blob' && !f.name.toLowerCase().endsWith('.xlsx')) return reject(f.name.toLowerCase().endsWith('.xlsm') ? 'macros_not_allowed' : 'not_xlsx', 'Only plain .xlsx workbooks are accepted.');
       const text = await f.text();
-      if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing.');
+      if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Telecom ALM template: the hidden _tpl sheet is missing.');
       if (text.includes('retired')) return reject('outdated_version', `This file was made from version 1 of ${tpl}; the current version is 2. Download the template again.`);
       if (text.includes('tampered')) return reject('checksum_mismatch', 'The header row of the file was changed.');
       const big = /bigsites(\d+)/.exec(text); // a test file of many new sites: `bigsites469`
@@ -657,7 +657,7 @@ export const registerHandlers = [
       if (!f || typeof f === 'string' || f.size === 0) return problem(422, 'validation_failed', 'The file is empty', { errors: [{ path: '/file', code: 'required' }] });
       if (f.name !== 'blob' && !f.name.toLowerCase().endsWith('.xlsx')) return reject(f.name.toLowerCase().endsWith('.xlsm') ? 'macros_not_allowed' : 'not_xlsx', 'Only plain .xlsx workbooks are accepted.');
       const text = await f.text();
-      if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing.');
+      if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Telecom ALM template: the hidden _tpl sheet is missing.');
       if (text.includes('retired')) return reject('outdated_version', `This file was made from version 1 of ${tpl}; the current version is 2. Download the template again.`);
       if (text.includes('tampered')) return reject('checksum_mismatch', 'The header row of the file was changed.');
       if (text.includes('otherstream')) return reject('wrong_template', `This file is the template ${tpl === 'TPL-CIVIL' ? 'TPL-INSTALL' : 'TPL-CIVIL'}, but ${tpl} was selected.`);
@@ -685,15 +685,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Excel workbook', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Telecom ALM: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Workspace: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Workspace: it is ignored.' },
+        { code: 'column_not_owned', sheet: 'Excel workbook', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Telecom ALM: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Excel workbook', column: 'My own notes', message: 'The column "My own notes" is not owned by Telecom ALM: it is ignored.' },
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
     }
@@ -705,7 +705,7 @@ export const registerHandlers = [
     // (jsdom and undici have different File classes: a file that crossed the boundary may come back named "blob")
     if (f.name !== 'blob' && !f.name.toLowerCase().endsWith('.xlsx')) return reject(f.name.toLowerCase().endsWith('.xlsm') ? 'macros_not_allowed' : 'not_xlsx', 'Only plain .xlsx workbooks are accepted.');
     const text = await f.text();
-    if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing.');
+    if (text.includes('notpl')) return reject('tpl_missing', 'This file is not an approved Telecom ALM template: the hidden _tpl sheet is missing.');
     if (text.includes('retired')) return reject('outdated_version', `This file was made from version 1 of ${tpl}; the current version is 2. Download the template again.`);
     if (text.includes('tampered')) return reject('checksum_mismatch', 'The header row of the file was changed.');
     const b = makeBatch(key, tpl, f.name);
@@ -1102,7 +1102,7 @@ function makeStreamBatch(stream: NonNullable<MockBatch['stream']>, template_id: 
       errors: [{ column: 'Site ID', field: 'site_code', code: 'site_not_in_scope', message: 'Unknown site, or a site outside your regions.' }] },
   ];
   return { id: crypto.randomUUID(), register_key: null, stream, template_id, file_name, status: 'validated', version: 1, created: Date.now(), uploaded_by: viewer()!.employee_id ?? '9999', uploaded_at: new Date().toISOString(),
-    ...(group_id ? { group_id, part_sheet: 'Master' } : { part_sheet: 'Data' }), rows };
+    ...(group_id ? { group_id, part_sheet: 'Excel workbook' } : { part_sheet: 'Data' }), rows };
 }
 function toBatch(b: MockBatch): ImportBatch {
   const n = (a: string) => b.rows.filter((r) => r.action === a).length;

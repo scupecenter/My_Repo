@@ -106,8 +106,8 @@ const PERSONAL = /landlord|contact|phone|e-?mail/i;
 
 /**
  * The register sheet in its Master layout. With a register map (the Master import's `register-maps`, read in reverse): the mapped columns in the map's
- * order under their Master header (the first alias), then the template columns the map does not name; header and data rows as the map says, so the
- * sheet can be pasted back into the Master and read again by the import. Without a map: the template columns in order, header in row 1.
+ * order under their Excel workbook header (the first alias), then the template columns the map does not name; header and data rows as the map says, matching
+ * the layout the system itself issues for that register. Without a map: the template columns in order, header in row 1.
  * Personal columns (landlord, contact person, phone, e-mail; decision Q469) keep their header and stay empty.
  */
 export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | undefined, siteScoped: boolean): RegisterSheetLayout {
@@ -187,7 +187,7 @@ export class SheetWriter {
 /** The streaming writer of the Excel gateway (item 9): each committed row goes to the temporary file, nothing is kept in memory. */
 export function workbookWriter(filename: string): ExcelWorkbookWriter {
   const wb = streamExcelWorkbookWriter('master-layout', filename);
-  wb.creator = 'Workspace';
+  wb.creator = 'Telecom ALM';
   wb.created = new Date();
   return wb;
 }
