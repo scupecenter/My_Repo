@@ -33,3 +33,13 @@
 # migration would fork them. Remove when those branches read catalogue
 # rows.
 202612311245_wave0_phase2_link12_asset_disposal
+# 202701011815_applied_sql_swallow_log: not a catalogue entry. The P1
+# applied-SQL forward fix changes the PL/pgSQL exception handler of 19 live
+# final definitions (20 swallowed sites) to log SQLSTATE/SQLERRM; no cat_*
+# row can express a handler change, and copying 19 stored bodies into the
+# migration would drop the 9998 door rule and the 202612282203 arc19_core
+# wrapping those bodies carry and drift from every later redefinition. The
+# patch is exact-anchor with a raise on any count mismatch, idempotent by
+# marker, and self-checks pg_proc at the end. Remove this exception when
+# the 19 definitions are redefined explicitly with logging handlers.
+202701011815_applied_sql_swallow_log
