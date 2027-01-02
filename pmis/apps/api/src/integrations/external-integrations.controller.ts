@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { SlackService } from './slack.service';
+import { parseLimit, parseOffset } from '../common/cursor';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -106,7 +107,7 @@ export class ScimController {
   }
 }
 
-/** E-signature envelopes (FT-39) and the provider callback. */
+/** E-signature envelopes (FT-39), provider test-send (12314), envelope lifecycle (12314) and the signed provider callback. */
 @Controller('integrations/esign')
 export class EsignController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -118,8 +119,10 @@ export class EsignController {
 
   @Get('envelopes')
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.svc.listEnvelopes();
+  list(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEnvelopes(
+      limit === undefined ? 200 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
   }
 
   @Get('envelopes/:id')
@@ -134,11 +137,125 @@ export class EsignController {
     return this.svc.sendEnvelope(id);
   }
 
+  @ExternalCall()
+  @Post('envelopes/:id/void')
+  voidEnvelope(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.voidEnvelope(id, body);
+  }
+
+  @Post('envelopes/:id/supersede')
+  supersede(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.supersedeEnvelope(id, body);
+  }
+
+  @Get('envelopes/:id/verify')
+  @Header('Cache-Control', 'no-store')
+  verify(@Param('id') id: string) {
+    return this.svc.verifyEnvelope(id);
+  }
+
+  @Get('envelopes/:id/events')
+  @Header('Cache-Control', 'no-store')
+  events(@Param('id') id: string, @Query('limit') limit?: string,
+    @Query('offset') offset?: string) {
+    return this.svc.listEnvelopeEvents(id,
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
+  }
+
+  @ExternalCall()
+  @Post('sweep')
+  sweep() {
+    return this.svc.sweepEnvelopes();
+  }
+
+  @Get('adapters')
+  @Header('Cache-Control', 'no-store')
+  adapters() {
+    return this.svc.listEsignAdapters();
+  }
+
+  @Put('adapters')
+  saveAdapter(@Body() body: unknown) {
+    return this.svc.saveEsignAdapter(body);
+  }
+
+  @Get('policies')
+  @Header('Cache-Control', 'no-store')
+  policies() {
+    return this.svc.listEsignPolicies();
+  }
+
+  @Put('policies')
+  savePolicy(@Body() body: unknown) {
+    return this.svc.saveEsignPolicy(body);
+  }
+
+  @ExternalCall()
+  @Post('test-send')
+  testSend(@Body() body: unknown) {
+    return this.svc.testEsign(body);
+  }
+
+  @Get('tests')
+  @Header('Cache-Control', 'no-store')
+  listTests(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEsignTests(
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
+  }
+
+  @ExternalCall()
+  @Post('sync')
+  sync(@Body() body: unknown) {
+    return this.svc.syncEsign(body);
+  }
+
+  @Get('delivery')
+  @Header('Cache-Control', 'no-store')
+  delivery(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEsignDelivery(
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
+  }
+
+  @Post('delivery/:id/requeue')
+  requeueDelivery(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.requeueEsignDelivery(id, body);
+  }
+
+  @ExternalCall()
+  @Get('envelopes/:id/signing-urls')
+  @Header('Cache-Control', 'no-store')
+  signingUrls(@Param('id') id: string) {
+    return this.svc.esignSigningUrls(id);
+  }
+
+  @ExternalCall()
+  @Post('adobe/webhook-register')
+  registerAdobeWebhook(@Body() body: unknown) {
+    return this.svc.registerAdobeWebhook(body);
+  }
+
+  @Public()
+  @Get('adobe/webhook')
+  adobeWebhookVerify(@Headers('x-adobesign-clientid') clientId: string | undefined,
+    @Res() res: Response) {
+    return this.svc.adobeWebhookVerify(clientId).then((r) => {
+      res.setHeader('X-AdobeSign-ClientId', r.clientId);
+      res.status(200).json({ xAdobeSignClientId: r.clientId });
+    });
+  }
+
   @Public()
   @Post('callback')
   @HttpCode(200)
-  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined) {
-    return this.svc.esignCallback(req.rawBody, signature, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined,
+    @Headers('x-timestamp') timestamp: string | undefined,
+    @Headers('x-idempotency-key') delivery: string | undefined,
+    @Headers('x-delivery-id') deliveryId: string | undefined) {
+    return this.svc.esignCallback(req.rawBody, signature, timestamp, delivery ?? deliveryId,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }
 }
 

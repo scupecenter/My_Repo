@@ -411,7 +411,7 @@ describe('zoom integration (99988)', () => {
     // Timer: bootstrap with jobs enabled registers the 60s zoom_sync loop on the
     // unified scheduler wheel; destroy unregisters it.
     const fake = new ExternalIntegrationsService(
-      {} as never, {} as never, { jobsEnabled: true } as never, {} as never);
+      {} as never, {} as never, { jobsEnabled: true } as never, {} as never, {} as never);
     fake.onApplicationBootstrap();
     expect(unifiedScheduler.list().find((j) => j.code === 'zoom_sync')?.intervalMs).toBe(60_000);
     await fake.onModuleDestroy();

@@ -283,7 +283,7 @@ describe('release publishing on released (activation card 11)', () => {
 
   type TransportCall = { url: string; addresses: { address: string }[]; secret: string; body: string };
   function service(setting: Setting, impl: () => Promise<number> = async () => 200) {
-    const svc = new ExternalIntegrationsService({} as never, {} as never, {} as never, {} as never);
+    const svc = new ExternalIntegrationsService({} as never, {} as never, {} as never, {} as never, {} as never);
     const saves: unknown[] = [];
     const calls: TransportCall[] = [];
     const priv = svc as unknown as {
@@ -765,6 +765,7 @@ describe('integration framework doors (9991, database)', () => {
     expect(templates.body.items).toHaveLength(23);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
+    expect(templates.body.items).toHaveLength(22); // + kms_hsm template (package 39)
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {

@@ -10,6 +10,7 @@ import {
 } from './helpers';
 import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { integrationEncKeys } from '../src/config/enc-keys';
+import { esignActivationProof, integrationEncKeys, jiraActivationProof, ESIGN_ACTIVATION_PROOF_KEY, ESIGN_ACTIVATION_PROOF_TTL_MS, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
@@ -141,6 +142,19 @@ describe('external integrations and releases (4296)', () => {
     };
     expect((await api.call('post', '/integrations/esign/envelopes', envelope)).status).toBe(403);
 
+    const proofKey = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+    if (!proofKey) throw new Error('test enc key');
+    await db.query('SET session_replication_role = replica');
+    try {
+      await db.query(
+        `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('esign', false, $1::jsonb)
+         ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+        [JSON.stringify({ [ESIGN_ACTIVATION_PROOF_KEY]: esignActivationProof(proofKey,
+          { provider: 'generic', base_url: 'https://127.0.0.1' }, SECRET,
+          Date.now() + ESIGN_ACTIVATION_PROOF_TTL_MS) })]);
+    } finally {
+      await db.query('SET session_replication_role = origin');
+    }
     const saved = await api.call('put', '/settings/integrations/external/esign', {
       enabled: true, config: { provider: 'generic', base_url: 'https://127.0.0.1' }, secret: SECRET, reason,
     });

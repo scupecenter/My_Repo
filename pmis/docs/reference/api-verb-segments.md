@@ -12,6 +12,9 @@ Re-measured 2026-12-28 on carrier #4545 unioned with main 2cbcc43baa7a: the grow
 Re-measured 2026-12-29 on carrier #3345 (FT-32 app marketplace) unioned with main eec552edaf34: the grown segment (`test` 8 -> 10 on `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test`) keeps the classification of its existing row below — the same job/operation verification actions on the marketplace resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 
 Re-measured 2026-12-28 on carrier #4528 (items 334+335, orphan settings wired) unioned with main 6da8fde545bb: the grown segments (`evaluate` 3 -> 4 on `POST /engines/platform/test-matrix/evaluate`, `search` 11 -> 13 on `GET /engines/search/coverage` and `POST /engines/search/expand`) keep the classification of their existing rows below — the same job/operation evaluation and search actions on the engines resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
+Re-measured 2026-12-27 on carrier #4420 (e-sign envelope lifecycle, points 24/48) unioned with current main: the grown segments (`sweep` 1 -> 2, `POST /integrations/esign/sweep`; `verify` 4 -> 5, `GET /integrations/esign/envelopes/:id/verify`; `void` 3 -> 4, `POST /integrations/esign/envelopes/:id/void`; `sync` 9 -> 10, `POST /integrations/esign/sync`) keep the classification of their existing rows below — the same job/operation and workflow-transition actions on the e-sign envelope resource — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 Re-measured 2026-12-25 on carrier #4413 (contractors/vendors portal workspace 12730) unioned with #4412 head 0b9439b624aa: the grown segments (`decide` 13 -> 14 on `POST /portal/admin/date-proposals/:id/decide`, `download` 18 -> 19 on `GET /portal/documents/download/:token`) keep the classification of their existing rows below — the same workflow-transition decision and file-transfer actions on the portal resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-25 on carrier #4417 (on-prem pull updater + support centre, items 118-129): the grown segments (`approve` 7 -> 8, `POST /settings/updater/approve`; `import` 11 -> 12, `POST /settings/updater/import`; `preview` 10 -> 11, `POST /support-centre/diagnostics/preview`; `send` 2 -> 3, `POST /support-centre/tickets/:id/send`; `transition` 27 -> 28, `POST /support-centre/tickets/:id/transition`) keep the classification of their existing rows below — the same workflow-transition, file-transfer and job/operation actions on the updater and support-ticket resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
@@ -39,7 +42,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `close` | 1 | `POST /incident-investigations/close` |
 | `open` | 2 | `GET /field-trips/open` |
 | `withdraw` | 4 | `POST /messages/task-proposals/:id/withdraw` |
-| `void` | 3 | `POST /library/generated/:id/void` |
+| `void` | 4 | `POST /library/generated/:id/void` |
 | `escalate` | 1 | `POST /field-trips/escalate` |
 | `acknowledge` | 1 | `POST /reports/data-quality/anomalies/:id/acknowledge` |
 | `respond` | 2 | `POST /announcements/:id/respond` |
@@ -52,7 +55,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
+| `sync` | 10 | `GET /settings/integrations/external/:kind/sync/links`, `POST /integrations/esign/sync` (paginated inbound pull, 999948) |
 | `test` | 10 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` (FT-32 package-file and remote-catalogue verification, #3345) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
@@ -85,7 +88,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
-| `verify` | 5 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
+| `verify` | 6 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
@@ -167,7 +170,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `simulate` | 4 | `GET /matrix/simulate`, `POST /governance/simulate` (97032 dry-run) |
 | `snooze` | 2 | `POST /me/notification-prefs/snooze` |
 | `suggest` | 4 | `POST /tasks/:id/slots/suggest` |
-| `sweep` | 1 | `POST /connect/advanced/messages/edit-history/sweep` |
+| `sweep` | 2 | `POST /connect/advanced/messages/edit-history/sweep` |
 | `tick` | 23 | `POST /ai/design48/ask29/tick` |
 | `touch` | 1 | `POST /me/presence/touch` |
 | `transition` | 28 | `POST /ai/design48/ask29/records/:id/transition` |

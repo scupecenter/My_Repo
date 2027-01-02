@@ -484,6 +484,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // policyStep (escalationEngine), not as a separate ladder here.
     const semantic = await this.semanticIngest();
     if (semantic > 0) result.semanticIndexed = semantic;
+    // 12314: e-sign automation every hour (expiry, reminders, escalation, landing retry,
+    // auto-supersede + send). No manual middle step; humans decide sign/decline/void only.
+    const esign = await this.esignSweep();
+    if (esign > 0) result.esignSweep = esign;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -745,6 +749,22 @@ Open the app or reply to this email to answer.
     }
     return mailed;
   }
+  /** 12314: the hourly e-sign sweep as its signed job; registry switch esign_sweep. */
+  private async esignSweep(): Promise<number> {
+    if (!(await this.jobEnabled('esign_sweep'))) return 0;
+    try {
+      const r = await this.ext.sweepEnvelopes(true);
+      const n = Number(r.expired ?? 0) + Number(r.escalated ?? 0)
+        + ((r.reminders as unknown[]) ?? []).length
+        + ((r.auto_superseded as unknown[]) ?? []).length
+        + ((r.landing_pending as unknown[]) ?? []).length;
+      return n;
+    } catch (e) {
+      this.log.warn(`e-sign sweep failed: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return 0;
+    }
+  }
+
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;

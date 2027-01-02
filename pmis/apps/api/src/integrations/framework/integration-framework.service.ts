@@ -21,6 +21,8 @@ import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { ESIGN_PROVIDERS } from '../esign-provider';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
@@ -34,7 +36,7 @@ const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
  * config preserved verbatim by adoption round-trips through both schemas.
  */
 export const adoptedConfigShape = {
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic', 'local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
+  provider: z.enum([...ESIGN_PROVIDERS, 'local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
@@ -844,6 +846,26 @@ export class IntegrationFrameworkService extends TickingJobService {
     const test = await this.test(key, { reason: b.reason });
     checks.push({ name: 'connection', ok: test.status === 'ok',
       detail: String(test.detail ?? test.status ?? '') });
+    if (template?.smoke_checks.includes('field_mapping')) {
+      const mapping = cfg.esign_field_mapping;
+      const okMapping = mapping === undefined
+        || (!!mapping && typeof mapping === 'object' && !Array.isArray(mapping)
+          && Object.entries(mapping as Json).every(([k, v]) => typeof v === 'string'
+            && !['__proto__', 'constructor', 'prototype'].includes(k)
+            && !['__proto__', 'constructor', 'prototype'].includes(v)));
+      checks.push({ name: 'field_mapping', ok: okMapping,
+        detail: okMapping ? 'field mapping is a plain local-to-provider map' : 'field mapping must map local fields to provider field names' });
+    }
+    if (template?.smoke_checks.includes('conflict_policy')) {
+      const policy = cfg.esign_conflict_policy ?? 'manual';
+      checks.push({ name: 'conflict_policy',
+        ok: ['manual', 'external_wins', 'local_wins'].includes(String(policy)),
+        detail: String(policy) });
+    }
+    if (template?.smoke_checks.includes('account')) {
+      checks.push({ name: 'account', ok: test.status === 'ok',
+        detail: test.status === 'ok' ? 'provider account answered' : String(test.detail ?? '') });
+    }
     if (template?.smoke_checks.includes('oauth_token')) {
       checks.push({ name: 'oauth_token', ok: test.status === 'ok',
         detail: test.status === 'ok' ? 'provider accepted the credential' : String(test.detail ?? '') });

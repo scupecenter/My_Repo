@@ -11,6 +11,8 @@
  * until the smoke gate passes on the exact saved configuration.
  */
 
+import { ADOBE_SIGN_EVENTS } from '../esign-provider';
+
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
@@ -40,6 +42,8 @@ export interface ConnectorTemplate {
   smoke_checks: string[];
   /** INT-05: a tile is visible/available only when this runtime resolves. */
   runtime?: { settings_route: string; test_route: string; job_code: string | null };
+  /** Central catalogue placement (Settings -> Integrations & Connectors tab). */
+  tab?: number;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -147,15 +151,47 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete'],
   }),
   T({
-    key: 'esign', provider: 'esign', display_name: 'E-signature', auth_type: 'api_key',
+    key: 'esign', provider: 'esign', display_name: 'E-signature', auth_type: 'oauth2',
+    tab: 5, label_ar: 'التوقيع الإلكتروني', label_en: 'E-signature', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { provider: 'generic' },
+    config_defaults: {
+      provider: 'generic', esign_conflict_policy: 'manual',
+      esign_page_size: 50,
+      esign_retry_max: 5, esign_retry_base_seconds: 30,
+    },
     required_config: ['base_url'],
-    secret_fields: ['secret'],
-    scopes: [],
-    webhook_events: ['envelope_completed', 'envelope_declined'],
+    secret_fields: ['api_key', 'oauth_client_secret', 'webhook_secret'],
+    scopes: [
+      { name: 'signature', purpose: 'Send envelopes and read signer status.' },
+      { name: 'impersonation', purpose: 'Act for the configured sending user (DocuSign JWT).' },
+    ],
+    webhook_events: ['envelope_completed', 'envelope_declined', 'envelope_voided', 'envelope_expired'],
     expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection'],
+    smoke_checks: ['settings_complete', 'connection', 'field_mapping', 'conflict_policy'],
+  }),
+  T({
+    key: 'adobe_sign', provider: 'adobe_sign', display_name: 'Adobe Acrobat Sign', auth_type: 'oauth2',
+    tab: 5, label_ar: 'Adobe Acrobat Sign', label_en: 'Adobe Acrobat Sign', default_enabled: false,
+    deployment_modes: ['cloud'],
+    config_defaults: {
+      provider: 'adobe_sign',
+      base_url: 'https://api.na1.adobesign.com/api/rest/v6',
+      esign_auth_mode: 'bearer', esign_adobe_signature_type: 'ESIGN',
+      esign_conflict_policy: 'manual', esign_page_size: 50,
+      esign_retry_max: 5, esign_retry_base_seconds: 30,
+    },
+    required_config: ['base_url'],
+    secret_fields: ['api_key', 'oauth_client_secret', 'webhook_secret'],
+    scopes: [
+      { name: 'agreement_read', purpose: 'Read agreements, members, events and form fields.' },
+      { name: 'agreement_write', purpose: 'Create agreements, upload transient documents, cancel and remind.' },
+      { name: 'agreement_send', purpose: 'Send agreements for signature.' },
+      { name: 'webhook_write', purpose: 'Register the agreement webhook subscription.' },
+      { name: 'user_read', purpose: 'Prove the connected Adobe account in the connection test.' },
+    ],
+    webhook_events: [...ADOBE_SIGN_EVENTS],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'account', 'field_mapping', 'conflict_policy'],
   }),
   T({
     key: 'release', provider: 'release', display_name: 'Release publishing', auth_type: 'webhook',

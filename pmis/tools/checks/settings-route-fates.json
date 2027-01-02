@@ -19,6 +19,9 @@
     "DELETE /settings/integrations/external/jira/webhook-registrations/{}": {
       "fate": "ui"
     },
+    "DELETE /settings/integrations/external/{}": {
+      "fate": "ui"
+    },
     "DELETE /settings/integrations/external/{}/files/items/{}": {
       "fate": "ui"
     },

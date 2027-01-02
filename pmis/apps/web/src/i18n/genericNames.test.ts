@@ -42,6 +42,8 @@ const ALLOW = new Set([
   'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
   'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',
   'extint.api_token', 'extint.webhook_secret',
+  // E-signature providers (12314): provider labels for the external signing services; they keep their own names, not our product naming.
+  'extint.provider_docusign', 'extint.provider_dropbox_sign', 'extint.auth_oauth_jwt', 'extint.esign_oauth_user_id',
   // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
   // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
