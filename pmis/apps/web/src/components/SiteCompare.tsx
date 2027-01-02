@@ -17,7 +17,7 @@ export function SiteCompare({ siteId }: { siteId: string }) {
   const [other, setOther] = useState('');
   const list = useSites({ q, ...NO_FILTER }, q.trim().length >= 2);
   const cmp = useSiteCompare(siteId, other);
-  const options = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((s) => s.id !== siteId).slice(0, 12);
+  const options = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((s) => s.id !== siteId);
   return (
     <section className="card space-y-3 p-4" data-testid="site-compare" aria-label={t('siteCompare.title')}>
       <header>

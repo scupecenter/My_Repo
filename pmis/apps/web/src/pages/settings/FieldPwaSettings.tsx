@@ -58,34 +58,22 @@ export function FieldPwaSettings() {
           </label>
         </Tip>
         <Tip text={t('fps.q_po_receipt_hint')}>
-          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" disabled={!can} data-testid="fps-q-po-receipt" checked={(v.queue_kinds ?? []).includes('po_receipt')}
               onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'po_receipt'])] : (v.queue_kinds ?? []).filter((k) => k !== 'po_receipt') })} />
             {t('fps.q_po_receipt')}
-          </label>
-        </Tip>
         <Tip text={t('fps.q_comment_hint')}>
-          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" disabled={!can} data-testid="fps-q-comment" checked={(v.queue_kinds ?? []).includes('comment')}
               onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'comment'])] : (v.queue_kinds ?? []).filter((k) => k !== 'comment') })} />
             {t('fps.q_comment')}
-          </label>
-        </Tip>
         <Tip text={t('fps.q_snag_status_hint')}>
-          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" disabled={!can} data-testid="fps-q-snag-status" checked={(v.queue_kinds ?? []).includes('snag_status')}
               onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'snag_status'])] : (v.queue_kinds ?? []).filter((k) => k !== 'snag_status') })} />
             {t('fps.q_snag_status')}
-          </label>
-        </Tip>
+        <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <Tip text={t('fps.q_checklist_hint')}>
-          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" disabled={!can} data-testid="fps-q-checklist-tick" checked={(v.queue_kinds ?? []).includes('checklist_tick')}
               onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'checklist_tick'])] : (v.queue_kinds ?? []).filter((k) => k !== 'checklist_tick') })} />
             {t('fps.q_checklist_tick')}
-          </label>
-        </Tip>
-        <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>

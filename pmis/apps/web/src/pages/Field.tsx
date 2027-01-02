@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Camera, CloudOff, FileSignature, PackageOpen, MessageSquarePlus, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { Camera, CloudOff, FileSignature, ListChecks, PackageOpen, MessageSquarePlus, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,8 +61,8 @@ export function Field() {
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
   const [snote, setSnote] = useState<Record<string, string>>({});
-  const [clTask, setClTask] = useState<string | null>(null);
   const [cmt, setCmt] = useState<{ id: string; text: string } | null>(null);
+  const [clTask, setClTask] = useState<string | null>(null);
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `sham-field-site-${me?.user.id ?? ''}`;
   const legacySiteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
@@ -153,10 +154,10 @@ export function Field() {
   useEffect(() => { if (commentOn) registerComment(); }, [commentOn]);
   const snagStatusOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(SNAG_STATUS_KIND);
   useEffect(() => { if (snagStatusOn) registerSnagStatus(); }, [snagStatusOn]);
-  const checklistOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(CHECKLIST_KIND);
-  useEffect(() => { if (checklistOn) registerChecklistTick(); }, [checklistOn]);
   useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
   const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
+  const checklistOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(CHECKLIST_KIND);
+  useEffect(() => { if (checklistOn) registerChecklistTick(); }, [checklistOn]);
 
   // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
   // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
@@ -207,38 +208,16 @@ export function Field() {
   async function receipt(po: string, docNo: string, lines: ReceiptLine[]) {
     if (!store) return;
     const r = await enqueue(store, { kind: RECEIPT_KIND, groupId: po, label: po, payload: { po, ...(docNo ? { doc_no: docNo } : {}), lines } satisfies ReceiptPayload }, cfg);
-    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
-    await reload();
-    toast(t('field.queued'));
-    if (online) void sync();
-  }
   async function comment(task: TaskSummary, text: string) {
     if (!store || !text.trim()) return;
     const r = await enqueue(store, { kind: COMMENT_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim(), payload: { task_id: task.id, body: text.trim() } satisfies CommentPayload }, cfg);
-    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     setCmt(null);
-    await reload();
-    toast(t('field.queued'));
-    if (online) void sync();
-  }
   /** Kind 4 (WH-5): the fixer's submission with an optional note to the reviewer; the group is the snag, so it waits behind its queued photos. */
   async function snagStatus(snag: Snag, note: string) {
-    if (!store) return;
     const r = await enqueue(store, { kind: SNAG_STATUS_KIND, groupId: snag.id, label: `${snag.site_code} ${snag.title ?? ''}`.trim(), payload: { snag_id: snag.id, ...(note.trim() ? { note: note.trim() } : {}) } satisfies SnagStatusPayload }, cfg);
-    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
-    await reload();
-    toast(t('field.queued'));
-    if (online) void sync();
-  }
   /** Kind 5 (WH-5): a checklist tick of one task; the group is the task, so its ticks go in order and stop together. */
   async function tick(task: TaskSummary, item: { id: string; label: string }, done: boolean) {
-    if (!store) return;
     const r = await enqueue(store, { kind: CHECKLIST_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim() + `: ${item.label}`, payload: { task_id: task.id, item_id: item.id, done } satisfies ChecklistPayload }, cfg);
-    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
-    await reload();
-    toast(t('field.queued'));
-    if (online) void sync();
-  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -297,15 +276,15 @@ export function Field() {
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
                 {commentOn && queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length })}</span>}
-                {checklistOn && <button type="button" className={`btn ${commentOn ? '' : 'ms-auto'}`} data-testid={`field-cl-open-${x.id}`} onClick={() => setClTask(clTask === x.id ? null : x.id)}><ListChecks size={14} aria-hidden />{t('field.cl_open')}</button>}
                 {commentOn && <button type="button" className="btn ms-auto" data-testid={`field-cmt-open-${x.id}`} onClick={() => setCmt(cmt?.id === x.id ? null : { id: x.id, text: '' })}><MessageSquarePlus size={14} aria-hidden />{t('field.comment_add')}</button>}
-                {checklistOn && clTask === x.id && <FieldChecklist store={store} cacheHours={cfg.cache_hours} taskId={x.id} desired={pendingTicks(queue, x.id)} pending={(iid) => queue.filter((a) => a.kind === CHECKLIST_KIND && a.groupId === x.id && (a.payload as ChecklistPayload | undefined)?.item_id === iid && a.state !== 'done').length} onTick={(it, done) => void tick(x, it, done)} />}
                 {commentOn && cmt?.id === x.id && (
                   <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); void comment(x, cmt.text); }}>
                     <input className="input flex-1" data-testid="field-cmt-text" aria-label={t('field.comment_add')} placeholder={t('field.comment_hint')} maxLength={4000} value={cmt.text} onChange={(e) => setCmt({ id: x.id, text: e.target.value })} />
                     <button type="submit" className="btn btn-accent" data-testid="field-cmt-queue" disabled={!cmt.text.trim()}>{t('field.comment_queue')}</button>
                   </form>
                 )}
+                {checklistOn && <button type="button" className={`btn ${commentOn ? '' : 'ms-auto'}`} data-testid={`field-cl-open-${x.id}`} onClick={() => setClTask(clTask === x.id ? null : x.id)}><ListChecks size={14} aria-hidden />{t('field.cl_open')}</button>}
+                {checklistOn && clTask === x.id && <FieldChecklist store={store} cacheHours={cfg.cache_hours} taskId={x.id} desired={pendingTicks(queue, x.id)} pending={(iid) => queue.filter((a) => a.kind === CHECKLIST_KIND && a.groupId === x.id && (a.payload as ChecklistPayload | undefined)?.item_id === iid && a.state !== 'done').length} onTick={(it, done) => void tick(x, it, done)} />}
               </li>
             ))}
           </ul>

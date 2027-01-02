@@ -20,7 +20,7 @@
  * Local demo instances only. Never point this at a deployed environment or real data.
  *
  * Usage:
- *   ZAP_API=http://127.0.0.1:8090 ZAP_KEY=zaplocal123 API_BASE=http://127.0.0.1:3000 \
+ *   ZAP_API=http://127.0.0.1:8090 ZAP_KEY=<daemon-key> API_BASE=http://127.0.0.1:3000 \
  *     EMPLOYEE_ID=9001 PASSWORD=Walk-Admin-Pass-2026 OUT=docs/audits/out.json node authenticated-scan.mjs
  */
 
@@ -28,10 +28,12 @@ import http from 'node:http';
 import { writeFileSync } from 'node:fs';
 
 const ZAP = process.env.ZAP_API ?? 'http://127.0.0.1:8090';
-const KEY = process.env.ZAP_KEY ?? 'zaplocal123';
+const KEY = process.env.ZAP_KEY;
+if (!KEY) throw new Error('ZAP_KEY is required; there is no default ZAP key (Strix 2026-12-18)');
 const API_BASE = (process.env.API_BASE ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const EMPLOYEE_ID = process.env.EMPLOYEE_ID ?? '9001';
-const PASSWORD = process.env.PASSWORD ?? 'Walk-Admin-Pass-2026';
+const PASSWORD = process.env.PASSWORD;
+if (!PASSWORD) throw new Error('PASSWORD is required (the demo admin password of the local instance); there is no default (Strix 2026-12-18)');
 const OUT = process.env.OUT ?? 'zap-authenticated-active.json';
 const CONTEXT = 'pmis-authenticated';
 const COOKIE = 'sham_session';
