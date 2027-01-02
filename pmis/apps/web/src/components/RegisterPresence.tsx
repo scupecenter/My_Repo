@@ -11,7 +11,7 @@ import { relTime } from './RegisterViews';
  * that record (drawer or page, per the caller's open mode). Advisory only, never the caller, and only records the reader may already
  * open (the server applies the read right). The Settings switch ui.features presence.registers hides the whole stack.
  */
-export function RegisterPresence({ registerKey, onOpen }: { registerKey: string; onOpen: (recordId: string) => void }) {
+export function RegisterPresence({ registerKey, onOpen, fieldLabel }: { registerKey: string; onOpen: (recordId: string) => void; fieldLabel?: (code: string) => string }) {
   const { t, i18n } = useTranslation();
   const on = useUiPresence().registers;
   const editors = useRegisterPresence(registerKey, on).data ?? [];
@@ -41,6 +41,7 @@ export function RegisterPresence({ registerKey, onOpen }: { registerKey: string;
               </div>
               <div className="mt-1 flex justify-between gap-2" data-testid={`presence-card-record-${e.id}`}><span className="text-mute">{t('presence.field_record')}</span><span dir="auto" className="text-end">{e.record_label}</span></div>
               <div className="flex justify-between gap-2"><span className="text-mute">{t('presence.field_since')}</span><span dir="auto" className="text-end">{relTime(e.since, i18n.language)}</span></div>
+              {e.field ? <div className="flex justify-between gap-2" data-testid={`presence-card-field-${e.id}`}><span className="text-mute">{t('presence.field_editing')}</span><span dir="auto" className="text-end">{fieldLabel ? fieldLabel(e.field) : e.field}</span></div> : null}
             </HoverCard.Content>
           </HoverCard.Portal>
         </HoverCard.Root>

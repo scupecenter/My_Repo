@@ -25,19 +25,21 @@ export class PresenceController {
 
   private static readonly KINDS = new Set(['record', 'task']);
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  private static readonly FIELD = /^[A-Za-z0-9_]{1,64}$/;
 
-  private static args(body: unknown): { kind: string; id: string } {
-    const b = (body ?? {}) as { kind?: unknown; entity_id?: unknown };
+  private static args(body: unknown): { kind: string; id: string; field: string | null } {
+    const b = (body ?? {}) as { kind?: unknown; entity_id?: unknown; field?: unknown };
     if (typeof b.kind !== 'string' || !PresenceController.KINDS.has(b.kind)) throw problems.validation([{ path: '/kind', code: 'invalid' }]);
     if (typeof b.entity_id !== 'string' || !PresenceController.UUID.test(b.entity_id)) throw problems.validation([{ path: '/entity_id', code: 'invalid' }]);
-    return { kind: b.kind, id: b.entity_id };
+    if (b.field !== undefined && b.field !== null && (typeof b.field !== 'string' || !PresenceController.FIELD.test(b.field))) throw problems.validation([{ path: '/field', code: 'invalid' }]);
+    return { kind: b.kind, id: b.entity_id, field: typeof b.field === 'string' ? b.field : null };
   }
 
   @Post('editing')
   @HttpCode(200)
   ping(@Body() body: unknown) {
-    const { kind, id } = PresenceController.args(body);
-    return this.run(Prisma.sql`SELECT edit_presence_ping(${kind}::text, ${id}::uuid) AS r`);
+    const { kind, id, field } = PresenceController.args(body);
+    return this.run(Prisma.sql`SELECT edit_presence_ping(${kind}::text, ${id}::uuid, ${field}::text) AS r`);
   }
 
   @Post('editing/stop')
@@ -53,7 +55,7 @@ export class PresenceController {
   async register(@Query() q: Record<string, unknown>) {
     const key = (q ?? {}).key;
     if (typeof key !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid' }]);
-    const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean }[]>(
+    const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean; field: string | null }[]>(
       Prisma.sql`SELECT edit_presence_register(${key}::text) AS r`,
     );
     return { editors };
@@ -62,7 +64,7 @@ export class PresenceController {
   @Get('editing')
   async list(@Query() q: Record<string, unknown>) {
     const { kind, id } = PresenceController.args(q);
-    const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; since: string }[]>(
+    const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; since: string; field: string | null }[]>(
       Prisma.sql`SELECT edit_presence_list(${kind}::text, ${id}::uuid) AS r`,
     );
     return { editors };

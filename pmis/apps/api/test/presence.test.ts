@@ -66,6 +66,32 @@ describe('edit presence (0.15.246, item 17)', () => {
     expect((await ann.api.call('post', '/presence/editing/stop', { kind: 'task', entity_id: TASK })).status).toBe(200);
     expect((await ben.api.call('get', `/presence/editing?kind=task&entity_id=${TASK}`)).body.editors).toEqual([]);
   });
+
+  it('the field-level phase (0.15.1381, migration 1381): a ping can name the field; the reads return it; invalid is 422', async () => {
+    const ann = await actor(app, db, { grants: [] });
+    const ben = await actor(app, db, { grants: [] });
+    const REC = '11111111-2222-3333-4444-555555555566';
+
+    // A bad field is 422.
+    expect((await ann.api.call('post', '/presence/editing', { kind: 'record', entity_id: REC, field: 'bad code!' })).status).toBe(422);
+
+    // A whole-record ping reads back a null field.
+    expect((await ann.api.call('post', '/presence/editing', { kind: 'record', entity_id: REC })).status).toBe(200);
+    let seen = await ben.api.call('get', `/presence/editing?kind=record&entity_id=${REC}`);
+    expect(seen.body.editors[0]).toMatchObject({ id: ann.user.id, field: null });
+
+    // A cell ping names the field; a later ping updates it.
+    expect((await ann.api.call('post', '/presence/editing', { kind: 'record', entity_id: REC, field: 'order_status' })).status).toBe(200);
+    seen = await ben.api.call('get', `/presence/editing?kind=record&entity_id=${REC}`);
+    expect(seen.body.editors[0]).toMatchObject({ field: 'order_status' });
+
+    // A whole-record ping again clears the field (the drawer edit is not a cell edit).
+    expect((await ann.api.call('post', '/presence/editing', { kind: 'record', entity_id: REC })).status).toBe(200);
+    seen = await ben.api.call('get', `/presence/editing?kind=record&entity_id=${REC}`);
+    expect(seen.body.editors[0]).toMatchObject({ field: null });
+
+    await ann.api.call('post', '/presence/editing/stop', { kind: 'record', entity_id: REC });
+  });
 });
 
 describe('the register roster (Who is working b1, 0.15.1372, migration 1372)', () => {
