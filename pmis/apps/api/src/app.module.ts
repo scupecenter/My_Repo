@@ -253,6 +253,9 @@ import { ErpFeedController, ErpOpsController } from './integrations/erp.controll
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
+import { CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
+import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
 import { ProgressCurveService } from './dashboard/progress-curve.service';
@@ -660,6 +663,13 @@ GuestAccessController,
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
       MarketplaceController, UpdaterMarketplaceRemoteController,
+      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      ForecastMethodController, // 0.15.474 (own line)
+      CurveSourceController, // 0.15.1190 (own line)
+      DashboardFlowController, DashboardFlowSettingsController,
+      ProgressCurveController, // 0.15.1190 (own line)
+      ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
@@ -800,6 +810,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       MarketplaceService, UpdaterMarketplaceRemoteService,
+      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
+      ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,

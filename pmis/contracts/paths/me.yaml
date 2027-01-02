@@ -343,7 +343,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 312 blank-after: 1
+# arc20-order: 312
   /me/push/unsubscribe:
     post:
       tags: [notifications]
@@ -1591,3 +1591,121 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSync
+      summary: The caller's own calendar connections (Google, Outlook)
+      description: 0.15.4252 (FT-17). Only the caller's own connections. Tokens are never returned.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2682
+  /me/calendar-sync/auth/{provider}:
+    post:
+      tags: [notifications]
+      operationId: startMyCalendarSync
+      summary: Start connecting the caller's calendar
+      description: 0.15.4252 (FT-17). Answers the provider's own consent page address; the browser is sent there and the provider returns to the callback. 409 `calendar_not_configured` while the server has no client for the provider.
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, outlook] } }
+      responses:
+        '200':
+          description: The consent address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, provider]
+                properties:
+                  url: { type: string }
+                  provider: { type: string, enum: [google, outlook] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: callbackMyCalendarSync
+      summary: The provider returns here after consent (no session; the single-use state names the person)
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection.
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, calendar_id, enabled]
+                properties:
+                  provider: { type: string, enum: [google, outlook] }
+                  calendar_id: { type: string }
+                  enabled: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /me/calendar-sync/{id}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect one of the caller's calendars
+      description: 0.15.4252 (FT-17). The task links go with the connection; copies already made stay in the provider calendar.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The remaining connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2685
+  /me/calendar-sync/{id}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarNow
+      summary: Sync one of the caller's connections now
+      description: 0.15.4252 (FT-17). 409 `invalid_transition` while the connection is disabled. The workspace wins a conflict; the SLA due date is never written.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The result of this run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pushed, pulled, conflicts, error]
+                properties:
+                  pushed: { type: integer }
+                  pulled: { type: integer }
+                  conflicts: { type: integer }
+                  error: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
