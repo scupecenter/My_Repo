@@ -16,12 +16,15 @@ import { ReportVisibilityService } from './report-visibility.service';
 import { ReportSnapshotPort } from '../common/report-snapshot.port';
 import { ReportIntelligenceController } from './report-intelligence.controller';
 import { ReportIntelligenceService } from './report-intelligence.service';
+import { ReportGovernanceController } from './report-governance.controller';
+import { ReportGovernanceService } from './report-governance.service';
 
 /** Report Center area wiring (architecture gate: app.module imports only shrink). */
 export const REPORTS_CONTROLLERS = [
   ReportLibraryController, ReportTemplatesController, ReportSourceGovernanceController,
   ReportsController, Design48Report22Controller, ReportVisibilityController,
   ReportsController, Design48Report22Controller, ReportIntelligenceController,
+  ReportsController, Design48Report22Controller, ReportIntelligenceController, ReportGovernanceController,
 ];
 export const REPORTS_PROVIDERS = [
   ReportLibraryService, ReportTemplatesService, ReportSourceGovernanceService,
@@ -40,4 +43,5 @@ export const REPORTS_PROVIDERS = [
     inject: [ReportsService, ReportAdvancedService],
   },
   ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, Design48Report22Service, ReportIntelligenceService,
+  ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, Design48Report22Service, ReportIntelligenceService, ReportGovernanceService,
 ];

@@ -2498,3 +2498,54 @@
         '200': {description: The portfolio section., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2685
+  /reports/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report intelligence governance settings (0.15.10122)
+      description: 0.15.10122. The intelligence-governance settings, with the version for If-Match. System Admin or a delegation covering admin.settings, enforced in the database.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report intelligence governance settings (0.15.10122)
+      description: 0.15.10122. Guarded update with a reason, If-Match and step-up, enforced in the database (admin_set_reports_intelligence_governance).
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /reports/governance/compute:
+    post:
+      tags: [reports]
+      operationId: computeReportGovernance
+      summary: Compute a report intelligence governance snapshot (0.15.10122)
+      description: 0.15.10122. Computes and stores one governance snapshot (risk, benefits, gates, resources) for a scope (all, portfolio, project or site). Gate decisions are read-only here; they are made only through the PMO gate workflow.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /reports/governance/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSnapshot
+      summary: Latest report intelligence governance snapshot (0.15.10122)
+      description: 0.15.10122. The latest stored governance snapshot for a scope.
+      parameters:
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 80}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

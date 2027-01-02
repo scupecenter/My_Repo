@@ -160,6 +160,7 @@ migrations are documented exceptions below, not renames.
 | 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |
 | 9796 | pmo_path_late_binding | #3916 |
+| 9797 | pmo_unification_gates_plc | #3983 (PMO gates/PLC unification, decision 397 item 21; first-pushed keeper); renumbered from 12633 on 2026-12-19 so lexicographic order applies it after its dependencies) |
 | 9880 | register_feed_dispatch | main |
 | 9885 | due_date_alerts | main (notif ord 70) |
 | 9886 | due_date_escalation | main (notif ord 71/72) |
@@ -632,3 +633,5 @@ historical exceptions so the gate can run on any tree.
 | 202612311241 | wave0_dom34_settings | Wave 0 DOM-34: perf settings on unified domain store, settings coverage doors and backend-door registry; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311241_wave0_dom34_settings.sql byte-identical |
 | 202612311242 | wave0_grants_rls | Wave 0 CORE-05/CORE-04: EXECUTE grants for API-called functions and actor read/write RLS policies for directly-read tables; verified free on main 72e64c85 tree and in this registry 2026-12-31; mirror db/sql/202612311242_wave0_grants_rls.sql byte-identical |
 | 9997 | report_intelligence_registry_guard | #3949 (registry declaration for reports.intelligence seeded by 10121; 10121 replays before 9639 in lexical order) |
+| 10122 | report_intelligence_governance | #3983 (R1-7 governance snapshots; stacked on R1-6 #3949) |
+| 9990 | report_intelligence_governance_registry_guard | #3983 (registry declaration for reports.intelligence_governance seeded by 10122; 10122 replays before 9639 in lexical order) |
