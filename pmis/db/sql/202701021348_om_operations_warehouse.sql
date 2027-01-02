@@ -97,8 +97,8 @@ GRANT SELECT, UPDATE ON public.warehouse_items TO sham_definer;
 GRANT SELECT ON public.wh_movements, public.sites, public.register_records TO sham_definer;
 GRANT SELECT, UPDATE ON public.wh_movement_lines TO sham_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, DELETE ON public.wh_boms, public.wh_bom_lines TO pmis_reset_owner';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, DELETE ON public.wh_boms, public.wh_bom_lines TO sham_reset_owner';
   END IF;
 END $$;
 

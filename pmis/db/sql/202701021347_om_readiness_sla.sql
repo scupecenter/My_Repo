@@ -517,12 +517,13 @@ END $$;
 
 DO $$ DECLARE t text; r text; BEGIN
   FOREACH t IN ARRAY ARRAY['om_readiness_assessments','om_hypercare_windows','om_sla_measurements'] LOOP
-    FOREACH r IN ARRAY ARRAY['sham_reset_owner','pmis_reset_owner'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_reset_owner','sham_reset_owner'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', t, r);
         IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                          AND tablename = t AND policyname = t || '_reset') THEN
-          EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I USING (true) WITH CHECK (true)', t || '_reset', t, r);
+          EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I TO sham_app, pmis_app
+  USING (true) WITH CHECK (true)', t || '_reset', t, r);
         END IF;
       END IF;
     END LOOP;

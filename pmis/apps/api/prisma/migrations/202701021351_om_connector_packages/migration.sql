@@ -2010,9 +2010,9 @@ BEGIN
     RAISE EXCEPTION '12938: project isolation helpers are missing';
   END IF;
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
-    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'pmis_migrator',
-                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'sham_definer',
-                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+    FROM unnest(ARRAY['sham_app', 'sham_app', 'sham_migrator', 'sham_migrator',
+                      'sham_reset_owner', 'sham_reset_owner', 'sham_definer', 'sham_definer',
+                      'sham_identity_owner', 'sham_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
     RAISE EXCEPTION '12938: no application/owner role exists; refusing isolation policies';
@@ -2025,7 +2025,8 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                     AND tablename = t AND policyname = 'project_isolation') THEN
-      EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL TO %s USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))', t, roles);
+      EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL TO %s TO sham_app, pmis_app
+  USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))', t, roles);
     END IF;
   END LOOP;
 END $do12938a$;
@@ -2041,12 +2042,13 @@ BEGIN
     IF to_regclass('public.' || t) IS NULL THEN
       RAISE EXCEPTION '12938: table % is missing', t;
     END IF;
-    FOREACH r IN ARRAY ARRAY['sham_reset_owner','pmis_reset_owner'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_reset_owner','sham_reset_owner'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT SELECT, DELETE ON public.%I TO %I', t, r);
         IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                          AND tablename = t AND policyname = t || '_reset') THEN
-          EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I USING (true) WITH CHECK (true)', t || '_reset', t, r);
+          EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I TO sham_app, pmis_app
+  USING (true) WITH CHECK (true)', t || '_reset', t, r);
         END IF;
       END IF;
     END LOOP;
