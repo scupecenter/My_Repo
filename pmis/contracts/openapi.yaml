@@ -1252,7 +1252,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -5584,7 +5583,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-
   /documents:
     get:
       tags: [documents]
@@ -6124,7 +6122,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
   /matrix/cells/{cell_id}:
     delete:
       tags: [matrix]
@@ -7275,7 +7272,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/exports/{export_id}/download:
     get:
       tags: [audit]
@@ -7349,7 +7345,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
   /audit-log/integrity:
     get:
       tags: [audit]
@@ -24248,7 +24243,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /saved-views:
     get:
       tags: [saved-views]
@@ -25345,8 +25339,8 @@ paths:
     post:
       tags: [me]
       operationId: importMyMemory
-      summary: One-time move of the memory kept in the browser (0.15.1402)
-      description: "0.15.1402 (UX-13 phase 3). Idempotent: a kind that already exists is skipped (the server copy wins); unknown kinds and empty values are skipped and counted. At most 200 kinds."
+      summary: Import of the memory kept in the browser, after the person confirms it is theirs (0.15.1402)
+      description: "0.15.1402 (UX-13 phase 3). Idempotent: a kind the server lacks is inserted; a kind it already holds is merged per entry - entries the server holds win, entries only the browser copy has are added (confirmed legacy data survives activity that already created the kind). Unknown kinds and empty values are skipped and counted. At most 200 kinds."
       x-db-path: my_memory_import
       requestBody:
         required: true

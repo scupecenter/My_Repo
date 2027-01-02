@@ -6,7 +6,7 @@ import type { PushKey } from '@/lib/toggles';
 /**
  * UX-13 phase 4: sends the small on/off display toggles to the profile (ui_prefs, contract 0.15.1403) when the person flips one. The old browser keys are
  * only a read fallback (see lib/toggles): they carry no user id, so they are never moved to the profile automatically - on a shared browser there is no
- * way to know whose they are. They stay untouched until the person makes an explicit migration choice (pending decision).
+ * way to know whose they are. They stay untouched until the person makes an explicit migration choice (phase 6, MigrationChoice).
  * The administrator's personal-choice lock is respected: a refused change is dropped silently (the effective value from /me wins). Renders nothing.
  */
 export function TogglesSync() {
