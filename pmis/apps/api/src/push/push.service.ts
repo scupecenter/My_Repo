@@ -14,6 +14,8 @@ import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
+import { guardedHttpsAgent, staticHostRefused } from '../integrations/net-guard';
+import { isBlockedAddress } from '../integrations/pinned-https';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -21,7 +23,7 @@ const PUSH_BATCH = 50;
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https'),
+  endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https').refine((u) => staticHostRefused(u, (a) => !isBlockedAddress(a)) === null, 'must be a public push service'),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }).strict(),
   user_agent: z.string().max(300).optional(),
 }).strict();
@@ -57,7 +59,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
     this.effective = config.webPush;
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
+    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { agent: guardedHttpsAgent((a) => !isBlockedAddress(a)), TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
   }
 
   get enabled(): boolean { return this.effective.enabled; }

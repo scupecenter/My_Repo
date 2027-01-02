@@ -484,7 +484,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     expect(cur.status).toBe(200);
     expect(cur.body.enabled).toBe(false);
     expect((await g.entry.api.call("get", "/settings/integrations/outbound")).status).toBe(403);
-    const dest = { kind: "email", label: "Ops mailbox", target: "ops@example.test", events: ["task_assigned"], active: true, reason: "Test destination" };
+    const dest = { kind: "email", label: "Ops mailbox", target: "ops@example.test", events: ["task_assigned"], active: false, reason: "Test destination" };
     expect((await g.entry.api.call("post", "/settings/integrations/outbound/destinations", dest)).status).toBe(403);
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "http://example.test/h", secret: "s".repeat(20) })).status).toBe(422);
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...dest, kind: "webhook", target: "https://127.0.0.1/h", secret: "s".repeat(20) })).status).toBe(422);
@@ -508,12 +508,15 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("record events (contract 0.15.860): kinds and registers are validated, one signed-queue row per event without field values, none for another register or while off", async () => {
     const admin = await plainAdmin(app, db);
-    const base = { kind: "webhook", label: "Record hook", target: "https://8.8.8.8/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: true, reason: "Test destination" };
+    const base = { kind: "webhook", label: "Record hook", target: "https://8.8.8.8/hook", secret: "s".repeat(20), events: ["record_created", "record_status_changed", "record_approved", "record_deleted"], active: false, reason: "Test destination" };
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: ["no_such_register"] })).status).toBe(422);
     const keys = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`);
     const mine = keys[0]!.register_key;
     const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, registers: [mine] });
     expect(added.status).toBe(201);
+    // Packages 6/9 test-fingerprint gate: activating without a successful
+    // Test Connection proof is refused (422); the destination stays off.
+    expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, active: true, registers: [mine] })).status).toBe(422);
     const dest = (added.body.destinations as { id: string; label: string; registers: string[] }[]).find((d) => d.label === "Record hook")!;
     expect(dest.registers).toEqual([mine]);
     try {

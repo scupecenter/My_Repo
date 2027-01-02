@@ -63,7 +63,11 @@ async function notify(userId: string, title: string, kind = "task_assigned"): Pr
   return r.rows[0].id as string;
 }
 const delivery = async (dest: string, nid?: string) =>
-  (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 ${nid ? "AND notification_id = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
+  (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
+            available_at AS next_attempt_at, subject ->> 'event' AS event,
+            subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
+       FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'destination_id' = $1 ${nid ? "AND subject ->> 'notification_id' = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
 const archive = (id: string) => admin.call("post", `${B}/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
 /**
  * The suites run in parallel on one database and the queue is global: while this file has the master
@@ -203,7 +207,7 @@ describe("the queue", () => {
           expect(r.status).toBe("queued");
           expect(r.last_error).toBe("HTTP 503");
           expect(new Date(r.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
-          await db.query(`UPDATE outbound_deliveries SET next_attempt_at = now() WHERE id = $1`, [r.id]);
+          await db.query(`UPDATE automation_event_outbox SET available_at = now() WHERE id = $1`, [r.id]);
         }
       }
       const r3 = (await delivery(retry, n))!;
@@ -231,7 +235,11 @@ describe("the queue", () => {
       await setMaster(true);
       const r = await admin.call("post", `${B}/destinations/${dest}/test`, { reason: "test message" });
       expect(r.status).toBe(200);
-      const testRow = async () => (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 AND event = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
+      const testRow = async () => (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
+            available_at AS next_attempt_at, subject ->> 'event' AS event,
+            subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
+       FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'destination_id' = $1 AND subject ->> 'event' = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
       await drainUntil(async () => (await testRow())?.status === "sent");
       expect(await testRow()).toMatchObject({ event: "test", status: "sent" });
       expect(mock.sent.filter((s) => s.to === "mock-recipient-4" && s.text === "Test message").at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
@@ -254,7 +262,11 @@ describe("send to the recipient (contract 0.15.4039)", () => {
     await putChannel("whatsapp", { enabled: false, to_recipient: false });
     await setMaster(false);
   }
-  const rows = async (nid: string) => (await db.query(`SELECT * FROM outbound_deliveries WHERE notification_id = $1 AND destination_id IS NULL`, [nid])).rows as Record<string, any>[];
+  const rows = async (nid: string) => (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
+            available_at AS next_attempt_at, subject ->> 'event' AS event,
+            subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
+       FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'notification_id' = $1 AND subject ->> 'destination_id' IS NULL`, [nid])).rows as Record<string, any>[];
 
   it("is off by default; only whatsapp and sms have the switch; the switch is audited", async () => {
     expect((await channel("whatsapp")).to_recipient).toBe(false);
@@ -359,7 +371,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
     finally { await db.query("SELECT set_config('app.job_name', '', false)"); }
   };
   const mineRows = async (uid: string) => (await db.query(`SELECT n.kind, n.title, n.body, n.link FROM notifications n WHERE n.user_id = $1 AND n.kind = 'quiet_summary'`, [uid])).rows as Record<string, any>[];
-  const dRows = async (uid: string) => (await db.query(`SELECT status, event, last_error FROM outbound_deliveries WHERE recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
+  const dRows = async (uid: string) => (await db.query(`SELECT subject ->> 'legacy_status' AS status, subject ->> 'event' AS event, last_error FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'recipient_id' = $1 AND subject ->> 'destination_id' IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
 
   it("is off by default, System Admin only, audited; then merges 2 or more held messages into one summary once quiet time has ended, never a mandatory kind", async () => {
     const user = await loggedIn(app, await makeUser(db, { status: "active" }));

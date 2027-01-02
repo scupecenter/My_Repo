@@ -105,6 +105,10 @@ export function isBlockedAddress(addr: string): boolean {
   if (is([0x20, 0x01, 0x00, 0x00])) return true; // Teredo 2001::/32
   if (is([0x20, 0x01, 0x00, 0x02, 0x00, 0x00])) return true; // benchmarking 2001:2::/48
   if (is([0x20, 0x01, 0x00]) && (b[3]! & 0xf0) === 0x20) return true; // ORCHIDv2 2001:20::/28
+  if (is([0x20, 0x01, 0x00, 0x01, 0x00, 0x00])) return true; // PCP/TURN anycast 2001:1::/48
+  if (is([0x20, 0x01, 0x00, 0x03])) return true; // AMT 2001:3::/32
+  if (is([0x20, 0x01, 0x00, 0x04, 0x01, 0x12])) return true; // AS112 2001:4:112::/48
+  if (is([0x3f, 0xff]) && (b[2]! & 0xf0) === 0xf0) return true; // documentation 3fff::/20
   if (is([0x3f, 0xff]) && (b[2]! & 0xf0) === 0x00) return true; // documentation 3fff::/20
   if (is([0x20, 0x02])) return isBlockedIpv4(b.slice(2, 6) as [number, number, number, number]); // 6to4 embeds its IPv4 relay/host
   return false;

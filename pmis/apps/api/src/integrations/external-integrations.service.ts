@@ -37,6 +37,32 @@ const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   zoom: ['client_secret', 'webhook_secret_token'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
+/** Fresh-signature headers of an inbound provider webhook (ARCH46-27). */
+interface FreshWebhookHeaders { timestamp?: string; nonce?: string }
+/**
+ * Verify one inbound provider webhook signature with replay expiry. With fresh headers (or when
+ * required) the signature covers `<timestamp>.<nonce>.<raw body>`, the timestamp sits inside the
+ * window and the nonce is well-formed; without them the legacy body-only signature is checked.
+ * Constant-time, never throws.
+ */
+function verifyProviderWebhook(secret: string, rawBody: Buffer | undefined, signature: string | undefined,
+  fresh: FreshWebhookHeaders, requireFresh: boolean, windowSeconds: number, nowMs: number = Date.now()): boolean {
+  const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+  if (!/^[0-9a-f]{64}$/.test(given)) return false;
+  const body = rawBody ?? Buffer.alloc(0);
+  const hasFresh = fresh.timestamp !== undefined || fresh.nonce !== undefined;
+  let expected: string;
+  if (hasFresh || requireFresh) {
+    const ts = fresh.timestamp ?? ''; const nonce = fresh.nonce ?? '';
+    if (!/^[0-9]{9,12}$/.test(ts) || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return false;
+    const w = Number.isFinite(windowSeconds) && windowSeconds >= 60 && windowSeconds <= 900 ? windowSeconds : 300;
+    if (Math.abs(nowMs / 1000 - Number(ts)) > w) return false;
+    expected = createHmac('sha256', secret).update(`${ts}.${nonce}.`).update(body).digest('hex');
+  } else {
+    expected = createHmac('sha256', secret).update(body).digest('hex');
+  }
+  return timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+}
 /** Connector registrations live in the one framework registry
  *  (framework/connector-templates.ts: jira, teams and erp templates, #3862).
  *  This carrier adds the Jira implementation, the Teams kind+config (the
@@ -213,6 +239,10 @@ const configSchema = z.object({
   secret_expires_at: z.string().trim().max(40).optional(),
   webhook_notification_url: httpsUrl.optional(),
   sync_attendance: z.boolean().optional(),
+  /** ARCH46-27: fresh webhook signature required by default; explicit false is the legacy opt-out. */
+  webhook_require_fresh: z.boolean().optional(),
+  webhook_replay_window_seconds: z.number().int().min(60).max(900).optional(),
+  webhook_nonce_retention_seconds: z.number().int().min(900).max(2592000).optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
 }).strict();
 const settingBody = z.object({
@@ -716,7 +746,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * Release publish transport (9991): pinned https only — the target was
    * resolved once and every address validated public, redirects are never
    * followed, so the sealed secret cannot be steered to a private/internal
-   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests replace this seam.
    */
   private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
     (target, secret, body) => requestPinnedHttps(target, {
@@ -1413,8 +1443,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
   }
 
-  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
-    await this.requireWebhook('esign', rawBody, signature, ip);
+  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<Json> {
+    await this.requireWebhook('esign', rawBody, signature, ip, fresh);
     return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
   }
 
@@ -1680,22 +1710,46 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
   }
 
-  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
+  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<void> {
     const wait = await this.limiter.hit(`ext-webhook:${kind}:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
-    const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+    // Replay expiry (ARCH46-27): required by default, window/retention from
+    // Settings, verified nonce claimed once (999947); refusals audited.
     const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken : s.secret;
-    const expected = createHmac('sha256', signingKey).update(rawBody ?? Buffer.alloc(0)).digest('hex');
-    const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
-    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+    const requireFresh = s.config.webhook_require_fresh !== false;
+    const ok = verifyProviderWebhook(signingKey, rawBody, signature, fresh, requireFresh,
+      typeof s.config.webhook_replay_window_seconds === 'number' ? s.config.webhook_replay_window_seconds : 300);
+    if (!ok) {
+      await this.auditWebhookRefusal(kind, fresh.timestamp || fresh.nonce ? 'signature_or_stale_timestamp' : 'missing_fresh_headers', ip);
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    if (fresh.nonce) {
+      const retention = typeof s.config.webhook_nonce_retention_seconds === 'number' ? s.config.webhook_nonce_retention_seconds : 86400;
+      const claim = await this.doorJob(Prisma.sql`SELECT webhook_nonce_claim(${kind}::text,
+        ${createHash('sha256').update(fresh.nonce).digest('hex')}::text,
+        ${createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex')}::text,
+        ${retention}::integer, ${ip}::text) AS r`, 'webhook_nonce');
+      if (claim.claimed !== true) {
+        throw new ProblemException(409, 'conflict', { detail: 'This webhook nonce was already used; a replay is refused.' });
+      }
+    }
+  }
+
+  /** Audit one refused inbound webhook; a failed audit never masks the refusal. */
+  private async auditWebhookRefusal(kind: ExtKind, reason: string, ip: string | null): Promise<void> {
+    try {
+      await this.doorJob(Prisma.sql`SELECT webhook_refusal_audit(${kind}::text, ${reason}::text, ${ip}::text) AS r`, 'webhook_nonce');
+    } catch {
+      this.log.warn(`webhook refusal audit failed for ${kind}`);
+    }
   }
 
   async syncWebhook(rawKind: string, rawBody: Buffer | undefined, signature: string | undefined,
-    delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    delivery: string | undefined, body: Json, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<Json> {
     const system = this.syncKind(rawKind);
-    await this.requireWebhook(system, rawBody, signature, ip);
+    await this.requireWebhook(system, rawBody, signature, ip, fresh);
     const cfg = await this.setting(system, true);
     if (cfg.config.direction === 'outbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is outbound only. Change its direction in Settings to receive.' });
@@ -2458,6 +2512,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
     }
     return { s, webhookUrl, botToken };
+  }
+
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    const bad = await checkWebhookUrl(webhookUrl);
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await this.pinnedFetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch {
+      return 'provider request failed';
+    }
   }
 
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {

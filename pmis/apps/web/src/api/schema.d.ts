@@ -31478,7 +31478,8 @@ export interface paths {
          */
         put: operations["updateOutboundDestination"];
         post?: never;
-        delete?: never;
+        /** Full-delete a destination (deliveries + sealed secret, audited) */
+        delete: operations["deleteOutboundDestination"];
         options?: never;
         head?: never;
         patch?: never;
@@ -31512,8 +31513,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The latest 100 deliveries (the log)
-         * @description 0.15.475. `admin.settings` view.
+         * The delivery log (cursor pagination)
+         * @description 0.15.475, packages 6/9 cursor page. `admin.settings` view.
          */
         get: operations["listOutboundDeliveries"];
         put?: never;
@@ -31578,7 +31579,8 @@ export interface paths {
          */
         put: operations["saveOutboundChannel"];
         post?: never;
-        delete?: never;
+        /** Full-delete a custom channel (definition + sealed secret, audited) */
+        delete: operations["deleteCustomChannel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -58056,6 +58058,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/outbound/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Central catalogue tab 2 Custom/Webhooks entries, report rows and mobile status (packages 6/9, OFF by default) */
+        get: operations["outboundConnectorCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply one inbound Custom/Webhooks row (custom field map, FK links, conflict policy; packages 6/9) */
+        post: operations["outboundInboundApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/destinations/{id}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection before activation (packages 6/9, audited) */
+        post: operations["outboundDestinationTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/channels/{key}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection for a custom channel before enabling (package 6, audited) */
+        post: operations["customChannelTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -79047,8 +79117,15 @@ export interface components {
             events: string[];
             /** @description 0.15.860. Existing register keys; empty or absent means every register. */
             registers?: string[];
-            /** @default true */
+            /** @default false */
             active: boolean;
+            /** @description Packages 6/9: required to activate a webhook/chat/custom destination after a successful Test Connection. */
+            activation_proof?: {
+                /** @constant */
+                v: 1;
+                exp: number;
+                mac: string;
+            };
         };
         OutboundDelivery: {
             /** Format: uuid */
@@ -79126,6 +79203,13 @@ export interface components {
             max_attempts: number;
             backoff_minutes: number[];
             version?: number;
+            /** @description Package 6: required to enable a custom channel after a successful Test Connection. */
+            activation_proof?: {
+                /** @constant */
+                v: 1;
+                exp: number;
+                mac: string;
+            };
         };
         OutboundCustomChannelInput: {
             reason: string;
@@ -79152,6 +79236,8 @@ export interface components {
                 auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256";
                 auth_header?: string;
                 timestamp_header?: string;
+                nonce_header?: string;
+                delivery_header?: string;
                 sender?: string;
                 /** @description JSON with {text} {to} {sender} {title} {event} {link} {at} {key}. */
                 payload_template: string;
@@ -144261,6 +144347,34 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    deleteOutboundDestination: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     archiveOutboundDestination: {
         parameters: {
             query?: never;
@@ -144296,7 +144410,10 @@ export interface operations {
     };
     listOutboundDeliveries: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -144311,6 +144428,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["OutboundDelivery"][];
+                        /** Format: uuid */
+                        next_cursor: string | null;
+                        total: number;
                     };
                 };
             };
@@ -144396,6 +144516,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteCustomChannel: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     testOutboundDestination: {
@@ -189617,6 +189765,148 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    outboundConnectorCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalogue packages and report rows, no secret material. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    outboundInboundApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    destination_id: string;
+                    external_id: string;
+                    row: {
+                        [key: string]: unknown;
+                    };
+                    field_map: {
+                        [key: string]: unknown;
+                    }[];
+                    /** @enum {string} */
+                    conflict_policy?: "manual" | "external_wins" | "local_wins" | "newest_wins";
+                    local?: {
+                        [key: string]: unknown;
+                    } | null;
+                    /** Format: date-time */
+                    provider_updated_at?: string | null;
+                    /** Format: date-time */
+                    local_updated_at?: string | null;
+                    fk_links?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Applied/conflict/skipped result with mapped row and warnings, no secret material. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    outboundDestinationTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with fingerprint/proof. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    customChannelTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result with fingerprint/proof. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

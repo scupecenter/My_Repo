@@ -240,6 +240,22 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    key: 'custom', provider: 'custom', display_name: 'Custom channel', auth_type: 'webhook',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { enabled: false, method: 'POST', auth: 'hmac_sha256' },
+    required_config: ['endpoint', 'payload_template', 'events'], secret_fields: ['secret'],
+    scopes: [], webhook_events: [], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'test_connection'],
+  }),
+  T({
+    key: 'webhooks', provider: 'webhooks', display_name: 'Webhooks', auth_type: 'webhook',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { enabled: false, webhook_require_fresh: true, webhook_replay_window_seconds: 300 },
+    required_config: ['target', 'events'], secret_fields: ['secret'],
+    scopes: [], webhook_events: ['record_created', 'record_status_changed', 'record_approved', 'record_deleted'], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'test_connection'],
+  }),
+  T({
     key: 'kms_hsm', provider: 'kms-hsm', display_name: 'KMS / HSM / PKCS#11', auth_type: 'api_key',
     catalog_tab: 'security', default_enabled: false,
     label_ar: 'إدارة المفاتيح / وحدة أمن العتاد', label_en: 'KMS / HSM / PKCS#11',

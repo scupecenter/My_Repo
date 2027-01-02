@@ -1,5 +1,6 @@
 {
   "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-31 on union of carrier #4544 with main dc865b99: 867 served operations, 762 ui, 105 api-only, 0 unclassified. The contract carries 867 settings operations, equal to the served count.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on union of carrier with main a50341c8 (#3345): 809 served operations, 733 ui, 76 api-only, 0 unclassified. The contract carries 786 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -35,6 +36,12 @@
       "reason": "operational: System Admin repository webhook allowlist door; no Settings screen edits repositories, the webhook intake is the consumer."
     },
     "DELETE /settings/integrations/inbound/keys/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/outbound/channels/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/outbound/destinations/{}": {
       "fate": "ui"
     },
     "DELETE /settings/integrations/saml/idps/{}": {
@@ -713,6 +720,9 @@
       "fate": "ui"
     },
     "GET /settings/integrations/outbound": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/outbound/catalogue": {
       "fate": "ui"
     },
     "GET /settings/integrations/outbound/channels": {
@@ -1749,6 +1759,9 @@
     "POST /settings/integrations/outbound/channels/custom": {
       "fate": "ui"
     },
+    "POST /settings/integrations/outbound/channels/{}/test-connection": {
+      "fate": "ui"
+    },
     "POST /settings/integrations/outbound/deliveries/{}/requeue": {
       "fate": "ui"
     },
@@ -1759,6 +1772,12 @@
       "fate": "ui"
     },
     "POST /settings/integrations/outbound/destinations/{}/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/destinations/{}/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/inbound": {
       "fate": "ui"
     },
     "POST /settings/integrations/saml/idps/{}/test-connection": {

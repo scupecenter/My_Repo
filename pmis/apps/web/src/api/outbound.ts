@@ -5,7 +5,7 @@ import { api, ApiError } from "./client";
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
 export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
 export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
-export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; enabled: boolean; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
+export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; enabled: boolean; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; nonce_header?: string; delivery_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
 
 export interface OutboundDestination {
   id: string;
@@ -86,6 +86,7 @@ interface OutboundChannelInput {
   max_attempts: number;
   backoff_minutes: number[];
   version?: number;
+  activation_proof?: { v: 1; exp: number; mac: string };
 }
 interface OutboundDestinationInput {
   kind: OutboundKind;
@@ -96,6 +97,7 @@ interface OutboundDestinationInput {
   events: string[];
   registers: string[];
   active: boolean;
+  activation_proof?: { v: 1; exp: number; mac: string };
   reason: string;
 }
 
@@ -103,8 +105,8 @@ const KEY = ["outboundIntegrations"];
 const BASE = "/settings/integrations/outbound";
 
 export const useOutbound = () => useQuery({ queryKey: KEY, queryFn: () => api.get<OutboundOverview>(BASE) });
-export const useOutboundDeliveries = () =>
-  useQuery({ queryKey: ["outboundDeliveries"], queryFn: () => api.get<{ items: OutboundDelivery[] }>(`${BASE}/deliveries`) });
+export const useOutboundDeliveries = (cursor?: string) =>
+  useQuery({ queryKey: ["outboundDeliveries", cursor ?? ""], queryFn: () => api.get<{ items: OutboundDelivery[]; next_cursor: string | null; total: number }>(`${BASE}/deliveries`, { query: cursor ? { cursor } : undefined }) });
 
 export function useSetOutboundEnabled() {
   const qc = useQueryClient();
@@ -153,3 +155,72 @@ export function useAddCustomChannel() {
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
+
+interface OutboundTestConnectionResult {
+  ok: boolean; detail: string; fingerprint: string | null;
+  activation_proof: { v: 1; exp: number; mac: string } | null;
+  activation_proof_expires_at?: string;
+}
+export function useTestOutboundConnection() {
+  return useMutation<OutboundTestConnectionResult, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test-connection`, { body: { reason } }),
+  });
+}
+export function useDeleteOutboundDestination() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`${BASE}/destinations/${id}`, { query: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useTestCustomChannel() {
+  return useMutation<OutboundTestConnectionResult, ApiError, { key: string; reason: string }>({
+    mutationFn: ({ key, reason }) => api.post(`${BASE}/channels/${key}/test-connection`, { body: { reason } }),
+  });
+}
+export function useDeleteCustomChannel() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { key: string; reason: string }>({
+    mutationFn: ({ key, reason }) => api.del(`${BASE}/channels/${key}`, { query: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["outboundChannels"] }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+}
+
+/** Central catalogue tab 2 (packages 6/9): entries, report rows, mobile status. */
+export interface OutboundCataloguePackage {
+  key: string; packageNo: number; labelEn: string; labelAr: string;
+  catalogId: string; tab: 2; tabKey: "messaging_notifications";
+  tabLabelEn: string; tabLabelAr: string; direction: "inbound_outbound";
+  fieldMap: { source: string; target: string; required?: boolean; fk_entity?: string }[];
+  conflictPolicy: "manual" | "external_wins" | "local_wins" | "newest_wins";
+  defaultEnabled: false; secretFields: string[]; nativeFeatures: string[];
+  pagination: "none";
+}
+export interface OutboundCatalogue {
+  tab: 2; tab_key: "messaging_notifications"; tab_label_en: string; tab_label_ar: string;
+  packages: OutboundCataloguePackage[];
+  report_rows: Record<string, unknown>[];
+  mobile_status: { key: string; catalog_id: string; tab: 2; label: string; enabled: boolean }[];
+  mobile_status_ar: { key: string; catalog_id: string; tab: 2; label: string; enabled: boolean }[];
+}
+export const useOutboundCatalogue = () =>
+  useQuery({ queryKey: ["outboundCatalogue"], queryFn: () => api.get<OutboundCatalogue>(`${BASE}/catalogue`) });
+export interface OutboundInboundInput {
+  reason: string; destination_id: string; external_id: string;
+  row: Record<string, unknown>;
+  field_map: { source: string; target: string; required?: boolean;
+    transform?: "trim" | "lower" | "upper" | "number" | "boolean" | "iso_date";
+    fk_entity?: string; default_value?: unknown }[];
+  conflict_policy?: "manual" | "external_wins" | "local_wins" | "newest_wins";
+  local?: Record<string, unknown> | null;
+  provider_updated_at?: string | null;
+  local_updated_at?: string | null;
+  fk_links?: Record<string, Record<string, string>>;
+}
+export function useOutboundInboundApply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OutboundInboundInput) => api.post(`${BASE}/inbound`, { body: input }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+}

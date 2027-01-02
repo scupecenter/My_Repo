@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -67,7 +67,42 @@ export class OutboundController {
   }
 
   @Get("deliveries")
-  deliveries(@Auth() auth: AuthContext) {
-    return this.svc.deliveries(auth);
+  deliveries(@Auth() auth: AuthContext, @Query("limit") limit?: string, @Query("cursor") cursor?: string) {
+    return this.svc.deliveries(auth, limit, cursor);
+  }
+
+  @Post("inbound")
+  @HttpCode(200)
+  inbound(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.inboundApply(auth, body);
+  }
+
+  @Get("catalogue")
+  catalogue(@Auth() auth: AuthContext) {
+    return this.svc.connectorCatalogue(auth);
+  }
+
+  @Post("destinations/:id/test-connection")
+  @HttpCode(200)
+  testConnection(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.testConnection(auth, id, body);
+  }
+
+  @Delete("destinations/:id")
+  @HttpCode(200)
+  deleteDestination(@Auth() auth: AuthContext, @Param("id") id: string, @Query("reason") reason?: string) {
+    return this.svc.deleteDestination(auth, id, { reason });
+  }
+
+  @Post("channels/:key/test-connection")
+  @HttpCode(200)
+  testCustomChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    return this.svc.testCustomChannel(auth, key, body);
+  }
+
+  @Delete("channels/:key")
+  @HttpCode(200)
+  deleteCustomChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Query("reason") reason?: string) {
+    return this.svc.deleteCustomChannel(auth, key, { reason });
   }
 }

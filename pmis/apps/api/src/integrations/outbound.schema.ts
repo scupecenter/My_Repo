@@ -61,7 +61,9 @@ export const outboundDestinationSchema = z
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
     /** Registers a record event applies to; empty means every register. The database checks the keys exist. */
     registers: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
-    active: z.boolean().default(true),
+    active: z.boolean().default(false),
+    /** Test-fingerprint proof (packages 6/9): required to activate a webhook/chat/custom destination. */
+    activation_proof: z.object({ v: z.literal(1), exp: z.number(), mac: z.string().regex(/^[0-9a-f]{64}$/) }).strict().optional(),
   })
   .strict();
 
@@ -82,6 +84,8 @@ export const outboundChannelSchema = z
     max_attempts: z.number().int().min(1).max(8),
     backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8),
     version: z.number().int().min(0).optional(),
+    /** Test-fingerprint proof (package 6): required to enable a custom channel. */
+    activation_proof: z.object({ v: z.literal(1), exp: z.number(), mac: z.string().regex(/^[0-9a-f]{64}$/) }).strict().optional(),
   })
   .strict();
 
@@ -101,6 +105,8 @@ export const outboundCustomChannelSchema = z.object({
     auth: z.enum(["none", "bearer", "basic", "api_key_header", "hmac_sha256"]),
     auth_header: z.string().trim().max(64).optional(),
     timestamp_header: z.string().trim().max(64).optional(),
+    nonce_header: z.string().trim().max(64).optional(),
+    delivery_header: z.string().trim().max(64).optional(),
     sender: z.string().trim().max(100).default(""),
     payload_template: z.string().min(1).max(2000),
     templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
@@ -129,3 +135,26 @@ export function chatText(payload: { event?: unknown; title?: unknown }, productN
   const title = oneLine(payload?.title).slice(0, 300).trimEnd();
   return title ? `${product}: ${kind} - ${title}` : `${product}: ${kind}`;
 }
+
+/** POST /settings/integrations/outbound/inbound (packages 6/9): apply one
+ * inbound provider row through the admin custom field map + FK links +
+ * conflict policy. No secret material is accepted or returned. */
+export const outboundInboundSchema = z.object({
+  reason,
+  destination_id: z.string().uuid(),
+  external_id: z.string().trim().min(1).max(200),
+  row: z.record(z.string().max(80), z.unknown()),
+  field_map: z.array(z.object({
+    source: z.string().trim().min(1).max(200), target: z.string().trim().min(1).max(120),
+    required: z.boolean().optional(),
+    transform: z.enum(["trim", "lower", "upper", "number", "boolean", "iso_date"]).optional(),
+    fk_entity: z.string().trim().min(1).max(80).optional(),
+    default_value: z.unknown().optional(),
+  }).strict()).min(1).max(100),
+  conflict_policy: z.enum(["manual", "external_wins", "local_wins", "newest_wins"]).default("manual"),
+  local: z.record(z.string().max(80), z.unknown()).nullable().optional(),
+  provider_updated_at: z.string().datetime().nullable().optional(),
+  local_updated_at: z.string().datetime().nullable().optional(),
+  /** external id -> local id per FK entity, resolved by the caller from real links. */
+  fk_links: z.record(z.string().max(80), z.record(z.string().max(200), z.string().max(200))).default({}),
+}).strict();

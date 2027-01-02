@@ -15,6 +15,10 @@ const dev = (n: number): DeviceRegistration[] =>
 test('shell: disabled app routes to killed; device cap refuses at the limit', () => {
   assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, ON), 'home');
   assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, { ...ON, killSwitch: true }), 'killed');
+  // Connect restore: an enabled connector (packages 6/9) lands on connect, off stays home, kill switch wins.
+  assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, ON, { states: { custom: { enabled: true } }, lang: 'en' }), 'connect');
+  assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, ON, { states: { custom: { enabled: false } }, lang: 'en' }), 'home');
+  assert.equal(homeScreenFor({ kind: 'active', deviceId: 'd', userId: 'u' }, { ...ON, killSwitch: true }, { states: { custom: { enabled: true } }, lang: 'en' }), 'killed');
   assert.deepEqual(canRegisterDevice(ON, dev(0)), { ok: true });
   assert.deepEqual(canRegisterDevice(ON, dev(ON.auth.maxDevicesPerUser)), { ok: false, reason: 'device_limit' });
   assert.deepEqual(canRegisterDevice({ ...ON, enabled: false }, dev(0)), { ok: false, reason: 'disabled' });

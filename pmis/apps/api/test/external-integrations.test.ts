@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,10 +61,20 @@ async function viewer(): Promise<Api> {
   return loggedIn(app, u);
 }
 
-function signedPost(path: string, payload: Record<string, unknown>, secret: string | null = SECRET, delivery?: string) {
+function signedPost(path: string, payload: Record<string, unknown>, secret: string | null = SECRET, delivery?: string,
+  fresh: { timestamp?: string; nonce?: string } | null = {}) {
   const raw = JSON.stringify(payload);
   const req = request(app.getHttpServer()).post(`${API}${path}`).set('Content-Type', 'application/json');
-  if (secret !== null) req.set('X-Signature', createHmac('sha256', secret).update(raw).digest('hex'));
+  if (secret !== null) {
+    if (fresh === null) {
+      req.set('X-Signature', createHmac('sha256', secret).update(raw).digest('hex'));
+    } else {
+      const ts = fresh.timestamp ?? String(Math.floor(Date.now() / 1000));
+      const nonce = fresh.nonce ?? randomBytes(16).toString('hex');
+      req.set('X-Webhook-Timestamp', ts).set('X-Webhook-Nonce', nonce)
+        .set('X-Signature', createHmac('sha256', secret).update(`${ts}.${nonce}.`).update(raw).digest('hex'));
+    }
+  }
   if (delivery) req.set('X-Delivery-Id', delivery);
   return req.send(raw);
 }
@@ -206,6 +216,25 @@ describe('external integrations and releases (4296)', () => {
     expect(stale.body.status).toBe('conflict');
     expect((await signedPost('/integrations/sync/tracker/webhook', inbound,
       'wrong-secret-0123456789', `del-${TAG}-3`)).status).toBe(401);
+
+    // Packages 6/9 replay expiry: same nonce twice is a replay (409); old
+    // timestamp and legacy body-only signature refused (401) by default.
+    const pinned = { nonce: `replay-${TAG}-nonce-0123456789` };
+    const replayBody = { ...inbound, external_version: '4', base_version: '2' };
+    expect((await signedPost('/integrations/sync/jira/webhook', replayBody, SECRET, `del-${TAG}-4`, pinned)).status).toBe(200);
+    expect((await signedPost('/integrations/sync/jira/webhook', replayBody, SECRET, `del-${TAG}-4`, pinned)).status).toBe(409);
+    const oldTs = String(Math.floor(Date.now() / 1000) - 3600);
+    expect((await signedPost('/integrations/sync/jira/webhook', replayBody, SECRET, `del-${TAG}-5`,
+      { timestamp: oldTs })).status).toBe(401);
+    expect((await signedPost('/integrations/sync/jira/webhook', replayBody, SECRET, `del-${TAG}-6`, null)).status).toBe(401);
+    expect((await signedPost('/integrations/esign/callback',
+      { external_id: `missing-${TAG}`, status: 'completed' }, SECRET, undefined, null)).status).toBe(401);
+    const audit = await db.query(
+      "SELECT action FROM audit_log WHERE entity_type = 'webhook_nonce' AND action IN ('webhook_nonce_claimed', 'webhook_replay_refused', 'webhook_refused')");
+    const actions = audit.rows.map((r: { action: string }) => r.action);
+    expect(actions).toContain('webhook_nonce_claimed');
+    expect(actions).toContain('webhook_replay_refused');
+    expect(actions).toContain('webhook_refused');
 
     const push = await api.call('post',
       `/settings/integrations/external/tracker/sync/links/${trackerLink.body.id}/push`,

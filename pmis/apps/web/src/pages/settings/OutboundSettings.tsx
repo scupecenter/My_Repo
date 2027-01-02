@@ -4,14 +4,21 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
+  useDeleteOutboundDestination,
+  useTestOutboundConnection,
   useOutbound,
+  useOutboundCatalogue,
   useOutboundChannels,
   useOutboundDeliveries,
+  useOutboundInboundApply,
   useRequeueOutboundDelivery,
   useTestOutboundDestination,
   useSaveOutboundDestination,
   useSetOutboundEnabled,
+  type OutboundCatalogue,
+  type OutboundCataloguePackage,
   type OutboundDelivery,
+  type OutboundInboundInput,
   type OutboundDestination,
   type OutboundKind,
 } from "@/api/outbound";
@@ -22,6 +29,7 @@ import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
 import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from "@/components/SelfHealingPanel";
+import { ConnectorStatusMobilePanel } from "@/components/mobile/ConnectorStatusMobilePanel";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
@@ -32,7 +40,10 @@ type Dlg =
   | { t: "dest"; dest: OutboundDestination | null }
   | { t: "archive"; dest: OutboundDestination }
   | { t: "test"; dest: OutboundDestination }
-  | { t: "requeue"; row: OutboundDelivery };
+  | { t: "testconn"; dest: OutboundDestination }
+  | { t: "delete"; dest: OutboundDestination }
+  | { t: "requeue"; row: OutboundDelivery }
+  | { t: "inbound" };
 
 /**
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
@@ -50,16 +61,31 @@ const chatHost = (target: string): string => {
 };
 
 export function OutboundSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useOutbound();
-  const dq = useOutboundDeliveries();
+  const [logCursor, setLogCursor] = useState<string | undefined>(undefined);
+  const dq = useOutboundDeliveries(logCursor);
   const setEnabled = useSetOutboundEnabled();
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
   const chq = useOutboundChannels();
   const test = useTestOutboundDestination();
   const requeue = useRequeueOutboundDelivery();
+  const testConn = useTestOutboundConnection();
+  const deleteDest = useDeleteOutboundDestination();
+  const catalogue = useOutboundCatalogue();
+  const inboundApply = useOutboundInboundApply();
+  const [inDest, setInDest] = useState("");
+  const [inExternal, setInExternal] = useState("");
+  const [inRow, setInRow] = useState('{"id": ""}');
+  const [inFieldMap, setInFieldMap] = useState("");
+  const [inFkLinks, setInFkLinks] = useState("{}");
+  const [inLocal, setInLocal] = useState("");
+  const [inPolicy, setInPolicy] = useState<NonNullable<OutboundInboundInput["conflict_policy"]>>("manual");
+  const [inProviderAt, setInProviderAt] = useState("");
+  const [inLocalAt, setInLocalAt] = useState("");
+  const [proofs, setProofs] = useState<Record<string, { v: 1; exp: number; mac: string }>>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [kind, setKind] = useState<OutboundKind>("webhook");
   const [label, setLabel] = useState("");
@@ -67,7 +93,7 @@ export function OutboundSettings() {
   const [secret, setSecret] = useState("");
   const [events, setEvents] = useState<string[]>([]);
   const [registers, setRegisters] = useState<string[]>([]);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false); // OFF by default: test before activating
   if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" />;
   const s = q.data;
   const close = () => setDlg(null);
@@ -82,8 +108,39 @@ export function OutboundSettings() {
     setSecret("");
     setEvents(d?.events ?? []);
     setRegisters(d?.registers ?? []);
-    setActive(d?.active ?? true);
+    setActive(d?.active ?? false);
     setDlg({ t: "dest", dest: d });
+  };
+  const catalogueData: OutboundCatalogue | undefined = catalogue.data;
+  const packageFor = (kind: string): OutboundCataloguePackage | undefined =>
+    catalogueData?.packages.find((pk) => pk.key === (kind.startsWith("custom_") ? "custom" : "webhooks"));
+  const openInbound = () => {
+    const first = s.destinations.find((d) => !d.archived_at);
+    setInDest(first?.id ?? "");
+    setInExternal(""); setInRow('{"id": ""}'); setInFkLinks("{}"); setInLocal("");
+    setInPolicy(packageFor(first?.kind ?? "webhook")?.conflictPolicy ?? "manual");
+    setInProviderAt(""); setInLocalAt("");
+    setInFieldMap(JSON.stringify(packageFor(first?.kind ?? "webhook")?.fieldMap ?? [], null, 2));
+    setDlg({ t: "inbound" });
+  };
+  const submitInbound = (reason: string) => {
+    try {
+      const row = JSON.parse(inRow) as Record<string, unknown>;
+      const fieldMap = JSON.parse(inFieldMap) as OutboundInboundInput["field_map"];
+      const fkLinks = JSON.parse(inFkLinks) as Record<string, Record<string, string>>;
+      const local = inLocal.trim() ? JSON.parse(inLocal) as Record<string, unknown> : undefined;
+      if (!inDest || !inExternal.trim() || !row || typeof row !== "object" || Array.isArray(row)
+        || !Array.isArray(fieldMap) || fieldMap.length === 0 || !fkLinks || typeof fkLinks !== "object" || Array.isArray(fkLinks)) {
+        toast(t("outbound.inbound_invalid")); return;
+      }
+      inboundApply.mutate({
+        reason, destination_id: inDest, external_id: inExternal.trim(), row,
+        field_map: fieldMap, conflict_policy: inPolicy, fk_links: fkLinks,
+        ...(local ? { local } : {}),
+        ...(inProviderAt.trim() ? { provider_updated_at: inProviderAt.trim() } : {}),
+        ...(inLocalAt.trim() ? { local_updated_at: inLocalAt.trim() } : {}),
+      }, { onSuccess: done });
+    } catch { toast(t("outbound.inbound_invalid")); }
   };
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   const hasRecordKind = events.some((e) => e.startsWith("record_"));
@@ -91,6 +148,7 @@ export function OutboundSettings() {
   return (
     <div className="space-y-4" data-testid="outbound-settings">
       <OutboundChannelsCard />
+      <ConnectorStatusMobilePanel />
       <SmsChannelCard />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
@@ -111,6 +169,36 @@ export function OutboundSettings() {
           onClick={() => setDlg({ t: "enabled", value: !s.enabled })}
         >
           {s.enabled ? t("outbound.turn_off") : t("outbound.turn_on")}
+        </button>
+      </fieldset>
+
+      <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="outbound-catalogue">
+        <legend className="px-1 text-sm font-semibold">{t("outbound.catalogue")}</legend>
+        <p className="text-xs text-mute">{t("outbound.catalogue_note")}</p>
+        <ul className="space-y-2">
+          {(catalogueData?.packages ?? []).map((pk) => {
+            const status = (i18n.language.startsWith("ar") ? catalogueData?.mobile_status_ar : catalogueData?.mobile_status)
+              ?.find((m) => m.key === pk.key);
+            return (
+              <li key={pk.key} className="rounded border border-line p-2 text-sm" data-testid={`outbound-package-${pk.key}`}>
+                <div className="font-semibold">
+                  {i18n.language.startsWith("ar") ? pk.labelAr : pk.labelEn}
+                  <span className="mono text-xs text-mute"> ({pk.catalogId} · {t("outbound.catalogue_pagination")}: {pk.pagination})</span>
+                </div>
+                <div className="text-xs">{status?.enabled ? t("outbound.active") : t("outbound.off")}</div>
+                <div className="text-xs text-mute">{t("outbound.catalogue_secret_fields")}: <span dir="ltr">{pk.secretFields.join(", ")}</span></div>
+                <div className="text-xs text-mute">{t("outbound.catalogue_features")}: <span dir="ltr">{pk.nativeFeatures.join(", ")}</span></div>
+                <div className="text-xs text-mute">
+                  {t("outbound.catalogue_field_map")}:{" "}
+                  <span dir="ltr">{pk.fieldMap.map((f) => `${f.source} -> ${f.target}${f.fk_entity ? ` (${f.fk_entity})` : ""}`).join(", ")}</span>
+                  {" · "}{t("outbound.catalogue_conflict")}: <span dir="ltr">{pk.conflictPolicy}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <button className="btn" data-testid="outbound-inbound-open" aria-label={t("outbound.inbound_apply")} onClick={openInbound}>
+          {t("outbound.inbound_apply")}
         </button>
       </fieldset>
 
@@ -144,6 +232,14 @@ export function OutboundSettings() {
                   </button>
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
+                  </button>
+                  {(d.kind === "webhook" || d.kind === "chat" || d.kind.startsWith("custom_")) && (
+                    <button className="btn" aria-label={`${t("outbound.test_connection")}: ${d.label}`} data-testid={`outbound-testconn-${d.id}`} onClick={() => setDlg({ t: "testconn", dest: d })}>
+                      {t("outbound.test_connection")}
+                    </button>
+                  )}
+                  <button className="btn" aria-label={t("outbound.delete_destination")} data-testid={`outbound-delete-${d.id}`} onClick={() => setDlg({ t: "delete", dest: d })}>
+                    {t("outbound.delete_destination")}
                   </button>
                 </div>
               )}
@@ -187,6 +283,11 @@ export function OutboundSettings() {
             ))}
           </tbody>
         </table>
+        {dq.data?.next_cursor && (
+          <button className="btn" data-testid="outbound-log-more" onClick={() => setLogCursor(dq.data!.next_cursor!)}>
+            {t("outbound.load_more")}
+          </button>
+        )}
       </fieldset>
 
       {dlg?.t === "enabled" && (
@@ -245,6 +346,76 @@ export function OutboundSettings() {
         </FormDialog>
       )}
 
+      {dlg?.t === "testconn" && (
+        <FormDialog open onClose={close} testid="outbound-testconn-dialog"
+          title={`${t("outbound.test_connection")}: ${dlg.dest.label}`}
+          busy={testConn.isPending} error={testConn.isError ? errText(testConn.error, t) : null}
+          onSubmit={(reason) => testConn.mutate({ id: dlg.dest.id, reason }, { onSuccess: (r) => {
+            if (r.ok && r.activation_proof) { setProofs((p) => ({ ...p, [dlg.dest.id]: r.activation_proof! })); toast(t("outbound.test_connection_ok")); }
+            else toast(`${t("outbound.test_connection_failed")}: ${r.detail}`);
+            close();
+          } })}>
+          <p className="text-sm">{t("outbound.test_connection_note")}</p>
+        </FormDialog>
+      )}
+      {dlg?.t === "delete" && (
+        <FormDialog open onClose={close} testid="outbound-delete-dialog" title={t("outbound.delete_destination")}
+          busy={deleteDest.isPending} error={deleteDest.isError ? errText(deleteDest.error, t) : null}
+          onSubmit={(reason) => deleteDest.mutate({ id: dlg.dest.id, reason }, { onSuccess: done })}>
+          <p className="text-sm">{t("outbound.confirm_delete_destination", { label: dlg.dest.label })}</p>
+        </FormDialog>
+      )}
+      {dlg?.t === "inbound" && (
+        <FormDialog open onClose={close} testid="outbound-inbound-dialog"
+          title={t("outbound.inbound_apply")}
+          busy={inboundApply.isPending} error={inboundApply.isError ? errText(inboundApply.error, t) : null}
+          onSubmit={submitInbound}>
+          <div className="space-y-2">
+            <p className="text-xs text-mute">{t("outbound.inbound_note")}</p>
+            <label className="block text-sm">
+              {t("outbound.inbound_destination")}
+              <Select className="input mt-1 w-full" data-testid="outbound-inbound-destination" value={inDest}
+                onChange={(e) => { setInDest(e.target.value); const d = s.destinations.find((x) => x.id === e.target.value); const pk = packageFor(d?.kind ?? "webhook"); if (pk) { setInFieldMap(JSON.stringify(pk.fieldMap, null, 2)); setInPolicy(pk.conflictPolicy); } }}>
+                {s.destinations.filter((d) => !d.archived_at).map((d) => <option key={d.id} value={d.id}>{d.label} ({d.kind})</option>)}
+              </Select>
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_external_id")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-inbound-external" value={inExternal} maxLength={200} onChange={(e) => setInExternal(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_row")}
+              <textarea className="input mt-1 w-full" dir="ltr" rows={4} data-testid="outbound-inbound-row" value={inRow} onChange={(e) => setInRow(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_field_map")}
+              <textarea className="input mt-1 w-full" dir="ltr" rows={5} data-testid="outbound-inbound-field-map" value={inFieldMap} onChange={(e) => setInFieldMap(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.catalogue_conflict")}
+              <Select className="input mt-1 w-48" data-testid="outbound-inbound-policy" value={inPolicy} onChange={(e) => setInPolicy(e.target.value as NonNullable<OutboundInboundInput["conflict_policy"]>)}>
+                {["manual", "external_wins", "local_wins", "newest_wins"].map((v) => <option key={v} value={v}>{v}</option>)}
+              </Select>
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_fk_links")}
+              <textarea className="input mt-1 w-full" dir="ltr" rows={3} data-testid="outbound-inbound-fk-links" value={inFkLinks} onChange={(e) => setInFkLinks(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_local")}
+              <textarea className="input mt-1 w-full" dir="ltr" rows={3} data-testid="outbound-inbound-local" value={inLocal} onChange={(e) => setInLocal(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_provider_updated")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-inbound-provider-at" value={inProviderAt} onChange={(e) => setInProviderAt(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t("outbound.inbound_local_updated")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-inbound-local-at" value={inLocalAt} onChange={(e) => setInLocalAt(e.target.value)} />
+            </label>
+          </div>
+        </FormDialog>
+      )}
       {dlg?.t === "dest" && (
         <FormDialog
           open
@@ -256,7 +427,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, activation_proof: dlg.dest ? proofs[dlg.dest.id] : undefined, reason } },
               { onSuccess: done },
             )
           }

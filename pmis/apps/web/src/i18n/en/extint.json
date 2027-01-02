@@ -389,6 +389,9 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "webhook_require_fresh": "Require fresh webhook signature (timestamp + nonce)",
+    "webhook_replay_window_seconds": "Webhook replay window (seconds, 60-900)",
+    "webhook_nonce_retention_seconds": "Webhook nonce retention (seconds, 900-2592000)"
   }
 }

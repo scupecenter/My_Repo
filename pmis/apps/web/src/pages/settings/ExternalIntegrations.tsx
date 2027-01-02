@@ -11,7 +11,7 @@ import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[]; min?: number; max?: number };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting'] as const;
 
@@ -25,11 +25,18 @@ const CONFLICT_OPTIONS = [
   { value: 'external_wins', label: 'extint.conflict_external_wins' },
   { value: 'local_wins', label: 'extint.conflict_local_wins' },
 ];
+/** ARCH46-27 replay expiry on inbound provider webhook cards (e-sign, ERP/Jira sync). */
+const WEBHOOK_REPLAY_FIELDS: FieldDef[] = [
+  { key: 'webhook_require_fresh', label: 'extint.webhook_require_fresh', type: 'bool' },
+  { key: 'webhook_replay_window_seconds', label: 'extint.webhook_replay_window_seconds', type: 'number', min: 60, max: 900 },
+  { key: 'webhook_nonce_retention_seconds', label: 'extint.webhook_nonce_retention_seconds', type: 'number', min: 900, max: 2592000 },
+];
 const SYNC_FIELDS: FieldDef[] = [
   { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
   { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
   { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
   { key: 'push_path', label: 'extint.push_path', type: 'text' },
+  ...WEBHOOK_REPLAY_FIELDS,
 ];
 
 const m365Fields = (target: FieldDef[]): FieldDef[] => [
@@ -75,6 +82,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     ] },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'push_path', label: 'extint.push_path', type: 'text' },
+    ...WEBHOOK_REPLAY_FIELDS,
   ],
   erp: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -343,7 +351,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
               </Select>
             )}
             {(f.type === 'bool' || f.type === 'boolean') && (
-              <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
+              <input type="checkbox" checked={config[f.key] === true || (f.key === 'webhook_require_fresh' && config[f.key] !== false)} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
             )}
             {f.type === 'multi' && (
               <div className="flex flex-wrap gap-x-4 gap-y-1">

@@ -1,0 +1,1 @@
+Custom channel and Webhooks (packages 6/9): central catalogue tab 2 in Settings (Arabic/English, off by default), inbound field mapping with foreign-key resolution and conflict policies, and all deliveries on the one automation outbox with retry, dead-letter and delivery log.

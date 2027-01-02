@@ -3,7 +3,7 @@
 -- Every narrowing names BOTH sham_app and pmis_app (P-M1): rights granted to the NOLOGIN alias pmis_app flow to
 -- sham_app through the 8853 membership, so a REVOKE of sham_app alone would leave an inherited grant in place.
 -- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
--- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
+-- before the grants, on every deployment (deployment, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
 -- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
 DO $$ DECLARE attempt int; BEGIN
   -- Concurrent deployment/test DDL can deadlock with the sweep's ALTER POLICY
@@ -250,7 +250,8 @@ REVOKE ALL ON github_repos, github_links, github_events FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM sham_app, pmis_app;  -- 4038 (N-063): the messenger channels and their encrypted key are written only through admin_save_outbound_channel (and admin_set_outbound_to_recipient, 4039), owner sham_definer
 REVOKE SELECT ON outbound_channels FROM sham_app, pmis_app;
 GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by, to_recipient) ON outbound_channels TO sham_app;  -- 4038 (N-063): every column but secret_enc; the encrypted key is read only by outbound_claim_channels (owner sham_definer)
-REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items, jira_sync_runs FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
+REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items, jira_sync_runs FROM sham_app, pmis_app;
+REVOKE ALL ON webhook_nonces FROM sham_app, pmis_app;  -- 999947: claimed webhook nonces only through webhook_nonce_claim  -- 4296: external integrations/releases only through definer doors
 REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors
 REVOKE ALL ON ext_integration_kinds FROM sham_app, pmis_app;  -- 99999980: kinds table only through definer doors
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
@@ -402,7 +403,7 @@ REVOKE ALL ON jira_issues FROM sham_app, pmis_app;  -- 7230: the mirrored Jira i
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
 
--- 9998: the context signing key is the migration/installer session's alone. Re-tightened on every deployment so a
+-- 9998: the context signing key is the migration session's alone. Re-tightened on every deployment so a
 -- later blanket grant cannot hand app_ctx_key_install / app_ctx_key_purge back to the application role.
 DO $$ BEGIN
   IF to_regprocedure('public.app_ctx_key_install(text,interval)') IS NOT NULL THEN

@@ -83,6 +83,9 @@ export const BASELINES = {
   distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
   controllerRoutes: 3260, // RUN-02 union with main 78452ba9: +1 door GET /settings/system-health/ci-gates; exact union count, shrink-only from here
   // was 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
+  settingsTables: 10, // union of carrier and main 607a8e98 (#4535) counts vs base 01797658; exact union count, shrink-only from here
+  distinctTriggers: 426, // union of carrier and main 607a8e98 (#4535) counts vs base 01797658; exact union count, shrink-only from here
+  controllerRoutes: 3132, // union of carrier and main 607a8e98 (#4535) counts vs base 01797658; exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
